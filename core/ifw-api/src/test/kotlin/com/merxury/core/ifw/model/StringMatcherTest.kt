@@ -65,6 +65,12 @@ class StringMatcherTest {
     }
 
     @Test
+    fun givenExistsMatcher_whenAccessingValue_thenReturnsEmptyString() {
+        assertEquals("", StringMatcher.Exists.value)
+        assertEquals("action exists", IfwFilter.Action(StringMatcher.Exists).toSummary())
+    }
+
+    @Test
     fun givenDifferentMatcherTypes_whenComparing_thenTheyAreNotEqual() {
         val equals = StringMatcher.Equals("test")
         val contains = StringMatcher.Contains("test")

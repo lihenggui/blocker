@@ -241,6 +241,20 @@ class IfwXmlDeserializerTest {
         assertTrue(matcher.isNull)
     }
 
+    @Test
+    fun givenNoMatcherAttribute_whenDeserializing_thenCreatesExistsMatcher() {
+        val xml = """
+            <rules>
+              <broadcast block="true" log="false">
+                <action />
+              </broadcast>
+            </rules>
+        """.trimIndent()
+        val filter = deserializer.deserialize(xml).rules[0].filters[0]
+        assertIs<IfwFilter.Action>(filter)
+        assertEquals(StringMatcher.Exists, filter.matcher)
+    }
+
     // ── All string-based filter tags ──
 
     @Test

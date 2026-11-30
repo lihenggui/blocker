@@ -97,6 +97,7 @@ class IfwXmlRoundTripTest {
                         IfwFilter.Action(StringMatcher.Pattern("d")),
                         IfwFilter.Action(StringMatcher.Regex("e")),
                         IfwFilter.Data(StringMatcher.IsNull(true)),
+                        IfwFilter.Action(StringMatcher.Exists),
                     ),
                 ),
             ),

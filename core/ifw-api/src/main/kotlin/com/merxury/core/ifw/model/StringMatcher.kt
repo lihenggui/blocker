@@ -87,4 +87,13 @@ sealed interface StringMatcher {
     data class IsNull(val isNull: Boolean) : StringMatcher {
         override val value: String get() = isNull.toString()
     }
+
+    /**
+     * Existence check with no XML matcher attribute (for example `<action />`).
+     * Android's Intent Firewall treats an attribute-less string filter as matching when the value
+     * is non-null.
+     */
+    data object Exists : StringMatcher {
+        override val value: String get() = ""
+    }
 }

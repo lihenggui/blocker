@@ -69,4 +69,5 @@ private fun StringMatcher.toSummary(): String = when (this) {
     is StringMatcher.Pattern -> "matches pattern \"$value\""
     is StringMatcher.Regex -> "matches regex \"$value\""
     is StringMatcher.IsNull -> if (isNull) "is null" else "is not null"
+    StringMatcher.Exists -> "exists"
 }

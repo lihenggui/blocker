@@ -122,6 +122,7 @@ class IfwXmlSerializerTest {
                         IfwFilter.Action(StringMatcher.Pattern("d")),
                         IfwFilter.Action(StringMatcher.Regex("e")),
                         IfwFilter.Data(StringMatcher.IsNull(true)),
+                        IfwFilter.Action(StringMatcher.Exists),
                     ),
                 ),
             ),
@@ -133,6 +134,7 @@ class IfwXmlSerializerTest {
         assertContains(xml, "pattern=\"d\"")
         assertContains(xml, "regex=\"e\"")
         assertContains(xml, "isNull=\"true\"")
+        assertContains(xml, "<action />")
     }
 
     @Test

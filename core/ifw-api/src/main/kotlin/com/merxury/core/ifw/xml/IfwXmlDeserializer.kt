@@ -253,9 +253,8 @@ class IfwXmlDeserializer {
         parser.getAttributeValue(null, ATTR_NAME)?.let {
             return StringMatcher.Equals(it)
         }
-        throw IfwXmlParseException(
-            "No string matcher attribute found on <${parser.name}> at line ${parser.lineNumber}",
-        )
+        // Android's Intent Firewall treats a string filter without matcher attributes as an existence check.
+        return StringMatcher.Exists
     }
 
     private fun parsePort(parser: XmlPullParser): IfwFilter.Port = try {

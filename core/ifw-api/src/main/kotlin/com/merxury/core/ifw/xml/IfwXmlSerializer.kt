@@ -215,6 +215,7 @@ class IfwXmlSerializer {
             is StringMatcher.Pattern -> serializer.attribute(null, ATTR_PATTERN, matcher.value)
             is StringMatcher.Regex -> serializer.attribute(null, ATTR_REGEX, matcher.value)
             is StringMatcher.IsNull -> serializer.attribute(null, ATTR_IS_NULL, matcher.isNull.toString())
+            StringMatcher.Exists -> Unit
         }
         serializer.endTag(null, tag)
     }
