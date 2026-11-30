@@ -28,6 +28,7 @@ import com.merxury.blocker.core.model.wake.WakeVerdict
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.feature.wake.api.R.plurals
 import com.merxury.blocker.feature.wake.api.R.string
+import com.merxury.blocker.core.ui.R.string as coreString
 import com.merxury.blocker.feature.appdetail.api.R.string as appString
 
 internal data class WakeAppUiState(
@@ -423,7 +424,7 @@ private class WakeFacts(
             } else {
                 status ?: componentLabel
             },
-            facts = build(path.component, path.componentType, path.target, emptyList(), path.action, qualifiedName = true),
+            facts = build(path.component, path.componentType, path.target, emptyList(), path.action),
             paths = listOf(state),
             reEnabledByApp = reEnabled,
             componentLabel = componentLabel,
@@ -437,18 +438,16 @@ private class WakeFacts(
         target: String?,
         callers: List<String>,
         action: String?,
-        qualifiedName: Boolean = false,
     ) = buildList {
         if (!name.isNullOrBlank()) {
-            val displayName = if (qualifiedName) name else name.substringAfterLast('.')
             val value = when {
-                type == null -> WakeText.Literal(displayName)
+                type == null -> WakeText.Literal(name)
 
                 target == null || target == packageName ->
-                    WakeText.Resource(string.feature_wake_api_fact_component_value, displayName, WakeText.Resource(type.label))
+                    WakeText.Resource(string.feature_wake_api_fact_component_value, name, WakeText.Resource(type.label))
 
                 else ->
-                    WakeText.Resource(string.feature_wake_api_fact_component_of_app, displayName, apps.identity(target).label, WakeText.Resource(type.label))
+                    WakeText.Resource(string.feature_wake_api_fact_component_of_app, name, apps.identity(target).label, WakeText.Resource(type.label))
             }
             add(WakeFact(string.feature_wake_api_fact_component, value))
         }
@@ -461,6 +460,9 @@ private class WakeFacts(
         val detail = details[name]
         detail?.sdkName?.takeIf(String::isNotBlank)?.let {
             add(WakeFact(appString.feature_appdetail_api_belonging_sdk, WakeText.Literal(it)))
+        }
+        detail?.description?.takeIf(String::isNotBlank)?.let {
+            add(WakeFact(coreString.core_ui_description, WakeText.Literal(it)))
         }
         detail?.disableEffect?.takeIf(String::isNotBlank)?.let {
             add(WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal(it)))

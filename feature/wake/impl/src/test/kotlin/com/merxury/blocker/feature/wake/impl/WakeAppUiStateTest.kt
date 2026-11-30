@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.merxury.blocker.core.ui.R.string as coreString
 import com.merxury.blocker.feature.appdetail.api.R.string as appString
 
 @RunWith(RobolectricTestRunner::class)
@@ -282,7 +283,12 @@ class WakeAppUiStateTest {
         )
         val app = wakeTestApp(DETAIL_PACKAGE).copy(label = "Calendar")
         val peer = wakeTestApp("peer").copy(label = "Contacts")
-        val detail = ComponentDetail("peer.Service", sdkName = "Catalog SDK", disableEffect = "Stops syncing")
+        val detail = ComponentDetail(
+            "peer.Service",
+            sdkName = "Catalog SDK",
+            description = "Handles background sync",
+            disableEffect = "Stops syncing",
+        )
         val ui = buildWakeAppState(state, null, listOf(app, peer), mapOf(detail.name to detail))
         assertThat(state.visibleComponentNames()).containsExactly(detail.name)
         assertThat(ui.relations.single().facts).containsExactly(
@@ -290,7 +296,7 @@ class WakeAppUiStateTest {
                 string.feature_wake_api_fact_component,
                 WakeText.Resource(
                     string.feature_wake_api_fact_component_of_app,
-                    "Service",
+                    "peer.Service",
                     "Contacts",
                     WakeText.Resource(string.feature_wake_api_type_service),
                 ),
@@ -298,6 +304,7 @@ class WakeAppUiStateTest {
             WakeFact(string.feature_wake_api_fact_caller, WakeText.Callers(listOf("Contacts", "Calendar"))),
             WakeFact(string.feature_wake_api_fact_action, WakeText.Literal("USER_PRESENT")),
             WakeFact(appString.feature_appdetail_api_belonging_sdk, WakeText.Literal("Catalog SDK")),
+            WakeFact(coreString.core_ui_description, WakeText.Literal("Handles background sync")),
             WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal("Stops syncing")),
         ).inOrder()
     }
