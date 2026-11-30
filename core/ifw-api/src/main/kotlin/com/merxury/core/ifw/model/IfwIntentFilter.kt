@@ -62,7 +62,14 @@ data class IfwIntentFilter(
     val paths: List<IfwPatternMatcher> = emptyList(),
     val uriRelativeFilterGroups: List<IfwUriRelativeFilterGroup> = emptyList(),
     val extras: IfwIntentExtras? = null,
-)
+) {
+    /**
+     * Whether Android's `IntentResolver` can index this filter. `IntentResolver.addFilter` only
+     * indexes filters that specify at least one action, valid MIME type (`type/subtype`), or scheme.
+     */
+    val isIndexable: Boolean
+        get() = actions.isNotEmpty() || schemes.isNotEmpty() || dataTypes.any { '/' in it.value }
+}
 
 /**
  * Mirrors `android.content.UriRelativeFilterGroup` XML serialization (`<uriRelativeFilterGroup>`),
@@ -159,7 +166,9 @@ fun IfwIntentFilter.toSummary(): String {
                 },
             )
         }
+        if (mimeGroups.isNotEmpty()) add("group=${mimeGroups.joinToString()}")
         if (schemes.isNotEmpty()) add("scheme=${schemes.joinToString()}")
+        if (schemeSpecificParts.isNotEmpty()) add("ssp=${schemeSpecificParts.joinToString { it.toSummary() }}")
         if (authorities.isNotEmpty()) {
             add(
                 "auth=" + authorities.joinToString { authority ->
@@ -168,6 +177,8 @@ fun IfwIntentFilter.toSummary(): String {
             )
         }
         if (paths.isNotEmpty()) add("path=${paths.joinToString { it.toSummary() }}")
+        if (uriRelativeFilterGroups.isNotEmpty()) add("uriGroups=${uriRelativeFilterGroups.size}")
+        extras?.let { add("extras=${it.values.size}") }
     }
     return parts.joinToString(" | ")
 }

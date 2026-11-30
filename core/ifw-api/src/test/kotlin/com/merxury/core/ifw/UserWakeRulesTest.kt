@@ -26,19 +26,21 @@ class UserWakeRulesTest {
             IfwRule(
                 IfwComponentType.SERVICE,
                 log = false,
-                filters = listOf(
-                    IfwFilter.ComponentFilter("target.pkg/target.pkg.Remote"),
-                    IfwFilter.SenderPackage("peer.pkg"),
-                ),
+                componentFilters = listOf("target.pkg/target.pkg.Remote"),
+                filters = listOf(IfwFilter.SenderPackage("peer.pkg")),
             ),
         )
     }
 
     @Test fun givenOwnService_whenRendering_thenComponentAndOwnUidMatch() {
-        val component = IfwFilter.ComponentFilter("target.pkg/target.pkg.Remote")
         val own = listOf(IfwFilter.Sender(SenderType.USER_ID), IfwFilter.Not(IfwFilter.Sender(SenderType.SYSTEM)))
         assertThat(parse(ownService)).isEqualTo(
-            IfwRule(IfwComponentType.SERVICE, log = false, filters = listOf(component) + own),
+            IfwRule(
+                IfwComponentType.SERVICE,
+                log = false,
+                componentFilters = listOf("target.pkg/target.pkg.Remote"),
+                filters = own,
+            ),
         )
     }
 

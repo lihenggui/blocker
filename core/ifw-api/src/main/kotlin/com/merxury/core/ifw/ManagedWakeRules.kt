@@ -23,6 +23,8 @@ import javax.inject.Inject
 private const val AUTOMATIC_FILE = "blocker-managed-wake"
 private const val USER_FILE = "blocker-user-wake"
 private const val PROBE_FILE = "blocker-wake-capability-probe"
+private val wakeXmlSerializer = IfwXmlSerializer()
+private val wakeXmlDeserializer = IfwXmlDeserializer()
 data class WakeServiceFilter(val caller: String, val target: String, val service: String, val action: String)
 
 fun interface ManagedWakeReset {
@@ -72,13 +74,13 @@ internal fun renderWakeRules(paths: Collection<WakeServiceFilter>, forcePackageF
         IfwRule(
             IfwComponentType.SERVICE,
             log = false,
+            componentFilters = listOf("${it.target}/${it.service}"),
             filters = listOf(
-                IfwFilter.ComponentFilter("${it.target}/${it.service}"),
                 IfwFilter.Action(if (it.action.isEmpty()) StringMatcher.IsNull(true) else StringMatcher.Equals(it.action)),
             ) + wakeSenderFilters(it.caller, it.target, forcePackageFilter),
         )
     }
-    return if (rules.isEmpty()) null else IfwXmlSerializer().serialize(IfwRules(rules))
+    return if (rules.isEmpty()) null else wakeXmlSerializer.serialize(IfwRules(rules))
 }
 
 internal fun wakeSenderFilters(sender: String, target: String, forcePackageFilter: Boolean = false): List<IfwFilter> = when {
@@ -123,14 +125,12 @@ fun isWakePackageName(name: String): Boolean = name.matches(PACKAGE_NAME)
 internal fun isManagedWakeName(name: String): Boolean = listOf(AUTOMATIC_FILE, PROBE_FILE, USER_FILE).any { name == it || name.startsWith("$it-") }
 
 internal fun withoutWakePackage(xml: String, target: String): String? {
-    val original = IfwXmlDeserializer().deserialize(xml)
+    val original = wakeXmlDeserializer.deserialize(xml)
     val remaining = original.rules.filterNot { rule ->
-        rule.filters.any { filter ->
-            filter is IfwFilter.ComponentFilter && filter.name.substringBefore('/') == target
-        }
+        rule.componentFilters.any { name -> name.substringBefore('/') == target }
     }
     if (remaining.size == original.rules.size) return xml
-    return if (remaining.isEmpty()) null else IfwXmlSerializer().serializeInOrder(remaining)
+    return if (remaining.isEmpty()) null else wakeXmlSerializer.serializeInOrder(remaining)
 }
 
 /**

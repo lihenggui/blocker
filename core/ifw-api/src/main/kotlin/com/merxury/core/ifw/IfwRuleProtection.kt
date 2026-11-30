@@ -7,24 +7,22 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.ifw.IfwFailure
 import com.merxury.blocker.core.model.ifw.IfwResult
 import com.merxury.core.ifw.model.IfwComponentType
-import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_BLOCK
 import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_NAME
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT_FILTER
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_RULES
+import com.merxury.core.ifw.xml.newIfwPullParser
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
-import org.xmlpull.v1.XmlPullParserFactory
 import timber.log.Timber
-import java.io.StringReader
 
 /** A firewall file can select components of any package, regardless of its name. */
 internal class IfwRuleProtection(private val appPackageName: String) {
     fun allowsBlocking(packageName: String): Boolean = packageName != appPackageName
 
     fun blocksOwnComponent(rule: IfwRule): Boolean = rule.block &&
-        rule.filters.filterIsInstance<IfwFilter.ComponentFilter>().any { isOwnSelector(it.name) }
+        rule.componentFilters.any(::isOwnSelector)
 
     /** Checks raw restores while allowing filters outside Blocker's rule model. */
     fun checkXml(xml: String, name: String): IfwResult<Unit> = try {
@@ -35,8 +33,7 @@ internal class IfwRuleProtection(private val appPackageName: String) {
     }
 
     private fun checkSelectors(xml: String): IfwResult<Unit> {
-        val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
-        val parser = factory.newPullParser().apply { setInput(StringReader(xml)) }
+        val parser = newIfwPullParser(xml)
         var rootSeen = false
         var blocking = false
         while (parser.next() != XmlPullParser.END_DOCUMENT) {

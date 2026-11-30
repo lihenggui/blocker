@@ -16,11 +16,17 @@
 
 package com.merxury.core.ifw.model
 
+import com.merxury.blocker.core.model.component.ComponentId
+
 /**
  * Represents a single intent firewall rule within a component type section.
  *
- * Each rule targets a specific [IfwComponentType] (activity, broadcast, or service)
- * and contains a filter tree that determines which intents to match.
+ * Mirrors AOSP's two-phase `IntentFirewall.Rule` model:
+ * - **Selectors** ([componentFilters] and [intentFilters]): OR-ed first-phase matchers that index
+ *   the rule in Android's `FirewallIntentResolver`. A rule without any selector is never indexed
+ *   by Android.
+ * - **Conditions** ([filters]): AND-ed second-phase `Filter` predicates evaluated only after a
+ *   selector matches.
  *
  * Example XML:
  * ```xml
@@ -38,13 +44,47 @@ package com.merxury.core.ifw.model
  * @property componentType the type of component this rule targets
  * @property block whether matching intents should be blocked (`true`) or allowed
  * @property log whether matching intents should be logged to logcat
+ * @property componentFilters first-phase exact component selectors (`<component-filter name="..." />`)
  * @property intentFilters first-phase selectors parsed via `IntentFilter.readFromXml()`
- * @property filters the list of filters that define what intents this rule matches
+ * @property filters second-phase AND-ed condition filters
  */
 data class IfwRule(
     val componentType: IfwComponentType,
     val block: Boolean = true,
     val log: Boolean = true,
+    val componentFilters: List<String> = emptyList(),
     val intentFilters: List<IfwIntentFilter> = emptyList(),
     val filters: List<IfwFilter> = emptyList(),
-)
+) {
+    /** Whether Android's IntentFirewall can index this rule through at least one selector. */
+    val hasSelector: Boolean
+        get() = componentFilters.isNotEmpty() || intentFilters.any(IfwIntentFilter::isIndexable)
+
+    /** Whether this rule blocks unconditionally (`block="true"` with no second-phase conditions). */
+    val isUnconditional: Boolean
+        get() = block && filters.isEmpty()
+
+    /** Whether this rule is a plain Blocker-style unconditional list of component filters. */
+    val isComponentBlockList: Boolean
+        get() = isUnconditional && componentFilters.isNotEmpty() && intentFilters.isEmpty()
+
+    /** Whether this rule has no selectors and no condition filters. */
+    fun isEmpty(): Boolean = componentFilters.isEmpty() && intentFilters.isEmpty() && filters.isEmpty()
+
+    /** Whether a top-level `<component-filter>` names [id], in full or `package/.Class` form. */
+    fun names(id: ComponentId): Boolean = componentFilters.any { ComponentId.unflatten(it) == id }
+
+    /** Whether a top-level `<component-filter>` names the same component as [componentName]. */
+    fun names(componentName: String): Boolean {
+        val id = ComponentId.unflatten(componentName)
+        return componentFilters.any { it == componentName || (id != null && ComponentId.unflatten(it) == id) }
+    }
+
+    /**
+     * Whether this rule acts on [packageName]'s components alone: no intent-filters, at least one
+     * component-filter, and every component-filter names a component of [packageName].
+     */
+    fun actsOnlyOn(packageName: String): Boolean = intentFilters.isEmpty() &&
+        componentFilters.isNotEmpty() &&
+        componentFilters.all { ComponentId.unflatten(it)?.packageName == packageName }
+}

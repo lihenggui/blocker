@@ -177,6 +177,19 @@ sealed interface IfwFilter {
                     (equals == null),
             ) { "Cannot use 'equals' together with 'min'/'max'" }
         }
+
+        /** Inclusive lower bound, or `null` when unbounded (`null` or [NO_BOUND]). */
+        val effectiveMin: Int?
+            get() = min?.takeUnless { it == NO_BOUND }
+
+        /** Inclusive upper bound, or `null` when unbounded (`null` or [NO_BOUND]). */
+        val effectiveMax: Int?
+            get() = max?.takeUnless { it == NO_BOUND }
+
+        companion object {
+            /** Matches AOSP `PortFilter.NO_BOUND`, which leaves a bound unconstrained. */
+            const val NO_BOUND = -1
+        }
     }
 
     /**
@@ -203,20 +216,6 @@ sealed interface IfwFilter {
      * @property name the Android permission string
      */
     data class SenderPermission(val name: String) : IfwFilter
-
-    // ── Legacy Component Filter ────────────────────────────────────────
-
-    /**
-     * Matches an exact component by its flattened name (`package/class`).
-     * Corresponds to the `<component-filter>` XML element.
-     *
-     * This is the original IFW filter type used by Blocker for component blocking.
-     * Unlike [Component] which supports flexible [StringMatcher] modes,
-     * this filter only does exact matching via the `name` attribute.
-     *
-     * @property name the flattened component name (e.g., "com.example/com.example.MainActivity")
-     */
-    data class ComponentFilter(val name: String) : IfwFilter
 }
 
 /**

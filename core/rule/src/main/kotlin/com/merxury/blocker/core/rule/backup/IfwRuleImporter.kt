@@ -18,15 +18,12 @@ package com.merxury.blocker.core.rule.backup
 
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
-import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.ifw.IfwResult
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.core.ifw.IfwStore
 import com.merxury.core.ifw.isPackageRuleFileName
 import com.merxury.core.ifw.isRuleFileName
-import com.merxury.core.ifw.model.IfwFilter
-import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlParseException
@@ -234,15 +231,4 @@ class IfwRuleImporter @Inject constructor(
         }
         return ReadResult.Success(installed to unreadableUsers)
     }
-}
-
-/**
- * Whether this rule acts on [packageName]'s components alone: it has no intent-filter, which would
- * select intents for any app, and its top-level component-filters, of which it has one at least,
- * all name components of [packageName].
- */
-internal fun IfwRule.actsOnlyOn(packageName: String): Boolean {
-    if (intentFilters.isNotEmpty()) return false
-    val named = filters.filterIsInstance<IfwFilter.ComponentFilter>()
-    return named.isNotEmpty() && named.all { ComponentId.unflatten(it.name)?.packageName == packageName }
 }

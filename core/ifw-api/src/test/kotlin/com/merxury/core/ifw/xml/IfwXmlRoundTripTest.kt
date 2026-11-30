@@ -76,18 +76,18 @@ class IfwXmlRoundTripTest {
             listOf(
                 IfwRule(
                     componentType = IfwComponentType.ACTIVITY,
-                    filters = listOf(IfwFilter.ComponentFilter("com.example/com.example.Main")),
+                    componentFilters = listOf("com.example/com.example.Main"),
                 ),
                 IfwRule(
                     componentType = IfwComponentType.BROADCAST,
-                    filters = listOf(
-                        IfwFilter.ComponentFilter("com.example/com.example.R1"),
-                        IfwFilter.ComponentFilter("com.example/com.example.R2"),
+                    componentFilters = listOf(
+                        "com.example/com.example.R1",
+                        "com.example/com.example.R2",
                     ),
                 ),
                 IfwRule(
                     componentType = IfwComponentType.SERVICE,
-                    filters = listOf(IfwFilter.ComponentFilter("com.example/com.example.S1")),
+                    componentFilters = listOf("com.example/com.example.S1"),
                 ),
             ),
         )
@@ -266,7 +266,7 @@ class IfwXmlRoundTripTest {
                     componentType = IfwComponentType.SERVICE,
                     block = false,
                     log = true,
-                    filters = listOf(IfwFilter.ComponentFilter("a/b")),
+                    componentFilters = listOf("a/b"),
                 ),
             ),
         )
@@ -338,7 +338,8 @@ class IfwXmlRoundTripTest {
         assertEquals(3, parsed.rules.size)
         assertEquals(listOf("android.intent.action.VIEW"), parsed.rules[0].intentFilters.single().actions)
         assertEquals(listOf("https"), parsed.rules[0].intentFilters.single().schemes)
-        assertEquals(3, parsed.rules[1].filters.size)
+        assertEquals(listOf("com.example/com.example.Boot"), parsed.rules[1].componentFilters)
+        assertEquals(2, parsed.rules[1].filters.size)
         assertEquals(false, parsed.rules[2].block)
         assertEquals(
             setOf("com.example/com.example.Boot"),

@@ -28,11 +28,16 @@ import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlSerializer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +45,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 // Collectors only refresh, so they keep up; a slow one makes writers wait instead of missing one.
 private const val CHANGE_BUFFER = 64
+private const val ALL_RULES_CONCURRENCY = 4
 
 /**
  * [IfwStore] over an [IfwFileSystem] that throws [IfwAccessException] when the directory cannot
@@ -144,9 +150,19 @@ class IntentFirewallStore(
             is IfwResult.Success -> listed.value
             is IfwResult.Failure -> return listed
         }
+        val gate = Semaphore(ALL_RULES_CONCURRENCY)
+        val outcomes = coroutineScope {
+            names.map { name ->
+                async {
+                    gate.withPermit {
+                        name to withLock(name) { read(name, connect = true) }
+                    }
+                }
+            }.awaitAll()
+        }
         val all = buildMap {
-            names.forEach { name ->
-                when (val read = withLock(name) { read(name, connect = true) }) {
+            outcomes.forEach { (name, read) ->
+                when (read) {
                     // Deleted since it was listed.
                     is IfwResult.Success -> if (read.value.exists) put(name, IfwResult.Success(read.value.rules))
 
@@ -172,19 +188,25 @@ class IntentFirewallStore(
 
     override suspend fun clear(name: String): IfwResult<Boolean> {
         requireRuleFileName(name)
+        var changed = false
         // Runs to its end once started, as a save does, so the cache and changes match the file.
-        return withLock(name) {
-            withContext(NonCancellable) {
-                val removed = changeFile(name) { fileSystem.deleteRules(name) }
-                if (removed is IfwResult.Success) {
-                    cache.remove(name)
-                    if (removed.value) {
-                        Timber.i("Cleared the IFW rules in $name.xml")
-                        mutableChanges.emit(name)
+        // Emit after releasing the lock so a slow collector never blocks another writer for this file.
+        return try {
+            withLock(name) {
+                withContext(NonCancellable) {
+                    changeFile(name) { fileSystem.deleteRules(name) }.also { removed ->
+                        if (removed is IfwResult.Success) {
+                            cache.remove(name)
+                            if (removed.value) {
+                                Timber.i("Cleared the IFW rules in $name.xml")
+                                changed = true
+                            }
+                        }
                     }
                 }
-                removed
             }
+        } finally {
+            if (changed) withContext(NonCancellable) { mutableChanges.emit(name) }
         }
     }
 
@@ -195,31 +217,36 @@ class IntentFirewallStore(
 
     override suspend fun restoreRuleFile(name: String, content: String): IfwResult<Boolean> {
         requireRuleFileName(name)
-        return withLock(name) {
-            when (val existing = readText(name)) {
-                is IfwResult.Failure -> existing
+        var changed = false
+        return try {
+            withLock(name) {
+                when (val existing = readText(name)) {
+                    is IfwResult.Failure -> existing
 
-                is IfwResult.Success -> if (existing.value != null) {
-                    IfwResult.Success(false)
-                } else {
-                    val checked = protection.checkXml(content, name)
-                    if (checked is IfwResult.Failure) return@withLock checked
-                    // Runs to its end once started, as a save does.
-                    withContext(NonCancellable) {
-                        when (val written = changeFile(name) { fileSystem.writeRules(name, content) }) {
-                            is IfwResult.Success -> {
-                                Timber.i("Restored the IFW rule file $name.xml")
-                                // The cache may hold "no file" for it from an earlier read.
-                                cache.remove(name)
-                                mutableChanges.emit(name)
-                                IfwResult.Success(true)
+                    is IfwResult.Success -> if (existing.value != null) {
+                        IfwResult.Success(false)
+                    } else {
+                        val checked = protection.checkXml(content, name)
+                        if (checked is IfwResult.Failure) return@withLock checked
+                        // Runs to its end once started, as a save does.
+                        withContext(NonCancellable) {
+                            when (val written = changeFile(name) { fileSystem.writeRules(name, content) }) {
+                                is IfwResult.Success -> {
+                                    Timber.i("Restored the IFW rule file $name.xml")
+                                    // The cache may hold "no file" for it from an earlier read.
+                                    cache.remove(name)
+                                    changed = true
+                                    IfwResult.Success(true)
+                                }
+
+                                is IfwResult.Failure -> written
                             }
-
-                            is IfwResult.Failure -> written
                         }
                     }
                 }
             }
+        } finally {
+            if (changed) withContext(NonCancellable) { mutableChanges.emit(name) }
         }
     }
 
@@ -248,25 +275,34 @@ class IntentFirewallStore(
      * started runs to its end even if the caller is cancelled, so the cache and [changes] match
      * the file; the caller still sees the cancellation afterwards.
      */
-    private suspend fun modify(packageName: String, transform: (IfwRules) -> IfwRules): IfwResult<IfwRules> = withLock(packageName) {
-        val current = when (val read = read(packageName, connect = true)) {
-            is IfwResult.Success -> read.value
+    private suspend fun modify(packageName: String, transform: (IfwRules) -> IfwRules): IfwResult<IfwRules> {
+        var changed = false
+        return try {
+            withLock(packageName) {
+                val current = when (val read = read(packageName, connect = true)) {
+                    is IfwResult.Success -> read.value
 
-            is IfwResult.Failure -> {
-                Timber.w("Leave IFW rules of $packageName untouched: ${read.reason}")
-                return@withLock read
+                    is IfwResult.Failure -> {
+                        Timber.w("Leave IFW rules of $packageName untouched: ${read.reason}")
+                        return@withLock read
+                    }
+                }
+                val updated = transform(current.rules)
+                when {
+                    updated == current.rules -> IfwResult.Success(updated)
+
+                    updated.rules.any { rule -> blocksOwnComponent(rule) && current.rules.rules.none { rule == it } } ->
+                        IfwResult.Failure(IfwFailure.ProtectedComponent)
+
+                    updated.isEmpty() && !current.exists -> IfwResult.Success(IfwRules.empty())
+
+                    else -> withContext(NonCancellable) {
+                        save(packageName, updated).also { if (it is IfwResult.Success) changed = true }
+                    }
+                }
             }
-        }
-        val updated = transform(current.rules)
-        when {
-            updated == current.rules -> IfwResult.Success(updated)
-
-            updated.rules.any { rule -> blocksOwnComponent(rule) && current.rules.rules.none { rule == it } } ->
-                IfwResult.Failure(IfwFailure.ProtectedComponent)
-
-            updated.isEmpty() && !current.exists -> IfwResult.Success(IfwRules.empty())
-
-            else -> withContext(NonCancellable) { save(packageName, updated) }
+        } finally {
+            if (changed) withContext(NonCancellable) { mutableChanges.emit(packageName) }
         }
     }
 
@@ -281,7 +317,6 @@ class IntentFirewallStore(
         }
         if (written is IfwResult.Failure) return written
         cache[packageName] = saved
-        mutableChanges.emit(packageName)
         return IfwResult.Success(saved)
     }
 
