@@ -55,6 +55,8 @@ sealed interface SettingsRuleDialog {
         val import: SettingsRuleImport? = null,
     ) : SettingsRuleDialog
 
+    data object ConfirmResetIfw : SettingsRuleDialog
+
     data class ChooseBackup(
         val import: SettingsRuleImport,
         val target: ProfileLabel,
@@ -71,6 +73,13 @@ internal fun SettingsRuleDialog(
 ) {
     when (dialog) {
         is SettingsRuleDialog.Confirm -> ConfirmRuleAction(dialog, onConfirm, onDismiss)
+
+        SettingsRuleDialog.ConfirmResetIfw -> BlockerWarningAlertDialog(
+            title = stringResource(string.feature_settings_api_reset_ifw_dialog_title),
+            text = stringResource(string.feature_settings_api_reset_ifw_dialog_message),
+            onDismissRequest = onDismiss,
+            onConfirmRequest = onConfirm,
+        )
 
         is SettingsRuleDialog.ChooseBackup -> BlockerButtonAlertDialog(
             onDismissRequest = onDismiss,

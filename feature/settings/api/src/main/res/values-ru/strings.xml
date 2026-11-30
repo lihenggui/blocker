@@ -26,6 +26,8 @@
     <string name="feature_settings_api_export_rules">Экспорт правил</string>
     <string name="feature_settings_api_import_rules">Импорт правил</string>
     <string name="feature_settings_api_reset_ifw">Сброс IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">Сбросить IFW?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Очистить все правила Intent Firewall на этом устройстве. Изменения PM не затрагиваются. Продолжить?</string>
     <string name="feature_settings_api_file_manager_required">Вам необходимо установить файл-менеджер</string>
     <string name="feature_settings_api_backup">Резервное копирование</string>
     <string name="feature_settings_api_folder_to_save">Папка для сохранения</string>

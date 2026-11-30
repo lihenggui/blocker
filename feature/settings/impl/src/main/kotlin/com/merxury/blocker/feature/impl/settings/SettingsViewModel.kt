@@ -296,14 +296,29 @@ class SettingsViewModel @Inject constructor(
         emptyList()
     }
 
+    internal fun requestResetIfwRules() {
+        backupLookup?.cancel()
+        ruleDialog.value = SettingsRuleDialog.ConfirmResetIfw
+    }
+
     internal fun confirmRuleAction(pickMatFile: () -> Unit) {
-        val confirmation = ruleDialog.value as? SettingsRuleDialog.Confirm ?: return
-        dismissRuleDialog()
-        val import = confirmation.import
-        if (import != null) {
-            importBlockerRules(import)
-        } else {
-            runRuleAction(confirmation.action, confirmation.target, pickMatFile)
+        when (val dialog = ruleDialog.value) {
+            is SettingsRuleDialog.Confirm -> {
+                dismissRuleDialog()
+                val import = dialog.import
+                if (import != null) {
+                    importBlockerRules(import)
+                } else {
+                    runRuleAction(dialog.action, dialog.target, pickMatFile)
+                }
+            }
+
+            SettingsRuleDialog.ConfirmResetIfw -> {
+                dismissRuleDialog()
+                resetIfwRules()
+            }
+
+            is SettingsRuleDialog.ChooseBackup, null -> return
         }
     }
 
@@ -446,7 +461,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun resetIfwRules() = viewModelScope.launch {
+    private fun resetIfwRules() = viewModelScope.launch {
         val taskName = "ResetIfw"
         workManager.apply {
             enqueueUniqueWork(

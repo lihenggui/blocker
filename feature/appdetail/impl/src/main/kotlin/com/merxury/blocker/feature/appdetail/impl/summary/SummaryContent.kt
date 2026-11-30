@@ -26,11 +26,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.merxury.blocker.core.designsystem.component.BlockerWarningAlertDialog
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.ui.BlockerSettingItem
 import com.merxury.blocker.core.ui.ItemHeader
@@ -63,6 +68,7 @@ internal fun SummaryContent(
     onResetIfw: () -> Unit = {},
 ) {
     val listState: LazyListState = rememberLazyListState()
+    var showResetIfwDialog by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
@@ -84,10 +90,21 @@ internal fun SummaryContent(
                     onImportRules = onImportRules,
                     onExportIfw = onExportIfw,
                     onImportIfw = onImportIfw,
-                    onResetIfw = onResetIfw,
+                    onResetIfw = { showResetIfwDialog = true },
                 )
             }
         }
+    }
+    if (showResetIfwDialog) {
+        BlockerWarningAlertDialog(
+            title = stringResource(id = string.feature_appdetail_api_reset_ifw_dialog_title),
+            text = stringResource(id = string.feature_appdetail_api_reset_ifw_dialog_message),
+            onDismissRequest = { showResetIfwDialog = false },
+            onConfirmRequest = {
+                showResetIfwDialog = false
+                onResetIfw()
+            },
+        )
     }
 }
 

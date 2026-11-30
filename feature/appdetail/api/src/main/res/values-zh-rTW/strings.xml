@@ -21,6 +21,8 @@
     <string name="feature_appdetail_api_export_ifw_rules">匯出IFW規則</string>
     <string name="feature_appdetail_api_import_ifw_rules">匯入IFW規則</string>
     <string name="feature_appdetail_api_reset_ifw">重置IFW</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_title">重置 IFW？</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_message">清除此應用程式的所有 Intent Firewall 規則。PM 修改不受影響。要繼續嗎？</string>
     <string name="feature_appdetail_api_target_sdk_version">目標SDK版本</string>
     <string name="feature_appdetail_api_minimum_sdk_version">最低SDK版本</string>
     <string name="feature_appdetail_api_last_update_time">最後更新時間</string>

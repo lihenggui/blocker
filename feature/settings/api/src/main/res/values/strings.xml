@@ -27,6 +27,8 @@
     <string name="feature_settings_api_export_rules">Export rules</string>
     <string name="feature_settings_api_import_rules">Import rules</string>
     <string name="feature_settings_api_reset_ifw">Reset IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">Reset IFW?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Clear all Intent Firewall rules on this device. PM modifications are not affected. Continue?</string>
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">Restore PM modifications</string>
     <string name="feature_settings_api_operation_history">Operation history</string>

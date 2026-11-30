@@ -12,6 +12,8 @@
     <string name="feature_settings_api_export_rules">Kuralları Dışa Aktar</string>
     <string name="feature_settings_api_import_rules">Kuralları İçe Aktar</string>
     <string name="feature_settings_api_reset_ifw">IFW Sıfırla</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">IFW sıfırlansın mı?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Bu cihazdaki tüm Intent Firewall kurallarını temizle. PM değişiklikleri etkilenmez. Devam edilsin mi?</string>
     <string name="feature_settings_api_file_manager_required">Önce mağazadan bir dosya yöneticisi yüklemeniz gerekiyor.</string>
     <string name="feature_settings_api_backup">Yedekleme</string>
     <string name="feature_settings_api_folder_to_save">Kayıt klasörü</string>

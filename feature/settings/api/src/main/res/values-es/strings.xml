@@ -26,6 +26,8 @@
     <string name="feature_settings_api_export_rules">Exportar reglas</string>
     <string name="feature_settings_api_import_rules">Importar reglas</string>
     <string name="feature_settings_api_reset_ifw">Restablecer IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">¿Restablecer IFW?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Borrar todas las reglas de Intent Firewall de este dispositivo. Las modificaciones de PM no se verán afectadas. ¿Continuar?</string>
     <string name="feature_settings_api_file_manager_required">Primero debe instalar un administrador de archivos desde la tienda.</string>
     <string name="feature_settings_api_backup">Copia de seguridad</string>
     <string name="feature_settings_api_folder_to_save">Guardar carpeta</string>

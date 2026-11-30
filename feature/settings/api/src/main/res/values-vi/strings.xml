@@ -27,6 +27,8 @@
     <string name="feature_settings_api_export_rules">Xuất luật</string>
     <string name="feature_settings_api_import_rules">Nhập luật</string>
     <string name="feature_settings_api_reset_ifw">Khôi phục lại IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">Khôi phục lại IFW?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Xóa tất cả luật Intent Firewall trên thiết bị này. Thay đổi PM không bị ảnh hưởng. Tiếp tục?</string>
     <string name="feature_settings_api_file_manager_required">Bạn cần cài một trình quản lý tệp tin.</string>
     <string name="feature_settings_api_backup">Khôi phục</string>
     <string name="feature_settings_api_folder_to_save">Thư mục để lưu</string>

@@ -200,7 +200,10 @@ class AppDetailScreenTest {
     @Test
     fun givenReadyOwnUserApp_whenBackgroundActivityTapped_thenOpensTheAppActivity() {
         var openedBackground = false
-        showInfo(AppHeaderUiState(launch = LaunchMode.OWN_USER, backgroundActivityAvailable = true)) { openedBackground = true }
+        showInfo(
+            header = AppHeaderUiState(launch = LaunchMode.OWN_USER, backgroundActivityAvailable = true),
+            openBackground = { openedBackground = true },
+        )
 
         val row = composeTestRule.onNodeWithText(text(wakeString.feature_wake_api_title))
         row.performScrollTo()
@@ -226,14 +229,58 @@ class AppDetailScreenTest {
         composeTestRule.onNodeWithText(text(wakeString.feature_wake_api_title)).assertDoesNotExist()
     }
 
-    private fun showInfo(header: AppHeaderUiState, openBackground: () -> Unit = {}) {
+    @Test
+    fun givenAppInfoTab_whenResetIfwTappedAndCancelled_thenConfirmationClosesWithoutResetting() {
+        var resetCount = 0
+        showInfo(AppHeaderUiState(launch = LaunchMode.OWN_USER), onResetIfw = { resetCount++ })
+
+        val resetRow = composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw))
+        resetRow.performScrollTo()
+        resetRow.performClick()
+
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw_dialog_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw_dialog_message)).assertIsDisplayed()
+        assertThat(resetCount).isEqualTo(0)
+
+        composeTestRule.onNodeWithText(text(android.R.string.cancel)).performClick()
+
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw_dialog_title)).assertDoesNotExist()
+        assertThat(resetCount).isEqualTo(0)
+    }
+
+    @Test
+    fun givenAppInfoTab_whenResetIfwConfirmed_thenInvokesOnResetIfw() {
+        var resetCount = 0
+        showInfo(AppHeaderUiState(launch = LaunchMode.OWN_USER), onResetIfw = { resetCount++ })
+
+        val resetRow = composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw))
+        resetRow.performScrollTo()
+        resetRow.performClick()
+
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw_dialog_title)).assertIsDisplayed()
+        assertThat(resetCount).isEqualTo(0)
+
+        composeTestRule.onNodeWithText(text(android.R.string.ok)).performClick()
+
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_reset_ifw_dialog_title)).assertDoesNotExist()
+        assertThat(resetCount).isEqualTo(1)
+    }
+
+    private fun showInfo(
+        header: AppHeaderUiState,
+        openBackground: () -> Unit = {},
+        onResetIfw: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             BlockerTheme {
                 AppDetailContent(
                     header = header.copy(app = previewHeaderApp),
                     list = componentTab().copy(tabs = TabState(listOf(AppDetailTabs.Info), AppDetailTabs.Info)),
                     control = ControlUiState(),
-                    actions = AppDetailActions(onShowBackgroundActivity = openBackground),
+                    actions = AppDetailActions(
+                        onShowBackgroundActivity = openBackground,
+                        onResetIfw = onResetIfw,
+                    ),
                 )
             }
         }

@@ -23,6 +23,8 @@
     <string name="feature_appdetail_api_export_ifw_rules">Xuất IFW luật</string>
     <string name="feature_appdetail_api_import_ifw_rules">Nhập IFW luật</string>
     <string name="feature_appdetail_api_reset_ifw">Khôi phục lại IFW</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_title">Khôi phục lại IFW?</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_message">Xóa tất cả luật Intent Firewall cho ứng dụng này. Thay đổi PM không bị ảnh hưởng. Tiếp tục?</string>
     <string name="feature_appdetail_api_target_sdk_version">Phiên bản SDK cao nhất</string>
     <string name="feature_appdetail_api_minimum_sdk_version">Phiên bản SDK thấp nhật</string>
     <string name="feature_appdetail_api_last_update_time">Cập nhật lần cuối</string>

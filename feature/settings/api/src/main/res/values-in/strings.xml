@@ -12,6 +12,8 @@
     <string name="feature_settings_api_export_rules">Ekspor Pengaturan</string>
     <string name="feature_settings_api_import_rules">Impor Pengaturan</string>
     <string name="feature_settings_api_reset_ifw">Reset IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">Reset IFW?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Hapus semua aturan Intent Firewall di perangkat ini. Modifikasi PM tidak terpengaruh. Lanjutkan?</string>
     <string name="feature_settings_api_file_manager_required">Silahkan instal file manajer dari store dahulu.</string>
     <string name="feature_settings_api_backup">Cadangkan</string>
     <string name="feature_settings_api_folder_to_save">Folder tujuan</string>
