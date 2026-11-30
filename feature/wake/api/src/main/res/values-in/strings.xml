@@ -141,4 +141,9 @@
     <plurals name="feature_wake_api_section_trusted_apps">
         <item quantity="other">%d aplikasi tepercaya</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Layanan latar depan saat layar mati</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Menahan wake lock saat layar mati</string>
+    <string name="feature_wake_api_method_screen_off_job">Menjalankan tugas latar belakang saat layar mati</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Menjaga jendela overlay saat layar mati</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Proses saling mengikat saat layar mati</string>
 </resources>

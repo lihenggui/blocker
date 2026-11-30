@@ -213,4 +213,9 @@
         <item quantity="many">%d доверенных приложений</item>
         <item quantity="other">%d доверенных приложения</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Служба на переднем плане при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Удерживает блокировку сна при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_job">Выполняет фоновую задачу при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Удерживает окно поверх других при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Самоудержание процессов при выключенном экране</string>
 </resources>

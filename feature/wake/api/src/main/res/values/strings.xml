@@ -99,6 +99,11 @@
     <string name="feature_wake_api_method_silent_push">Woken by silent push</string>
     <string name="feature_wake_api_method_timed">Wakes on a timer</string>
     <string name="feature_wake_api_method_screen_off">Keeps running with the screen off</string>
+    <string name="feature_wake_api_method_screen_off_fgs">Foreground service with screen off</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Holds a wake lock with screen off</string>
+    <string name="feature_wake_api_method_screen_off_job">Runs a background job with screen off</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Keeps an overlay window with screen off</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Self-bound process with screen off</string>
     <string name="feature_wake_api_method_known">Known keep-alive method</string>
     <string name="feature_wake_api_path_meta">%1$s · last %2$s</string>
     <string name="feature_wake_api_blocked">Blocked</string>

@@ -189,4 +189,9 @@
         <item quantity="many">%d aplicaciones de confianza</item>
         <item quantity="other">%d aplicaciones de confianza</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Servicio en primer plano con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Mantiene un bloqueo de activación con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_job">Ejecuta una tarea en segundo plano con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Mantiene una ventana superpuesta con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Proceso autoenlazado con la pantalla apagada</string>
 </resources>

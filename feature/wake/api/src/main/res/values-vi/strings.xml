@@ -141,4 +141,9 @@
     <plurals name="feature_wake_api_section_trusted_apps">
         <item quantity="other">%d ứng dụng được tin cậy</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Dịch vụ nền trước khi tắt màn hình</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Giữ khóa thức khi tắt màn hình</string>
+    <string name="feature_wake_api_method_screen_off_job">Chạy tác vụ nền khi tắt màn hình</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Giữ cửa sổ nổi khi tắt màn hình</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Tiến trình tự liên kết khi tắt màn hình</string>
 </resources>

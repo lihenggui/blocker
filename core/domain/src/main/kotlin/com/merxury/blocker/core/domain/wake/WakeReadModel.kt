@@ -145,6 +145,10 @@ private fun buildPeerLinks(packageName: String, paths: List<WakePath>): List<Wak
     )
 }
 
+// Ignore transient sub-minute screen-off blips (e.g. brief IPC provider binds) in per-app method lists
+// while still retaining any path the user explicitly blocked.
+internal const val MIN_DISPLAY_SCREEN_OFF_NANOS = 60L * 1_000_000_000L
+
 private data class OwnMethodKey(val kind: OwnWakeKind, val component: String? = null, val action: String? = null, val hold: HoldCause? = null)
 
 private fun buildOwnWakeMethods(paths: List<WakePath>, saved: List<WakePath> = emptyList()): List<OwnWakeMethod> {
@@ -153,9 +157,21 @@ private fun buildOwnWakeMethods(paths: List<WakePath>, saved: List<WakePath> = e
         val method = path.ownMethodKey() ?: OwnMethodKey(OwnWakeKind.SELF_START, path.component, path.action)
         method to path.withoutWindowCounts()
     }
-    return (observed + retained).groupBy({ it.first }, { it.second }).map { (method, rows) ->
-        OwnWakeMethod(method.kind, method.component, method.action, rows.sumPaths())
-    }.sortedWith(compareBy<OwnWakeMethod> { it.kind }.thenByDescending { it.paths.sumOf(WakePath::count) })
+    val retainedKeys = retained.mapTo(mutableSetOf()) { it.first }
+    return (observed + retained).groupBy({ it.first }, { it.second }).mapNotNull { (method, rows) ->
+        val summed = rows.sumPaths()
+        if (method.kind == OwnWakeKind.SCREEN_OFF_RUN &&
+            method !in retainedKeys &&
+            summed.sumOf(WakePath::screenOffNanos) < MIN_DISPLAY_SCREEN_OFF_NANOS
+        ) {
+            return@mapNotNull null
+        }
+        OwnWakeMethod(method.kind, method.component, method.action, summed)
+    }.sortedWith(
+        compareBy<OwnWakeMethod> { it.kind }
+            .thenByDescending { if (it.kind == OwnWakeKind.SCREEN_OFF_RUN) it.paths.sumOf(WakePath::screenOffNanos) else it.paths.sumOf(WakePath::count) }
+            .thenByDescending { it.paths.sumOf(WakePath::count) },
+    )
 }
 
 private fun WakePath.ownMethodKey(): OwnMethodKey? = when {

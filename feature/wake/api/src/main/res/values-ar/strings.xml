@@ -261,4 +261,9 @@
         <item quantity="many">%d تطبيقًا موثوقًا</item>
         <item quantity="other">%d تطبيق موثوق</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">خدمة في المقدمة أثناء إطفاء الشاشة</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">يحتفظ بقفل الإيقاظ أثناء إطفاء الشاشة</string>
+    <string name="feature_wake_api_method_screen_off_job">يشغّل مهمة في الخلفية أثناء إطفاء الشاشة</string>
+    <string name="feature_wake_api_method_screen_off_overlay">يبقي نافذة عائمة أثناء إطفاء الشاشة</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">عملية مرتبطة ذاتيًا أثناء إطفاء الشاشة</string>
 </resources>

@@ -189,4 +189,9 @@
         <item quantity="many">%d aplicações de confiança</item>
         <item quantity="other">%d aplicações de confiança</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Serviço em primeiro plano com o ecrã desligado</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Mantém um bloqueio de ativação com o ecrã desligado</string>
+    <string name="feature_wake_api_method_screen_off_job">Executa uma tarefa em segundo plano com o ecrã desligado</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Mantém uma janela sobreposta com o ecrã desligado</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Processo autovinculado com o ecrã desligado</string>
 </resources>

@@ -189,4 +189,9 @@
         <item quantity="many">%d applications de confiance</item>
         <item quantity="other">%d applications de confiance</item>
     </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Service au premier plan écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Maintient un verrou d’éveil écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_job">Exécute une tâche en arrière-plan écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Maintient une fenêtre superposée écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Processus auto-lié écran éteint</string>
 </resources>

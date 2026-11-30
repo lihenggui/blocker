@@ -11,6 +11,7 @@ import com.merxury.blocker.core.model.system.DeepBackgroundRestriction
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.model.wake.AppWakeState
 import com.merxury.blocker.core.model.wake.AutomaticWakeBlock
+import com.merxury.blocker.core.model.wake.HoldCause
 import com.merxury.blocker.core.model.wake.JustifiedStarts
 import com.merxury.blocker.core.model.wake.OwnWakeKind
 import com.merxury.blocker.core.model.wake.PotentialWakeCategory
@@ -175,7 +176,7 @@ internal data class WakeDetailRow(
     val kind: OwnWakeKind? = null,
     val boot: Boolean = false,
     val reEnabledByApp: Boolean = false,
-    val componentLabel: WakeText.Literal? = null,
+    val componentLabel: WakeText? = null,
     val potentialCategory: PotentialWakeCategory? = null,
 ) {
     val isPushReceiver get() = potentialCategory == PotentialWakeCategory.PUSH_RECEIVER
@@ -246,15 +247,29 @@ internal fun buildWakeAppState(
     val methods = app.own.map { method ->
         val boot = method.action.isWakeBootAction() || method.paths.any { it.action.isWakeBootAction() }
         val silentPush = method.paths.isNotEmpty() && method.paths.all { it.trigger == ReviveTrigger.PUSH_TRANSPORT }
-        makeRow(
-            key = "method:${method.kind}:${method.component}:${method.action}:${method.paths.firstOrNull()?.hold}",
-            title = WakeText.Resource(if (silentPush) string.feature_wake_api_method_silent_push else methodTitle(method.kind, boot)),
+        val hold = method.paths.firstNotNullOfOrNull { it.hold }
+        val row = makeRow(
+            key = "method:${method.kind}:${method.component}:${method.action}:$hold",
+            title = WakeText.Resource(
+                when {
+                    silentPush -> string.feature_wake_api_method_silent_push
+                    method.kind == OwnWakeKind.SCREEN_OFF_RUN -> screenOffMethodTitle(hold)
+                    else -> methodTitle(method.kind, boot)
+                },
+            ),
             paths = method.paths,
             state = state,
             lastCheckedMillis = lastCheckedMillis,
             facts = facts.forPaths(method.paths),
             screenOff = method.kind == OwnWakeKind.SCREEN_OFF_RUN,
-        ).copy(kind = method.kind, boot = boot)
+        )
+        val targetLabel = methodTargetLabel(method.component, method.action, row)
+        row.copy(
+            kind = method.kind,
+            boot = boot,
+            componentLabel = targetLabel,
+            meta = combineMethodMeta(targetLabel, row.meta),
+        )
     }
     // The scanner may still be emitting entries for the previous set of observed components.
     val dormant = potential.filterNot { it.state.path.component in observedComponents }
@@ -489,6 +504,32 @@ internal fun methodTitle(kind: OwnWakeKind, boot: Boolean) = when (kind) {
     OwnWakeKind.SYSTEM_EVENT -> if (boot) string.feature_wake_api_reason_boot else string.feature_wake_api_method_system_event
     OwnWakeKind.TIMED -> string.feature_wake_api_method_timed
     OwnWakeKind.SCREEN_OFF_RUN -> string.feature_wake_api_method_screen_off
+}
+
+private fun screenOffMethodTitle(hold: HoldCause?) = when (hold) {
+    HoldCause.FOREGROUND_SERVICE -> string.feature_wake_api_method_screen_off_fgs
+    HoldCause.WAKELOCK -> string.feature_wake_api_method_screen_off_wakelock
+    HoldCause.RUNNING_JOB -> string.feature_wake_api_method_screen_off_job
+    HoldCause.OVERLAY_WINDOW -> string.feature_wake_api_method_screen_off_overlay
+    HoldCause.BOUND_BY_PEER -> string.feature_wake_api_method_screen_off_self_bind
+    else -> string.feature_wake_api_method_screen_off
+}
+
+private fun methodTargetLabel(component: String?, action: String?, row: WakeDetailRow): WakeText? = when {
+    !component.isNullOrBlank() -> WakeText.Literal(component.substringAfterLast('.'))
+
+    !action.isNullOrBlank() -> WakeText.Literal(action.removePrefix("android.intent.action."))
+
+    row.paths.isNotEmpty() && row.paths.all { it.path.blockMethod == WakeBlockMethod.BACKGROUND_RESTRICTION } ->
+        WakeText.Resource(string.feature_wake_api_fact_method_background)
+
+    else -> null
+}
+
+private fun combineMethodMeta(targetLabel: WakeText?, meta: WakeText?): WakeText? = when {
+    targetLabel == null -> meta
+    meta == null -> targetLabel
+    else -> WakeText.Resource(string.feature_wake_api_choice_with_component, targetLabel, meta)
 }
 
 private val ComponentType.label get() = when (this) {
