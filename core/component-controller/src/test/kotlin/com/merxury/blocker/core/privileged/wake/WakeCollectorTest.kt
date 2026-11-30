@@ -34,7 +34,7 @@ private const val USAGE = "usage: adb shell cmd stats print-stats-log [tag_requi
 private val PROFILE_SOURCES = listOf(WakeCommand.INPUT, WakeCommand.ACCESSIBILITY, WakeCommand.LISTENERS, WakeCommand.VPN)
 private val EVERY_RUN = listOf(
     WakeCommand.INSTALL, WakeCommand.RENEW, WakeCommand.REPORT, WakeCommand.RENEW, WakeCommand.EVENTS, WakeCommand.EVENTS_HEAD,
-    WakeCommand.PROCSTATS, WakeCommand.USERS, WakeCommand.SERVICES, WakeCommand.PROVIDERS, WakeCommand.PROCESSES,
+    WakeCommand.PROCSTATS, WakeCommand.USERS, WakeCommand.SERVICES, WakeCommand.PROVIDERS,
     WakeCommand.NOTIFICATIONS, WakeCommand.OVERLAYS, WakeCommand.AUDIO, WakeCommand.ALARMS, WakeCommand.INTENTS,
 )
 private val DAILY = listOf(

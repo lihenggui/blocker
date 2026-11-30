@@ -64,6 +64,7 @@ internal fun WakeAppHero(state: WakeAppUiState, onPeerClick: (String) -> Unit) {
         WakeAppStatus.AllBlocked -> string.feature_wake_api_status_all_blocked to colors.primary
         WakeAppStatus.ObservedBlocked -> string.feature_wake_api_status_observed_blocked to colors.primary
         WakeAppStatus.DormantRestricted -> string.feature_wake_api_status_dormant_restricted to colors.primary
+        WakeAppStatus.Trusted -> string.feature_wake_api_status_trusted to colors.primary
     }
     val statusColor by animateColorAsState(targetColor, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "Wake status")
     val inbound = state.inbound

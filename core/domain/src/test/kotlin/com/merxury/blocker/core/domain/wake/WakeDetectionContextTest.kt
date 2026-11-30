@@ -498,4 +498,196 @@ internal class WakeDetectionContextTest : WakeDetectionTestFixture() {
         // The same package in another user is not an external cause.
         assertThat(holds.getValue(HoldCause.UNKNOWN).finding.durationNanos).isEqualTo(3_000_000_000L)
     }
+
+    @Test fun givenIsolatedRendererProcesses_whenDetectingHolds_thenTheyAreExcludedWhileOrdinaryProcessesRemain() {
+        val period = WakeHoldPeriod("p", WALL, WALL + 60_000, 0)
+        val chrome = "com.android.chrome"
+        val chromeUid = 10200
+        val webViewRenderer = WakeHoldProcess(
+            "p",
+            TARGET,
+            TARGET_UID,
+            "com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0",
+            40_000,
+            20_000,
+        )
+        val chromeHelper = WakeHoldProcess("p", chrome, chromeUid, "$chrome:privileged_process0", 30_000, 10_000)
+        val associations = listOf(
+            WakeHoldAssociation("p", TARGET, TARGET_UID, "org.chromium.content.app.SandboxedProcessService0:0", TARGET, TARGET_UID, 40_000, 0),
+            WakeHoldAssociation("p", chrome, chromeUid, "org.chromium.content.app.PrivilegedProcessService0", chrome, chromeUid, 30_000, 0),
+        )
+
+        assertThat(
+            WakeDetection.detect(evidence(emptyList(), periods = listOf(period), processes = listOf(webViewRenderer, chromeHelper), associations = associations)),
+        ).isEmpty()
+
+        // An ordinary app declaring Chromium-like process and service names under its own package is NOT exempted.
+        val spoofed = WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:privileged_process0", 5_000, 5_000)
+        val spoofedAssociation = WakeHoldAssociation("p", TARGET, TARGET_UID, "org.chromium.content.app.PrivilegedProcessService0", TARGET, TARGET_UID, 5_000, 0)
+        val holds = WakeDetection.detect(
+            evidence(emptyList(), periods = listOf(period), processes = listOf(webViewRenderer, spoofed), associations = associations + spoofedAssociation),
+        )
+        assertThat(holds.single().finding.hold).isEqualTo(HoldCause.UNKNOWN)
+        assertThat(holds.single().screenOffNanos).isEqualTo(5_000_000_000L)
+    }
+
+    @Test fun givenJobSpanningScreenOffAndScreenOn_whenTwoProcessesShareScreenOffHour_thenCapExcludesScreenOnTime() {
+        val minute = 60_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + 120 * minute, 0)
+        val processes = listOf(
+            WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, 60 * minute, 60 * minute),
+            WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:worker", 60 * minute, 60 * minute),
+        )
+        val job = listOf(
+            wakeRecord("job-open", "ScheduledJobStateChanged", 0L, targetUid = TARGET_UID, attributes = mapOf("state" to "1", "job_id" to "1", "job_name" to "$TARGET/.Job")),
+            wakeRecord("job-close", "ScheduledJobStateChanged", 120 * minute * 1_000_000L, targetUid = TARGET_UID, attributes = mapOf("state" to "0", "job_id" to "1", "job_name" to "$TARGET/.Job")),
+        )
+
+        val detected = WakeDetection.detect(evidence(job, periods = listOf(period), processes = processes), ZoneOffset.UTC)
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        assertThat(verdict.screenOffHoldNoneNanos).isEqualTo(60 * minute * 1_000_000L)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.SUSPICIOUS.name)
+    }
+
+    @Test fun givenMultiProcessAndMultiProfileScreenOffHolds_whenDetecting_thenScreenOffIsBoundedByPeriodAcrossCauses() {
+        val minute = 60_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + 80 * minute, 0)
+        val cloneUid = TARGET_UID + 999 * UIDS_PER_USER
+        val processes = listOf(
+            WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, 80 * minute, 0),
+            WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:push", 80 * minute, 0),
+            WakeHoldProcess("p", TARGET, cloneUid, TARGET, 80 * minute, 0),
+        )
+        val peerBind = WakeHoldAssociation("p", TARGET, cloneUid, ".Peer", PEER, PEER_UID, 80 * minute, 80 * minute)
+
+        val detected = WakeDetection.detect(evidence(emptyList(), periods = listOf(period), processes = processes, associations = listOf(peerBind)), ZoneOffset.UTC)
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        // Profile 0 has UNKNOWN (80m) and profile 999 has BOUND_BY_PEER (80m) inside one 80m period.
+        assertThat(verdict.screenOffHoldNoneNanos).isEqualTo(80 * minute * 1_000_000L)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.SUSPICIOUS.name)
+    }
+
+    @Test fun givenSequentialTimedFgsAcrossProcesses_whenDetecting_thenNonOverlappingDurationIsPreserved() {
+        val minute = 60_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + 180 * minute, 0)
+        val processes = listOf(
+            WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:a", 70 * minute, 0, 70 * minute, 0),
+            WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:b", 70 * minute, 0, 70 * minute, 0),
+        )
+        val events = listOf(
+            wakeRecord("fgs-a-open", "ForegroundServiceStateChanged", 0L, targetUid = TARGET_UID, component = "$TARGET/.A", attributes = mapOf("state" to "1")),
+            wakeRecord("fgs-a-close", "ForegroundServiceStateChanged", 70 * minute * 1_000_000L, targetUid = TARGET_UID, component = "$TARGET/.A", attributes = mapOf("state" to "2")),
+            wakeRecord("fgs-b-open", "ForegroundServiceStateChanged", 70 * minute * 1_000_000L, targetUid = TARGET_UID, component = "$TARGET/.B", attributes = mapOf("state" to "1")),
+            wakeRecord("fgs-b-close", "ForegroundServiceStateChanged", 140 * minute * 1_000_000L, targetUid = TARGET_UID, component = "$TARGET/.B", attributes = mapOf("state" to "2")),
+        )
+
+        val detected = WakeDetection.detect(evidence(events, periods = listOf(period), processes = processes), ZoneOffset.UTC)
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        assertThat(verdict.screenOffHoldNoneNanos).isEqualTo(140 * minute * 1_000_000L)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.KEEP_ALIVE.name)
+    }
+
+    @Test fun givenThreeProfileCausesAtTwoHourCap_whenScalingScreenOff_thenRoundingPreservesExactKeepAliveCap() {
+        val twoHours = 2L * 60 * 60 * 1_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + twoHours, 0)
+        val profile1 = TARGET_UID + UIDS_PER_USER
+        val profile2 = TARGET_UID + 2 * UIDS_PER_USER
+        val processes = listOf(
+            WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, twoHours, 0),
+            WakeHoldProcess("p", TARGET, profile1, TARGET, twoHours, 0),
+            WakeHoldProcess("p", TARGET, profile2, TARGET, twoHours, 0),
+        )
+        val associations = listOf(
+            WakeHoldAssociation("p", TARGET, TARGET_UID, ".A", PEER, PEER_UID, twoHours, twoHours),
+            WakeHoldAssociation("p", TARGET, profile1, ".B", PEER, PEER_UID, twoHours, twoHours),
+            WakeHoldAssociation("p", TARGET, profile2, ".C", PEER, PEER_UID, twoHours, twoHours),
+        )
+
+        val detected = WakeDetection.detect(evidence(emptyList(), periods = listOf(period), processes = processes, associations = associations), ZoneOffset.UTC)
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        assertThat(verdict.screenOffHoldNoneNanos).isEqualTo(twoHours * 1_000_000L)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.KEEP_ALIVE.name)
+    }
+
+    @Test fun givenMixedFgsAndUnexplainedProcesses_whenDetectingHolds_thenProductiveFgsDoesNotEraseOtherProcessHold() {
+        val minute = 60_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + 60 * minute, 0)
+        val fgsProcess = WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:media", 40 * minute, 0, 40 * minute, 0)
+        val workerProcess = WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:worker", 40 * minute, 0, 0, 0)
+        val mediaFgs = listOf(
+            wakeRecord("m-open", "ForegroundServiceStateChanged", 0L, targetUid = TARGET_UID, component = "$TARGET/.Media", attributes = mapOf("state" to "1", "fgs_types" to "2")),
+            wakeRecord("m-close", "ForegroundServiceStateChanged", 40 * minute * 1_000_000L, targetUid = TARGET_UID, component = "$TARGET/.Media", attributes = mapOf("state" to "2", "fgs_types" to "2")),
+        )
+
+        val detected = WakeDetection.detect(evidence(mediaFgs, periods = listOf(period), processes = listOf(fgsProcess, workerProcess)), ZoneOffset.UTC)
+        val unknown = detected.single { it.finding.hold == HoldCause.UNKNOWN }
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        assertThat(unknown.screenOffNanos).isEqualTo(40 * minute * 1_000_000L)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.SUSPICIOUS.name)
+    }
+
+    @Test fun givenUnobservedTwoHourFgs_whenUnrelatedNotificationSnapshotExists_thenKeepAliveIsNotSuppressed() {
+        val twoHours = 2L * 60 * 60 * 1_000L
+        val period = WakeHoldPeriod("p", WALL, WALL + twoHours, 0)
+        val process = WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, twoHours, 0, twoHours, 0)
+        val unrelatedOff = snapshot(WAKE_NOTIFICATIONS_OFF, 1_000, "apps" to "$PEER/$PEER_UID")
+
+        val detected = WakeDetection.detect(evidence(listOf(unrelatedOff), periods = listOf(period), processes = listOf(process)), ZoneOffset.UTC)
+        val verdict = WakeDetection.verdicts(detected, ZoneOffset.UTC).single()
+
+        assertThat(detected.single().finding.confidence).isEqualTo(Confidence.SNAPSHOT)
+        assertThat(detected.single().finding.justification).isEqualTo(Justification.NONE)
+        assertThat(verdict.verdict).isEqualTo(WakeVerdict.KEEP_ALIVE.name)
+    }
+
+    @Test fun givenSystemUiBinding_whenUidOwnershipMatchesOrContradicts_thenOnlyVerifiedSystemUiPropagatesRoleGrant() {
+        val period = WakeHoldPeriod("p", WALL, WALL + 10_000, 0)
+        val processes = listOf(
+            WakeHoldProcess("p", TARGET, TARGET_UID, "$TARGET:ui", 6_000, 4_000),
+            WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, 2_000, 2_000),
+        )
+        val systemUiUid = 10242
+        val systemUiBind = WakeHoldAssociation("p", TARGET, TARGET_UID, ".TouchInteractionService", "com.android.systemui", systemUiUid, 10_000, 500)
+        val ownBind = WakeHoldAssociation("p", TARGET, TARGET_UID, ".Helper", "$TARGET:ui", TARGET_UID, 4_000, 1_000)
+        val hostSnapshot = wakeRecord("held", "HeldConnection", 0, source = "SERVICES", callerUid = systemUiUid, component = "$TARGET/.TouchInteractionService", attributes = mapOf("host_process" to "$TARGET:ui"))
+        val homeRole = wakeRecord("role", "RoleHolder", 0, source = "ROLES", action = "android.app.role.HOME", attributes = mapOf("user" to "0"))
+        val verified = WakeDetection.detect(
+            WakeDetectionEvidence(
+                records = listOf(homeRole, hostSnapshot),
+                relations = emptyList(),
+                continuations = emptyList(),
+                periods = listOf(period),
+                processes = processes,
+                associations = listOf(systemUiBind, ownBind),
+                packages = mapOf(TARGET_UID to setOf(TARGET), systemUiUid to setOf("com.android.systemui")),
+            ),
+            ZoneOffset.UTC,
+        ).associateBy { it.finding.hold }
+
+        assertThat(verified.getValue(HoldCause.BOUND_BY_SYSTEM).finding.actor).isEqualTo("android")
+        assertThat(verified.getValue(HoldCause.BOUND_BY_SYSTEM).finding.justification).isEqualTo(Justification.USER_GRANTED_ROLE)
+        assertThat(verified.getValue(HoldCause.BOUND_BY_PEER).finding.justification).isEqualTo(Justification.USER_GRANTED_ROLE)
+
+        // A spoofed sourceProcess whose UID resolves to a regular peer app must NOT be exempted as SystemUI.
+        val spoofed = WakeDetection.detect(
+            WakeDetectionEvidence(
+                records = listOf(homeRole),
+                relations = emptyList(),
+                continuations = emptyList(),
+                periods = listOf(period),
+                processes = listOf(WakeHoldProcess("p", TARGET, TARGET_UID, TARGET, 6_000, 4_000)),
+                associations = listOf(WakeHoldAssociation("p", TARGET, TARGET_UID, ".Wake", "com.android.systemui", PEER_UID, 10_000, 6_000)),
+                packages = mapOf(TARGET_UID to setOf(TARGET), PEER_UID to setOf(PEER)),
+            ),
+            ZoneOffset.UTC,
+        ).associateBy { it.finding.hold }
+
+        assertThat(spoofed.getValue(HoldCause.BOUND_BY_PEER).finding.actor).isEqualTo(PEER)
+        assertThat(spoofed.getValue(HoldCause.BOUND_BY_PEER).finding.justification).isEqualTo(Justification.NONE)
+    }
 }

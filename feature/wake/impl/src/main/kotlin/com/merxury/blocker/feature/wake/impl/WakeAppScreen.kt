@@ -86,6 +86,7 @@ internal fun WakeAppRoute(
         onBackground = viewModel::setBackgroundAllowed,
         onDeepRestriction = viewModel::setDeepRestricted,
         onBlock = viewModel::blockAll,
+        onToggleTrust = { viewModel.setTrusted(!state.trusted) },
         onRestore = viewModel::restoreAll,
         onUndo = viewModel::undo,
         onDismissNotice = viewModel::dismissNotice,
@@ -109,6 +110,7 @@ internal fun WakeAppScreen(
     onBackground: (Boolean) -> Unit = {},
     onDeepRestriction: (Boolean) -> Unit = {},
     onBlock: (Set<String>) -> Unit = {},
+    onToggleTrust: () -> Unit = {},
     onRestore: () -> Unit = {},
     onUndo: (Long) -> Unit = {},
     onDismissNotice: (Long) -> Unit = {},
@@ -121,11 +123,14 @@ internal fun WakeAppScreen(
     var potentialExpanded by rememberSaveable { mutableStateOf(false) }
     var sheetOpen by rememberSaveable { mutableStateOf(initiallyShowingSheet) }
     var fabHeight by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.loaded, state.potentialLoaded, state.trusted, state.canBlockAll) {
+        if (state.loaded && (state.trusted || (state.potentialLoaded && !state.canBlockAll))) sheetOpen = false
+    }
     val fabVisible = state.canBlockAll && !sheetOpen
     val snackbar = remember { SnackbarHostState() }
     ShowWakeNotice(snackbar, state.notice, onUndo, onDismissNotice)
     Scaffold(
-        topBar = { WakeAppBar(state.busy || !state.loaded, onBack, onComponents, onRestore) },
+        topBar = { WakeAppBar(state.busy || !state.loaded, state.trusted, state.canChangeTrust, onBack, onComponents, onToggleTrust, onRestore) },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -142,74 +147,113 @@ internal fun WakeAppScreen(
             )
         },
     ) { padding ->
-        // Give the last list item room to scroll clear of the standard FAB.
-        val fabClearance = with(LocalDensity.current) { fabHeight.toDp() }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-            contentPadding = PaddingValues(
-                start = WakeContentSpacing,
-                end = WakeContentSpacing,
-                bottom = if (fabVisible) fabClearance + WakeContentSpacing else WakeContentSpacing,
-            ),
-        ) {
-            if (state.loaded) item(key = "hero") { WakeAppHero(state, onPeerClick) }
-            val expand: (String) -> Unit = { expanded = it.takeUnless { key -> expanded == key } }
-            wakeDetailGroup(string.feature_wake_api_section_relations, state.relations, expanded, state.background, state.busy, expand, onToggle, onPeerClick)
-            wakeDetailGroup(string.feature_wake_api_section_methods, state.methods, expanded, state.background, state.busy, expand, onToggle, onPeerClick)
-            if (state.potential.isNotEmpty()) {
-                item(key = "potential") {
-                    PotentialWakeEntries(
-                        rows = state.potential,
-                        expanded = potentialExpanded,
-                        expandedRow = expanded,
-                        busy = state.busy,
-                        onExpand = { potentialExpanded = !potentialExpanded },
-                        onExpandRow = expand,
-                        onToggle = onToggle,
-                        modifier = Modifier.padding(bottom = WakeContentSpacing),
-                    )
-                }
-            }
-            if (state.normal.parts().isNotEmpty()) {
-                item(key = "normal") {
-                    NormalWakeStarts(
-                        normal = state.normal,
-                        expanded = normalExpanded,
-                        onExpand = { normalExpanded = !normalExpanded },
-                        onComponents = onComponents,
-                        modifier = Modifier.padding(bottom = WakeContentSpacing),
-                    )
-                }
-            }
-            state.background?.let { usage ->
-                item(key = "background") { WakeBackgroundCard(usage, onBackground, state.busy) }
-            }
-            state.deepRestriction?.let { restriction ->
-                item(key = "deep-restriction") {
-                    WakeDeepRestrictionCard(
-                        restriction,
-                        onDeepRestriction,
-                        state.busy,
-                        Modifier.padding(top = if (state.background != null) ListItemDefaults.SegmentedGap else 0.dp),
-                    )
-                }
-            }
-            val environment = state.environment
-            if (environment.userIdleAllowlisted || environment.systemIdleAllowlisted || environment.specialAccess.isNotEmpty()) {
-                item(key = "environment") {
-                    val spacing = if (state.background != null || state.deepRestriction != null) WakeContentSpacing else 0.dp
-                    WakeEnvironmentCard(environment, Modifier.padding(top = spacing), onOpenSettings)
-                }
-            }
-        }
+        WakeAppDetailList(
+            state = state,
+            expanded = expanded,
+            normalExpanded = normalExpanded,
+            potentialExpanded = potentialExpanded,
+            fabVisible = fabVisible,
+            fabHeight = fabHeight,
+            contentPadding = padding,
+            onExpandRow = { expanded = it.takeUnless { key -> expanded == key } },
+            onTogglePotential = { potentialExpanded = !potentialExpanded },
+            onToggleNormal = { normalExpanded = !normalExpanded },
+            onPeerClick = onPeerClick,
+            onComponents = onComponents,
+            onToggle = onToggle,
+            onBackground = onBackground,
+            onDeepRestriction = onDeepRestriction,
+            onOpenSettings = onOpenSettings,
+        )
     }
-    if (sheetOpen) {
+    if (sheetOpen && state.loaded && state.canBlockAll) {
         WakeBlockSheet(
             appLabel = state.app.label,
             choices = state.choices,
             onDismiss = { sheetOpen = false },
             onConfirm = onBlock,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun WakeAppDetailList(
+    state: WakeAppUiState,
+    expanded: String?,
+    normalExpanded: Boolean,
+    potentialExpanded: Boolean,
+    fabVisible: Boolean,
+    fabHeight: Int,
+    contentPadding: PaddingValues,
+    onExpandRow: (String) -> Unit,
+    onTogglePotential: () -> Unit,
+    onToggleNormal: () -> Unit,
+    onPeerClick: (String) -> Unit,
+    onComponents: () -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onBackground: (Boolean) -> Unit,
+    onDeepRestriction: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    // Give the last list item room to scroll clear of the standard FAB.
+    val fabClearance = with(LocalDensity.current) { fabHeight.toDp() }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding),
+        contentPadding = PaddingValues(
+            start = WakeContentSpacing,
+            end = WakeContentSpacing,
+            bottom = if (fabVisible) fabClearance + WakeContentSpacing else WakeContentSpacing,
+        ),
+    ) {
+        if (state.loaded) item(key = "hero") { WakeAppHero(state, onPeerClick) }
+        wakeDetailGroup(string.feature_wake_api_section_relations, state.relations, expanded, state.background, state.busy, onExpandRow, onToggle, onPeerClick)
+        wakeDetailGroup(string.feature_wake_api_section_methods, state.methods, expanded, state.background, state.busy, onExpandRow, onToggle, onPeerClick)
+        if (state.potential.isNotEmpty()) {
+            item(key = "potential") {
+                PotentialWakeEntries(
+                    rows = state.potential,
+                    expanded = potentialExpanded,
+                    expandedRow = expanded,
+                    busy = state.busy,
+                    onExpand = onTogglePotential,
+                    onExpandRow = onExpandRow,
+                    onToggle = onToggle,
+                    modifier = Modifier.padding(bottom = WakeContentSpacing),
+                )
+            }
+        }
+        if (state.normal.parts().isNotEmpty()) {
+            item(key = "normal") {
+                NormalWakeStarts(
+                    normal = state.normal,
+                    expanded = normalExpanded,
+                    onExpand = onToggleNormal,
+                    onComponents = onComponents,
+                    modifier = Modifier.padding(bottom = WakeContentSpacing),
+                )
+            }
+        }
+        state.background?.let { usage ->
+            item(key = "background") { WakeBackgroundCard(usage, onBackground, state.busy) }
+        }
+        state.deepRestriction?.let { restriction ->
+            item(key = "deep-restriction") {
+                WakeDeepRestrictionCard(
+                    restriction,
+                    onDeepRestriction,
+                    state.busy,
+                    Modifier.padding(top = if (state.background != null) ListItemDefaults.SegmentedGap else 0.dp),
+                )
+            }
+        }
+        val environment = state.environment
+        if (environment.userIdleAllowlisted || environment.systemIdleAllowlisted || environment.specialAccess.isNotEmpty()) {
+            item(key = "environment") {
+                val spacing = if (state.background != null || state.deepRestriction != null) WakeContentSpacing else 0.dp
+                WakeEnvironmentCard(environment, Modifier.padding(top = spacing), onOpenSettings)
+            }
+        }
     }
 }
 

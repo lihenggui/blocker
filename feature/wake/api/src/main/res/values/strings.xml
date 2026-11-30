@@ -207,4 +207,15 @@
         <item quantity="one">%d dormant autostart entry still enabled</item>
         <item quantity="other">%d dormant autostart entries still enabled</item>
     </plurals>
+    <string name="feature_wake_api_trust_app">Trust this app</string>
+    <string name="feature_wake_api_untrust_app">Stop trusting</string>
+    <string name="feature_wake_api_status_trusted">Trusted</string>
+    <string name="feature_wake_api_trusted_notice">Trusted %s</string>
+    <string name="feature_wake_api_untrusted_notice">Stopped trusting %s</string>
+    <string name="feature_wake_api_trust_failed">Could not update trust for %s</string>
+    <string name="feature_wake_api_search_trusted">Trusted</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d trusted app</item>
+        <item quantity="other">%d trusted apps</item>
+    </plurals>
 </resources>

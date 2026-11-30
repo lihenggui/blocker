@@ -28,9 +28,10 @@ class WakeOverviewUiStateTest {
         otherApps = 1,
         checking = false,
         blockedApps = listOf(WakeAppRow("example.blocked", "Sync Calendar", null, null)),
+        trustedApps = listOf(WakeAppRow("example.trusted", "Sync Chat", null, null)),
         dormantApps = listOf(WakeAppIdentity("example.dormant", "Sync Notes")),
     )
-    private val searchOrder = listOf(WakeSearchGroup.KeepAlive, WakeSearchGroup.Attention, WakeSearchGroup.Blocked, WakeSearchGroup.Dormant)
+    private val searchOrder = listOf(WakeSearchGroup.KeepAlive, WakeSearchGroup.Attention, WakeSearchGroup.Blocked, WakeSearchGroup.Trusted, WakeSearchGroup.Dormant)
 
     @Test
     fun givenNoAvailability_whenMapping_thenLoading() {
@@ -84,6 +85,7 @@ class WakeOverviewUiStateTest {
         assertThat(empty.copy(keepAlive = searchable.keepAlive).hasSearchableApps).isTrue()
         assertThat(empty.copy(attention = searchable.attention).hasSearchableApps).isTrue()
         assertThat(empty.copy(blockedApps = searchable.blockedApps).hasSearchableApps).isTrue()
+        assertThat(empty.copy(trustedApps = searchable.trustedApps).hasSearchableApps).isTrue()
         assertThat(empty.copy(dormantApps = searchable.dormantApps).hasSearchableApps).isTrue()
     }
 
@@ -152,6 +154,29 @@ class WakeOverviewUiStateTest {
         assertThat(state.dormantApps.map { it.packageName }).containsExactly("dormant-a", "dormant-z").inOrder()
         assertThat(state.otherApps).isEqualTo(2)
         assertThat(state.automaticBlocks).isEqualTo(1)
+    }
+
+    @Test
+    fun givenTrustedApps_whenReady_thenUnblockedMoveToTrustedWhileBlockedRemainInBlockedGroup() {
+        val apps = listOf("keep", "watch", "both", "dormant").map { wakeTestApp(it) }
+        val summaries = listOf(summary("keep", WakeVerdict.KEEP_ALIVE), summary("watch", WakeVerdict.SUSPICIOUS), summary("both", WakeVerdict.KEEP_ALIVE))
+        val manual = listOf(WakeBlock("STATIC|both", "both", WakeBlockMethod.COMPONENT, null, null, "both.Receiver", null, 42))
+
+        val state = wakeOverviewUiState(
+            WakeAvailability.Ready(null),
+            false,
+            summaries,
+            installedApps = apps,
+            wakeBlocks = manual,
+            trustedPackages = setOf("keep", "watch", "both"),
+        ) as WakeOverviewUiState.Ready
+
+        assertThat(state.keepAlive).isEmpty()
+        assertThat(state.attention).isEmpty()
+        assertThat(state.blockedApps.map { it.packageName }).containsExactly("both")
+        assertThat(state.trustedApps.map { it.packageName }).containsExactly("keep", "watch").inOrder()
+        assertThat(state.dormantApps.map { it.packageName }).containsExactly("dormant")
+        assertThat(state.otherApps).isEqualTo(1)
     }
 
     private fun summary(name: String, verdict: WakeVerdict, blocked: Boolean = false) = AppWakeSummary(name, verdict, keepAliveDays = 0, suspiciousDays = 0, WakeHeadline.BackgroundStarts(4), allBlocked = blocked)

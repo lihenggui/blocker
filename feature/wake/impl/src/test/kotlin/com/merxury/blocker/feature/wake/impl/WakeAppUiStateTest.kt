@@ -576,4 +576,48 @@ class WakeAppUiStateTest {
         assertThat(observedBlocked.effectiveStatus).isEqualTo(WakeAppStatus.ObservedBlocked)
         assertThat(dormant.effectiveStatus).isEqualTo(WakeAppStatus.None)
     }
+
+    @Test
+    fun givenSystemPeers_whenShowSystemAppsIsFalse_thenHidesUnblockedSystemPeersAndKeepsBlockedOnes() {
+        val userPath = detailPath("user", target = "user.peer", actor = DETAIL_PACKAGE)
+        val openSystemPath = detailPath("sys-open", target = "sys.open", actor = DETAIL_PACKAGE)
+        val blockedSystemPath = detailPath("sys-blocked", target = "sys.blocked", actor = DETAIL_PACKAGE)
+        val activeAuto = AutomaticWakeBlock("auto-active", DETAIL_PACKAGE, "sys.auto", "sys.auto.Svc", "bind", allowed = false, active = true)
+        val inactiveAuto = AutomaticWakeBlock("auto-inactive", DETAIL_PACKAGE, "sys.inactive", "sys.inactive.Svc", "bind", allowed = true, active = false)
+        val base = detailState(
+            peers = listOf(
+                WakePeerLink("user.peer", WakeDirection.OUTBOUND, emptyList(), listOf(userPath)),
+                WakePeerLink("sys.open", WakeDirection.OUTBOUND, emptyList(), listOf(openSystemPath)),
+                WakePeerLink("sys.blocked", WakeDirection.OUTBOUND, emptyList(), listOf(blockedSystemPath)),
+            ),
+        )
+        val state = base.copy(
+            paths = base.paths.mapValues { (key, value) ->
+                if (key == blockedSystemPath.pathKey) value.copy(block = WakePathBlock.USER) else value
+            },
+            automatic = listOf(activeAuto, inactiveAuto),
+        )
+        val apps = listOf(
+            wakeTestApp(DETAIL_PACKAGE),
+            wakeTestApp("user.peer"),
+            wakeTestApp("sys.open").copy(isSystem = true),
+            wakeTestApp("sys.blocked").copy(isSystem = true),
+            wakeTestApp("sys.auto").copy(isSystem = true),
+            wakeTestApp("sys.inactive").copy(isSystem = true),
+        )
+
+        val hidden = buildWakeAppState(state, null, apps, emptyMap(), showSystemApps = false)
+        assertThat(hidden.relations.map { it.key }).containsExactly("peer:user.peer", "peer:sys.blocked", "automatic:auto-active")
+        assertThat(hidden.outbound.peers.map { it.app.packageName }).containsExactly("user.peer", "sys.blocked")
+        assertThat(hidden.choices.map { it.key }).doesNotContain("peer:sys.open")
+
+        val shown = buildWakeAppState(state, null, apps, emptyMap(), showSystemApps = true)
+        assertThat(shown.relations.map { it.key }).containsExactly(
+            "peer:user.peer",
+            "peer:sys.open",
+            "peer:sys.blocked",
+            "automatic:auto-active",
+            "automatic:auto-inactive",
+        )
+    }
 }

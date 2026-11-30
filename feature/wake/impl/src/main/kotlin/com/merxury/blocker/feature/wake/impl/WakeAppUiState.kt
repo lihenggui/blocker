@@ -44,6 +44,8 @@ internal data class WakeAppUiState(
     val notice: WakeNotice? = null,
     val loaded: Boolean = false,
     val potentialLoaded: Boolean = true,
+    val trusted: Boolean = false,
+    val installed: Boolean = true,
 ) {
     val rows get() = relations + methods
     val controllableRows get() = rows + potential
@@ -51,9 +53,10 @@ internal data class WakeAppUiState(
     val inbound get() = chainSide(relations.filter { it.direction == WakeDirection.INBOUND || it.direction == WakeDirection.MUTUAL })
     val outbound get() = chainSide(relations.filter { it.direction == WakeDirection.OUTBOUND || it.direction == WakeDirection.MUTUAL })
     private val openPotentialCount get() = potential.count { !it.blocked }
-    val effectiveStatus: WakeAppStatus get() = when (status) {
-        WakeAppStatus.AllBlocked -> if (potentialLoaded && openPotentialCount == 0) status else WakeAppStatus.ObservedBlocked
-        WakeAppStatus.None -> if (potentialLoaded && rows.isEmpty() && dormantRestricted) WakeAppStatus.DormantRestricted else status
+    val effectiveStatus: WakeAppStatus get() = when {
+        trusted -> WakeAppStatus.Trusted
+        status == WakeAppStatus.AllBlocked -> if (potentialLoaded && openPotentialCount == 0) status else WakeAppStatus.ObservedBlocked
+        status == WakeAppStatus.None -> if (potentialLoaded && rows.isEmpty() && dormantRestricted) WakeAppStatus.DormantRestricted else status
         else -> status
     }
     val heroSubtitle: WakeText? get() {
@@ -62,9 +65,13 @@ internal data class WakeAppUiState(
             WakeAppStatus.ObservedBlocked, WakeAppStatus.DormantRestricted ->
                 WakeText.Count(plurals.feature_wake_api_dormant_remaining, remaining.toLong()).takeIf { remaining > 0 }
 
+            WakeAppStatus.Trusted ->
+                WakeText.Resource(string.feature_wake_api_blocked).takeIf { controllableRows.any { it.blocked } }
+
             else -> null
         }
     }
+    val canChangeTrust get() = installed || trusted
     private val dormantRestricted: Boolean get() {
         val hasSystemRestriction = background?.allowed == false || deepRestriction?.active == true
         if (!hasSystemRestriction) return false
@@ -123,7 +130,7 @@ internal data class WakeAppUiState(
             )
         }
     }
-    val canBlockAll get() = choices.any { it.key != FORCE_STOP_CHOICE }
+    val canBlockAll get() = !trusted && choices.any { it.key != FORCE_STOP_CHOICE }
 }
 
 internal const val BACKGROUND_CHOICE = "background"
@@ -147,6 +154,7 @@ internal enum class WakeAppStatus(val halo: WakeHalo) {
     AllBlocked(WakeHalo.Blocked),
     ObservedBlocked(WakeHalo.Blocked),
     DormantRestricted(WakeHalo.Blocked),
+    Trusted(WakeHalo.Blocked),
 }
 
 // Turn the blocked halo by one lobe of the six-sided Material polygon.
@@ -210,14 +218,17 @@ internal fun buildWakeAppState(
     details: Map<String, ComponentDetail>,
     potential: List<PotentialWakeEntry> = emptyList(),
     potentialLoaded: Boolean = true,
+    showSystemApps: Boolean = true,
 ): WakeAppUiState {
     val app = state.activity
     val apps = installedApps.associateBy { it.key.packageName }
     val facts = WakeFacts(app.packageName, apps, details)
-    val observedComponents = state.observedComponentNames()
+    val hiddenPeers = state.hiddenSystemPeers(apps, showSystemApps)
+    val observedComponents = state.observedComponentNames(hiddenPeers)
     val relations = app.peers.sortedWith(
         compareBy<WakePeerLink> { relationOrder(it.direction) }.thenByDescending { it.inbound.sumOf(WakePath::count) + it.outbound.sumOf(WakePath::count) },
-    ).map { link ->
+    ).mapNotNull { link ->
+        if (link.peer in hiddenPeers) return@mapNotNull null
         val peer = apps.identity(link.peer)
         val paths = link.inbound + link.outbound
         makeRow(
@@ -228,7 +239,10 @@ internal fun buildWakeAppState(
             lastCheckedMillis = lastCheckedMillis,
             facts = facts.forPaths(paths, relationCallers(app.packageName, link.peer, link.direction)),
         ).copy(peer = peer, direction = link.direction)
-    } + state.automatic.map(facts::automaticRow)
+    } + state.automatic.mapNotNull { block ->
+        val other = if (block.target == app.packageName) block.caller else block.target
+        facts.automaticRow(block).takeIf { showSystemApps || apps[other]?.isSystem != true || block.active }
+    }
     val methods = app.own.map { method ->
         val boot = method.action.isWakeBootAction() || method.paths.any { it.action.isWakeBootAction() }
         val silentPush = method.paths.isNotEmpty() && method.paths.all { it.trigger == ReviveTrigger.PUSH_TRANSPORT }
@@ -271,6 +285,7 @@ internal fun buildWakeAppState(
         environment = state.environment,
         loaded = true,
         potentialLoaded = potentialLoaded,
+        installed = app.packageName in apps,
     )
 }
 
@@ -321,7 +336,17 @@ internal fun AppWakeState.visibleComponentNames(): Set<String> = buildSet {
     automatic.forEach { add(it.component) }
 }
 
-internal fun AppWakeState.observedComponentNames(): Set<String> = buildSet {
+internal fun AppWakeState.hiddenSystemPeers(apps: Map<String, InstalledApp>, showSystemApps: Boolean): Set<String> {
+    if (showSystemApps) return emptySet()
+    return activity.peers.mapNotNullTo(mutableSetOf()) { link ->
+        val hasActiveBlock = (link.inbound + link.outbound).any { path ->
+            (paths[path.pathKey]?.block ?: WakePathBlock.NONE) != WakePathBlock.NONE
+        }
+        link.peer.takeIf { apps[link.peer]?.isSystem == true && !hasActiveBlock }
+    }
+}
+
+internal fun AppWakeState.observedComponentNames(hiddenPeers: Set<String> = emptySet()): Set<String> = buildSet {
     fun addComponentPaths(observed: List<WakePath>) {
         for (path in observed) {
             if (path.target != activity.packageName) continue
@@ -330,6 +355,7 @@ internal fun AppWakeState.observedComponentNames(): Set<String> = buildSet {
         }
     }
     activity.peers.forEach { link ->
+        if (link.peer in hiddenPeers) return@forEach
         addComponentPaths(link.inbound)
         addComponentPaths(link.outbound)
     }

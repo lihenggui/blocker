@@ -65,11 +65,15 @@ import com.merxury.blocker.core.data.wake.LocalFirewallResetRepository
 import com.merxury.blocker.core.data.wake.LocalWakeBlockRepository
 import com.merxury.blocker.core.data.wake.LocalWakeProtectionRepository
 import com.merxury.blocker.core.data.wake.LocalWakeRepository
+import com.merxury.blocker.core.data.wake.LocalWakeTrustedAppRepository
 import com.merxury.blocker.core.data.wake.PackageManagerWakeReceiverResolver
+import com.merxury.blocker.core.data.wake.PackageManagerWakeSignerReader
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
+import com.merxury.blocker.core.data.wake.WakePackageSignerReader
 import com.merxury.blocker.core.data.wake.WakeProtectionRepository
 import com.merxury.blocker.core.data.wake.WakeReceiverResolver
 import com.merxury.blocker.core.data.wake.WakeRepository
+import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -103,6 +107,12 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindWakeBlockRepository(repository: LocalWakeBlockRepository): WakeBlockRepository
+
+    @Binds
+    internal abstract fun bindWakeTrustedAppRepository(repository: LocalWakeTrustedAppRepository): WakeTrustedAppRepository
+
+    @Binds
+    internal abstract fun bindWakePackageSignerReader(reader: PackageManagerWakeSignerReader): WakePackageSignerReader
 
     @Binds
     internal abstract fun bindWakeReceiverResolver(resolver: PackageManagerWakeReceiverResolver): WakeReceiverResolver

@@ -413,6 +413,21 @@ class WakeReadModelTest {
         assertThat(headline(emptyList(), withoutScreenOff)).isEqualTo(WakeHeadline.BackgroundStarts(50))
     }
 
+    @Test fun givenKeepAliveFromScreenOffAndPeerEventOnAnotherDay_whenBuildingOverview_thenHeadlineMatchesDrivingVerdict() {
+        val screenOff = WakeVerdictThresholds.KEEP_ALIVE_SCREEN_OFF_HOLD_NONE_NANOS
+        val binding = hold(HoldCause.PROVIDER_CLIENT, target = PEER, actor = APP, detail = ".BadgeProvider")
+        val peerRevive = revive(ReviveTrigger.PEER_SERVICE, actor = PEER, detail = "$APP/.Svc", count = 5)
+        val monday = verdict(APP, 10, WakeVerdict.KEEP_ALIVE, screenOff = screenOff)
+        val tuesday = verdict(APP, 11, WakeVerdict.NORMAL).copy(wakesOthers = 1)
+
+        // Monday's 2h screen-off hold drove KEEP_ALIVE; Tuesday's incidental peer event must not override it.
+        assertThat(overview(listOf(binding), listOf(monday, tuesday)).single().headline).isEqualTo(WakeHeadline.RanWithScreenOff(screenOff))
+
+        // When background peer revives themselves drove KEEP_ALIVE on that day, peer headline takes precedence.
+        val peerDriven = monday.copy(peerBackgroundNoneRevives = WakeVerdictThresholds.KEEP_ALIVE_PEER_BACKGROUND_NONE_REVIVES.toLong())
+        assertThat(overview(listOf(peerRevive), listOf(peerDriven)).single().headline).isEqualTo(WakeHeadline.StartedByOthers(1, 5))
+    }
+
     @Test fun givenOnlySilentPushes_whenBuildingOverview_thenTheHeadlineCountsTheirBackgroundStarts() {
         val pushes = revive(ReviveTrigger.PUSH_TRANSPORT, detail = "com.google.android.c2dm.intent.RECEIVE", count = 12, afterKill = "empty")
 
@@ -452,6 +467,26 @@ class WakeReadModelTest {
             AppWakeSummary("suspicious.one", WakeVerdict.SUSPICIOUS, 0, 1, WakeHeadline.BackgroundStarts(99)),
             AppWakeSummary("normal", WakeVerdict.NORMAL, 0, 0, WakeHeadline.BackgroundStarts(77)),
         ).inOrder()
+    }
+
+    @Test fun givenIncidentalSingleRestartAndKeepAliveDriver_whenChoosingHeadline_thenDrivingReasonWins() {
+        val twoHoursNanos = WakeVerdictThresholds.KEEP_ALIVE_SCREEN_OFF_HOLD_NONE_NANOS
+        val screenOffRows = overview(
+            findings = emptyList(),
+            verdicts = listOf(
+                verdict(APP, 10, WakeVerdict.SUSPICIOUS, afterKill = 1),
+                verdict(APP, 11, WakeVerdict.KEEP_ALIVE, screenOff = twoHoursNanos),
+            ),
+        )
+        assertThat(screenOffRows.single().headline).isEqualTo(WakeHeadline.RanWithScreenOff(twoHoursNanos))
+
+        val peerRows = overview(
+            findings = listOf(revive(ReviveTrigger.PEER_SERVICE, actor = PEER, count = 5)),
+            verdicts = listOf(
+                WakeVerdictDay(10, APP, WakeVerdict.KEEP_ALIVE.name, 6, 6, 1, 1, 5, 0, 0, 0),
+            ),
+        )
+        assertThat(peerRows.single().headline).isEqualTo(WakeHeadline.StartedByOthers(1, 5))
     }
 
     private fun activity(findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay> = emptyList()): AppWakeActivity = buildAppWakeActivity(APP, 10, 11, findings, verdicts)

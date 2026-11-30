@@ -326,4 +326,30 @@ class WakeAppRouteTest {
         compose.onNodeWithText("New receiver").assertIsOff()
         compose.onNodeWithText(block).assertIsNotEnabled()
     }
+
+    @Test
+    fun givenOpenBlockSheet_whenAppLoadsThenBecomesTrusted_thenSheetSurvivesLoadingAndDismissesOnTrust() {
+        val resources = compose.activity.resources
+        val loadingPotential = buildWakeAppState(detailState(), null, emptyList(), emptyMap(), emptyList(), potentialLoaded = false)
+        val loaded = buildWakeAppState(detailState(), null, emptyList(), emptyMap(), listOf(potentialEntry()))
+        val state = MutableStateFlow(WakeAppUiState(WakeAppIdentity(DETAIL_PACKAGE)))
+        val sheetHeader = resources.getString(R.string.feature_wake_api_sheet_dormant)
+        compose.setContent {
+            val current = state.collectAsState()
+            BlockerTheme {
+                WakeAppScreen(current.value, onBack = {}, onPeerClick = {}, initiallyShowingSheet = true)
+            }
+        }
+
+        // Neither the unloaded initial frame nor an unfinished dormant scan may clear sheetOpen.
+        compose.onNodeWithText(sheetHeader).assertDoesNotExist()
+        compose.runOnIdle { state.value = loadingPotential }
+        compose.onNodeWithText(sheetHeader).assertDoesNotExist()
+        compose.runOnIdle { state.value = loaded }
+        compose.onNodeWithText(sheetHeader).assertExists()
+
+        // Once loaded, trusting the app closes the sheet.
+        compose.runOnIdle { state.value = loaded.copy(trusted = true) }
+        compose.onNodeWithText(sheetHeader).assertDoesNotExist()
+    }
 }

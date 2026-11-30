@@ -286,4 +286,38 @@ class WakeRepositoryTest {
         verify(history).status(WakeSourceStatus("SERVICES", now, "privileged channel unavailable"))
         verify(history).status(WakeSourceStatus("profile scope", now, "OK"))
     }
+
+    @Test fun givenUnusedAtomsAndOrdinaryAlarms_whenCollecting_thenOnlyDetectionRelevantRecordsAreStored() = runTest {
+        val batch = WakeBatch(
+            source = "statsd",
+            observations = listOf(
+                WakeObservation("ServiceStateChanged", 10, targetUid = 10123, targetPackage = "pkg"),
+                WakeObservation("ProcessImportance", 11, targetUid = 10123, targetPackage = "pkg"),
+                WakeObservation("AlarmScheduled", 12, callerUid = 10123, attributes = mapOf("is_allow_while_idle" to "0", "is_alarm_clock" to "0")),
+                WakeObservation("AlarmScheduled", 13, callerUid = 10123, attributes = mapOf("is_allow_while_idle" to "1", "is_alarm_clock" to "0")),
+                WakeObservation("AlarmScheduled", 14, callerUid = 10123, attributes = mapOf("is_allow_while_idle" to "0", "is_alarm_clock" to "1")),
+                WakeObservation("ProcessStartTime", 15, targetUid = 10123, targetPackage = "pkg", startType = 3),
+            ),
+            subscriptions = setOf("ServiceStateChanged", "AlarmScheduled", "ProcessStartTime"),
+        )
+        captureWith(batch)
+
+        repository.collect(false, PrivilegedIdentity.ROOT)
+
+        verify(history).importRecords(
+            argThat {
+                map { it.kind to it.elapsedNanos } == listOf(
+                    "AlarmScheduled" to 13L,
+                    "AlarmScheduled" to 14L,
+                    "ProcessStartTime" to 15L,
+                ) &&
+                    this[0].attributes.contains("\"is_allow_while_idle\":\"1\"") &&
+                    this[1].attributes.contains("\"is_alarm_clock\":\"1\"")
+            },
+            any(),
+        )
+        verify(history).status(WakeSourceStatus("ServiceStateChanged", now, "report samples: 1"))
+        verify(history).status(WakeSourceStatus("AlarmScheduled", now, "report samples: 3"))
+        verify(history).status(WakeSourceStatus("ProcessStartTime", now, "report samples: 1"))
+    }
 }

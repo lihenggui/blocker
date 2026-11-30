@@ -128,6 +128,16 @@ class WakeVerdictTest {
         assertThat(peer.verdict).isEqualTo(WakeVerdict.SUSPICIOUS.name)
     }
 
+    @Test fun givenSystemProviderClientHold_whenJudging_thenItDoesNotCountTowardScreenOffHold() {
+        val systemProvider = Detected(WakeFinding.hold("t", HoldCause.PROVIDER_CLIENT, "android", "t.Provider", Justification.NONE, Confidence.SNAPSHOT, 10, 180 * minute), 180 * minute)
+        val peerProvider = Detected(WakeFinding.hold("t", HoldCause.PROVIDER_CLIENT, "peer", "t.Provider", Justification.NONE, Confidence.SNAPSHOT, 10, 30 * minute), 30 * minute)
+
+        assertThat(verdict(systemProvider).screenOffHoldNoneNanos).isEqualTo(0L)
+        assertThat(verdict(systemProvider).verdict).isEqualTo(WakeVerdict.NORMAL.name)
+        assertThat(verdict(systemProvider, peerProvider).screenOffHoldNoneNanos).isEqualTo(30 * minute)
+        assertThat(verdict(systemProvider, peerProvider).verdict).isEqualTo(WakeVerdict.SUSPICIOUS.name)
+    }
+
     @Test fun givenBackgroundPeers_whenJudging_thenFiveAreKeepAliveAndTheWakerIsCounted() {
         val four = Array(4) { revive(trigger = ReviveTrigger.PEER_SERVICE, actor = "waker", background = true) }
         assertThat(verdict(*four).verdict).isEqualTo(WakeVerdict.NORMAL.name)
