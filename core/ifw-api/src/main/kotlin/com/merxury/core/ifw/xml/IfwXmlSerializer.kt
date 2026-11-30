@@ -33,13 +33,23 @@ import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_PATTERN
 import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_REGEX
 import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_STARTS_WITH
 import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_TYPE
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_ACTION
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_AND
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_CATEGORY
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT_FILTER
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT_NAME
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT_PACKAGE
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_DATA
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_HOST
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_MIME_TYPE
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_NOT
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_OR
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_PATH
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_PORT
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_RULES
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SCHEME
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SCHEME_SPECIFIC_PART
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SENDER
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SENDER_PACKAGE
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SENDER_PERMISSION
@@ -98,6 +108,13 @@ class IfwXmlSerializer {
             serializeIntentFilter(serializer, intentFilter)
         }
 
+        for (componentFilter in rule.componentFilters) {
+            serializer.text("\n    ")
+            serializer.startTag(null, TAG_COMPONENT_FILTER)
+            serializer.attribute(null, ATTR_NAME, componentFilter)
+            serializer.endTag(null, TAG_COMPONENT_FILTER)
+        }
+
         for (filter in rule.filters) {
             serializer.text("\n    ")
             serializeFilter(serializer, filter, indent = 4)
@@ -119,25 +136,25 @@ class IfwXmlSerializer {
 
             is IfwFilter.Not -> serializeComposite(serializer, TAG_NOT, listOf(filter.filter), indent)
 
-            is IfwFilter.Action -> serializeStringFilter(serializer, "action", filter.matcher)
+            is IfwFilter.Action -> serializeStringFilter(serializer, TAG_ACTION, filter.matcher)
 
-            is IfwFilter.Component -> serializeStringFilter(serializer, "component", filter.matcher)
+            is IfwFilter.Component -> serializeStringFilter(serializer, TAG_COMPONENT, filter.matcher)
 
-            is IfwFilter.ComponentName -> serializeStringFilter(serializer, "component-name", filter.matcher)
+            is IfwFilter.ComponentName -> serializeStringFilter(serializer, TAG_COMPONENT_NAME, filter.matcher)
 
-            is IfwFilter.ComponentPackage -> serializeStringFilter(serializer, "component-package", filter.matcher)
+            is IfwFilter.ComponentPackage -> serializeStringFilter(serializer, TAG_COMPONENT_PACKAGE, filter.matcher)
 
-            is IfwFilter.Data -> serializeStringFilter(serializer, "data", filter.matcher)
+            is IfwFilter.Data -> serializeStringFilter(serializer, TAG_DATA, filter.matcher)
 
-            is IfwFilter.Host -> serializeStringFilter(serializer, "host", filter.matcher)
+            is IfwFilter.Host -> serializeStringFilter(serializer, TAG_HOST, filter.matcher)
 
-            is IfwFilter.MimeType -> serializeStringFilter(serializer, "mime-type", filter.matcher)
+            is IfwFilter.MimeType -> serializeStringFilter(serializer, TAG_MIME_TYPE, filter.matcher)
 
-            is IfwFilter.Scheme -> serializeStringFilter(serializer, "scheme", filter.matcher)
+            is IfwFilter.Scheme -> serializeStringFilter(serializer, TAG_SCHEME, filter.matcher)
 
-            is IfwFilter.SchemeSpecificPart -> serializeStringFilter(serializer, "scheme-specific-part", filter.matcher)
+            is IfwFilter.SchemeSpecificPart -> serializeStringFilter(serializer, TAG_SCHEME_SPECIFIC_PART, filter.matcher)
 
-            is IfwFilter.Path -> serializeStringFilter(serializer, "path", filter.matcher)
+            is IfwFilter.Path -> serializeStringFilter(serializer, TAG_PATH, filter.matcher)
 
             is IfwFilter.Category -> {
                 serializer.startTag(null, TAG_CATEGORY)
@@ -169,12 +186,6 @@ class IfwXmlSerializer {
                 serializer.startTag(null, TAG_SENDER_PERMISSION)
                 serializer.attribute(null, ATTR_NAME, filter.name)
                 serializer.endTag(null, TAG_SENDER_PERMISSION)
-            }
-
-            is IfwFilter.ComponentFilter -> {
-                serializer.startTag(null, TAG_COMPONENT_FILTER)
-                serializer.attribute(null, ATTR_NAME, filter.name)
-                serializer.endTag(null, TAG_COMPONENT_FILTER)
             }
         }
     }

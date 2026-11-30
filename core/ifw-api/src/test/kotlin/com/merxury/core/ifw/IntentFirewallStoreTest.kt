@@ -98,7 +98,7 @@ class IntentFirewallStoreTest {
         assertThat(fileSystem.rulesOf()).isEqualTo(
             IfwRules(
                 listOf(
-                    activity.copy(filters = activity.filters + IfwFilter.ComponentFilter("$PKG/$PKG.Settings")),
+                    activity.copy(componentFilters = activity.componentFilters + "$PKG/$PKG.Settings"),
                     before.rules[2],
                     before.rules[1],
                 ),
@@ -163,9 +163,9 @@ class IntentFirewallStoreTest {
         assertThat(fileSystem.rulesOf()).isEqualTo(
             IfwRules(
                 listOf(
-                    IfwRule(IfwComponentType.ACTIVITY, filters = listOf(filterFor("Main"), filterFor("Settings"))),
-                    IfwRule(IfwComponentType.BROADCAST, filters = listOf(filterFor("Boot"))),
-                    IfwRule(IfwComponentType.SERVICE, filters = listOf(filterFor("Sync"))),
+                    IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(filterFor("Main"), filterFor("Settings"))),
+                    IfwRule(IfwComponentType.BROADCAST, componentFilters = listOf(filterFor("Boot"))),
+                    IfwRule(IfwComponentType.SERVICE, componentFilters = listOf(filterFor("Sync"))),
                 ),
             ),
         )
@@ -181,7 +181,7 @@ class IntentFirewallStoreTest {
         assertThat(result).isEqualTo(IfwResult.Success(mapOf(SETTINGS.id to IfwBlock.BLOCKED, MAIN.id to IfwBlock.BLOCKED)))
         assertThat(fileSystem.rulesOf()!!.rules).containsExactly(
             conditional,
-            IfwRule(IfwComponentType.ACTIVITY, filters = listOf(filterFor("Settings"), filterFor("Main"))),
+            IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(filterFor("Settings"), filterFor("Main"))),
         ).inOrder()
     }
 
@@ -207,7 +207,7 @@ class IntentFirewallStoreTest {
 
         assertThat(fileSystem.rulesOf()!!.rules).containsExactly(
             userRule,
-            IfwRule(IfwComponentType.ACTIVITY, filters = listOf(filterFor("Settings"))),
+            IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(filterFor("Settings"))),
         ).inOrder()
     }
 
@@ -221,7 +221,7 @@ class IntentFirewallStoreTest {
         val result = store.setBlocked(PKG, mapOf(MAIN to false))
 
         assertThat(result).isEqualTo(IfwResult.Success(mapOf(MAIN.id to IfwBlock.NOT_BLOCKED)))
-        assertThat(fileSystem.rulesOf()!!.rules).containsExactly(userRule.copy(filters = emptyList()))
+        assertThat(fileSystem.rulesOf()!!.rules).containsExactly(userRule.copy(componentFilters = emptyList()))
     }
 
     @Test
@@ -239,7 +239,7 @@ class IntentFirewallStoreTest {
         store.setBlocked(PKG, mapOf(MAIN to false))
 
         assertThat(fileSystem.rulesOf()).isEqualTo(
-            IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, log = false, filters = listOf(filterFor("Settings"))))),
+            IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, log = false, componentFilters = listOf(filterFor("Settings"))))),
         )
     }
 
@@ -266,7 +266,7 @@ class IntentFirewallStoreTest {
         val result = store.setBlocked(PKG, mapOf(FILES to true, MAIN to true))
 
         assertThat(result).isEqualTo(IfwResult.Success(mapOf(FILES.id to IfwBlock.NOT_BLOCKED, MAIN.id to IfwBlock.BLOCKED)))
-        assertThat(fileSystem.rulesOf()).isEqualTo(IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, filters = listOf(filterFor("Main"))))))
+        assertThat(fileSystem.rulesOf()).isEqualTo(IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(filterFor("Main"))))))
     }
 
     @Test
@@ -318,7 +318,7 @@ class IntentFirewallStoreTest {
         store.setBlocked(PKG, mapOf(BOOT to true, MAIN to true))
         store.setBlocked(PKG, mapOf(MAIN to false))
 
-        assertThat(fileSystem.rulesOf()!!.rules).containsExactly(handWritten, IfwRule(IfwComponentType.BROADCAST, filters = listOf(filterFor("Boot")))).inOrder()
+        assertThat(fileSystem.rulesOf()!!.rules).containsExactly(handWritten, IfwRule(IfwComponentType.BROADCAST, componentFilters = listOf(filterFor("Boot")))).inOrder()
         assertThat(handWritten.filters.filterIsInstance<IfwFilter.Or>().single().filters).hasSize(5)
         assertThat(store.blocks(PKG, listOf(BOOT))).containsExactly(BOOT.id, IfwBlock.BLOCKED)
     }
@@ -380,5 +380,34 @@ class IntentFirewallStoreTest {
         }
     }
 
-    private fun filterFor(simpleName: String) = IfwFilter.ComponentFilter("$PKG/$PKG.$simpleName")
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenSlowCollectorSuspendedOnChanges_whenAnotherCallerReadsPackage_thenLockIsNotHeldDuringEmit() = runTest {
+        val releaseCollector = CompletableDeferred<Unit>()
+        store.changes.onEach { if (it == "seed") releaseCollector.await() }.test {
+            fileSystem.putFile("seed", "<rules/>")
+            store.clear("seed")
+            runCurrent()
+            repeat(64) {
+                fileSystem.putFile("other", "<rules/>")
+                store.clear("other")
+            }
+
+            val blockedWrite = launch { store.setBlocked(PKG, mapOf(MAIN to true)) }
+            runCurrent()
+            // Write finished and released the lock; blockedWrite is only suspended on changes.emit().
+            assertThat(blockedWrite.isCompleted).isFalse()
+            assertThat(store.rules(PKG)).isEqualTo(
+                IfwResult.Success(IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(filterFor("Main")))))),
+            )
+
+            releaseCollector.complete(Unit)
+            assertThat(awaitItem()).isEqualTo("seed")
+            repeat(64) { assertThat(awaitItem()).isEqualTo("other") }
+            assertThat(awaitItem()).isEqualTo(PKG)
+            blockedWrite.join()
+        }
+    }
+
+    private fun filterFor(simpleName: String) = "$PKG/$PKG.$simpleName"
 }

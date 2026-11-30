@@ -81,10 +81,12 @@ class IfwBackupImportFormatTest {
             ),
         )
         val guardedBroadcast = rules.rules[2]
+        assertThat(guardedBroadcast.componentFilters).containsExactly(
+            "com.example.app/com.example.app.GuardedReceiver",
+        )
         assertThat(guardedBroadcast.filters).containsExactly(
             IfwFilter.SenderPackage("com.example.sender"),
-            IfwFilter.ComponentFilter("com.example.app/com.example.app.GuardedReceiver"),
-        ).inOrder()
+        )
     }
 
     @Test
@@ -117,7 +119,7 @@ class IfwBackupImportFormatTest {
 
     @Test
     fun givenEmptyRules_whenMerging_thenNothingChanges() {
-        val current = IfwRules(listOf(IfwRule(IfwComponentType.SERVICE, filters = listOf(IfwFilter.ComponentFilter("com.example.app/com.example.app.Sync")))))
+        val current = IfwRules(listOf(IfwRule(IfwComponentType.SERVICE, componentFilters = listOf("com.example.app/com.example.app.Sync"))))
 
         val merged = merge.merge(current, IfwRules.empty())
 

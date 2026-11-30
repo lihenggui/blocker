@@ -114,7 +114,7 @@ class IfwStoreDeviceTest {
         Log.i(TAG, "API ${Build.VERSION.SDK_INT} via $mode: $stat")
         assertTrue(stat.startsWith("file 644 "), stat)
         val written = IfwXmlDeserializer().deserialize(checkNotNull(ChannelIfwFileSystem(transport).readRules(self)))
-        assertEquals(IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, filters = listOf(IfwFilter.ComponentFilter(activity.id.flatten()))))), written)
+        assertEquals(IfwRules(listOf(IfwRule(IfwComponentType.ACTIVITY, componentFilters = listOf(activity.id.flatten())))), written)
         assertStartBlocked()
 
         assertEquals(IfwResult.Success(mapOf(activity.id to IfwBlock.NOT_BLOCKED)), store.setBlocked(self, mapOf(activity to false)))
@@ -128,7 +128,8 @@ class IfwStoreDeviceTest {
         // Applies only to starts from a package that does not exist, so the shell's start passes.
         val conditional = IfwRule(
             IfwComponentType.ACTIVITY,
-            filters = listOf(IfwFilter.ComponentFilter(activity.id.flatten()), IfwFilter.SenderPackage("com.example.nobody")),
+            componentFilters = listOf(activity.id.flatten()),
+            filters = listOf(IfwFilter.SenderPackage("com.example.nobody")),
         )
         store.update(self) { IfwRules(listOf(conditional)) }
 

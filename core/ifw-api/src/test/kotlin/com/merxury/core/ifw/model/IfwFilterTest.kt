@@ -177,9 +177,12 @@ class IfwFilterTest {
     }
 
     @Test
-    fun givenComponentFilterWithName_whenAccessingName_thenReturnsCorrectName() {
-        val filter = IfwFilter.ComponentFilter("com.example/com.example.MainActivity")
-        assertEquals("com.example/com.example.MainActivity", filter.name)
+    fun givenPortVariants_whenSummarizing_thenFormatsAllBoundsWithoutNull() {
+        assertEquals("port = 443", IfwFilter.Port(equals = 443).toSummary())
+        assertEquals("port 1..1024", IfwFilter.Port(min = 1, max = 1024).toSummary())
+        assertEquals("port >= 1024", IfwFilter.Port(min = 1024).toSummary())
+        assertEquals("port <= 80", IfwFilter.Port(max = 80).toSummary())
+        assertEquals("any port", IfwFilter.Port().toSummary())
     }
 
     // ── SenderType ──

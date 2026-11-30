@@ -152,10 +152,8 @@ internal class WakeBlockRepositoryTest : WakeBlockTestFixture() {
             .isEqualTo(WakeBlockOutcome(setOf("receiver", "activity"), null))
         assertThat(dao.all().associate { it.pathKey to it.method })
             .containsExactly("receiver", COMPONENT.name, "activity", FIREWALL.name)
-        assertThat(writer.firewallRules().single().filters).containsExactly(
-            IfwFilter.ComponentFilter("$TARGET/$ACTIVITY"),
-            IfwFilter.SenderPackage(PEER),
-        )
+        assertThat(writer.firewallRules().single().componentFilters).containsExactly("$TARGET/$ACTIVITY")
+        assertThat(writer.firewallRules().single().filters).containsExactly(IfwFilter.SenderPackage(PEER))
 
         assertThat(repository.unblockPaths(listOf(broadcast))).isEqualTo(WakeBlockOutcome(setOf("receiver"), null))
         assertThat(writer.firewallRules().single().componentType).isEqualTo(IfwComponentType.ACTIVITY)

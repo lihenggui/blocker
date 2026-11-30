@@ -178,9 +178,9 @@ class IfwRuleBackupTest {
 
         val rules = checkNotNull(rulesOn(APP)).rules
         assertThat(rules).hasSize(1)
-        assertThat(rules.single().filters).containsExactly(
-            IfwFilter.ComponentFilter("$APP/$APP.MainActivity"),
-            IfwFilter.ComponentFilter("$APP/$APP.SettingsActivity"),
+        assertThat(rules.single().componentFilters).containsExactly(
+            "$APP/$APP.MainActivity",
+            "$APP/$APP.SettingsActivity",
         ).inOrder()
         assertThat(result.summary.apps).isEqualTo(1)
         assertThat(result.summary.changedPackages).containsExactly(APP)

@@ -59,8 +59,6 @@ import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SENDER_PACKAGE
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SENDER_PERMISSION
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
-import org.xmlpull.v1.XmlPullParserFactory
-import java.io.StringReader
 
 /**
  * Deserializes Android Intent Firewall XML into the [IfwRules] domain model.
@@ -83,8 +81,7 @@ class IfwXmlDeserializer {
      * @throws IfwXmlParseException if the XML is malformed, truncated or contains unrecognized elements
      */
     fun deserialize(xml: String): IfwRules {
-        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
-        parser.setInput(StringReader(xml))
+        val parser = newIfwPullParser(xml)
 
         val rules = mutableListOf<IfwRule>()
         try {
@@ -140,12 +137,14 @@ class IfwXmlDeserializer {
     private fun parseRule(parser: XmlPullParser, componentType: IfwComponentType): IfwRule {
         val block = parser.getAttributeValue(null, ATTR_BLOCK)?.toBoolean() ?: false
         val log = parser.getAttributeValue(null, ATTR_LOG)?.toBoolean() ?: false
+        val componentFilters = mutableListOf<String>()
         val intentFilters = mutableListOf<IfwIntentFilter>()
-        val filters = parseRuleChildren(parser, intentFilters)
+        val filters = parseRuleChildren(parser, componentFilters, intentFilters)
         return IfwRule(
             componentType = componentType,
             block = block,
             log = log,
+            componentFilters = componentFilters,
             intentFilters = intentFilters,
             filters = filters,
         )
@@ -153,6 +152,7 @@ class IfwXmlDeserializer {
 
     private fun parseRuleChildren(
         parser: XmlPullParser,
+        componentFilters: MutableList<String>,
         intentFilters: MutableList<IfwIntentFilter>,
     ): List<IfwFilter> {
         val filters = mutableListOf<IfwFilter>()
@@ -164,7 +164,10 @@ class IfwXmlDeserializer {
                         TAG_INTENT_FILTER -> intentFilters += parseIntentFilter(parser)
 
                         // AOSP only allows <component-filter> as a direct child of a rule, not inside <and>/<or>/<not>.
-                        TAG_COMPONENT_FILTER -> filters += parseLeaf(parser) { parseComponentFilter(parser) }
+                        TAG_COMPONENT_FILTER -> {
+                            componentFilters += parseComponentFilter(parser)
+                            skipCurrentTag(parser)
+                        }
 
                         else -> filters += parseFilter(parser)
                     }
@@ -265,12 +268,12 @@ class IfwXmlDeserializer {
         return filter
     }
 
-    private fun parseComponentFilter(parser: XmlPullParser): IfwFilter.ComponentFilter {
+    private fun parseComponentFilter(parser: XmlPullParser): String {
         val name = requireAttr(parser, ATTR_NAME)
         if (ComponentId.unflatten(name) == null) {
             throw IfwXmlParseException("Invalid component name '$name' at line ${parser.lineNumber}")
         }
-        return IfwFilter.ComponentFilter(name = name)
+        return name
     }
 
     private fun parseSender(parser: XmlPullParser): IfwFilter.Sender {

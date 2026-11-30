@@ -71,9 +71,8 @@ class IfwXmlDeserializerTest {
         assertEquals(IfwComponentType.ACTIVITY, rule.componentType)
         assertTrue(rule.block)
         assertEquals(false, rule.log)
-        val filter = rule.filters[0]
-        assertIs<IfwFilter.ComponentFilter>(filter)
-        assertEquals("com.example/com.example.Main", filter.name)
+        assertEquals(listOf("com.example/com.example.Main"), rule.componentFilters)
+        assertTrue(rule.filters.isEmpty())
     }
 
     @Test
@@ -484,9 +483,9 @@ class IfwXmlDeserializerTest {
         """.trimIndent()
         val result = deserializer.deserialize(xml)
         assertEquals(3, result.rules.size)
-        assertEquals(1, result.rules[0].filters.size)
-        assertEquals(2, result.rules[1].filters.size)
-        assertEquals(1, result.rules[2].filters.size)
+        assertEquals(1, result.rules[0].componentFilters.size)
+        assertEquals(2, result.rules[1].componentFilters.size)
+        assertEquals(1, result.rules[2].componentFilters.size)
     }
 
     // ── Error handling ──
@@ -635,7 +634,7 @@ class IfwXmlDeserializerTest {
         val rule = result.rules.single()
         assertEquals(IfwComponentType.ACTIVITY, rule.componentType)
         assertEquals(setOf("com.example/.Main"), result.componentFiltersFor(IfwComponentType.ACTIVITY))
-        assertEquals(IfwFilter.Action(StringMatcher.Equals("android.intent.action.VIEW")), rule.filters[1])
+        assertEquals(IfwFilter.Action(StringMatcher.Equals("android.intent.action.VIEW")), rule.filters.single())
     }
 
     @Test

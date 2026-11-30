@@ -20,8 +20,6 @@ package com.merxury.core.ifw.model
  * Generates a human-readable summary of an IFW filter.
  */
 fun IfwFilter.toSummary(): String = when (this) {
-    is IfwFilter.ComponentFilter -> name.substringAfter("/")
-
     is IfwFilter.Action -> "action ${matcher.toSummary()}"
 
     is IfwFilter.Component -> "component ${matcher.toSummary()}"
@@ -44,9 +42,16 @@ fun IfwFilter.toSummary(): String = when (this) {
 
     is IfwFilter.Category -> "category: $name"
 
-    is IfwFilter.Port -> when {
-        equals != null -> "port = $equals"
-        else -> "port $min..$max"
+    is IfwFilter.Port -> {
+        val lower = effectiveMin
+        val upper = effectiveMax
+        when {
+            equals != null -> "port = $equals"
+            lower != null && upper != null -> "port $lower..$upper"
+            lower != null -> "port >= $lower"
+            upper != null -> "port <= $upper"
+            else -> "any port"
+        }
     }
 
     is IfwFilter.Sender -> "sender: ${type.xmlValue}"

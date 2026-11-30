@@ -42,15 +42,15 @@ class ManagedWakeRulesTest {
     @Test fun givenSameUidPath_whenRenderingRules_thenActionPrecedesSenderAndSystemIsExcluded() {
         val path = WakeServiceFilter("same.app", "same.app", "same.app.Service", "sdk.WAKE")
         val xml = requireNotNull(renderWakeRules(listOf(path)))
-        val filters = IfwXmlDeserializer().deserialize(xml).rules.single().filters
+        val rule = IfwXmlDeserializer().deserialize(xml).rules.single()
+        assertEquals(listOf("same.app/same.app.Service"), rule.componentFilters)
         assertEquals(
             listOf(
-                IfwFilter.ComponentFilter("same.app/same.app.Service"),
                 IfwFilter.Action(StringMatcher.Equals("sdk.WAKE")),
                 IfwFilter.Sender(SenderType.USER_ID),
                 IfwFilter.Not(IfwFilter.Sender(SenderType.SYSTEM)),
             ),
-            filters,
+            rule.filters,
         )
     }
 
@@ -61,8 +61,8 @@ class ManagedWakeRulesTest {
         assertEquals(2, rules.size)
         for (rule in rules) {
             assertTrue(rule.block && !rule.log && rule.intentFilters.isEmpty())
-            assertEquals(3, rule.filters.size)
-            assertTrue(IfwFilter.ComponentFilter("target.app/target.app.Remote") in rule.filters)
+            assertEquals(listOf("target.app/target.app.Remote"), rule.componentFilters)
+            assertEquals(2, rule.filters.size)
             assertTrue(IfwFilter.SenderPackage("sender.app") in rule.filters)
         }
         assertTrue(rules.any { IfwFilter.Action(StringMatcher.IsNull(true)) in it.filters })

@@ -34,7 +34,7 @@ class IfwRulesTest {
     fun givenRulesWithMultipleComponentTypes_whenFilteringByType_thenReturnsCorrectRules() {
         val activityRule = IfwRule(
             componentType = IfwComponentType.ACTIVITY,
-            filters = listOf(IfwFilter.ComponentFilter("com.example/com.example.Main")),
+            componentFilters = listOf("com.example/com.example.Main"),
         )
         val broadcastRule = IfwRule(
             componentType = IfwComponentType.BROADCAST,
@@ -51,11 +51,11 @@ class IfwRulesTest {
     fun givenRulesWithComponentFilters_whenExtractingComponentFilters_thenReturnsCorrectNames() {
         val rule = IfwRule(
             componentType = IfwComponentType.BROADCAST,
-            filters = listOf(
-                IfwFilter.ComponentFilter("com.example/com.example.Receiver1"),
-                IfwFilter.ComponentFilter("com.example/com.example.Receiver2"),
-                IfwFilter.Action(StringMatcher.Equals("BOOT")),
+            componentFilters = listOf(
+                "com.example/com.example.Receiver1",
+                "com.example/com.example.Receiver2",
             ),
+            filters = listOf(IfwFilter.Action(StringMatcher.Equals("BOOT"))),
         )
         val rules = IfwRules(listOf(rule))
 
@@ -70,7 +70,7 @@ class IfwRulesTest {
     fun givenRulesWithFilters_whenCheckingIsEmpty_thenReturnsFalse() {
         val rule = IfwRule(
             componentType = IfwComponentType.SERVICE,
-            filters = listOf(IfwFilter.ComponentFilter("a/b")),
+            componentFilters = listOf("a/b"),
         )
         assertFalse(IfwRules(listOf(rule)).isEmpty())
     }

@@ -16,8 +16,6 @@
 
 package com.merxury.blocker.core.rule.backup
 
-import com.merxury.blocker.core.model.component.ComponentId
-import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.model.IfwRules
 
@@ -45,10 +43,10 @@ internal class IfwRuleMerge(
         val rules = current.rules.toMutableList()
         var added = 0
         var present = 0
-        backup.rules.filterNot { it.filters.isEmpty() && it.intentFilters.isEmpty() }.forEach { rule ->
+        backup.rules.filterNot(IfwRule::isEmpty).forEach { rule ->
             val changed = when {
                 rules.any { it == rule } -> false
-                rule.isComponentList -> mergeComponents(rules, rule)
+                rule.isComponentBlockList -> mergeComponents(rules, rule)
                 else -> rules.add(rule)
             }
             if (changed) added++ else present++
@@ -58,28 +56,16 @@ internal class IfwRuleMerge(
 
     /** Adds the components of [rule] that are not blocked unconditionally yet; false when none. */
     private fun mergeComponents(rules: MutableList<IfwRule>, rule: IfwRule): Boolean {
-        val missing = rule.filters.filterIsInstance<IfwFilter.ComponentFilter>().distinct().filter { filter ->
-            rules.none { it.componentType == rule.componentType && it.isUnconditional && it.names(filter) }
+        val missing = rule.componentFilters.distinct().filter { name ->
+            rules.none { it.componentType == rule.componentType && it.isUnconditional && it.names(name) }
         }
         if (missing.isEmpty()) return false
         val target = rules.indexOfFirst { it.componentType == rule.componentType && it.isUnconditional && it.intentFilters.isEmpty() && canExtend(it) }
         if (target < 0) {
-            rules += rule.copy(filters = missing)
+            rules += rule.copy(componentFilters = missing)
         } else {
-            rules[target] = rules[target].copy(filters = rules[target].filters + missing)
+            rules[target] = rules[target].copy(componentFilters = rules[target].componentFilters + missing)
         }
         return true
     }
-}
-
-/** `block="true"` with only component-filters as filter elements, as IfwStore defines it. */
-private val IfwRule.isUnconditional: Boolean get() = block && filters.all { it is IfwFilter.ComponentFilter }
-
-/** A rule in the form Blocker writes: an unconditional rule of component-filters only. */
-private val IfwRule.isComponentList: Boolean get() = isUnconditional && filters.isNotEmpty() && intentFilters.isEmpty()
-
-/** Names the component of [filter] in a top-level component-filter, in its full or `package/.Class` form. */
-private fun IfwRule.names(filter: IfwFilter.ComponentFilter): Boolean {
-    val id = ComponentId.unflatten(filter.name)
-    return filters.any { it is IfwFilter.ComponentFilter && (it.name == filter.name || (id != null && ComponentId.unflatten(it.name) == id)) }
 }

@@ -33,7 +33,10 @@ package com.merxury.core.ifw.model
  *     <component-filter name="com.example/com.example.MainActivity" />
  *   </activity>
  *   <broadcast block="true" log="true">
- *     <action equals="android.intent.action.BOOT_COMPLETED" />
+ *     <intent-filter>
+ *       <action name="android.intent.action.BOOT_COMPLETED" />
+ *     </intent-filter>
+ *     <not><sender type="system" /></not>
  *   </broadcast>
  * </rules>
  * ```
@@ -52,24 +55,19 @@ data class IfwRules(
     fun rulesFor(componentType: IfwComponentType): List<IfwRule> = rules.filter { it.componentType == componentType }
 
     /**
-     * Returns all [IfwFilter.ComponentFilter] entries across all rules of the given type.
-     *
-     * This is a convenience method for backward compatibility with the existing
-     * component-blocking workflow.
+     * Returns all top-level `<component-filter>` entries across all rules of the given type.
      *
      * @param componentType the component type to search
      * @return set of component filter names
      */
     fun componentFiltersFor(componentType: IfwComponentType): Set<String> = rulesFor(componentType)
-        .flatMap { it.filters }
-        .filterIsInstance<IfwFilter.ComponentFilter>()
-        .map { it.name }
+        .flatMap { it.componentFilters }
         .toSet()
 
     /**
      * Returns `true` if there are no rules at all (or all rules have no selectors/conditions).
      */
-    fun isEmpty(): Boolean = rules.isEmpty() || rules.all { it.filters.isEmpty() && it.intentFilters.isEmpty() }
+    fun isEmpty(): Boolean = rules.isEmpty() || rules.all(IfwRule::isEmpty)
 
     companion object {
         /** Creates an empty [IfwRules] with no rules. */

@@ -19,8 +19,6 @@ package com.merxury.core.ifw.xml
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_RULES
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
-import org.xmlpull.v1.XmlPullParserFactory
-import java.io.StringReader
 
 /**
  * Checks that [xml] is a complete, well-formed XML document whose root element is `<rules>`, the
@@ -31,8 +29,7 @@ import java.io.StringReader
  * @throws IfwXmlParseException if [xml] is not well-formed, ends early, or has another root element
  */
 fun requireIfwRulesDocument(xml: String) {
-    val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
-    parser.setInput(StringReader(xml))
+    val parser = newIfwPullParser(xml)
     var root: String? = null
     try {
         var event = parser.next()

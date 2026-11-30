@@ -57,7 +57,7 @@ class IfwXmlSerializerTest {
             listOf(
                 IfwRule(
                     componentType = IfwComponentType.ACTIVITY,
-                    filters = listOf(IfwFilter.ComponentFilter("com.example/com.example.Main")),
+                    componentFilters = listOf("com.example/com.example.Main"),
                 ),
             ),
         )
@@ -335,7 +335,7 @@ class IfwXmlSerializerTest {
                     componentType = IfwComponentType.SERVICE,
                     block = false,
                     log = true,
-                    filters = listOf(IfwFilter.ComponentFilter("a/b")),
+                    componentFilters = listOf("a/b"),
                 ),
             ),
         )
