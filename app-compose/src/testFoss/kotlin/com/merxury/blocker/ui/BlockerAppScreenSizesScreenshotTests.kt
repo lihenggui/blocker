@@ -29,6 +29,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -176,10 +177,14 @@ class BlockerAppScreenSizesScreenshotTests {
             )
     }
 
-    private fun showApp(widthDp: Float = 412f, startNavigation: (Navigator) -> Unit = {}) {
+    private fun showApp(
+        widthDp: Float = 412f,
+        heightDp: Float = 880f,
+        startNavigation: (Navigator) -> Unit = {},
+    ) {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
-                DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(widthDp.dp, 880.dp))) {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(widthDp.dp, heightDp.dp))) {
                     BlockerTheme {
                         val appState = rememberBlockerAppState(permissionMonitor = permissionMonitor)
                         LaunchedEffect(appState) {
@@ -188,7 +193,7 @@ class BlockerAppScreenSizesScreenshotTests {
                         BlockerApp(
                             appState = appState,
                             windowAdaptiveInfo = WindowAdaptiveInfo(
-                                windowSizeClass = BREAKPOINTS_V1.computeWindowSizeClass(widthDp = widthDp, heightDp = 880f),
+                                windowSizeClass = BREAKPOINTS_V1.computeWindowSizeClass(widthDp = widthDp, heightDp = heightDp),
                                 windowPosture = Posture(),
                             ),
                         )
@@ -247,6 +252,21 @@ class BlockerAppScreenSizesScreenshotTests {
         destination(R.string.rules).performClick()
 
         composeTestRule.onNode(hasText(text(R.string.rules)) and !hasTestTag("BlockerNavItem")).assertExists()
+    }
+
+    @Test
+    fun givenLandscapePhoneSize_whenViewingRulesScreen_thenOverflowMenuStaysAtRightEdge() {
+        showApp(widthDp = 900f, heightDp = 400f)
+        destination(R.string.rules).performClick()
+
+        val rootRight = composeTestRule.onRoot().getUnclippedBoundsInRoot().right
+        val menuRight = composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu))
+            .getUnclippedBoundsInRoot()
+            .right
+
+        check(rootRight - menuRight < 64.dp) {
+            "Expected overflow menu near right edge ($rootRight), but was at $menuRight"
+        }
     }
 
     @Test
