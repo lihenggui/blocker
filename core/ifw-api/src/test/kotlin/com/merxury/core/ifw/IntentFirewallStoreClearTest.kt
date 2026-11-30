@@ -36,7 +36,7 @@ import java.io.IOException
 
 private const val DAMAGED_XML = "<rules><activity block=\"true\"><component-filter name="
 
-private const val WAKE_FILE = "blocker-managed-wake"
+private const val RESERVED_FILE = "reserved-feature"
 
 /** Deleting a package's rule file without reading it, and listing the files without reading them. */
 @RunWith(RobolectricTestRunner::class)
@@ -101,16 +101,16 @@ class IntentFirewallStoreClearTest {
     }
 
     @Test
-    fun givenWakeFileName_whenClear_thenIllegalArgumentAndFileKept() {
-        fileSystem.putFile(WAKE_FILE, CONDITIONAL_MAIN_XML)
+    fun givenReservedFileName_whenClear_thenIllegalArgumentAndFileKept() {
+        fileSystem.putFile(RESERVED_FILE, CONDITIONAL_MAIN_XML)
 
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { store.clear(WAKE_FILE) }
+            runBlocking { store.clear(RESERVED_FILE) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { store.clear("$WAKE_FILE-com.merxury.blocker.debug") }
+            runBlocking { store.clear("$RESERVED_FILE-com.merxury.blocker.debug") }
         }
-        assertThat(fileSystem.fileContent(WAKE_FILE)).isEqualTo(CONDITIONAL_MAIN_XML)
+        assertThat(fileSystem.fileContent(RESERVED_FILE)).isEqualTo(CONDITIONAL_MAIN_XML)
         assertThat(fileSystem.operations).isEmpty()
     }
 
@@ -202,12 +202,12 @@ class IntentFirewallStoreClearTest {
     }
 
     @Test
-    fun givenPackageCustomWakeAndHiddenFiles_whenRuleFileNames_thenEveryRuleFileWithoutReading() = runTest {
+    fun givenPackageCustomReservedAndHiddenFiles_whenRuleFileNames_thenEveryRuleFileWithoutReading() = runTest {
         fileSystem.putFile(PKG, LEGACY_XML)
         fileSystem.putFile("com.broken", DAMAGED_XML)
         fileSystem.putFile("my-rules", DAMAGED_XML)
         fileSystem.putFile("custom..rules", LEGACY_XML)
-        fileSystem.putFile(WAKE_FILE, CONDITIONAL_MAIN_XML)
+        fileSystem.putFile(RESERVED_FILE, CONDITIONAL_MAIN_XML)
         fileSystem.putFile(".blocker-ifw-1", LEGACY_XML)
 
         val names = store.ruleFileNames()

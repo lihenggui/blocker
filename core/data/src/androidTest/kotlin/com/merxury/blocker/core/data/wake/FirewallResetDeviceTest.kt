@@ -9,8 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.ifw.IfwResult
+import com.merxury.blocker.core.wake.ManagedWakeReset
 import com.merxury.core.ifw.IfwStore
-import com.merxury.core.ifw.ManagedWakeReset
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest

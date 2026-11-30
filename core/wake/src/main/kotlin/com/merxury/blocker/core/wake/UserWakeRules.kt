@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.core.ifw
+package com.merxury.blocker.core.wake
 
 import com.merxury.core.ifw.model.IfwComponentType
 import com.merxury.core.ifw.model.IfwRule

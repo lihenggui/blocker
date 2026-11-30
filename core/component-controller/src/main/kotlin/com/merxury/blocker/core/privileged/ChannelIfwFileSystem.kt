@@ -23,6 +23,7 @@ import com.merxury.blocker.core.privileged.calls.ListIfwRuleFiles
 import com.merxury.blocker.core.privileged.calls.ReadIfwRuleFile
 import com.merxury.blocker.core.privileged.calls.ReplaceIfwRuleFile
 import com.merxury.blocker.core.privileged.root.RootTransport
+import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
 import com.merxury.core.ifw.IfwAccessException
 import com.merxury.core.ifw.IfwFileSystem
 import com.merxury.core.ifw.isIfwEditorAccess
@@ -67,7 +68,7 @@ internal class ChannelIfwFileSystem(
      * wake feature manages; see [isRuleFileName].
      */
     override suspend fun listRuleFiles(): List<String> = editorOrSelectedExecutor().execute(ListIfwRuleFiles).getOrThrow("list the rule files")
-        .filter(::isRuleFileName)
+        .filter { isRuleFileName(it, WAKE_MANAGED_FILE_PREFIXES) }
 
     private fun <R> CallResult<R>.getOrThrow(action: String): R = when (this) {
         is CallResult.Success -> value

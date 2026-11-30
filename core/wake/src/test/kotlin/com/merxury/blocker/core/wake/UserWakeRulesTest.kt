@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.core.ifw
+package com.merxury.blocker.core.wake
 
 import com.google.common.truth.Truth.assertThat
 import com.merxury.core.ifw.model.IfwComponentType
@@ -80,8 +80,8 @@ class UserWakeRulesTest {
         val debug = wakeRuleFileName("com.merxury.blocker.debug", WakeRuleFileKind.USER)
         assertThat(production).isEqualTo("blocker-user-wake")
         assertThat(debug).isEqualTo("blocker-user-wake-com.merxury.blocker.debug")
-        assertThat(isManagedWakeName(production)).isTrue()
-        assertThat(isManagedWakeName(debug)).isTrue()
+        assertThat(isWakeManagedRuleFileName(production)).isTrue()
+        assertThat(isWakeManagedRuleFileName(debug)).isTrue()
     }
 
     @Test fun givenInvalidRule_whenConstructing_thenItIsRejected() {

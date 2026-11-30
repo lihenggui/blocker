@@ -46,7 +46,7 @@ import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.privileged.withoutPermissionPrompts
 import com.merxury.blocker.core.utils.currentUserId
-import com.merxury.core.ifw.ManagedWakeRules
+import com.merxury.blocker.core.wake.ManagedWakeRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

@@ -18,7 +18,7 @@ import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.wake.WakeBlockFailure
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.util.TestWakeRunRequester
-import com.merxury.core.ifw.ManagedWakeRules
+import com.merxury.blocker.core.wake.ManagedWakeRules
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test

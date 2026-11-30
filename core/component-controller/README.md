@@ -20,6 +20,7 @@ graph TB
     :core:ifw-api[ifw-api]:::android-library
     :core:model[model]:::android-library
     :core:system[system]:::android-library
+    :core:wake[wake]:::android-library
   end
 
   :core:common -.-> :core:model
@@ -28,6 +29,7 @@ graph TB
   :core:component-controller -.-> :core:ifw-api
   :core:component-controller -.-> :core:model
   :core:component-controller -.-> :core:system
+  :core:component-controller -.-> :core:wake
   :core:datastore -.-> :core:common
   :core:datastore --> :core:datastore-proto
   :core:datastore --> :core:model
@@ -35,6 +37,7 @@ graph TB
   :core:ifw-api -.-> :core:model
   :core:system -.-> :core:common
   :core:system --> :core:model
+  :core:wake -.-> :core:ifw-api
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
 classDef android-feature fill:#FFD6A5,stroke:#000,stroke-width:2px,color:#000;

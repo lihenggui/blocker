@@ -1,12 +1,16 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.core.ifw
+package com.merxury.blocker.core.wake
 
 import android.content.Context
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import com.merxury.core.ifw.fs.IfwStorageUtils
+import com.merxury.core.ifw.fs.replaceIfwFile
+import com.merxury.core.ifw.isValidPackageName
+import com.merxury.core.ifw.matchesReservedPrefix
 import com.merxury.core.ifw.model.IfwComponentType
 import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.model.IfwRule
@@ -25,6 +29,12 @@ private const val USER_FILE = "blocker-user-wake"
 private const val PROBE_FILE = "blocker-wake-capability-probe"
 private val wakeXmlSerializer = IfwXmlSerializer()
 private val wakeXmlDeserializer = IfwXmlDeserializer()
+
+/**
+ * IFW rule file name prefixes managed exclusively by the wake feature (excluded from `IfwStore`).
+ */
+val WAKE_MANAGED_FILE_PREFIXES: Set<String> = setOf(AUTOMATIC_FILE, PROBE_FILE, USER_FILE)
+
 data class WakeServiceFilter(val caller: String, val target: String, val service: String, val action: String)
 
 fun interface ManagedWakeReset {
@@ -107,7 +117,7 @@ enum class WakeRuleFileKind {
  * @throws IllegalArgumentException when [owner] is not a package name
  */
 fun wakeRuleFileName(owner: String, kind: WakeRuleFileKind): String {
-    require(owner.matches(PACKAGE_NAME)) { "Not a package name: $owner" }
+    require(isWakePackageName(owner)) { "Not a package name: $owner" }
     val base = when (kind) {
         WakeRuleFileKind.MANAGED -> AUTOMATIC_FILE
         WakeRuleFileKind.PROBE -> PROBE_FILE
@@ -117,12 +127,11 @@ fun wakeRuleFileName(owner: String, kind: WakeRuleFileKind): String {
     return if (owner == "com.merxury.blocker") base else "$base-$owner"
 }
 
-private val PACKAGE_NAME = Regex("""[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+""")
+/** Whether [name] is a multi-segment Android package name accepted by wake rule files. */
+fun isWakePackageName(name: String): Boolean = isValidPackageName(name, requireMultipleSegments = true)
 
-/** Whether [name] is a package name as the wake rule files accept it, for an owner or a target. */
-fun isWakePackageName(name: String): Boolean = name.matches(PACKAGE_NAME)
-
-internal fun isManagedWakeName(name: String): Boolean = listOf(AUTOMATIC_FILE, PROBE_FILE, USER_FILE).any { name == it || name.startsWith("$it-") }
+/** Whether `<name>.xml` is one of the Intent Firewall files managed by the wake feature. */
+fun isWakeManagedRuleFileName(name: String): Boolean = matchesReservedPrefix(name, WAKE_MANAGED_FILE_PREFIXES)
 
 internal fun withoutWakePackage(xml: String, target: String): String? {
     val original = wakeXmlDeserializer.deserialize(xml)

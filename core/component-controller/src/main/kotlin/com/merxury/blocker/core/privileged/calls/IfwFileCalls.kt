@@ -22,9 +22,10 @@ import android.system.OsConstants
 import com.merxury.blocker.core.privileged.PrivilegedAction
 import com.merxury.blocker.core.privileged.PrivilegedCall
 import com.merxury.blocker.core.privileged.SystemServices
-import com.merxury.core.ifw.IfwStorageUtils
+import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
+import com.merxury.core.ifw.fs.IfwStorageUtils
+import com.merxury.core.ifw.fs.replaceIfwFile
 import com.merxury.core.ifw.isRuleFileName
-import com.merxury.core.ifw.replaceIfwFile
 import kotlinx.parcelize.Parcelize
 import java.io.File
 import java.io.FileNotFoundException
@@ -91,7 +92,7 @@ internal data object ListIfwRuleFiles : PrivilegedCall<List<String>> {
 
 private fun requireRuleFileName(packageName: String) {
     // Guards the file access only; which names count as packages is the caller's decision.
-    require(isRuleFileName(packageName)) { "Not a rule file name Blocker may open: $packageName" }
+    require(isRuleFileName(packageName, WAKE_MANAGED_FILE_PREFIXES)) { "Not a rule file name Blocker may open: $packageName" }
 }
 
 /**

@@ -18,9 +18,9 @@ import com.merxury.blocker.core.privileged.InMemoryRootGrantMemory
 import com.merxury.blocker.core.privileged.connectedShizukuTransport
 import com.merxury.blocker.core.privileged.root.BlockerRootSession
 import com.merxury.blocker.core.privileged.root.RootTransport
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeServiceFilter
-import com.merxury.core.ifw.renderWakeRules
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeServiceFilter
+import com.merxury.blocker.core.wake.renderWakeRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals

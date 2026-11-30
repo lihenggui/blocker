@@ -47,6 +47,7 @@ dependencies {
     ksp(libs.hilt.ext.compiler)
 
     testImplementation(projects.core.testing)
+    testImplementation(projects.core.wake)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.work.testing)
     testImplementation(libs.kotlinx.coroutines.test)

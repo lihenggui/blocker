@@ -53,10 +53,10 @@ import com.merxury.blocker.core.privileged.root.BlockerRootSession
 import com.merxury.blocker.core.privileged.root.RootTransport
 import com.merxury.blocker.core.privileged.wake.WakeCommand
 import com.merxury.blocker.core.privileged.wake.WakeJournalRead
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeServiceFilter
-import com.merxury.core.ifw.renderWakeRules
-import com.merxury.core.ifw.wakeRuleFileName
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeServiceFilter
+import com.merxury.blocker.core.wake.renderWakeRules
+import com.merxury.blocker.core.wake.wakeRuleFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking

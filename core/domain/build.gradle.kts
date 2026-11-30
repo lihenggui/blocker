@@ -29,6 +29,7 @@ dependencies {
     implementation(projects.core.common)
     implementation(projects.core.componentController)
     implementation(projects.core.ifwApi)
+    implementation(projects.core.wake)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)

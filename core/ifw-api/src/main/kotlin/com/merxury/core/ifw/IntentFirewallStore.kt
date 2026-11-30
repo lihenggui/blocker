@@ -59,9 +59,12 @@ class IntentFirewallStore(
     private val serializer: IfwXmlSerializer,
     private val deserializer: IfwXmlDeserializer,
     appPackageName: String,
+    private val reservedFilePrefixes: Set<String> = emptySet(),
 ) : IfwStore {
 
     private val protection = IfwRuleProtection(appPackageName)
+
+    override fun isRuleFileName(name: String): Boolean = isRuleFileName(name, reservedFilePrefixes)
 
     override fun allowsBlocking(packageName: String): Boolean = protection.allowsBlocking(packageName)
 
@@ -385,7 +388,7 @@ class IntentFirewallStore(
     }
 
     private fun requirePackageName(packageName: String) {
-        require(isPackageRuleFileName(packageName)) { "Not a package name for a rule file: $packageName" }
+        require(isPackageRuleFileName(packageName, reservedFilePrefixes)) { "Not a package name for a rule file: $packageName" }
     }
 
     private fun requireRuleFileName(name: String) {

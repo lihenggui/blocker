@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.core.ifw
+package com.merxury.blocker.core.wake
 
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -74,8 +74,8 @@ class ManagedWakeRulesTest {
         assertEquals("blocker-managed-wake", wakeRuleFileName("com.merxury.blocker", WakeRuleFileKind.MANAGED))
         assertEquals("blocker-wake-capability-probe", wakeRuleFileName("com.merxury.blocker", WakeRuleFileKind.PROBE))
         assertEquals("blocker-managed-wake-com.merxury.blocker.debug", wakeRuleFileName("com.merxury.blocker.debug", WakeRuleFileKind.MANAGED))
-        WakeRuleFileKind.entries.forEach { assertTrue(isManagedWakeName(wakeRuleFileName("com.other", it))) }
-        listOf("", "blocker", "../a.b", "a/b.c", "a..b").forEach { owner ->
+        WakeRuleFileKind.entries.forEach { assertTrue(isWakeManagedRuleFileName(wakeRuleFileName("com.other", it))) }
+        listOf("", "blocker", "1.2", "com.1app", "../a.b", "a/b.c", "a..b").forEach { owner ->
             assertFailsWith<IllegalArgumentException>(owner) { wakeRuleFileName(owner, WakeRuleFileKind.MANAGED) }
         }
     }

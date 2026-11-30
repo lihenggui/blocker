@@ -37,6 +37,7 @@ dependencies {
     implementation(projects.core.componentController)
     implementation(projects.core.ifwApi)
     implementation(projects.core.system)
+    implementation(projects.core.wake)
     implementation(libs.smali.dexlib)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)

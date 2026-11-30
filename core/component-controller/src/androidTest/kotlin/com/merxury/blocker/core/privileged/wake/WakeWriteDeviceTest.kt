@@ -40,11 +40,11 @@ import com.merxury.blocker.core.privileged.calls.SetComponentEnabledIfCurrent
 import com.merxury.blocker.core.privileged.connectedShizukuTransport
 import com.merxury.blocker.core.privileged.root.BlockerRootSession
 import com.merxury.blocker.core.privileged.root.RootTransport
-import com.merxury.core.ifw.ManagedWakeRules
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeServiceFilter
-import com.merxury.core.ifw.renderWakeRules
-import com.merxury.core.ifw.wakeRuleFileName
+import com.merxury.blocker.core.wake.ManagedWakeRules
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeServiceFilter
+import com.merxury.blocker.core.wake.renderWakeRules
+import com.merxury.blocker.core.wake.wakeRuleFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay

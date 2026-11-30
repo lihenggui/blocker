@@ -19,8 +19,8 @@ import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.privileged.wake.ManagedComponentState
 import com.merxury.blocker.core.privileged.wake.WakeCallRefusedException
 import com.merxury.blocker.core.privileged.wake.WakeJournalUnreadableException
-import com.merxury.core.ifw.ManagedWakeRules
-import com.merxury.core.ifw.WakeServiceFilter
+import com.merxury.blocker.core.wake.ManagedWakeRules
+import com.merxury.blocker.core.wake.WakeServiceFilter
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import timber.log.Timber
