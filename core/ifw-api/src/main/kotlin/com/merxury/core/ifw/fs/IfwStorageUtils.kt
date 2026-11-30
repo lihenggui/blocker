@@ -13,7 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.merxury.core.ifw
+
+package com.merxury.core.ifw.fs
 
 import timber.log.Timber
 import java.io.File
@@ -24,6 +25,7 @@ object IfwStorageUtils {
     private val DATA_DIRECTORY = getDirectory("ANDROID_DATA", "/data")
     private val SECURE_DATA_DIRECTORY = getDirectory("ANDROID_SECURE_DATA", "/data/secure")
     private const val SYSTEM_PROPERTY_EFS_ENABLED = "persist.security.efs.enabled"
+
     private fun getDirectory(variableName: String, defaultPath: String): File {
         val path = System.getenv(variableName)
         return if (path == null) File(defaultPath) else File(path)
@@ -33,8 +35,6 @@ object IfwStorageUtils {
      * Gets the system directory available for secure storage.
      * If Encrypted File system is enabled, it returns an encrypted directory (/data/secure/system).
      * Otherwise, it returns the unencrypted /data/system directory.
-     *
-     * @return File object representing the secure storage system directory.
      */
     @get:SuppressWarnings("WeakerAccess")
     val systemSecureDirectory: File
@@ -46,9 +46,6 @@ object IfwStorageUtils {
 
     /**
      * Returns whether the Encrypted File System feature is enabled on the device or not.
-     *
-     * @return `true` if Encrypted File System feature is enabled, `false`
-     * if disabled.
      */
     @get:SuppressWarnings("WeakerAccess")
     val isEncryptedFilesystemEnabled: Boolean
@@ -69,6 +66,7 @@ object IfwStorageUtils {
             Timber.e(e, "Cannot access internal method")
             false
         }
+
     val ifwFolder: String by lazy {
         systemSecureDirectory.toString() + IFW_FOLDER + File.separator
     }

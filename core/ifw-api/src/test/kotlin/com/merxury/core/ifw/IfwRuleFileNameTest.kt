@@ -46,17 +46,17 @@ class IfwRuleFileNameTest {
     }
 
     @Test
-    fun givenWakeFeatureFiles_whenChecked_thenRejectedByBoth() {
+    fun givenReservedPrefixFiles_whenChecked_thenRejectedByBoth() {
+        val reserved = setOf("reserved-managed", "reserved-probe")
         listOf(
-            "blocker-managed-wake",
-            "blocker-user-wake",
-            "blocker-wake-capability-probe",
-            "blocker-managed-wake-com.merxury.blocker.debug",
-            "blocker-user-wake-com.merxury.blocker.debug",
-            "blocker-wake-capability-probe-com.merxury.blocker.debug",
+            "reserved-managed",
+            "reserved-probe",
+            "reserved-managed-com.merxury.blocker.debug",
+            "reserved-probe-com.merxury.blocker.debug",
         ).forEach {
-            assertWithMessage(it).that(isPackageRuleFileName(it)).isFalse()
-            assertWithMessage(it).that(isRuleFileName(it)).isFalse()
+            assertWithMessage(it).that(isPackageRuleFileName(it, reserved)).isFalse()
+            assertWithMessage(it).that(isRuleFileName(it, reserved)).isFalse()
         }
+        assertWithMessage("unrelated").that(isRuleFileName("reserved-other", reserved)).isTrue()
     }
 }

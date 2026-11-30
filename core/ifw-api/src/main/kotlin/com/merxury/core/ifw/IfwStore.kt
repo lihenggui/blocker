@@ -78,6 +78,9 @@ import kotlinx.coroutines.flow.SharedFlow
  * until that package is written through this store or [clearCache] runs. Every other read, and the read of every read-modify-write, goes to the file.
  */
 interface IfwStore {
+    /** Whether `<name>.xml` is a rule file managed through this store (excludes reserved feature files). */
+    fun isRuleFileName(name: String): Boolean
+
     /** Whether an explicit component block can target [packageName]. */
     fun allowsBlocking(packageName: String): Boolean
 

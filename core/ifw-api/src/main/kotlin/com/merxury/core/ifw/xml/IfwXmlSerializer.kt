@@ -76,7 +76,8 @@ class IfwXmlSerializer {
      */
     fun serialize(rules: IfwRules): String = serializeInOrder(rules.rules.sortedBy(IfwRule::componentType))
 
-    internal fun serializeInOrder(rules: List<IfwRule>): String {
+    /** Serializes [rules] without reordering them by component type. */
+    fun serializeInOrder(rules: List<IfwRule>): String {
         val writer = StringWriter()
         val serializer = Xml.newSerializer()
         serializer.setOutput(writer)

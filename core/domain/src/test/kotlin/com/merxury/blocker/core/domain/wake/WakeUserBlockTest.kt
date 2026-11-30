@@ -33,7 +33,7 @@ import com.merxury.blocker.core.model.wake.WakeProtection
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecords
-import com.merxury.core.ifw.ManagedWakeRules
+import com.merxury.blocker.core.wake.ManagedWakeRules
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest

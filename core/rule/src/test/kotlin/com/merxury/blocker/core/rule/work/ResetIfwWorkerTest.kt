@@ -20,8 +20,9 @@ import com.merxury.blocker.core.data.wake.LocalFirewallResetRepository
 import com.merxury.blocker.core.rule.R
 import com.merxury.blocker.core.rule.entity.RuleWorkResult
 import com.merxury.blocker.core.testing.controller.FakeIfwFileSystem
+import com.merxury.blocker.core.wake.ManagedWakeReset
+import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
 import com.merxury.core.ifw.IntentFirewallStore
-import com.merxury.core.ifw.ManagedWakeReset
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlSerializer
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -111,7 +112,13 @@ class ResetIfwWorkerTest {
             wakeResets += it
             true
         }
-        val store = IntentFirewallStore(files, IfwXmlSerializer(), IfwXmlDeserializer(), context.packageName)
+        val store = IntentFirewallStore(
+            files,
+            IfwXmlSerializer(),
+            IfwXmlDeserializer(),
+            context.packageName,
+            WAKE_MANAGED_FILE_PREFIXES,
+        )
         val repository = LocalFirewallResetRepository(wake, store)
         val dispatcher = StandardTestDispatcher(testScheduler)
         return TestListenableWorkerBuilder<ResetIfwWorker>(context, inputData = ResetIfwWorker.clearIfwWork(packageName).workSpec.input)

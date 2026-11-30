@@ -33,7 +33,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecords
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
-import com.merxury.core.ifw.ManagedWakeRules
+import com.merxury.blocker.core.wake.ManagedWakeRules
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async

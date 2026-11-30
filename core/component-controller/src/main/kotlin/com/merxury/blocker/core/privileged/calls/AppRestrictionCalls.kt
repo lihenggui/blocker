@@ -20,7 +20,7 @@ import com.merxury.blocker.core.privileged.PrivilegedCall
 import com.merxury.blocker.core.privileged.SystemServices
 import com.merxury.blocker.core.privileged.UserIdParceler
 import com.merxury.blocker.core.privileged.wake.runBounded
-import com.merxury.core.ifw.isWakePackageName
+import com.merxury.blocker.core.wake.isWakePackageName
 import kotlinx.parcelize.Parceler
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler

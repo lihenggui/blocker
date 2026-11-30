@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.merxury.core.ifw
+package com.merxury.blocker.core.wake
 
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest

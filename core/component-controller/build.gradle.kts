@@ -36,6 +36,7 @@ dependencies {
     implementation(projects.core.datastore)
     implementation(projects.core.ifwApi)
     implementation(projects.core.system)
+    implementation(projects.core.wake)
 
     implementation(libs.librootkotlinx)
     implementation(libs.shizuku.api)

@@ -10,7 +10,7 @@ import com.merxury.blocker.core.privileged.ScriptedExecutor
 import com.merxury.blocker.core.privileged.calls.DeleteWakeRuleFile
 import com.merxury.blocker.core.privileged.calls.RemoveWakeRuleTarget
 import com.merxury.blocker.core.privileged.calls.ReplaceWakeRuleFile
-import com.merxury.core.ifw.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeRuleFileKind
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith

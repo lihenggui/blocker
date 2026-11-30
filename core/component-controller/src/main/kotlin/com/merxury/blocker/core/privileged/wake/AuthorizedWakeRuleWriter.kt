@@ -8,9 +8,9 @@ import com.merxury.blocker.core.privileged.PrivilegedExecutor
 import com.merxury.blocker.core.privileged.calls.DeleteWakeRuleFile
 import com.merxury.blocker.core.privileged.calls.RemoveWakeRuleTarget
 import com.merxury.blocker.core.privileged.calls.ReplaceWakeRuleFile
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeRuleWriter
-import com.merxury.core.ifw.isWakePackageName
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeRuleWriter
+import com.merxury.blocker.core.wake.isWakePackageName
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

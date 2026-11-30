@@ -300,14 +300,14 @@ class IntentFirewallStoreAccessTest {
     }
 
     @Test
-    fun givenUnreadableAndWakeFiles_whenAllRules_thenEachPackageWithItsOutcomeAndNoWakeFile() = runTest {
+    fun givenUnreadableAndReservedFiles_whenAllRules_thenEachPackageWithItsOutcomeAndNoReservedFile() = runTest {
         fileSystem.putFile(PKG, LEGACY_XML)
         fileSystem.putFile("com.broken", UNKNOWN_ELEMENT_XML)
         fileSystem.putFile("com.locked", "<rules />")
         fileSystem.unreadablePackages += "com.locked"
-        fileSystem.putFile("blocker-managed-wake", CONDITIONAL_MAIN_XML)
-        fileSystem.putFile("blocker-wake-capability-probe", CONDITIONAL_MAIN_XML)
-        fileSystem.putFile("blocker-managed-wake-com.merxury.blocker.debug", CONDITIONAL_MAIN_XML)
+        fileSystem.putFile("reserved-feature", CONDITIONAL_MAIN_XML)
+        fileSystem.putFile("reserved-probe", CONDITIONAL_MAIN_XML)
+        fileSystem.putFile("reserved-feature-com.merxury.blocker.debug", CONDITIONAL_MAIN_XML)
 
         val all = (store.allRules() as IfwResult.Success).value
 
@@ -315,7 +315,7 @@ class IntentFirewallStoreAccessTest {
         assertThat(all[PKG]).isEqualTo(store.rules(PKG))
         assertThat(all["com.broken"]).isEqualTo(IfwResult.Failure(IfwFailure.Unreadable("com.broken")))
         assertThat(all["com.locked"]).isEqualTo(IfwResult.Failure(IfwFailure.Unreadable("com.locked")))
-        assertThat(fileSystem.operations.filter { it.contains("wake") }).isEmpty()
+        assertThat(fileSystem.operations.filter { it.contains("reserved") }).isEmpty()
     }
 
     @Test
@@ -356,9 +356,9 @@ class IntentFirewallStoreAccessTest {
     }
 
     @Test
-    fun givenWakeFileName_whenRules_thenIllegalArgument() {
+    fun givenReservedFileName_whenRules_thenIllegalArgument() {
         assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { store.rules("blocker-managed-wake") }
+            runBlocking { store.rules("reserved-feature") }
         }
     }
 }

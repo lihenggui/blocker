@@ -17,10 +17,10 @@ import com.merxury.blocker.core.privileged.InMemoryRootGrantMemory
 import com.merxury.blocker.core.privileged.connectedShizukuTransport
 import com.merxury.blocker.core.privileged.root.BlockerRootSession
 import com.merxury.blocker.core.privileged.root.RootTransport
-import com.merxury.core.ifw.UserWakeRule
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.renderUserWakeRules
-import com.merxury.core.ifw.wakeRuleFileName
+import com.merxury.blocker.core.wake.UserWakeRule
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.renderUserWakeRules
+import com.merxury.blocker.core.wake.wakeRuleFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.test.runTest

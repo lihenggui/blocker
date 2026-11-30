@@ -23,7 +23,6 @@ import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.core.ifw.IfwStore
 import com.merxury.core.ifw.isPackageRuleFileName
-import com.merxury.core.ifw.isRuleFileName
 import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlParseException
@@ -91,7 +90,7 @@ class IfwRuleImporter @Inject constructor(
             val name = file.removeSuffix(IFW_RULE_EXTENSION)
             val isSystem = installed[name]
             when {
-                !isRuleFileName(name) -> summary.skip(SkipReason.FILE_NOT_RESTORED)
+                !ifwStore.isRuleFileName(name) -> summary.skip(SkipReason.FILE_NOT_RESTORED)
 
                 isSystem == null && packageName != null -> summary.skip(SkipReason.APP_NOT_INSTALLED)
 

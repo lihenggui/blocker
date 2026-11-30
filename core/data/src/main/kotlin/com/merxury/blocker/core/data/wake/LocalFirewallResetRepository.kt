@@ -5,8 +5,8 @@ package com.merxury.blocker.core.data.wake
 
 import com.merxury.blocker.core.model.ifw.IfwFailure
 import com.merxury.blocker.core.model.ifw.IfwResult
+import com.merxury.blocker.core.wake.ManagedWakeReset
 import com.merxury.core.ifw.IfwStore
-import com.merxury.core.ifw.ManagedWakeReset
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.io.IOException

@@ -32,6 +32,7 @@ graph TB
     :core:rule[rule]:::android-library
     :core:system[system]:::android-library
     :core:testing[testing]:::android-library
+    :core:wake[wake]:::android-library
   end
 
   :core:common -.-> :core:model
@@ -40,6 +41,7 @@ graph TB
   :core:component-controller -.-> :core:ifw-api
   :core:component-controller -.-> :core:model
   :core:component-controller -.-> :core:system
+  :core:component-controller -.-> :core:wake
   :core:data -.-> :core:analytics
   :core:data --> :core:common
   :core:data -.-> :core:component-controller
@@ -49,6 +51,7 @@ graph TB
   :core:data --> :core:model
   :core:data -.-> :core:network
   :core:data -.-> :core:system
+  :core:data -.-> :core:wake
   :core:data-test --> :core:data
   :core:data-test -.-> :core:datastore
   :core:data-test -.-> :core:testing
@@ -62,6 +65,7 @@ graph TB
   :core:domain -.-> :core:data
   :core:domain -.-> :core:ifw-api
   :core:domain --> :core:model
+  :core:domain -.-> :core:wake
   :core:ifw-api -.-> :core:common
   :core:ifw-api -.-> :core:model
   :core:network --> :core:common
@@ -79,6 +83,7 @@ graph TB
   :core:testing -.-> :core:ifw-api
   :core:testing --> :core:model
   :core:testing -.-> :core:rule
+  :core:wake -.-> :core:ifw-api
   :sync:work -.-> :core:analytics
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore

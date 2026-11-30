@@ -26,7 +26,7 @@ import com.merxury.blocker.core.privileged.toCallFailure
 import com.merxury.blocker.core.privileged.unmarshallCall
 import com.merxury.blocker.core.privileged.wake.PROCSTATS_COUNT_PROBE
 import com.merxury.blocker.core.privileged.wake.WakeCommand
-import com.merxury.core.ifw.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeRuleFileKind
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith

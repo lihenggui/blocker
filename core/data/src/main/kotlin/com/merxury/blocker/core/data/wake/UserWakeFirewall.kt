@@ -11,11 +11,11 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
 import com.merxury.blocker.core.system.SystemPackageReader
-import com.merxury.core.ifw.UserWakeRule
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeRuleWriter
+import com.merxury.blocker.core.wake.UserWakeRule
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeRuleWriter
+import com.merxury.blocker.core.wake.renderUserWakeRules
 import com.merxury.core.ifw.model.IfwComponentType
-import com.merxury.core.ifw.renderUserWakeRules
 import timber.log.Timber
 import javax.inject.Inject
 

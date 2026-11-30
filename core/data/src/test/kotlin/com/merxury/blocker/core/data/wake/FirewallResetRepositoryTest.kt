@@ -6,7 +6,8 @@ package com.merxury.blocker.core.data.wake
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.merxury.blocker.core.testing.controller.FakeIfwFileSystem
-import com.merxury.core.ifw.ManagedWakeReset
+import com.merxury.blocker.core.wake.ManagedWakeReset
+import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
 import com.merxury.core.ifw.di.IfwModule
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlSerializer
@@ -34,7 +35,13 @@ class FirewallResetRepositoryTest {
     }
     private val repository = LocalFirewallResetRepository(
         managed,
-        IfwModule.providesIfwStore(files, IfwXmlSerializer(), IfwXmlDeserializer(), "com.merxury.blocker.test"),
+        IfwModule.providesIfwStore(
+            files,
+            IfwXmlSerializer(),
+            IfwXmlDeserializer(),
+            "com.merxury.blocker.test",
+            WAKE_MANAGED_FILE_PREFIXES,
+        ),
     )
 
     @Test

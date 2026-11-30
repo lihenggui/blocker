@@ -69,9 +69,9 @@ import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.util.TestWakeRunRequester
-import com.merxury.core.ifw.ManagedWakeRules
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.WakeRuleWriter
+import com.merxury.blocker.core.wake.ManagedWakeRules
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.WakeRuleWriter
 import com.merxury.core.ifw.model.IfwComponentType
 import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.xml.IfwXmlDeserializer

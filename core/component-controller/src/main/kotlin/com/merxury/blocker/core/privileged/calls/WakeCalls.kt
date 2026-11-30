@@ -29,11 +29,11 @@ import com.merxury.blocker.core.privileged.wake.WakeJournalRead
 import com.merxury.blocker.core.privileged.wake.readComponentJournal
 import com.merxury.blocker.core.privileged.wake.requireComponentJournal
 import com.merxury.blocker.core.privileged.wake.writeComponentJournal
-import com.merxury.core.ifw.WakeRuleFileKind
-import com.merxury.core.ifw.isWakePackageName
-import com.merxury.core.ifw.removeWakeRuleTarget
-import com.merxury.core.ifw.wakeRuleFileName
-import com.merxury.core.ifw.writeWakeRuleFile
+import com.merxury.blocker.core.wake.WakeRuleFileKind
+import com.merxury.blocker.core.wake.isWakePackageName
+import com.merxury.blocker.core.wake.removeWakeRuleTarget
+import com.merxury.blocker.core.wake.wakeRuleFileName
+import com.merxury.blocker.core.wake.writeWakeRuleFile
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
 import java.io.ByteArrayOutputStream

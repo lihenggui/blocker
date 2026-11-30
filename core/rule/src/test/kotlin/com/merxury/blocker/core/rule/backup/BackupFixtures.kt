@@ -28,6 +28,7 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.testing.controller.FakeIfwFileSystem
+import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
 import com.merxury.core.ifw.IntentFirewallStore
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlSerializer
@@ -86,7 +87,13 @@ internal val MAIN = declaration("MainActivity", ComponentType.ACTIVITY)
 internal val DATA = declaration("DataProvider", ComponentType.PROVIDER)
 
 /** A real rule store over [fileSystem], so tests run the rule semantics the app uses. */
-internal fun storeOver(fileSystem: FakeIfwFileSystem) = IntentFirewallStore(fileSystem, IfwXmlSerializer(), IfwXmlDeserializer(), "com.merxury.blocker.test")
+internal fun storeOver(fileSystem: FakeIfwFileSystem) = IntentFirewallStore(
+    fileSystem,
+    IfwXmlSerializer(),
+    IfwXmlDeserializer(),
+    "com.merxury.blocker.test",
+    WAKE_MANAGED_FILE_PREFIXES,
+)
 
 internal fun resource(name: String): String = checkNotNull(BackupSet::class.java.classLoader?.getResource(name)) {
     "Missing test resource $name"

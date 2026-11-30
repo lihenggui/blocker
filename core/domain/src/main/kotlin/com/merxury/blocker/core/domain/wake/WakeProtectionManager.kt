@@ -10,7 +10,7 @@ import com.merxury.blocker.core.data.wake.WakeWrites
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.wake.WakeSourceStatus
-import com.merxury.core.ifw.ManagedWakeReset
+import com.merxury.blocker.core.wake.ManagedWakeReset
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn

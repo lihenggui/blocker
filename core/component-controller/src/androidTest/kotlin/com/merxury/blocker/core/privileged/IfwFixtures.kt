@@ -20,7 +20,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.system.ErrnoException
 import android.system.Os
-import com.merxury.core.ifw.IfwStorageUtils
+import com.merxury.core.ifw.fs.IfwStorageUtils
 import kotlinx.parcelize.Parcelize
 import java.util.concurrent.atomic.AtomicInteger
 

@@ -24,6 +24,8 @@ Edit this file to update either agent entry point. `CLAUDE.md` links here.
 - [`core/component-controller`](core/component-controller) runs typed privileged
   calls over the root and Shizuku transports. [`core/ifw-api`](core/ifw-api) owns
   `IfwStore` and the complete Intent Firewall rule XML model.
+  [`core/wake`](core/wake) renders and manages the wake feature's separate Intent
+  Firewall files and peer-filter capability probe.
   [`core/system`](core/system) reads users, installed apps, and declared components.
 - [`core/database`](core/database), [`core/datastore`](core/datastore), and
   [`core/datastore-proto`](core/datastore-proto) own Room and Proto DataStore.
@@ -150,8 +152,8 @@ device tests, coverage, graphs, release builds, and baseline profiles.
   evidence in the wake history database. [`core/domain`](core/domain) owns wake
   attribution, detection, and protection reconciliation.
 - `WakeWork` in [`sync/work`](sync/work) schedules `WakeHistoryWorker`.
-  [`core/ifw-api`](core/ifw-api) renders and manages the wake feature's separate
-  Intent Firewall files.
+  [`core/wake`](core/wake) renders and manages the wake feature's separate
+  Intent Firewall files on top of [`core/ifw-api`](core/ifw-api).
 
 ## Tests
 
