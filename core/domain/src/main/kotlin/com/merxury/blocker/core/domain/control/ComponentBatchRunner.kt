@@ -214,7 +214,7 @@ class ComponentBatchRunner @Inject constructor(
         outcomes: MutableList<ComponentOutcome>,
         operation: OperationScope,
     ) {
-        request.components.chunked(BATCH_LIMIT).forEachIndexed { index, step ->
+        chunkByPackage(request.components, BATCH_LIMIT).forEachIndexed { index, step ->
             try {
                 componentStatuses.control(ControlRequest(run.key.user, step, run.goal, request.layers), operation).collect { event ->
                     if (event is ControlEvent.PackageDone) outcomes += event.outcomes
@@ -230,6 +230,36 @@ class ComponentBatchRunner @Inject constructor(
             val sent = step.mapTo(mutableSetOf()) { it.id }
             run.progress.update { it.copy(done = it.done + step.size, pending = it.pending - sent) }
         }
+    }
+
+    /**
+     * Groups components by package before slicing at [limit] so each package with at most [limit]
+     * components is read and written once per batch rather than split across multiple requests.
+     */
+    private fun chunkByPackage(
+        components: List<ComponentDeclaration>,
+        limit: Int,
+    ): List<List<ComponentDeclaration>> {
+        if (components.isEmpty()) return emptyList()
+        val chunks = mutableListOf<List<ComponentDeclaration>>()
+        var current = mutableListOf<ComponentDeclaration>()
+        components.groupBy { it.id.packageName }.values.forEach { packageComponents ->
+            if (packageComponents.size > limit) {
+                if (current.isNotEmpty()) {
+                    chunks += current
+                    current = mutableListOf()
+                }
+                chunks += packageComponents.chunked(limit)
+            } else {
+                if (current.isNotEmpty() && current.size + packageComponents.size > limit) {
+                    chunks += current
+                    current = mutableListOf()
+                }
+                current += packageComponents
+            }
+        }
+        if (current.isNotEmpty()) chunks += current
+        return chunks
     }
 
     private fun BatchKey.historyOrigin(): Pair<OperationSource, String?> = when (this) {
