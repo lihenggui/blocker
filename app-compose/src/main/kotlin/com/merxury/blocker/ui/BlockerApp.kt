@@ -64,6 +64,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.navigationevent.NavigationEventTransitionState.InProgress
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import com.merxury.blocker.R
 import com.merxury.blocker.core.data.util.PermissionStatus.NO_PERMISSION
 import com.merxury.blocker.core.data.util.PermissionStatus.SHELL_USER
@@ -142,8 +143,16 @@ internal fun BlockerApp(
 ) {
     val navigationState = appState.navigationState
     val navigator = remember(navigationState) { Navigator(navigationState) }
+    val baseDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
+    // Landscape phones have expanded width but compact height; keep them single-pane so top bars
+    // and overflow menus stay anchored across the full width instead of splitting into an empty pane.
+    val directive = if (windowAdaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND)) {
+        baseDirective
+    } else {
+        baseDirective.copy(maxHorizontalPartitions = 1)
+    }
     val listDetailStrategy = rememberListDetailSceneStrategy<NavKey>(
-        directive = calculatePaneScaffoldDirective(windowAdaptiveInfo),
+        directive = directive,
     )
 
     val entryProvider = remember(navigator, updateIconThemingState) {
