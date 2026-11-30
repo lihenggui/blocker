@@ -13,6 +13,7 @@ import com.merxury.blocker.core.model.wake.Justification
 import com.merxury.blocker.core.model.wake.JustifiedStarts
 import com.merxury.blocker.core.model.wake.OwnWakeKind
 import com.merxury.blocker.core.model.wake.ReviveTrigger
+import com.merxury.blocker.core.model.wake.WakeBlock
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
 import com.merxury.blocker.core.model.wake.WakeDirection
 import com.merxury.blocker.core.model.wake.WakeFindingDay
@@ -73,15 +74,15 @@ class WakeReadModelTest {
             revive(ReviveTrigger.JOB, detail = "job-name"),
             revive(ReviveTrigger.SYNC),
             revive(ReviveTrigger.PENDING_INTENT),
-            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Busy", screenOff = 18, count = 4),
-            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Busy", actor = "dataSync", screenOff = 6),
-            hold(HoldCause.WAKELOCK, screenOff = 7),
-            hold(HoldCause.RUNNING_JOB, screenOff = 8),
-            hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".Busy", screenOff = 9),
+            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Busy", screenOff = 18 * MIN_DISPLAY_SCREEN_OFF_NANOS, count = 4),
+            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Busy", actor = "dataSync", screenOff = 6 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.WAKELOCK, screenOff = 7 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.RUNNING_JOB, screenOff = 8 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".Busy", screenOff = 9 * MIN_DISPLAY_SCREEN_OFF_NANOS),
             hold(HoldCause.FOREGROUND_SERVICE, detail = ".ScreenOn"),
-            hold(HoldCause.BOUND_BY_SYSTEM, actor = "android", screenOff = 3),
-            hold(HoldCause.OVERLAY_WINDOW, screenOff = 4),
-            hold(HoldCause.UNKNOWN, screenOff = 5),
+            hold(HoldCause.BOUND_BY_SYSTEM, actor = "android", screenOff = 3 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.OVERLAY_WINDOW, screenOff = 4 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.UNKNOWN, screenOff = 5 * MIN_DISPLAY_SCREEN_OFF_NANOS),
             revive(ReviveTrigger.UNKNOWN),
             revive(ReviveTrigger.SYSTEM_BIND),
         )
@@ -153,11 +154,11 @@ class WakeReadModelTest {
         val holds = listOf(
             hold(HoldCause.BOUND_BY_PEER, actor = PEER, detail = ".Service") to firewall,
             hold(HoldCause.PROVIDER_CLIENT, actor = PEER, detail = ".Provider") to component,
-            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Service", screenOff = 2) to component,
-            hold(HoldCause.FOREGROUND_SERVICE, screenOff = 2) to background,
-            hold(HoldCause.WAKELOCK, screenOff = 2) to background,
-            hold(HoldCause.RUNNING_JOB, screenOff = 2) to background,
-            hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".Service", screenOff = 2) to firewall,
+            hold(HoldCause.FOREGROUND_SERVICE, detail = ".Service", screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS) to component,
+            hold(HoldCause.FOREGROUND_SERVICE, screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS) to background,
+            hold(HoldCause.WAKELOCK, screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS) to background,
+            hold(HoldCause.RUNNING_JOB, screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS) to background,
+            hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".Service", screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS) to firewall,
             hold(HoldCause.BOUND_BY_PEER, actor = PEER) to none,
             hold(HoldCause.PROVIDER_CLIENT, actor = PEER) to none,
         )
@@ -206,8 +207,8 @@ class WakeReadModelTest {
             revive(ReviveTrigger.ALARM, detail = "com.example.sync.alarm"),
             revive(ReviveTrigger.JOB, detail = digest),
             revive(ReviveTrigger.SYNC, detail = digest),
-            hold(HoldCause.WAKELOCK, detail = "com.example:lock", screenOff = 3),
-            hold(HoldCause.RUNNING_JOB, detail = digest, screenOff = 4),
+            hold(HoldCause.WAKELOCK, detail = "com.example:lock", screenOff = 3 * MIN_DISPLAY_SCREEN_OFF_NANOS),
+            hold(HoldCause.RUNNING_JOB, detail = digest, screenOff = 4 * MIN_DISPLAY_SCREEN_OFF_NANOS),
         )
 
         val paths = activity(rows).own.flatMap { it.paths }
@@ -226,7 +227,7 @@ class WakeReadModelTest {
             revive(ReviveTrigger.SYNC, detail = ".SyncAdapter"),
             revive(ReviveTrigger.JOB),
             revive(ReviveTrigger.ALARM),
-            hold(HoldCause.RUNNING_JOB, detail = "$APP/.FirstJob", screenOff = 4),
+            hold(HoldCause.RUNNING_JOB, detail = "$APP/.FirstJob", screenOff = 4 * MIN_DISPLAY_SCREEN_OFF_NANOS),
         )
 
         val methods = activity(rows).own
@@ -270,15 +271,30 @@ class WakeReadModelTest {
     }
 
     @Test fun givenOverlayHold_whenBuildingActivity_thenScreenOffTimeOffersBackgroundRestriction() {
-        val result = activity(listOf(hold(HoldCause.OVERLAY_WINDOW, duration = 9, screenOff = 8)))
+        val screenOff = 8 * MIN_DISPLAY_SCREEN_OFF_NANOS
+        val result = activity(listOf(hold(HoldCause.OVERLAY_WINDOW, duration = screenOff, screenOff = screenOff)))
 
         assertThat(result.peers).isEmpty()
         assertThat(result.own.single().kind).isEqualTo(OwnWakeKind.SCREEN_OFF_RUN)
         val path = result.own.single().paths.single()
         assertThat(path.hold).isEqualTo(HoldCause.OVERLAY_WINDOW)
-        assertThat(path.screenOffNanos).isEqualTo(8)
+        assertThat(path.screenOffNanos).isEqualTo(screenOff)
         assertThat(path.blockMethod).isEqualTo(WakeBlockMethod.BACKGROUND_RESTRICTION)
         assertThat(activity(listOf(hold(HoldCause.OVERLAY_WINDOW))).own).isEmpty()
+    }
+
+    @Test fun givenTransientSubMinuteScreenOffHolds_whenBuildingActivity_thenOmittedUnlessSavedAndSortedByDuration() {
+        val brief = hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".BriefProvider", screenOff = MIN_DISPLAY_SCREEN_OFF_NANOS - 1, count = 20)
+        val medium = hold(HoldCause.UNKNOWN, screenOff = 5 * MIN_DISPLAY_SCREEN_OFF_NANOS, count = 10)
+        val longHold = hold(HoldCause.BOUND_BY_PEER, actor = APP, detail = ".LongService", screenOff = 30 * MIN_DISPLAY_SCREEN_OFF_NANOS, count = 1)
+
+        val result = activity(listOf(brief, medium, longHold))
+        assertThat(result.own.map { it.component }).containsExactly("$APP.LongService", null).inOrder()
+
+        // Explicitly saved user blocks on sub-minute holds remain visible so users can unblock them.
+        val savedBlock = WakeBlock(brief.pathKey, APP, WakeBlockMethod.FIREWALL_RULE, ComponentType.SERVICE, APP, "$APP.BriefProvider", null, 1L)
+        val withSaved = result.withSavedPaths(listOf(savedBlock), mapOf(brief.pathKey to brief))
+        assertThat(withSaved.own.map { it.component }).containsExactly("$APP.LongService", null, "$APP.BriefProvider")
     }
 
     @Test fun givenUnknownHoldWithScreenOffTime_whenBuildingActivity_thenItExplainsTheVerdictAndOffersBackgroundRestriction() {
@@ -413,6 +429,21 @@ class WakeReadModelTest {
         assertThat(headline(emptyList(), withoutScreenOff)).isEqualTo(WakeHeadline.BackgroundStarts(50))
     }
 
+    @Test fun givenKeepAliveFromScreenOffAndPeerEventOnAnotherDay_whenBuildingOverview_thenHeadlineMatchesDrivingVerdict() {
+        val screenOff = WakeVerdictThresholds.KEEP_ALIVE_SCREEN_OFF_HOLD_NONE_NANOS
+        val binding = hold(HoldCause.PROVIDER_CLIENT, target = PEER, actor = APP, detail = ".BadgeProvider")
+        val peerRevive = revive(ReviveTrigger.PEER_SERVICE, actor = PEER, detail = "$APP/.Svc", count = 5)
+        val monday = verdict(APP, 10, WakeVerdict.KEEP_ALIVE, screenOff = screenOff)
+        val tuesday = verdict(APP, 11, WakeVerdict.NORMAL).copy(wakesOthers = 1)
+
+        // Monday's 2h screen-off hold drove KEEP_ALIVE; Tuesday's incidental peer event must not override it.
+        assertThat(overview(listOf(binding), listOf(monday, tuesday)).single().headline).isEqualTo(WakeHeadline.RanWithScreenOff(screenOff))
+
+        // When background peer revives themselves drove KEEP_ALIVE on that day, peer headline takes precedence.
+        val peerDriven = monday.copy(peerBackgroundNoneRevives = WakeVerdictThresholds.KEEP_ALIVE_PEER_BACKGROUND_NONE_REVIVES.toLong())
+        assertThat(overview(listOf(peerRevive), listOf(peerDriven)).single().headline).isEqualTo(WakeHeadline.StartedByOthers(1, 5))
+    }
+
     @Test fun givenOnlySilentPushes_whenBuildingOverview_thenTheHeadlineCountsTheirBackgroundStarts() {
         val pushes = revive(ReviveTrigger.PUSH_TRANSPORT, detail = "com.google.android.c2dm.intent.RECEIVE", count = 12, afterKill = "empty")
 
@@ -452,6 +483,26 @@ class WakeReadModelTest {
             AppWakeSummary("suspicious.one", WakeVerdict.SUSPICIOUS, 0, 1, WakeHeadline.BackgroundStarts(99)),
             AppWakeSummary("normal", WakeVerdict.NORMAL, 0, 0, WakeHeadline.BackgroundStarts(77)),
         ).inOrder()
+    }
+
+    @Test fun givenIncidentalSingleRestartAndKeepAliveDriver_whenChoosingHeadline_thenDrivingReasonWins() {
+        val twoHoursNanos = WakeVerdictThresholds.KEEP_ALIVE_SCREEN_OFF_HOLD_NONE_NANOS
+        val screenOffRows = overview(
+            findings = emptyList(),
+            verdicts = listOf(
+                verdict(APP, 10, WakeVerdict.SUSPICIOUS, afterKill = 1),
+                verdict(APP, 11, WakeVerdict.KEEP_ALIVE, screenOff = twoHoursNanos),
+            ),
+        )
+        assertThat(screenOffRows.single().headline).isEqualTo(WakeHeadline.RanWithScreenOff(twoHoursNanos))
+
+        val peerRows = overview(
+            findings = listOf(revive(ReviveTrigger.PEER_SERVICE, actor = PEER, count = 5)),
+            verdicts = listOf(
+                WakeVerdictDay(10, APP, WakeVerdict.KEEP_ALIVE.name, 6, 6, 1, 1, 5, 0, 0, 0),
+            ),
+        )
+        assertThat(peerRows.single().headline).isEqualTo(WakeHeadline.StartedByOthers(1, 5))
     }
 
     private fun activity(findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay> = emptyList()): AppWakeActivity = buildAppWakeActivity(APP, 10, 11, findings, verdicts)

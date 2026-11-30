@@ -17,6 +17,7 @@ internal data class WakeNotice(val id: Long, val text: WakeText, val undo: WakeU
 internal sealed interface WakeUndo {
     data class Block(val token: SetWakePathsBlockedUseCase.Undo, val background: Boolean, val deepRestrictionChanged: Boolean) : WakeUndo
     data class Restore(val token: RestoreAppWakeChangesUseCase.Undo) : WakeUndo
+    data class Trust(val expectedCurrent: Boolean, val previous: Boolean, val expectedSigners: String? = null) : WakeUndo
 }
 
 internal fun blockedCount(count: Int) = WakeText.Count(plurals.feature_wake_api_blocked_count, count.toLong())

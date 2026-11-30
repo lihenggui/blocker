@@ -36,7 +36,6 @@ private const val BOOT_LOG_DELAY_MILLIS = 120_000L
 private val SNAPSHOTS = listOf(
     WakeCommand.SERVICES,
     WakeCommand.PROVIDERS,
-    WakeCommand.PROCESSES,
     WakeCommand.NOTIFICATIONS,
     WakeCommand.OVERLAYS,
     WakeCommand.AUDIO,

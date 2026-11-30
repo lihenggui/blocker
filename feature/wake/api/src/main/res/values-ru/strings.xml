@@ -200,4 +200,22 @@
     <string name="feature_wake_api_undo_failed">Не удалось отменить некоторые изменения</string>
     <string name="feature_wake_api_sender_unsupported">Эта система не поддерживает блокировку по отправителю</string>
     <string name="feature_wake_api_background_not_changeable">Android не разрешает менять работу этого приложения в фоновом режиме</string>
+    <string name="feature_wake_api_trust_app">Доверять этому приложению</string>
+    <string name="feature_wake_api_untrust_app">Перестать доверять</string>
+    <string name="feature_wake_api_status_trusted">Доверенное</string>
+    <string name="feature_wake_api_trusted_notice">Приложение %s добавлено в доверенные</string>
+    <string name="feature_wake_api_untrusted_notice">Приложение %s удалено из доверенных</string>
+    <string name="feature_wake_api_trust_failed">Не удалось обновить статус доверия для %s</string>
+    <string name="feature_wake_api_search_trusted">Доверенные</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d доверенное приложение</item>
+        <item quantity="few">%d доверенных приложения</item>
+        <item quantity="many">%d доверенных приложений</item>
+        <item quantity="other">%d доверенных приложения</item>
+    </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Служба на переднем плане при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Удерживает блокировку сна при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_job">Выполняет фоновую задачу при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Удерживает окно поверх других при выключенном экране</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Самоудержание процессов при выключенном экране</string>
 </resources>

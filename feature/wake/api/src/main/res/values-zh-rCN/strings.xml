@@ -83,6 +83,11 @@
     <string name="feature_wake_api_method_silent_push">收到静默推送后启动</string>
     <string name="feature_wake_api_method_timed">定时唤醒</string>
     <string name="feature_wake_api_method_screen_off">熄屏后持续运行</string>
+    <string name="feature_wake_api_method_screen_off_fgs">熄屏后保持前台服务</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">熄屏后持有唤醒锁</string>
+    <string name="feature_wake_api_method_screen_off_job">熄屏后运行后台任务</string>
+    <string name="feature_wake_api_method_screen_off_overlay">熄屏后保持悬浮窗</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">熄屏后进程自绑定保活</string>
     <string name="feature_wake_api_method_known">已知保活方式</string>
     <string name="feature_wake_api_path_meta">%1$s · 最近一次在 %2$s</string>
     <string name="feature_wake_api_blocked">已阻止</string>
@@ -180,5 +185,15 @@
     <string name="feature_wake_api_environment_manage">打开 Android 应用设置</string>
     <plurals name="feature_wake_api_dormant_remaining">
         <item quantity="other">仍有 %d 个潜在自启入口处于启用状态</item>
+    </plurals>
+    <string name="feature_wake_api_trust_app">信任此应用</string>
+    <string name="feature_wake_api_untrust_app">取消信任</string>
+    <string name="feature_wake_api_status_trusted">已信任</string>
+    <string name="feature_wake_api_trusted_notice">已信任%s，不再提醒</string>
+    <string name="feature_wake_api_untrusted_notice">已取消信任%s</string>
+    <string name="feature_wake_api_trust_failed">无法更新%s的信任状态</string>
+    <string name="feature_wake_api_search_trusted">已信任</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="other">%d 个已信任的应用</item>
     </plurals>
 </resources>

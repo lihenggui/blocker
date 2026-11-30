@@ -30,9 +30,10 @@ internal sealed interface WakeOverviewUiState {
         val otherApps: Int,
         val checking: Boolean,
         val blockedApps: List<WakeAppRow> = emptyList(),
+        val trustedApps: List<WakeAppRow> = emptyList(),
         val dormantApps: List<WakeAppIdentity> = emptyList(),
     ) : WakeOverviewUiState {
-        val hasSearchableApps get() = keepAlive.isNotEmpty() || attention.isNotEmpty() || blockedApps.isNotEmpty() || dormantApps.isNotEmpty()
+        val hasSearchableApps get() = keepAlive.isNotEmpty() || attention.isNotEmpty() || blockedApps.isNotEmpty() || trustedApps.isNotEmpty() || dormantApps.isNotEmpty()
     }
 }
 
@@ -43,7 +44,7 @@ internal data class WakeAppRow(
     val headline: WakeHeadline?,
 )
 
-internal enum class WakeSearchGroup { KeepAlive, Attention, Blocked, Dormant }
+internal enum class WakeSearchGroup { KeepAlive, Attention, Blocked, Trusted, Dormant }
 
 internal data class WakeSearchRow(val app: WakeAppIdentity, val group: WakeSearchGroup)
 
@@ -56,6 +57,7 @@ internal fun WakeOverviewUiState.Ready.searchResults(query: String): List<WakeSe
     addMatches(keepAlive, WakeSearchGroup.KeepAlive)
     addMatches(attention, WakeSearchGroup.Attention)
     addMatches(blockedApps, WakeSearchGroup.Blocked)
+    addMatches(trustedApps, WakeSearchGroup.Trusted)
     dormantApps.filter { matchesWakeSearch(it.label, it.packageName, term) }
         .mapTo(this) { WakeSearchRow(it, WakeSearchGroup.Dormant) }
 }
@@ -69,6 +71,7 @@ internal fun wakeOverviewUiState(
     automaticBlocks: List<AutomaticWakeBlock> = emptyList(),
     installedApps: List<InstalledApp> = emptyList(),
     wakeBlocks: List<WakeBlock> = emptyList(),
+    trustedPackages: Set<String> = emptySet(),
 ): WakeOverviewUiState = when (availability) {
     null -> WakeOverviewUiState.Loading
 
@@ -83,7 +86,7 @@ internal fun wakeOverviewUiState(
         installedApps.sortedBy { it.label.lowercase() }.map(InstalledApp::wakeIdentity),
     )
 
-    is WakeAvailability.Ready -> readyOverview(summaries, automaticBlocks, installedApps, wakeBlocks, checking)
+    is WakeAvailability.Ready -> readyOverview(summaries, automaticBlocks, installedApps, wakeBlocks, trustedPackages, checking)
 }
 
 private fun readyOverview(
@@ -91,6 +94,7 @@ private fun readyOverview(
     automaticBlocks: List<AutomaticWakeBlock>,
     installedApps: List<InstalledApp>,
     wakeBlocks: List<WakeBlock>,
+    trustedPackages: Set<String>,
     checking: Boolean,
 ): WakeOverviewUiState.Ready {
     val apps = installedApps.associateBy { it.key.packageName }
@@ -100,6 +104,7 @@ private fun readyOverview(
 
     for (summary in summaries) {
         val app = apps[summary.packageName] ?: continue
+        if (summary.packageName in trustedPackages) continue
         if (summary.allBlocked) {
             if (summary.verdict == WakeVerdict.KEEP_ALIVE) handledKeepAlive++
             continue
@@ -132,11 +137,11 @@ private fun readyOverview(
     val visiblePackages = (keepAlive + attention).mapTo(mutableSetOf()) { it.packageName }
     val summariesByPackage = summaries.associateBy { it.packageName }
     val remaining = apps.values.filter { it.key.packageName !in visiblePackages }.sortedBy { it.label.lowercase() }
-    val (blocked, dormant) = remaining.partition { it.key.packageName in blockedPackages }
-    val blockedApps = blocked.map { app ->
-        val name = app.key.packageName
-        WakeAppRow(name, app.label, app.wakeIcon(), summariesByPackage[name]?.headline)
-    }
+    val (blocked, unblocked) = remaining.partition { it.key.packageName in blockedPackages }
+    val (trusted, dormant) = unblocked.partition { it.key.packageName in trustedPackages }
+    fun InstalledApp.toRow() = WakeAppRow(key.packageName, label, wakeIcon(), summariesByPackage[key.packageName]?.headline)
+    val blockedApps = blocked.map(InstalledApp::toRow)
+    val trustedApps = trusted.map(InstalledApp::toRow)
     val dormantApps = dormant.map(InstalledApp::wakeIdentity)
 
     return WakeOverviewUiState.Ready(
@@ -147,6 +152,7 @@ private fun readyOverview(
         otherApps = dormantApps.size,
         checking = checking,
         blockedApps = blockedApps,
+        trustedApps = trustedApps,
         dormantApps = dormantApps,
     )
 }

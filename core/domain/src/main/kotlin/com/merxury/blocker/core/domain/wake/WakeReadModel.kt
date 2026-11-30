@@ -145,6 +145,10 @@ private fun buildPeerLinks(packageName: String, paths: List<WakePath>): List<Wak
     )
 }
 
+// Ignore transient sub-minute screen-off blips (e.g. brief IPC provider binds) in per-app method lists
+// while still retaining any path the user explicitly blocked.
+internal const val MIN_DISPLAY_SCREEN_OFF_NANOS = 60L * 1_000_000_000L
+
 private data class OwnMethodKey(val kind: OwnWakeKind, val component: String? = null, val action: String? = null, val hold: HoldCause? = null)
 
 private fun buildOwnWakeMethods(paths: List<WakePath>, saved: List<WakePath> = emptyList()): List<OwnWakeMethod> {
@@ -153,9 +157,21 @@ private fun buildOwnWakeMethods(paths: List<WakePath>, saved: List<WakePath> = e
         val method = path.ownMethodKey() ?: OwnMethodKey(OwnWakeKind.SELF_START, path.component, path.action)
         method to path.withoutWindowCounts()
     }
-    return (observed + retained).groupBy({ it.first }, { it.second }).map { (method, rows) ->
-        OwnWakeMethod(method.kind, method.component, method.action, rows.sumPaths())
-    }.sortedWith(compareBy<OwnWakeMethod> { it.kind }.thenByDescending { it.paths.sumOf(WakePath::count) })
+    val retainedKeys = retained.mapTo(mutableSetOf()) { it.first }
+    return (observed + retained).groupBy({ it.first }, { it.second }).mapNotNull { (method, rows) ->
+        val summed = rows.sumPaths()
+        if (method.kind == OwnWakeKind.SCREEN_OFF_RUN &&
+            method !in retainedKeys &&
+            summed.sumOf(WakePath::screenOffNanos) < MIN_DISPLAY_SCREEN_OFF_NANOS
+        ) {
+            return@mapNotNull null
+        }
+        OwnWakeMethod(method.kind, method.component, method.action, summed)
+    }.sortedWith(
+        compareBy<OwnWakeMethod> { it.kind }
+            .thenByDescending { if (it.kind == OwnWakeKind.SCREEN_OFF_RUN) it.paths.sumOf(WakePath::screenOffNanos) else it.paths.sumOf(WakePath::count) }
+            .thenByDescending { it.paths.sumOf(WakePath::count) },
+    )
 }
 
 private fun WakePath.ownMethodKey(): OwnMethodKey? = when {
@@ -203,7 +219,7 @@ internal fun buildWakeOverview(
             verdict = dailyVerdicts.max(),
             keepAliveDays = dailyVerdicts.count { it == WakeVerdict.KEEP_ALIVE },
             suspiciousDays = dailyVerdicts.count { it == WakeVerdict.SUSPICIOUS },
-            headline = wakeHeadline(days, byTarget[packageName].orEmpty(), outbound[packageName].orEmpty(), noneRevives),
+            headline = wakeHeadline(dailyVerdicts.max(), days, byTarget[packageName].orEmpty(), outbound[packageName].orEmpty(), noneRevives),
         ) to noneRevives
     }.sortedWith(
         compareByDescending<Pair<AppWakeSummary, Long>> { it.first.verdict }
@@ -214,9 +230,33 @@ internal fun buildWakeOverview(
     ).map { it.first }
 }
 
-private fun wakeHeadline(days: List<WakeVerdictDay>, targetPaths: List<WakePath>, outbound: List<WakePath>, noneRevives: Long): WakeHeadline {
+private fun wakeHeadline(
+    verdict: WakeVerdict,
+    days: List<WakeVerdictDay>,
+    targetPaths: List<WakePath>,
+    outbound: List<WakePath>,
+    noneRevives: Long,
+): WakeHeadline {
+    val drivingDays = days.filter { WakeVerdict.valueOf(it.verdict) == verdict }
     val afterKill = days.sumOf { it.afterKillNoneRevives }
-    if (afterKill > 0) return WakeHeadline.RestartedAfterClose(afterKill)
+    val afterKillDriven = when (verdict) {
+        WakeVerdict.KEEP_ALIVE -> drivingDays.any { it.afterKillNoneRevives >= WakeVerdictThresholds.KEEP_ALIVE_AFTER_KILL_NONE_REVIVES }
+        WakeVerdict.SUSPICIOUS -> drivingDays.any { it.afterKillNoneRevives > 0 }
+        WakeVerdict.NORMAL -> afterKill > 0
+    }
+    if (afterKillDriven) return WakeHeadline.RestartedAfterClose(afterKill)
+
+    val screenOff = days.sumOf { it.screenOffHoldNoneNanos }
+    val screenOffThreshold = when (verdict) {
+        WakeVerdict.KEEP_ALIVE -> WakeVerdictThresholds.KEEP_ALIVE_SCREEN_OFF_HOLD_NONE_NANOS
+        WakeVerdict.SUSPICIOUS -> WakeVerdictThresholds.SUSPICIOUS_SCREEN_OFF_HOLD_NONE_NANOS
+        WakeVerdict.NORMAL -> Long.MAX_VALUE
+    }
+    val peerKeepAlive = verdict == WakeVerdict.KEEP_ALIVE &&
+        drivingDays.any { it.peerBackgroundNoneRevives >= WakeVerdictThresholds.KEEP_ALIVE_PEER_BACKGROUND_NONE_REVIVES }
+    val screenOffDriven = drivingDays.any { it.screenOffHoldNoneNanos >= screenOffThreshold } && !peerKeepAlive
+    if (screenOffDriven) return WakeHeadline.RanWithScreenOff(screenOff)
+    if (!peerKeepAlive && afterKill > 0) return WakeHeadline.RestartedAfterClose(afterKill)
 
     val otherTargets = outbound.map { it.target }.distinct().size
     if (otherTargets > 0) return WakeHeadline.StartedOthers(otherTargets)
@@ -225,8 +265,8 @@ private fun wakeHeadline(days: List<WakeVerdictDay>, targetPaths: List<WakePath>
     if (inboundPeers.isNotEmpty()) {
         return WakeHeadline.StartedByOthers(inboundPeers.map { it.actor }.distinct().size, inboundPeers.sumOf { it.count })
     }
+    if (afterKill > 0) return WakeHeadline.RestartedAfterClose(afterKill)
 
-    val screenOff = days.sumOf { it.screenOffHoldNoneNanos }
     if (screenOff > 0) return WakeHeadline.RanWithScreenOff(screenOff)
 
     val action = targetPaths.mapNotNull { path ->

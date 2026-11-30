@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +75,7 @@ internal fun WakeOverviewScreen(
     modifier: Modifier = Modifier,
 ) {
     var blockedExpanded by rememberSaveable { mutableStateOf(false) }
+    var trustedExpanded by rememberSaveable { mutableStateOf(false) }
     var dormantExpanded by rememberSaveable { mutableStateOf(false) }
     var installedExpanded by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -108,44 +110,81 @@ internal fun WakeOverviewScreen(
             }
             WakeOverviewTopBar(ready, onCheckNow, onSearch = { searchOpen = true })
             if (state != WakeOverviewUiState.Loading) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = overviewListState,
-                        contentPadding = PaddingValues(WakeContentSpacing),
-                    ) {
-                        item(key = "hero") {
-                            WakeOverviewHero(state, onGrantAccess, onCheckNow)
-                        }
-                        when (state) {
-                            is WakeOverviewUiState.Ready -> {
-                                wakeAppGroup("keepAlive", string.feature_wake_api_section_keep_alive, state.keepAlive, onAppClick)
-                                wakeAppGroup("attention", string.feature_wake_api_section_attention, state.attention, onAppClick)
-                                wakeOverviewTotals(state)
-                                wakeOverviewAppLists(
-                                    state = state,
-                                    blockedExpanded = blockedExpanded,
-                                    dormantExpanded = dormantExpanded,
-                                    onToggleBlocked = { blockedExpanded = !blockedExpanded },
-                                    onToggleDormant = { dormantExpanded = !dormantExpanded },
-                                    onAppClick = onAppClick,
-                                )
-                            }
-
-                            is WakeOverviewUiState.Collecting -> {
-                                item(key = "firstRun") { WakeFirstRunSection() }
-                                wakeCollectingApps(state.installedApps, installedExpanded, { installedExpanded = !installedExpanded }, onAppClick)
-                            }
-
-                            else -> Unit
-                        }
-                    }
-                    if (state is WakeOverviewUiState.Ready && state.checking) {
-                        val description = stringResource(string.feature_wake_api_checking)
-                        LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = description })
-                    }
-                }
+                WakeOverviewList(
+                    state = state,
+                    listState = overviewListState,
+                    blockedExpanded = blockedExpanded,
+                    trustedExpanded = trustedExpanded,
+                    dormantExpanded = dormantExpanded,
+                    installedExpanded = installedExpanded,
+                    onBlockedSectionToggle = { blockedExpanded = !blockedExpanded },
+                    onTrustedSectionToggle = { trustedExpanded = !trustedExpanded },
+                    onDormantSectionToggle = { dormantExpanded = !dormantExpanded },
+                    onInstalledSectionToggle = { installedExpanded = !installedExpanded },
+                    onGrantAccess = onGrantAccess,
+                    onCheckNow = onCheckNow,
+                    onAppClick = onAppClick,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun WakeOverviewList(
+    state: WakeOverviewUiState,
+    listState: LazyListState,
+    blockedExpanded: Boolean,
+    trustedExpanded: Boolean,
+    dormantExpanded: Boolean,
+    installedExpanded: Boolean,
+    onBlockedSectionToggle: () -> Unit,
+    onTrustedSectionToggle: () -> Unit,
+    onDormantSectionToggle: () -> Unit,
+    onInstalledSectionToggle: () -> Unit,
+    onGrantAccess: () -> Unit,
+    onCheckNow: () -> Unit,
+    onAppClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(WakeContentSpacing),
+        ) {
+            item(key = "hero") {
+                WakeOverviewHero(state, onGrantAccess, onCheckNow)
+            }
+            when (state) {
+                is WakeOverviewUiState.Ready -> {
+                    wakeAppGroup("keepAlive", string.feature_wake_api_section_keep_alive, state.keepAlive, onAppClick)
+                    wakeAppGroup("attention", string.feature_wake_api_section_attention, state.attention, onAppClick)
+                    wakeOverviewTotals(state)
+                    wakeOverviewAppLists(
+                        state = state,
+                        blockedExpanded = blockedExpanded,
+                        trustedExpanded = trustedExpanded,
+                        dormantExpanded = dormantExpanded,
+                        onToggleBlocked = onBlockedSectionToggle,
+                        onToggleTrusted = onTrustedSectionToggle,
+                        onToggleDormant = onDormantSectionToggle,
+                        onAppClick = onAppClick,
+                    )
+                }
+
+                is WakeOverviewUiState.Collecting -> {
+                    item(key = "firstRun") { WakeFirstRunSection() }
+                    wakeCollectingApps(state.installedApps, installedExpanded, onInstalledSectionToggle, onAppClick)
+                }
+
+                else -> Unit
+            }
+        }
+        if (state is WakeOverviewUiState.Ready && state.checking) {
+            val description = stringResource(string.feature_wake_api_checking)
+            LinearProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = description })
         }
     }
 }

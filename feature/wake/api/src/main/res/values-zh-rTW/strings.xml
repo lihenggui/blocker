@@ -181,4 +181,19 @@
     <plurals name="feature_wake_api_dormant_remaining">
         <item quantity="other">仍有 %d 個潛在自動啟動入口處於啟用狀態</item>
     </plurals>
+    <string name="feature_wake_api_trust_app">信任此應用程式</string>
+    <string name="feature_wake_api_untrust_app">取消信任</string>
+    <string name="feature_wake_api_status_trusted">已信任</string>
+    <string name="feature_wake_api_trusted_notice">已信任 %s</string>
+    <string name="feature_wake_api_untrusted_notice">已取消信任 %s</string>
+    <string name="feature_wake_api_trust_failed">無法更新 %s 的信任狀態</string>
+    <string name="feature_wake_api_search_trusted">已信任</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="other">%d 個已信任的應用程式</item>
+    </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">螢幕關閉時保持前景服務</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">螢幕關閉時持有喚醒鎖</string>
+    <string name="feature_wake_api_method_screen_off_job">螢幕關閉時執行背景工作</string>
+    <string name="feature_wake_api_method_screen_off_overlay">螢幕關閉時保持懸浮視窗</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">螢幕關閉時處理程序自我繫結</string>
 </resources>

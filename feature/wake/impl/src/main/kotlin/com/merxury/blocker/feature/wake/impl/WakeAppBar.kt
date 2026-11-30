@@ -27,7 +27,15 @@ import com.merxury.blocker.core.ui.R.string as coreString
 @SuppressLint("DesignSystem") // The detail menu needs standard positioning and leading icons.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WakeAppBar(busy: Boolean, onBack: () -> Unit, onComponents: () -> Unit, onRestore: () -> Unit) {
+internal fun WakeAppBar(
+    busy: Boolean,
+    trusted: Boolean,
+    canChangeTrust: Boolean,
+    onBack: () -> Unit,
+    onComponents: () -> Unit,
+    onToggleTrust: () -> Unit,
+    onRestore: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     TopAppBar(
         title = {},
@@ -42,6 +50,15 @@ internal fun WakeAppBar(busy: Boolean, onBack: () -> Unit, onComponents: () -> U
                     BlockerActionIcon(BlockerIcons.MoreVert, stringResource(coreString.core_ui_more_menu), tint = LocalContentColor.current)
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (trusted) string.feature_wake_api_untrust_app else string.feature_wake_api_trust_app)) },
+                        onClick = {
+                            open = false
+                            onToggleTrust()
+                        },
+                        enabled = !busy && canChangeTrust,
+                        leadingIcon = { BlockerActionIcon(BlockerIcons.VerifiedUser, null, tint = LocalContentColor.current) },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(string.feature_wake_api_view_components)) },
                         onClick = {

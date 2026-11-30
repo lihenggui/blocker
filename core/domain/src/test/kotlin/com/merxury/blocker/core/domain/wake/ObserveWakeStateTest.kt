@@ -310,7 +310,7 @@ class ObserveWakeStateTest {
         val app = AppKey(TEST_APP, UserId.SYSTEM)
         val incoming = finding("incoming")
         val alarm = finding("alarm", ReviveTrigger.ALARM, actor = null, detail = null)
-        val wakelock = alarm.copy(pathKey = "wakelock", trigger = null, hold = HoldCause.WAKELOCK.name, screenOffNanos = 100)
+        val wakelock = alarm.copy(pathKey = "wakelock", trigger = null, hold = HoldCause.WAKELOCK.name, screenOffNanos = MIN_DISPLAY_SCREEN_OFF_NANOS)
         val broadcast = finding("broadcast", ReviveTrigger.SYSTEM_BROADCAST, actor = "android", detail = "$TEST_APP/.Receiver")
         val automatic = AutomaticWakeBlock("known", TEST_PEER, TEST_APP, "$TEST_APP.Known", "", active = true, allowed = false)
         f.findings.value = listOf(incoming, alarm, wakelock, broadcast)

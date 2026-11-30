@@ -52,14 +52,14 @@ class WakeHistoryMigrationTest {
             db.version = 1
         }
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java, file.path)
-            .addMigrations(WAKE_HISTORY_MIGRATION_1_2, WAKE_HISTORY_MIGRATION_2_3).allowMainThreadQueries().build()
+            .addMigrations(WAKE_HISTORY_MIGRATION_1_2, WAKE_HISTORY_MIGRATION_2_3, WAKE_HISTORY_MIGRATION_3_4).allowMainThreadQueries().build()
         try {
             assertThat(room.history().recent().first().map { it.id }).containsExactly("kept")
             val detection = room.detection()
             detection.replaceDetection(5, 5, listOf(finding), listOf(verdict), 0)
             assertThat(detection.findingsInvolving("pkg", 0).first()).containsExactly(finding)
             assertThat(detection.verdictsSince(0).first()).containsExactly(verdict)
-            assertThat(room.openHelper.readableDatabase.version).isEqualTo(3)
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(4)
         } finally {
             room.close()
         }
@@ -84,10 +84,10 @@ class WakeHistoryMigrationTest {
             db.version = 2
         }
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java, file.path)
-            .addMigrations(WAKE_HISTORY_MIGRATION_2_3).allowMainThreadQueries().build()
+            .addMigrations(WAKE_HISTORY_MIGRATION_2_3, WAKE_HISTORY_MIGRATION_3_4).allowMainThreadQueries().build()
         try {
             val db = room.openHelper.readableDatabase
-            assertThat(db.version).isEqualTo(3)
+            assertThat(db.version).isEqualTo(4)
             db.query("SELECT status FROM WakeSourceStatus").use {
                 assertThat(it.moveToFirst()).isTrue()
                 assertThat(it.getString(0)).isEqualTo("OK")
@@ -107,6 +107,49 @@ class WakeHistoryMigrationTest {
     @Test fun givenVersionThreeSchema_whenComparingMigration_thenItCreatesExactlyTheBlockTableAndIndex() {
         val old = statements(schema(2)).toSet()
         assertThat(WAKE_BLOCK_TABLES).containsExactlyElementsIn(statements(schema(3)).filterNot { it in old })
+    }
+
+    @Test fun givenVersionThreeDatabase_whenMigratingToFour_thenTrustedAppsTableIsAddedAndLegacyBloatIsCompacted() = runTest {
+        val file = folder.newFile("wake_history_v3")
+        file.delete()
+        val v3 = schema(3)
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            statements(v3).forEach(db::execSQL)
+            val setup = v3.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.execSQL("INSERT INTO WakeIdentity VALUES (10123, 'pkg', 'rev', 1, 'sig', '[{\"name\":\"big\"}]', 1, 2)")
+            db.execSQL("INSERT INTO WakeRecord VALUES ('keep','boot',1,200,'statsd','ProcessStartTime',NULL,10123,NULL,'pkg',NULL,NULL,3,NULL,NULL,'{}')")
+            db.execSQL("INSERT INTO ImportedWakeId VALUES ('keep', 200)")
+            db.execSQL("INSERT INTO WakeRecord VALUES ('snap','boot',1,150,'PROVIDERS','HeldConnection',NULL,10123,NULL,'pkg','pkg/.Prov',NULL,NULL,NULL,NULL,'{}')")
+            db.execSQL("INSERT INTO ImportedWakeId VALUES ('snap', 150)")
+            db.execSQL("INSERT INTO WakeRecord VALUES ('drop','boot',2,100,'statsd','ServiceStateChanged',NULL,10123,NULL,'pkg',NULL,NULL,NULL,NULL,NULL,'{}')")
+            db.execSQL("INSERT INTO ImportedWakeId VALUES ('drop', 100)")
+            db.version = 3
+        }
+        val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java, file.path)
+            .addMigrations(WAKE_HISTORY_MIGRATION_3_4).allowMainThreadQueries().build()
+        try {
+            val db = room.openHelper.readableDatabase
+            assertThat(db.version).isEqualTo(4)
+            db.query("SELECT components FROM WakeIdentity WHERE packageName='pkg'").use {
+                assertThat(it.moveToFirst()).isTrue()
+                assertThat(it.getString(0)).isEqualTo("[]")
+            }
+            assertThat(room.history().recent().first().map { it.id }).containsExactly("keep", "snap")
+            assertThat(room.detection().oldestRecord()).isEqualTo(150L)
+            assertThat(room.detection().oldestImported()).isEqualTo(200L)
+            val trusted = WakeTrustedAppEntity("pkg", "signer-sha256")
+            room.trustedApps().trust(trusted)
+            assertThat(room.trustedApps().observeAll().first()).containsExactly(trusted)
+            assertThat(room.trustedApps().observe("pkg").first()).isEqualTo(trusted)
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test fun givenVersionFourSchema_whenComparingMigration_thenItCreatesExactlyTheTrustedAppTable() {
+        val old = statements(schema(3)).toSet()
+        assertThat(WAKE_TRUSTED_APP_TABLES).containsExactlyElementsIn(statements(schema(4)).filterNot { it in old })
     }
 
     private val finding = WakeFindingDay(

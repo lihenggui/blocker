@@ -66,6 +66,9 @@ internal object WakeDetection {
     private val WakeFinding.platformDelivery get() =
         trigger == ReviveTrigger.PUSH_TRANSPORT || (trigger == ReviveTrigger.SYSTEM_BROADCAST && confidence != Confidence.SNAPSHOT)
 
+    private val WakeFinding.systemHold get() =
+        hold == HoldCause.BOUND_BY_SYSTEM || (hold == HoldCause.PROVIDER_CLIENT && actor == SYSTEM_ACTOR)
+
     /** Rows also differ by classification so that no column is averaged away. Kill reasons carry pids, so they are normalized. */
     private fun rowKey(finding: WakeFinding, zone: ZoneId): List<Any?> = listOf(
         day(finding.startNanos, zone),
@@ -146,8 +149,8 @@ internal object WakeDetection {
                     // broadcast or a push delivered to a trimmed app is ordinary platform behaviour.
                     none.count { it.afterKill != null && it.chainRoot == null && !it.platformDelivery }.toLong(),
                     unchainedNone.count { it.peerInBackground }.toLong(),
-                    // The system binds a service only for a platform role or feature; that is no keep-alive trick.
-                    own.filter { it.finding.hold != null && it.finding.hold != HoldCause.BOUND_BY_SYSTEM && it.finding.justification == Justification.NONE }
+                    // The system binds a service or queries a provider only for a platform role or feature; that is no keep-alive trick.
+                    own.filter { it.finding.hold != null && !it.finding.systemHold && it.finding.justification == Justification.NONE }
                         .sumOf { it.screenOffNanos },
                     wakers[pkg] ?: 0,
                     caused[day to pkg]?.toLong() ?: 0,

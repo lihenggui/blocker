@@ -14,6 +14,8 @@ import com.merxury.blocker.core.data.device.BackgroundUsageResult
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
+import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
+import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
 import com.merxury.blocker.core.domain.wake.ForceStopAppUseCase
 import com.merxury.blocker.core.domain.wake.ObserveAppWakeStateUseCase
 import com.merxury.blocker.core.domain.wake.ObservePotentialWakeEntriesUseCase
@@ -55,6 +57,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
     observeAvailability: ObserveWakeAvailabilityUseCase,
     installedApps: InstalledAppRepository,
     selectedUsers: SelectedUserRepository,
+    userData: UserDataRepository,
     componentDetails: ComponentDetailRepository,
     private val backgroundUsage: BackgroundUsageRepository,
     private val appRestriction: AppRestrictionRepository,
@@ -62,6 +65,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
     private val setBlocked: SetWakePathsBlockedUseCase,
     private val forceStopApp: ForceStopAppUseCase,
     private val restore: RestoreAppWakeChangesUseCase,
+    private val trustedApps: WakeTrustedAppRepository,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -78,9 +82,16 @@ internal class WakeAppViewModel @AssistedInject constructor(
     private val observed = observeState(packageName)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
 
+    private val showSystemApps = userData.userData.map { it.showSystemApps }.distinctUntilChanged()
+
+    private val inventory = combine(installedApps.apps(appKey.userId), showSystemApps, ::Pair)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val potential = observed
-        .map { it.observedComponentNames() }
+    private val potential = combine(observed, inventory) { state, (apps, showSystem) ->
+        val appsByPackage = apps.associateBy { it.key.packageName }
+        state.observedComponentNames(state.hiddenSystemPeers(appsByPackage, showSystem))
+    }
         .distinctUntilChanged()
         .flatMapLatest { excluded -> observePotentialEntries(packageName, excluded) }
         .map<List<PotentialWakeEntry>, List<PotentialWakeEntry>?> { it }
@@ -98,11 +109,19 @@ internal class WakeAppViewModel @AssistedInject constructor(
     private val data = combine(
         observed,
         observeAvailability().map { (it as? WakeAvailability.Ready)?.lastCheckedMillis }.distinctUntilChanged(),
-        installedApps.apps(appKey.userId),
+        inventory,
         detailed,
         potential,
-    ) { state, lastChecked, apps, details, entries ->
-        buildWakeAppState(state, lastChecked, apps, details, entries.orEmpty(), potentialLoaded = entries != null)
+    ) { state, lastChecked, (apps, showSystem), details, entries ->
+        buildWakeAppState(
+            state,
+            lastChecked,
+            apps,
+            details,
+            entries.orEmpty(),
+            potentialLoaded = entries != null,
+            showSystemApps = showSystem,
+        )
     }
 
     private val installRevisionChanges = installedApps.app(appKey)
@@ -110,8 +129,12 @@ internal class WakeAppViewModel @AssistedInject constructor(
         .distinctUntilChanged()
         .drop(1)
 
+    private val dataWithTrust = combine(data, trustedApps.isTrusted(packageName)) { state, trusted ->
+        state.copy(trusted = trusted)
+    }
+
     private val state = combine(
-        data,
+        dataWithTrust,
         backgroundUsage.observe(appKey).onStart { emit(null) },
         appRestriction.observe(appKey).onStart { emit(null) },
         busy,
@@ -159,47 +182,70 @@ internal class WakeAppViewModel @AssistedInject constructor(
         changeDeepRestriction(restricted).failure?.let { show(blockFailureText(it, 0, 1)) }
     }
 
-    fun blockAll(selected: Set<String>) = act {
+    fun blockAll(selected: Set<String>) {
+        if (uiState.value.trusted) return
+        act {
+            val state = uiState.value
+            if (state.trusted) return@act
+            val usage = state.background
+            val rows = state.blockableRows.filter { it.key in selected }
+            val paths = rows.flatMap { it.paths }
+            // A selected path for this app already owns the setting change and its undo.
+            val backgroundHandledByPaths = paths.any { it.canRestrictBackground(appKey.packageName) }
+            val turnOffBackground = BACKGROUND_CHOICE in selected && usage?.allowed == true && usage.changeable && !backgroundHandledByPaths
+            val enableDeepRestriction = DEEP_RESTRICTION_CHOICE in selected && state.canEnableDeepRestriction
+            if (rows.isEmpty() && !turnOffBackground && !enableDeepRestriction) return@act
+
+            val allowed = rows.associateWith { row ->
+                row.paths.filter { it.block == WakePathBlock.NONE }.map { it.path.pathKey }.toSet() + listOfNotNull(row.automatic?.pathId)
+            }
+            val result = setBlocked.blockWithUndo(paths, rows.mapNotNull { it.automatic })
+            val backgroundResult = if (turnOffBackground) changeBackground(false) else null
+            val deepResult = if (enableDeepRestriction) changeDeepRestriction(true) else null
+
+            val completed = rows.count { row -> allowed.getValue(row).all { it in result.outcome.done } }
+            val backgroundChanged = backgroundResult?.done?.isNotEmpty() == true
+            val deepRestrictionChanged = deepResult?.done?.isNotEmpty() == true
+            val undo = WakeUndo.Block(result.undo, backgroundChanged, deepRestrictionChanged)
+                .takeIf { result.undo.hasChanges || backgroundChanged || deepRestrictionChanged }
+            val settingsFailures = listOfNotNull(backgroundResult?.failure, deepResult?.failure)
+            val failure = result.outcome.failure ?: settingsFailures.firstOrNull()
+            val failed = rows.size - completed + settingsFailures.size
+            val totalCompleted = completed + (if (backgroundChanged) 1 else 0) + (if (deepRestrictionChanged) 1 else 0)
+            val anyChanged = result.outcome.done.isNotEmpty() || result.undo.hasChanges || backgroundChanged || deepRestrictionChanged
+            val forceStopFailed = FORCE_STOP_CHOICE in selected && anyChanged && forceStopApp(appKey.packageName) is CallResult.Failure
+            val blockNotice = if (failed == 0 && failure == null) {
+                blockedCount(totalCompleted)
+            } else {
+                blockFailureText(failure, totalCompleted, failed)
+            }
+            val text = if (forceStopFailed) {
+                val stopNotice = WakeText.Resource(string.feature_wake_api_force_stop_failed, state.app.label)
+                WakeText.Resource(string.feature_wake_api_list_pair, blockNotice, stopNotice)
+            } else {
+                blockNotice
+            }
+            show(text, undo)
+        }
+    }
+
+    fun setTrusted(trusted: Boolean) = act {
         val state = uiState.value
-        val usage = state.background
-        val rows = state.blockableRows.filter { it.key in selected }
-        val paths = rows.flatMap { it.paths }
-        // A selected path for this app already owns the setting change and its undo.
-        val backgroundHandledByPaths = paths.any { it.canRestrictBackground(appKey.packageName) }
-        val turnOffBackground = BACKGROUND_CHOICE in selected && usage?.allowed == true && usage.changeable && !backgroundHandledByPaths
-        val enableDeepRestriction = DEEP_RESTRICTION_CHOICE in selected && state.canEnableDeepRestriction
-        if (rows.isEmpty() && !turnOffBackground && !enableDeepRestriction) return@act
-
-        val allowed = rows.associateWith { row ->
-            row.paths.filter { it.block == WakePathBlock.NONE }.map { it.path.pathKey }.toSet() + listOfNotNull(row.automatic?.pathId)
+        if (state.trusted == trusted) return@act
+        if (trusted && !state.installed) return@act
+        val previousSigners = if (!trusted) trustedApps.trustedSigners(appKey.packageName) else null
+        val saved = trustedApps.setTrusted(appKey.packageName, trusted)
+        if (!saved) {
+            show(WakeText.Resource(string.feature_wake_api_trust_failed, state.app.label))
+            return@act
         }
-        val result = setBlocked.blockWithUndo(paths, rows.mapNotNull { it.automatic })
-        val backgroundResult = if (turnOffBackground) changeBackground(false) else null
-        val deepResult = if (enableDeepRestriction) changeDeepRestriction(true) else null
-
-        val completed = rows.count { row -> allowed.getValue(row).all { it in result.outcome.done } }
-        val backgroundChanged = backgroundResult?.done?.isNotEmpty() == true
-        val deepRestrictionChanged = deepResult?.done?.isNotEmpty() == true
-        val undo = WakeUndo.Block(result.undo, backgroundChanged, deepRestrictionChanged)
-            .takeIf { result.undo.hasChanges || backgroundChanged || deepRestrictionChanged }
-        val settingsFailures = listOfNotNull(backgroundResult?.failure, deepResult?.failure)
-        val failure = result.outcome.failure ?: settingsFailures.firstOrNull()
-        val failed = rows.size - completed + settingsFailures.size
-        val totalCompleted = completed + (if (backgroundChanged) 1 else 0) + (if (deepRestrictionChanged) 1 else 0)
-        val anyChanged = result.outcome.done.isNotEmpty() || result.undo.hasChanges || backgroundChanged || deepRestrictionChanged
-        val forceStopFailed = FORCE_STOP_CHOICE in selected && anyChanged && forceStopApp(appKey.packageName) is CallResult.Failure
-        val blockNotice = if (failed == 0 && failure == null) {
-            blockedCount(totalCompleted)
-        } else {
-            blockFailureText(failure, totalCompleted, failed)
-        }
-        val text = if (forceStopFailed) {
-            val stopNotice = WakeText.Resource(string.feature_wake_api_force_stop_failed, state.app.label)
-            WakeText.Resource(string.feature_wake_api_list_pair, blockNotice, stopNotice)
-        } else {
-            blockNotice
-        }
-        show(text, undo)
+        val messageRes = if (trusted) string.feature_wake_api_trusted_notice else string.feature_wake_api_untrusted_notice
+        val undo = WakeUndo.Trust(
+            expectedCurrent = trusted,
+            previous = state.trusted,
+            expectedSigners = previousSigners.takeIf { state.trusted },
+        )
+        show(WakeText.Resource(messageRes, state.app.label), undo)
     }
 
     fun restoreAll() = act {
@@ -226,6 +272,18 @@ internal class WakeAppViewModel @AssistedInject constructor(
                 }
 
                 is WakeUndo.Restore -> restore.undo(token.token).failure
+
+                is WakeUndo.Trust -> {
+                    if (uiState.value.trusted != token.expectedCurrent) {
+                        null
+                    } else if (token.previous && token.expectedSigners == null) {
+                        WakeBlockFailure.SystemError(null)
+                    } else if (trustedApps.setTrusted(appKey.packageName, token.previous, expectedSigners = token.expectedSigners)) {
+                        null
+                    } else {
+                        WakeBlockFailure.SystemError(null)
+                    }
+                }
             }
             if (failure != null) show(WakeText.Resource(string.feature_wake_api_undo_failed))
         }

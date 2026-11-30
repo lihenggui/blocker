@@ -117,8 +117,10 @@ internal fun LazyListScope.wakeOverviewTotals(state: WakeOverviewUiState.Ready) 
 internal fun LazyListScope.wakeOverviewAppLists(
     state: WakeOverviewUiState.Ready,
     blockedExpanded: Boolean,
+    trustedExpanded: Boolean,
     dormantExpanded: Boolean,
     onToggleBlocked: () -> Unit,
+    onToggleTrusted: () -> Unit,
     onToggleDormant: () -> Unit,
     onAppClick: (String) -> Unit,
 ) {
@@ -126,6 +128,11 @@ internal fun LazyListScope.wakeOverviewAppLists(
         val apps = state.blockedApps
         overviewDisclosure("blockedApps", plurals.feature_wake_api_section_blocked_apps, apps.size, BlockerIcons.LinkOff, blockedExpanded, onToggleBlocked)
         if (blockedExpanded) overviewAppItems("blocked", apps.map { WakeAppIdentity(it.packageName, it.label, it.icon) }, onAppClick)
+    }
+    if (state.trustedApps.isNotEmpty()) {
+        val apps = state.trustedApps
+        overviewDisclosure("trustedApps", plurals.feature_wake_api_section_trusted_apps, apps.size, BlockerIcons.VerifiedUser, trustedExpanded, onToggleTrusted)
+        if (trustedExpanded) overviewAppItems("trusted", apps.map { WakeAppIdentity(it.packageName, it.label, it.icon) }, onAppClick)
     }
     if (state.dormantApps.isNotEmpty()) {
         overviewDisclosure("otherApps", plurals.feature_wake_api_other_apps, state.otherApps, BlockerIcons.Apps, dormantExpanded, onToggleDormant)
@@ -188,6 +195,7 @@ private fun WakeSearchBadge(group: WakeSearchGroup) {
         WakeSearchGroup.KeepAlive -> Triple(string.feature_wake_api_search_keep_alive, colors.errorContainer, colors.onErrorContainer)
         WakeSearchGroup.Attention -> Triple(string.feature_wake_api_search_attention, colors.tertiaryContainer, colors.onTertiaryContainer)
         WakeSearchGroup.Blocked -> Triple(string.feature_wake_api_blocked, colors.primaryContainer, colors.onPrimaryContainer)
+        WakeSearchGroup.Trusted -> Triple(string.feature_wake_api_search_trusted, colors.secondaryContainer, colors.onSecondaryContainer)
         WakeSearchGroup.Dormant -> Triple(string.feature_wake_api_search_dormant, colors.surfaceContainerHighest, colors.onSurfaceVariant)
     }
     Surface(shape = CircleShape, color = container, contentColor = content) {

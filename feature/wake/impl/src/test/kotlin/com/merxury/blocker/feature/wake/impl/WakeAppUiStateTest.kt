@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.merxury.blocker.core.ui.R.string as coreString
 import com.merxury.blocker.feature.appdetail.api.R.string as appString
 
 @RunWith(RobolectricTestRunner::class)
@@ -85,8 +86,55 @@ class WakeAppUiStateTest {
             string.feature_wake_api_method_screen_off,
         ).inOrder()
         assertThat(ui.methods.first().canToggle(ui.background)).isFalse()
-        assertThat(ui.methods.last().meta).isEqualTo(WakeText.Duration(500))
+        assertThat(ui.methods.last().meta).isEqualTo(
+            WakeText.Resource(string.feature_wake_api_choice_with_component, WakeText.Literal("Service"), WakeText.Duration(500)),
+        )
         assertThat(ui.hasRestart).isTrue()
+    }
+
+    @Test
+    fun givenScreenOffMethods_whenMapping_thenUsesCauseSpecificTitlesAndVisibleControlTargets() {
+        val selfBind = detailPath("bind", component = "$DETAIL_PACKAGE.MsfService", screenOff = 600_000_000_000L)
+            .copy(hold = HoldCause.BOUND_BY_PEER)
+        val unknownBg = detailPath("bg", method = WakeBlockMethod.BACKGROUND_RESTRICTION, component = null, screenOff = 180_000_000_000L)
+            .copy(hold = HoldCause.UNKNOWN)
+        val fgs = detailPath("fgs", component = "$DETAIL_PACKAGE.LiveService", screenOff = 120_000_000_000L)
+            .copy(hold = HoldCause.FOREGROUND_SERVICE)
+        val wakelock = detailPath("wl", method = WakeBlockMethod.BACKGROUND_RESTRICTION, component = null, screenOff = 90_000_000_000L)
+            .copy(hold = HoldCause.WAKELOCK)
+        val job = detailPath("job", component = "$DETAIL_PACKAGE.SyncJob", screenOff = 80_000_000_000L)
+            .copy(hold = HoldCause.RUNNING_JOB)
+        val overlay = detailPath("ov", method = WakeBlockMethod.BACKGROUND_RESTRICTION, component = null, screenOff = 70_000_000_000L)
+            .copy(hold = HoldCause.OVERLAY_WINDOW)
+        val methods = listOf(selfBind, unknownBg, fgs, wakelock, job, overlay).map { detailMethod(OwnWakeKind.SCREEN_OFF_RUN, it) }
+
+        val ui = buildWakeAppState(detailState(own = methods), null, emptyList(), emptyMap())
+
+        assertThat(ui.methods.map { (it.title as WakeText.Resource).id }).containsExactly(
+            string.feature_wake_api_method_screen_off_self_bind,
+            string.feature_wake_api_method_screen_off,
+            string.feature_wake_api_method_screen_off_fgs,
+            string.feature_wake_api_method_screen_off_wakelock,
+            string.feature_wake_api_method_screen_off_job,
+            string.feature_wake_api_method_screen_off_overlay,
+        ).inOrder()
+        assertThat(ui.methods[0].meta).isEqualTo(
+            WakeText.Resource(string.feature_wake_api_choice_with_component, WakeText.Literal("MsfService"), WakeText.Duration(600_000_000_000L)),
+        )
+        assertThat(ui.methods[0].actionTitle).isEqualTo(
+            WakeText.Resource(
+                string.feature_wake_api_choice_with_component,
+                WakeText.Resource(string.feature_wake_api_method_screen_off_self_bind),
+                WakeText.Literal("MsfService"),
+            ),
+        )
+        assertThat(ui.methods[1].meta).isEqualTo(
+            WakeText.Resource(
+                string.feature_wake_api_choice_with_component,
+                WakeText.Resource(string.feature_wake_api_fact_method_background),
+                WakeText.Duration(180_000_000_000L),
+            ),
+        )
     }
 
     @Test
@@ -116,11 +164,16 @@ class WakeAppUiStateTest {
             )
             return buildWakeAppState(state, check, emptyList(), emptyMap()).methods.single().meta
         }
-        assertThat(meta(101, WakePathBlock.USER, false)).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked_not_seen))
-        assertThat(meta(100, WakePathBlock.USER, false)).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked))
-        assertThat(meta(null, WakePathBlock.USER, false)).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked))
-        assertThat(meta(101, WakePathBlock.USER, true)).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked))
-        assertThat(meta(101, WakePathBlock.AUTOMATIC, false)).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked_automatically))
+        fun expected(statusRes: Int) = WakeText.Resource(
+            string.feature_wake_api_choice_with_component,
+            WakeText.Literal("Service"),
+            WakeText.Resource(statusRes),
+        )
+        assertThat(meta(101, WakePathBlock.USER, false)).isEqualTo(expected(string.feature_wake_api_blocked_not_seen))
+        assertThat(meta(100, WakePathBlock.USER, false)).isEqualTo(expected(string.feature_wake_api_blocked))
+        assertThat(meta(null, WakePathBlock.USER, false)).isEqualTo(expected(string.feature_wake_api_blocked))
+        assertThat(meta(101, WakePathBlock.USER, true)).isEqualTo(expected(string.feature_wake_api_blocked))
+        assertThat(meta(101, WakePathBlock.AUTOMATIC, false)).isEqualTo(expected(string.feature_wake_api_blocked_automatically))
     }
 
     @Test
@@ -138,13 +191,25 @@ class WakeAppUiStateTest {
         val row = buildWakeAppState(state, null, emptyList(), emptyMap()).methods.single()
         assertThat(row.blocked).isFalse()
         assertThat(row.reEnabledByApp).isTrue()
-        assertThat(row.meta).isEqualTo(WakeText.Resource(string.feature_wake_api_re_enabled_by_app))
+        assertThat(row.meta).isEqualTo(
+            WakeText.Resource(
+                string.feature_wake_api_choice_with_component,
+                WakeText.Literal("Service"),
+                WakeText.Resource(string.feature_wake_api_re_enabled_by_app),
+            ),
+        )
 
         val reblocked = state.copy(paths = state.paths.mapValues { (_, path) -> path.copy(block = WakePathBlock.USER) })
         val blockedRow = buildWakeAppState(reblocked, null, emptyList(), emptyMap()).methods.single()
         assertThat(blockedRow.blocked).isTrue()
         assertThat(blockedRow.reEnabledByApp).isFalse()
-        assertThat(blockedRow.meta).isEqualTo(WakeText.Resource(string.feature_wake_api_blocked))
+        assertThat(blockedRow.meta).isEqualTo(
+            WakeText.Resource(
+                string.feature_wake_api_choice_with_component,
+                WakeText.Literal("Service"),
+                WakeText.Resource(string.feature_wake_api_blocked),
+            ),
+        )
     }
 
     @Test
@@ -218,7 +283,12 @@ class WakeAppUiStateTest {
         )
         val app = wakeTestApp(DETAIL_PACKAGE).copy(label = "Calendar")
         val peer = wakeTestApp("peer").copy(label = "Contacts")
-        val detail = ComponentDetail("peer.Service", sdkName = "Catalog SDK", disableEffect = "Stops syncing")
+        val detail = ComponentDetail(
+            "peer.Service",
+            sdkName = "Catalog SDK",
+            description = "Handles background sync",
+            disableEffect = "Stops syncing",
+        )
         val ui = buildWakeAppState(state, null, listOf(app, peer), mapOf(detail.name to detail))
         assertThat(state.visibleComponentNames()).containsExactly(detail.name)
         assertThat(ui.relations.single().facts).containsExactly(
@@ -226,7 +296,7 @@ class WakeAppUiStateTest {
                 string.feature_wake_api_fact_component,
                 WakeText.Resource(
                     string.feature_wake_api_fact_component_of_app,
-                    "Service",
+                    "peer.Service",
                     "Contacts",
                     WakeText.Resource(string.feature_wake_api_type_service),
                 ),
@@ -234,6 +304,7 @@ class WakeAppUiStateTest {
             WakeFact(string.feature_wake_api_fact_caller, WakeText.Callers(listOf("Contacts", "Calendar"))),
             WakeFact(string.feature_wake_api_fact_action, WakeText.Literal("USER_PRESENT")),
             WakeFact(appString.feature_appdetail_api_belonging_sdk, WakeText.Literal("Catalog SDK")),
+            WakeFact(coreString.core_ui_description, WakeText.Literal("Handles background sync")),
             WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal("Stops syncing")),
         ).inOrder()
     }
@@ -575,5 +646,49 @@ class WakeAppUiStateTest {
 
         assertThat(observedBlocked.effectiveStatus).isEqualTo(WakeAppStatus.ObservedBlocked)
         assertThat(dormant.effectiveStatus).isEqualTo(WakeAppStatus.None)
+    }
+
+    @Test
+    fun givenSystemPeers_whenShowSystemAppsIsFalse_thenHidesUnblockedSystemPeersAndKeepsBlockedOnes() {
+        val userPath = detailPath("user", target = "user.peer", actor = DETAIL_PACKAGE)
+        val openSystemPath = detailPath("sys-open", target = "sys.open", actor = DETAIL_PACKAGE)
+        val blockedSystemPath = detailPath("sys-blocked", target = "sys.blocked", actor = DETAIL_PACKAGE)
+        val activeAuto = AutomaticWakeBlock("auto-active", DETAIL_PACKAGE, "sys.auto", "sys.auto.Svc", "bind", allowed = false, active = true)
+        val inactiveAuto = AutomaticWakeBlock("auto-inactive", DETAIL_PACKAGE, "sys.inactive", "sys.inactive.Svc", "bind", allowed = true, active = false)
+        val base = detailState(
+            peers = listOf(
+                WakePeerLink("user.peer", WakeDirection.OUTBOUND, emptyList(), listOf(userPath)),
+                WakePeerLink("sys.open", WakeDirection.OUTBOUND, emptyList(), listOf(openSystemPath)),
+                WakePeerLink("sys.blocked", WakeDirection.OUTBOUND, emptyList(), listOf(blockedSystemPath)),
+            ),
+        )
+        val state = base.copy(
+            paths = base.paths.mapValues { (key, value) ->
+                if (key == blockedSystemPath.pathKey) value.copy(block = WakePathBlock.USER) else value
+            },
+            automatic = listOf(activeAuto, inactiveAuto),
+        )
+        val apps = listOf(
+            wakeTestApp(DETAIL_PACKAGE),
+            wakeTestApp("user.peer"),
+            wakeTestApp("sys.open").copy(isSystem = true),
+            wakeTestApp("sys.blocked").copy(isSystem = true),
+            wakeTestApp("sys.auto").copy(isSystem = true),
+            wakeTestApp("sys.inactive").copy(isSystem = true),
+        )
+
+        val hidden = buildWakeAppState(state, null, apps, emptyMap(), showSystemApps = false)
+        assertThat(hidden.relations.map { it.key }).containsExactly("peer:user.peer", "peer:sys.blocked", "automatic:auto-active")
+        assertThat(hidden.outbound.peers.map { it.app.packageName }).containsExactly("user.peer", "sys.blocked")
+        assertThat(hidden.choices.map { it.key }).doesNotContain("peer:sys.open")
+
+        val shown = buildWakeAppState(state, null, apps, emptyMap(), showSystemApps = true)
+        assertThat(shown.relations.map { it.key }).containsExactly(
+            "peer:user.peer",
+            "peer:sys.open",
+            "peer:sys.blocked",
+            "automatic:auto-active",
+            "automatic:auto-inactive",
+        )
     }
 }

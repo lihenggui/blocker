@@ -46,6 +46,7 @@ import com.merxury.blocker.core.data.util.TimeZoneMonitor
 import com.merxury.blocker.core.data.wake.AutomaticWakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeReceiverResolver
+import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.manifest.AndroidManifest
@@ -60,6 +61,7 @@ import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecordSeede
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
+import com.merxury.blocker.core.testing.repository.wake.FakeWakeTrustedAppRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -145,6 +147,10 @@ internal interface TestDataModule {
         @Provides
         @Singleton
         fun wakeBlockRepository(): WakeBlockRepository = FakeWakeBlockRepository()
+
+        @Provides
+        @Singleton
+        fun wakeTrustedAppRepository(): WakeTrustedAppRepository = FakeWakeTrustedAppRepository()
 
         @Provides
         @Singleton

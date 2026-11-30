@@ -113,10 +113,13 @@ data class WakePathSummary(
     val latest: Long,
 )
 
+private const val MAX_WAKE_RECORDS = 50_000
+private val PERIODIC_SNAPSHOT_SOURCES = setOf("SERVICES", "PROVIDERS", "PROCESSES", "ALARMS", "INTENTS")
+
 @Dao
 abstract class WakeHistoryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    abstract suspend fun insertRecords(records: List<WakeRecord>)
+    abstract suspend fun insertRecords(records: List<WakeRecord>): List<Long>
 
     @Query("INSERT OR IGNORE INTO WakeDailyTotal(day,kind,count) VALUES (:day,:kind,0)")
     abstract suspend fun initDay(day: Long, kind: String)
@@ -135,11 +138,25 @@ abstract class WakeHistoryDao {
 
     @Transaction
     open suspend fun importRecords(records: List<WakeRecord>, cutoff: Long) {
-        for (chunk in records.filter { it.wallMillis >= cutoff }.chunked(500)) {
-            val inserted = markSeen(chunk.map { ImportedWakeId(it.id, it.wallMillis) })
-            val fresh = chunk.filterIndexed { i, _ -> inserted[i] != -1L }
-            insertRecords(fresh)
-            for ((key, count) in fresh.groupingBy { it.wallMillis / 86_400_000 to it.kind }.eachCount()) {
+        val eligible = records.filter { it.wallMillis >= cutoff }
+        val (snapshots, events) = eligible.partition { it.source in PERIODIC_SNAPSHOT_SOURCES }
+        for (chunk in events.chunked(500)) {
+            val seen = markSeen(chunk.map { ImportedWakeId(it.id, it.wallMillis) })
+            val fresh = chunk.filterIndexed { i, _ -> seen[i] != -1L }
+            val inserted = insertRecords(fresh)
+            val added = fresh.filterIndexed { i, _ -> inserted[i] != -1L }
+            for ((key, count) in added.groupingBy { it.wallMillis / 86_400_000 to it.kind }.eachCount()) {
+                initDay(key.first, key.second)
+                increment(key.first, key.second, count.toLong())
+            }
+        }
+        // Periodic dumps carry fresh capture timestamps and never overlap across collections, so
+        // keeping them out of ImportedWakeId avoids hundreds of thousands of dead dedup rows while
+        // still counting only rows actually inserted into WakeRecord.
+        for (chunk in snapshots.chunked(500)) {
+            val inserted = insertRecords(chunk)
+            val added = chunk.filterIndexed { i, _ -> inserted[i] != -1L }
+            for ((key, count) in added.groupingBy { it.wallMillis / 86_400_000 to it.kind }.eachCount()) {
                 initDay(key.first, key.second)
                 increment(key.first, key.second, count.toLong())
             }
@@ -147,6 +164,8 @@ abstract class WakeHistoryDao {
         forgetSeen(cutoff)
         expireTotals(cutoff / 86_400_000 - 365)
         expire(cutoff)
+        deduplicateHeldConnections()
+        recordTrimmed(cutoff)
         trim()
         pruneRelations()
         pruneContinuations()
@@ -166,7 +185,45 @@ abstract class WakeHistoryDao {
     @Query("DELETE FROM WakeRecord WHERE wallMillis < :cutoff")
     abstract suspend fun expire(cutoff: Long)
 
-    @Query("DELETE FROM WakeRecord WHERE id IN (SELECT id FROM WakeRecord ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET 30000)")
+    /**
+     * Retains only the newest HeldConnection snapshot row per (boot, source, targetUid,
+     * targetPackage, component, has_host_process) for provider snapshots and actionless service
+     * snapshots. Grouping by targetUid and host_process presence preserves every profile's
+     * provider-type and host_process witness across recomputable days while removing redundant
+     * periodic duplicates.
+     */
+    @Query(
+        """
+        DELETE FROM WakeRecord
+        WHERE kind = 'HeldConnection'
+          AND (source = 'PROVIDERS' OR (source = 'SERVICES' AND action IS NULL))
+          AND rowid NOT IN (
+            SELECT MAX(rowid) FROM WakeRecord
+            WHERE kind = 'HeldConnection'
+              AND (source = 'PROVIDERS' OR (source = 'SERVICES' AND action IS NULL))
+            GROUP BY boot, source, COALESCE(targetUid, -1), COALESCE(targetPackage, ''), COALESCE(component, ''),
+              CASE WHEN attributes LIKE '%"host_process":%' THEN 1 ELSE 0 END
+          )
+        """,
+    )
+    abstract suspend fun deduplicateHeldConnections()
+
+    /**
+     * Records a watermark strictly older than the oldest surviving row whenever the size cap
+     * evicts rows—including periodic snapshots omitted from ImportedWakeId—so WakeDetection.window()
+     * reliably detects size-based trimming even when cutting inside a same-millisecond batch.
+     */
+    @Query(
+        """
+        INSERT OR REPLACE INTO ImportedWakeId(id, observedAt)
+        SELECT id, CASE WHEN wallMillis > :cutoff THEN wallMillis - 1 ELSE wallMillis END
+        FROM WakeRecord
+        ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET $MAX_WAKE_RECORDS
+        """,
+    )
+    abstract suspend fun recordTrimmed(cutoff: Long)
+
+    @Query("DELETE FROM WakeRecord WHERE id IN (SELECT id FROM WakeRecord ORDER BY wallMillis DESC, id DESC LIMIT -1 OFFSET $MAX_WAKE_RECORDS)")
     abstract suspend fun trim()
 
     @Query("DELETE FROM WakeRelation WHERE requestId NOT IN (SELECT id FROM WakeRecord) OR processId NOT IN (SELECT id FROM WakeRecord)")
@@ -315,14 +372,16 @@ abstract class WakeHistoryDao {
     entities = [
         WakeRecord::class, WakeIdentity::class, WakeRelation::class, WakeContinuation::class, WakeSourceStatus::class, WakeProtection::class, WakeDailyTotal::class, ImportedWakeId::class,
         WakeHoldPeriod::class, WakeHoldProcess::class, WakeHoldAssociation::class, WakeStartInfoSeen::class, WakeFindingDay::class, WakeVerdictDay::class, WakeExemption::class, WakeBlockEntity::class,
+        WakeTrustedAppEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class WakeHistoryDatabase : RoomDatabase() {
     abstract fun history(): WakeHistoryDao
     abstract fun detection(): WakeDetectionDao
     abstract fun blocks(): WakeBlockDao
+    abstract fun trustedApps(): WakeTrustedAppDao
 }
 
 /** Version 2 adds the detection tables. Existing history is kept. */
@@ -360,13 +419,32 @@ internal val WAKE_BLOCK_TABLES = listOf(
     "CREATE INDEX IF NOT EXISTS `index_WakeBlock_target` ON `WakeBlock` (`target`)",
 )
 
+/** Version 4 adds trusted/ignored apps and compacts legacy unused manifest and event bloat. */
+val WAKE_HISTORY_MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (statement in WAKE_TRUSTED_APP_TABLES) db.execSQL(statement)
+        db.execSQL("UPDATE WakeIdentity SET components = '[]' WHERE LENGTH(components) > 2")
+        val unusedKinds = "('ServiceStateChanged','ProcessImportance','IsolatedUidChanged','DeviceIdleModeStateChanged','AppStandbyBucketChanged')"
+        val snapshotSources = "('SERVICES','PROVIDERS','PROCESSES','ALARMS','INTENTS')"
+        // Remove ImportedWakeId rows for unused records and still-present periodic snapshots so
+        // unused-record cleanup and HeldConnection compaction never look like size-based trimming.
+        db.execSQL("DELETE FROM ImportedWakeId WHERE id IN (SELECT id FROM WakeRecord WHERE kind IN $unusedKinds OR source IN $snapshotSources)")
+        db.execSQL("DELETE FROM WakeRecord WHERE kind IN $unusedKinds")
+    }
+}
+
+// Copied from the exported schema 4.json.
+internal val WAKE_TRUSTED_APP_TABLES = listOf(
+    "CREATE TABLE IF NOT EXISTS `WakeTrustedApp` (`packageName` TEXT NOT NULL, `signers` TEXT NOT NULL, PRIMARY KEY(`packageName`))",
+)
+
 @Module
 @InstallIn(SingletonComponent::class)
 object WakeDatabaseModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): WakeHistoryDatabase = Room.databaseBuilder(context, WakeHistoryDatabase::class.java, "wake_history")
-        .addMigrations(WAKE_HISTORY_MIGRATION_1_2, WAKE_HISTORY_MIGRATION_2_3).build()
+        .addMigrations(WAKE_HISTORY_MIGRATION_1_2, WAKE_HISTORY_MIGRATION_2_3, WAKE_HISTORY_MIGRATION_3_4).build()
 
     @Provides
     fun history(database: WakeHistoryDatabase): WakeHistoryDao = database.history()
@@ -376,4 +454,7 @@ object WakeDatabaseModule {
 
     @Provides
     fun blocks(database: WakeHistoryDatabase): WakeBlockDao = database.blocks()
+
+    @Provides
+    fun trustedApps(database: WakeHistoryDatabase): WakeTrustedAppDao = database.trustedApps()
 }

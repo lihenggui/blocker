@@ -22,10 +22,13 @@ import com.merxury.blocker.core.model.wake.WakeBlockMethod
 import com.merxury.blocker.core.model.wake.WakeHeadline
 import com.merxury.blocker.core.model.wake.WakeVerdict
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
+import com.merxury.blocker.core.testing.repository.wake.FakeWakeTrustedAppRepository
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import com.merxury.blocker.core.testing.util.TestWakeRunRequester
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,8 +59,10 @@ class WakeOverviewViewModelTest {
     }
     private val overview = mock<ObserveWakeOverviewUseCase>()
     private val manual = FakeWakeBlockRepository()
+    private val trustedApps = FakeWakeTrustedAppRepository()
     private val installedApps = FakeInstalledAppRepository()
     private val selectedUsers = FakeSelectedUserRepository()
+    private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val runs = TestWakeRunRequester()
     private val availability = ObserveWakeAvailabilityUseCase(repository, WakeAuthorizationRepository(channel))
     private val viewModel by lazy {
@@ -66,8 +71,10 @@ class WakeOverviewViewModelTest {
             overview,
             FakeAutomaticWakeBlockRepository(),
             manual,
+            trustedApps,
             installedApps,
             selectedUsers,
+            userData,
             runs,
             RequestWakeCheckUseCase(availability, runs),
             channel,
@@ -204,6 +211,50 @@ class WakeOverviewViewModelTest {
             assertThat(updated.blockedApps.map { it.packageName }).containsExactly("handled", "manual")
             assertThat(updated.dormantApps.map { it.packageName }).containsExactly("silent")
             assertThat(updated.otherApps).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun givenSystemAppsPreference_whenReadyAndCollecting_thenSystemAppsFollowShowSystemApps() = runTest {
+        val userApp = wakeTestApp("user.app")
+        val systemApp = wakeTestApp("system.app").copy(isSystem = true)
+        val systemApp2 = wakeTestApp("system2.app").copy(isSystem = true)
+        installedApps.sendApps(listOf(userApp, systemApp, systemApp2))
+        whenever(overview(7)).thenReturn(
+            flowOf(
+                listOf(
+                    AppWakeSummary("user.app", WakeVerdict.KEEP_ALIVE, 1, 0, WakeHeadline.TimedWakeups(2)),
+                    AppWakeSummary("system.app", WakeVerdict.KEEP_ALIVE, 1, 0, WakeHeadline.TimedWakeups(3)),
+                    AppWakeSummary("system2.app", WakeVerdict.KEEP_ALIVE, 1, 0, WakeHeadline.TimedWakeups(1)),
+                ),
+            ),
+        )
+        channel.setState(channel.connectResult)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(WakeOverviewUiState.Loading)
+            val collectingHidden = awaitItem() as WakeOverviewUiState.Collecting
+            assertThat(collectingHidden.installedApps.map { it.packageName }).containsExactly("user.app")
+
+            hasFindings.value = true
+            val readyHidden = awaitItem() as WakeOverviewUiState.Ready
+            assertThat(readyHidden.keepAlive.map { it.packageName }).containsExactly("user.app")
+
+            userData.sendUserData(defaultUserData.copy(showSystemApps = true))
+            val readyShown = awaitItem() as WakeOverviewUiState.Ready
+            assertThat(readyShown.keepAlive.map { it.packageName }).containsExactly("user.app", "system.app", "system2.app")
+
+            trustedApps.setTrusted("user.app", true)
+            val afterTrust = awaitItem() as WakeOverviewUiState.Ready
+            assertThat(afterTrust.keepAlive.map { it.packageName }).containsExactly("system.app", "system2.app")
+            assertThat(afterTrust.trustedApps.map { it.packageName }).containsExactly("user.app")
+
+            // Actively blocked system apps remain reachable even when showSystemApps is turned back off,
+            // while unblocked system apps are hidden again.
+            manual.restoreBlocks(listOf(WakeBlock("STATIC|system.app", "system.app", WakeBlockMethod.COMPONENT, null, null, "system.app.Receiver", null, 42)))
+            userData.sendUserData(defaultUserData.copy(showSystemApps = false))
+            val hiddenWithManaged = awaitItem() as WakeOverviewUiState.Ready
+            assertThat(hiddenWithManaged.keepAlive.map { it.packageName }).containsExactly("system.app")
         }
     }
 }

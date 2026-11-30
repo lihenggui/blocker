@@ -177,4 +177,21 @@
     <string name="feature_wake_api_undo_failed">Certaines modifications n’ont pas pu être annulées</string>
     <string name="feature_wake_api_sender_unsupported">Ce système ne permet pas de bloquer par expéditeur</string>
     <string name="feature_wake_api_background_not_changeable">Android ne permet pas de modifier l’utilisation en arrière-plan de cette application</string>
+    <string name="feature_wake_api_trust_app">Faire confiance à cette application</string>
+    <string name="feature_wake_api_untrust_app">Ne plus faire confiance</string>
+    <string name="feature_wake_api_status_trusted">De confiance</string>
+    <string name="feature_wake_api_trusted_notice">%s est désormais approuvée</string>
+    <string name="feature_wake_api_untrusted_notice">%s n’est plus approuvée</string>
+    <string name="feature_wake_api_trust_failed">Impossible de mettre à jour la confiance pour %s</string>
+    <string name="feature_wake_api_search_trusted">De confiance</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d application de confiance</item>
+        <item quantity="many">%d applications de confiance</item>
+        <item quantity="other">%d applications de confiance</item>
+    </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Service au premier plan écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Maintient un verrou d’éveil écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_job">Exécute une tâche en arrière-plan écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Maintient une fenêtre superposée écran éteint</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Processus auto-lié écran éteint</string>
 </resources>

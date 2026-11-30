@@ -127,4 +127,87 @@ class WakeHistoryDaoTest {
             db.close()
         }
     }
+
+    @Test fun givenPeriodicSnapshotsAndReplays_whenImporting_thenHeldConnectionsDeduplicateWithoutInflatingTotalsOrImportedIds() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.history()
+            val hour = 60L * 60 * 1_000L
+            val baseWall = 100 * hour
+            val intent = WakeRecord("intent-1", "boot", 1, baseWall, "INTENTS", "PendingIntentRegistration", 10123, 10123, "pkg", "pkg", ".Svc", null, null, null, null, "{}")
+            val oldProvider = intent.copy(id = "prov-1", source = "PROVIDERS", kind = "HeldConnection", component = "pkg/.Prov", attributes = """{"host_process":"pkg:p"}""")
+            val newProviderWithoutHost = oldProvider.copy(id = "prov-2", elapsedNanos = 2, wallMillis = baseWall + 3 * hour, attributes = "{}")
+            val cloneProfileProvider = oldProvider.copy(id = "prov-clone", targetUid = 1010123, elapsedNanos = 2, wallMillis = baseWall + 3 * hour)
+            val oldServiceNoAction = intent.copy(id = "svc-1", source = "SERVICES", kind = "HeldConnection", component = "pkg/.Svc", action = null)
+            val newServiceNoAction = oldServiceNoAction.copy(id = "svc-2", elapsedNanos = 2, wallMillis = baseWall + 3 * hour)
+            val oldServiceWithAction = intent.copy(id = "svc-action", source = "SERVICES", kind = "HeldConnection", component = "pkg/.Svc", action = "peer.WAKE")
+            val oldEvent = intent.copy(id = "event-1", source = "statsd", kind = "ProcessStartTime")
+            val laterEvent = oldEvent.copy(id = "event-2", elapsedNanos = 3, wallMillis = baseWall + 72 * hour)
+
+            dao.importRecords(listOf(intent, oldProvider, oldServiceNoAction, oldServiceWithAction, oldEvent), cutoff = 0)
+            // Replay existing snapshot and event rows alongside newer snapshots and events >48h later.
+            dao.importRecords(listOf(intent, newProviderWithoutHost, cloneProfileProvider, newServiceNoAction, oldEvent, laterEvent), cutoff = 0)
+
+            assertThat(dao.recent().first().map { it.id }).containsExactly(
+                "event-2",
+                "prov-1",
+                "prov-2",
+                "prov-clone",
+                "svc-2",
+                "intent-1",
+                "svc-action",
+                "event-1",
+            )
+            // Replayed intent and event rows did not inflate daily totals.
+            val totals = dao.totals().first().associate { (it.day to it.kind) to it.count }
+            assertThat(totals[baseWall / 86_400_000 to "PendingIntentRegistration"]).isEqualTo(1L)
+            assertThat(totals[baseWall / 86_400_000 to "ProcessStartTime"]).isEqualTo(1L)
+            // ImportedWakeId stores only non-snapshot events across the full retention cutoff.
+            db.openHelper.readableDatabase.query("SELECT id FROM ImportedWakeId").use { cursor ->
+                val seen = buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                assertThat(seen).containsExactly("event-1", "event-2")
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun givenTrimmedSnapshotAtSameTimestamp_whenRecordingTrimmed_thenOldestImportedIsStrictlyOlderThanOldestRecord() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), WakeHistoryDatabase::class.java)
+            .allowMainThreadQueries().build()
+        try {
+            val dao = db.history()
+            val batchWall = 10_000L
+            // Insert 50_001 rows sharing the same wallMillis so the size cap evicts one snapshot.
+            val rows = (0 until 50_001).map { i ->
+                WakeRecord(
+                    id = "intent-%05d".format(i),
+                    boot = "boot",
+                    elapsedNanos = i.toLong(),
+                    wallMillis = batchWall,
+                    source = "INTENTS",
+                    kind = "PendingIntentRegistration",
+                    callerUid = 10123,
+                    targetUid = 10123,
+                    callerPackage = "pkg",
+                    targetPackage = "pkg",
+                    component = ".Svc",
+                    action = null,
+                    startType = null,
+                    pid = null,
+                    processName = null,
+                    attributes = "{}",
+                )
+            }
+            dao.importRecords(rows, cutoff = 1_000L)
+
+            val oldestRecord = db.detection().oldestRecord()
+            val oldestImported = db.detection().oldestImported()
+            assertThat(oldestRecord).isEqualTo(batchWall)
+            assertThat(oldestImported).isLessThan(oldestRecord)
+        } finally {
+            db.close()
+        }
+    }
 }

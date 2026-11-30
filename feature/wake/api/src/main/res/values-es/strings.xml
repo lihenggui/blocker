@@ -177,4 +177,21 @@
     <string name="feature_wake_api_undo_failed">No se pudieron deshacer algunos cambios</string>
     <string name="feature_wake_api_sender_unsupported">Este sistema no permite bloquear por origen</string>
     <string name="feature_wake_api_background_not_changeable">Android no permite cambiar el uso en segundo plano de esta aplicación</string>
+    <string name="feature_wake_api_trust_app">Confiar en esta aplicación</string>
+    <string name="feature_wake_api_untrust_app">Dejar de confiar</string>
+    <string name="feature_wake_api_status_trusted">De confianza</string>
+    <string name="feature_wake_api_trusted_notice">Ahora se confía en %s</string>
+    <string name="feature_wake_api_untrusted_notice">Se dejó de confiar en %s</string>
+    <string name="feature_wake_api_trust_failed">No se pudo actualizar la confianza de %s</string>
+    <string name="feature_wake_api_search_trusted">De confianza</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d aplicación de confianza</item>
+        <item quantity="many">%d aplicaciones de confianza</item>
+        <item quantity="other">%d aplicaciones de confianza</item>
+    </plurals>
+    <string name="feature_wake_api_method_screen_off_fgs">Servicio en primer plano con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_wakelock">Mantiene un bloqueo de activación con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_job">Ejecuta una tarea en segundo plano con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_overlay">Mantiene una ventana superpuesta con la pantalla apagada</string>
+    <string name="feature_wake_api_method_screen_off_self_bind">Proceso autoenlazado con la pantalla apagada</string>
 </resources>

@@ -21,6 +21,7 @@ import com.merxury.blocker.core.model.wake.WakeFindingDay
 import com.merxury.blocker.core.model.wake.WakeHoldAssociation
 import com.merxury.blocker.core.model.wake.WakeHoldPeriod
 import com.merxury.blocker.core.model.wake.WakeHoldProcess
+import com.merxury.blocker.core.model.wake.WakeObservation
 import com.merxury.blocker.core.model.wake.WakeProtection
 import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.WakeRelation
@@ -51,6 +52,15 @@ internal const val EVIDENCE_STATUS = "detection evidence"
 
 // Written by versions that read evidence through su of their own.
 private const val LEGACY_ROOT_GRANT = "previous_root_grant"
+
+// High-volume atoms and dumps that neither attribution nor detection reads.
+private val UNUSED_WAKE_KINDS = setOf(
+    "ServiceStateChanged",
+    "ProcessImportance",
+    "IsolatedUidChanged",
+    "DeviceIdleModeStateChanged",
+    "AppStandbyBucketChanged",
+)
 
 @Singleton
 internal class LocalWakeRepository @Inject constructor(
@@ -259,7 +269,8 @@ internal class LocalWakeRepository @Inject constructor(
 
     /** Converts one batch into records and reports the state of its source. */
     private suspend fun records(batch: WakeBatch, capture: WakeCapture, byUid: Map<Int, List<WakePackageLabel>>): List<WakeRecord> {
-        val records = batch.observations.map { event ->
+        val records = batch.observations.mapNotNull { event ->
+            if (!shouldStoreObservation(event)) return@mapNotNull null
             val wall = event.eventWallNanos?.div(1_000_000) ?: (capture.wallMillis - (capture.nowElapsed - event.elapsedNanos) / 1_000_000)
             val json = JSONObject(event.attributes.toSortedMap()).toString()
             val fields = org.json.JSONArray(
@@ -295,5 +306,13 @@ internal class LocalWakeRepository @Inject constructor(
         }
         reportStatus(WakeSourceStatus(batch.source, capture.wallMillis, batch.gaps.joinToString("; ").ifBlank { "OK" }))
         return records
+    }
+
+    private fun shouldStoreObservation(event: WakeObservation): Boolean {
+        if (event.kind in UNUSED_WAKE_KINDS) return false
+        if (event.kind == "AlarmScheduled") {
+            return event.attributes["is_allow_while_idle"] == "1" || event.attributes["is_alarm_clock"] == "1"
+        }
+        return true
     }
 }

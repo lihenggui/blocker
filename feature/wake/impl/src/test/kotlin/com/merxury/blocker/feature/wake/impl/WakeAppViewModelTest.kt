@@ -34,15 +34,20 @@ import com.merxury.blocker.core.model.wake.WakeAvailability
 import com.merxury.blocker.core.model.wake.WakeBlock
 import com.merxury.blocker.core.model.wake.WakeBlockFailure
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakeDirection
 import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.model.wake.WakePathBlock
+import com.merxury.blocker.core.model.wake.WakePeerLink
 import com.merxury.blocker.core.testing.controller.FakeAppControl
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeAppRestrictionRepository
 import com.merxury.blocker.core.testing.repository.device.FakeBackgroundUsageRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
+import com.merxury.blocker.core.testing.repository.wake.FakeWakeTrustedAppRepository
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import com.merxury.blocker.feature.wake.api.R.string
 import kotlinx.coroutines.CompletableDeferred
@@ -77,6 +82,7 @@ class WakeAppViewModelTest {
 
     private val manual = FakeWakeBlockRepository()
     private val automatic = FakeAutomaticWakeBlockRepository()
+    private val trustedApps = FakeWakeTrustedAppRepository()
     private var finishBlock: CompletableDeferred<Unit>? = null
     private val manualBatch = object : WakeBlockRepository by manual {
         override suspend fun blockRecordingChanges(requests: List<Pair<WakePath, WakeBlockMethod>>) = manual.blockRecordingChanges(requests).also { finishBlock?.await() }
@@ -102,6 +108,7 @@ class WakeAppViewModelTest {
         }
     }
     private val installedApps = FakeInstalledAppRepository()
+    private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val appControl = FakeAppControl()
     private var beforeForceStop: suspend (AppKey) -> Unit = {}
     private val forceStop = ForceStopAppUseCase(object : AppControl by appControl {
@@ -112,8 +119,9 @@ class WakeAppViewModelTest {
     private val second = detailPath("self", component = "$DETAIL_PACKAGE.Sync")
     private val known = AutomaticWakeBlock("known", "peer", DETAIL_PACKAGE, "$DETAIL_PACKAGE.Known", "bind", false, true)
     private val timed = detailMethod(OwnWakeKind.TIMED, detailPath("alarm", method = WakeBlockMethod.BACKGROUND_RESTRICTION, component = null))
+    private var peers: List<WakePeerLink> = emptyList()
     private var methods = listOf(detailMethod(OwnWakeKind.RESTART_AFTER_CLOSE, first), detailMethod(OwnWakeKind.SELF_START, second))
-    private val base by lazy { detailState(own = methods) }
+    private val base by lazy { detailState(peers = peers, own = methods) }
     private val dormant = MutableStateFlow<List<PotentialWakeEntry>>(emptyList())
     private val scanner = mock<ObservePotentialWakeEntriesUseCase> {
         on { invoke(eq(DETAIL_PACKAGE), any()) } doAnswer { invocation ->
@@ -143,9 +151,9 @@ class WakeAppViewModelTest {
         val availability = mock<ObserveWakeAvailabilityUseCase> { on { invoke() } doReturn flowOf(WakeAvailability.Ready(200)) }
         val details = mock<ComponentDetailRepository> { on { getLocalComponentDetails(any()) } doReturn flowOf(emptyMap()) }
         WakeAppViewModel(
-            DETAIL_PACKAGE, state, availability, installedApps, FakeSelectedUserRepository(), details,
+            DETAIL_PACKAGE, state, availability, installedApps, FakeSelectedUserRepository(), userData, details,
             backgroundWithSystemReadback, restrictionWithSystemReadback, scanner, SetWakePathsBlockedUseCase(manualBatch, automatic, background),
-            forceStop, RestoreAppWakeChangesUseCase(activity, manual, automatic, background, restriction),
+            forceStop, RestoreAppWakeChangesUseCase(activity, manual, automatic, background, restriction), trustedApps,
         )
     }
 
@@ -707,6 +715,108 @@ class WakeAppViewModelTest {
         viewModel.restoreAll()
         runCurrent()
         assertThat(current.notice?.text).isEqualTo(WakeText.Resource(string.feature_wake_api_background_not_changeable))
+    }
+
+    @Test
+    fun givenFlaggedApp_whenTrustingAndUndoing_thenUpdatesStatusHidesBlockAllAndHandlesFailuresAndStaleUndo() = runTest {
+        // An uninstalled route cannot be newly trusted.
+        observe()
+        assertThat(current.installed).isFalse()
+        assertThat(current.canChangeTrust).isFalse()
+        viewModel.setTrusted(true)
+        runCurrent()
+        assertThat(current.trusted).isFalse()
+
+        // Once installed, trust updates status, rejects blockAll, and reverts cleanly on undo.
+        installedApps.sendApps(listOf(wakeTestApp(DETAIL_PACKAGE)))
+        runCurrent()
+        assertThat(current.installed).isTrue()
+        assertThat(current.canBlockAll).isTrue()
+
+        trustedApps.failNextWrite = true
+        viewModel.setTrusted(true)
+        runCurrent()
+        assertThat(current.trusted).isFalse()
+        assertThat(current.notice?.text).isEqualTo(WakeText.Resource(string.feature_wake_api_trust_failed, "Label for $DETAIL_PACKAGE"))
+        assertThat(current.notice?.undo).isNull()
+
+        viewModel.setTrusted(true)
+        runCurrent()
+        assertThat(current.trusted).isTrue()
+        assertThat(current.effectiveStatus).isEqualTo(WakeAppStatus.Trusted)
+        assertThat(current.canBlockAll).isFalse()
+        val notice = requireNotNull(current.notice)
+        assertThat(notice.text).isEqualTo(WakeText.Resource(string.feature_wake_api_trusted_notice, "Label for $DETAIL_PACKAGE"))
+
+        // blockAll is ignored while trusted.
+        viewModel.blockAll(setOf(current.methods.first().key))
+        runCurrent()
+        assertThat(manual.blocks.value).isEmpty()
+
+        viewModel.undo(notice.id)
+        runCurrent()
+        assertThat(current.trusted).isFalse()
+        assertThat(current.canBlockAll).isTrue()
+
+        // If trust changes externally before undo, undo does not clobber the newer state.
+        viewModel.setTrusted(true)
+        runCurrent()
+        val staleNotice = requireNotNull(current.notice)
+        trustedApps.setTrusted(DETAIL_PACKAGE, false)
+        runCurrent()
+        viewModel.undo(staleNotice.id)
+        runCurrent()
+        assertThat(current.trusted).isFalse()
+
+        // Untrusting and reinstalling with a different signer causes undo to refuse granting trust.
+        viewModel.setTrusted(true)
+        runCurrent()
+        viewModel.setTrusted(false)
+        runCurrent()
+        val untrustNotice = requireNotNull(current.notice)
+        trustedApps.signers[DETAIL_PACKAGE] = "sig-replacement"
+        viewModel.undo(untrustNotice.id)
+        runCurrent()
+        assertThat(current.trusted).isFalse()
+        assertThat(current.notice?.text).isEqualTo(WakeText.Resource(string.feature_wake_api_undo_failed))
+    }
+
+    @Test
+    fun givenSystemPeer_whenShowSystemAppsToggles_thenUpdatesVisibleRelationsAndKeepsOwnPotentialReceiver() = runTest {
+        val inboundReceiver = detailPath(
+            "sys-in",
+            target = DETAIL_PACKAGE,
+            actor = "sys.peer",
+            method = WakeBlockMethod.COMPONENT,
+            component = "$DETAIL_PACKAGE.BootReceiver",
+        )
+        val userPath = detailPath("user-peer", target = "user.peer", actor = DETAIL_PACKAGE)
+        peers = listOf(
+            WakePeerLink("sys.peer", WakeDirection.INBOUND, listOf(inboundReceiver), emptyList()),
+            WakePeerLink("user.peer", WakeDirection.OUTBOUND, emptyList(), listOf(userPath)),
+        )
+        dormant.value = listOf(potentialEntry(name = "BootReceiver"))
+        installedApps.sendApps(
+            listOf(
+                wakeTestApp(DETAIL_PACKAGE),
+                wakeTestApp("sys.peer").copy(isSystem = true),
+                wakeTestApp("user.peer"),
+            ),
+        )
+        observe()
+        assertThat(current.relations.map { it.key }).containsExactly("peer:user.peer")
+        // Hiding the inbound system peer keeps the app's own receiver available in potential entries.
+        assertThat(current.potential.map { it.paths.single().path.component }).containsExactly("$DETAIL_PACKAGE.BootReceiver")
+
+        userData.sendUserData(defaultUserData.copy(showSystemApps = true))
+        runCurrent()
+        assertThat(current.relations.map { it.key }).containsExactly("peer:sys.peer", "peer:user.peer")
+        assertThat(current.potential).isEmpty()
+
+        userData.sendUserData(defaultUserData.copy(showSystemApps = false))
+        runCurrent()
+        assertThat(current.relations.map { it.key }).containsExactly("peer:user.peer")
+        assertThat(current.potential.map { it.paths.single().path.component }).containsExactly("$DETAIL_PACKAGE.BootReceiver")
     }
 
     private val current get() = viewModel.uiState.value
