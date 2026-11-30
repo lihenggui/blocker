@@ -131,4 +131,14 @@
     <string name="feature_wake_api_undo_failed">Beberapa perubahan tidak dapat diurungkan</string>
     <string name="feature_wake_api_sender_unsupported">Sistem ini tidak dapat memblokir berdasarkan pengirim</string>
     <string name="feature_wake_api_background_not_changeable">Android tidak mengizinkan perubahan penggunaan latar belakang untuk aplikasi ini</string>
+    <string name="feature_wake_api_trust_app">Percayai aplikasi ini</string>
+    <string name="feature_wake_api_untrust_app">Berhenti mempercayai</string>
+    <string name="feature_wake_api_status_trusted">Dipercaya</string>
+    <string name="feature_wake_api_trusted_notice">%s dipercaya</string>
+    <string name="feature_wake_api_untrusted_notice">Berhenti mempercayai %s</string>
+    <string name="feature_wake_api_trust_failed">Tidak dapat memperbarui status kepercayaan untuk %s</string>
+    <string name="feature_wake_api_search_trusted">Dipercaya</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="other">%d aplikasi tepercaya</item>
+    </plurals>
 </resources>

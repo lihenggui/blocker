@@ -181,4 +181,14 @@
     <plurals name="feature_wake_api_dormant_remaining">
         <item quantity="other">仍有 %d 個潛在自動啟動入口處於啟用狀態</item>
     </plurals>
+    <string name="feature_wake_api_trust_app">信任此應用程式</string>
+    <string name="feature_wake_api_untrust_app">取消信任</string>
+    <string name="feature_wake_api_status_trusted">已信任</string>
+    <string name="feature_wake_api_trusted_notice">已信任 %s</string>
+    <string name="feature_wake_api_untrusted_notice">已取消信任 %s</string>
+    <string name="feature_wake_api_trust_failed">無法更新 %s 的信任狀態</string>
+    <string name="feature_wake_api_search_trusted">已信任</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="other">%d 個已信任的應用程式</item>
+    </plurals>
 </resources>

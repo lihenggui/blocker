@@ -177,4 +177,16 @@
     <string name="feature_wake_api_undo_failed">Não foi possível anular algumas alterações</string>
     <string name="feature_wake_api_sender_unsupported">Este sistema não permite bloquear por origem</string>
     <string name="feature_wake_api_background_not_changeable">O Android não permite alterar a utilização em segundo plano desta aplicação</string>
+    <string name="feature_wake_api_trust_app">Confiar nesta aplicação</string>
+    <string name="feature_wake_api_untrust_app">Deixar de confiar</string>
+    <string name="feature_wake_api_status_trusted">De confiança</string>
+    <string name="feature_wake_api_trusted_notice">%s marcada como de confiança</string>
+    <string name="feature_wake_api_untrusted_notice">Deixou de confiar em %s</string>
+    <string name="feature_wake_api_trust_failed">Não foi possível atualizar a confiança de %s</string>
+    <string name="feature_wake_api_search_trusted">De confiança</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d aplicação de confiança</item>
+        <item quantity="many">%d aplicações de confiança</item>
+        <item quantity="other">%d aplicações de confiança</item>
+    </plurals>
 </resources>

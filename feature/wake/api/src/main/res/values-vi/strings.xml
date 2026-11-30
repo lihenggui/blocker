@@ -131,4 +131,14 @@
     <string name="feature_wake_api_undo_failed">Không thể hoàn tác một số thay đổi</string>
     <string name="feature_wake_api_sender_unsupported">Hệ thống này không hỗ trợ chặn theo nguồn gửi</string>
     <string name="feature_wake_api_background_not_changeable">Android không cho phép thay đổi hoạt động trong nền của ứng dụng này</string>
+    <string name="feature_wake_api_trust_app">Tin cậy ứng dụng này</string>
+    <string name="feature_wake_api_untrust_app">Ngừng tin cậy</string>
+    <string name="feature_wake_api_status_trusted">Đã tin cậy</string>
+    <string name="feature_wake_api_trusted_notice">Đã tin cậy %s</string>
+    <string name="feature_wake_api_untrusted_notice">Đã ngừng tin cậy %s</string>
+    <string name="feature_wake_api_trust_failed">Không thể cập nhật trạng thái tin cậy cho %s</string>
+    <string name="feature_wake_api_search_trusted">Đã tin cậy</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="other">%d ứng dụng được tin cậy</item>
+    </plurals>
 </resources>

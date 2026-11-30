@@ -154,4 +154,15 @@
     <string name="feature_wake_api_undo_failed">Bazı değişiklikler geri alınamadı</string>
     <string name="feature_wake_api_sender_unsupported">Bu sistem gönderene göre engellemeyi desteklemiyor</string>
     <string name="feature_wake_api_background_not_changeable">Android bu uygulamanın arka plan kullanımının değiştirilmesine izin vermiyor</string>
+    <string name="feature_wake_api_trust_app">Bu uygulamaya güven</string>
+    <string name="feature_wake_api_untrust_app">Güveni kaldır</string>
+    <string name="feature_wake_api_status_trusted">Güvenilen</string>
+    <string name="feature_wake_api_trusted_notice">%s güvenilenlere eklendi</string>
+    <string name="feature_wake_api_untrusted_notice">%s için güven kaldırıldı</string>
+    <string name="feature_wake_api_trust_failed">%s için güven durumu güncellenemedi</string>
+    <string name="feature_wake_api_search_trusted">Güvenilen</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="one">%d güvenilen uygulama</item>
+        <item quantity="other">%d güvenilen uygulama</item>
+    </plurals>
 </resources>

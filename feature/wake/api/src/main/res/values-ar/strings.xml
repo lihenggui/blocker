@@ -246,4 +246,19 @@
     <string name="feature_wake_api_undo_failed">تعذّر التراجع عن بعض التغييرات</string>
     <string name="feature_wake_api_sender_unsupported">لا يدعم هذا النظام الحظر حسب المُرسِل</string>
     <string name="feature_wake_api_background_not_changeable">لا يسمح Android بتغيير استخدام هذا التطبيق في الخلفية</string>
+    <string name="feature_wake_api_trust_app">الوثوق بهذا التطبيق</string>
+    <string name="feature_wake_api_untrust_app">إلغاء الوثوق</string>
+    <string name="feature_wake_api_status_trusted">موثوق</string>
+    <string name="feature_wake_api_trusted_notice">تم الوثوق بـ %s</string>
+    <string name="feature_wake_api_untrusted_notice">تم إلغاء الوثوق بـ %s</string>
+    <string name="feature_wake_api_trust_failed">تعذّر تحديث حالة الثقة لـ %s</string>
+    <string name="feature_wake_api_search_trusted">موثوق</string>
+    <plurals name="feature_wake_api_section_trusted_apps">
+        <item quantity="zero">%d تطبيق موثوق</item>
+        <item quantity="one">تطبيق موثوق واحد (%d)</item>
+        <item quantity="two">تطبيقان موثوقان (%d)</item>
+        <item quantity="few">%d تطبيقات موثوقة</item>
+        <item quantity="many">%d تطبيقًا موثوقًا</item>
+        <item quantity="other">%d تطبيق موثوق</item>
+    </plurals>
 </resources>
