@@ -30,7 +30,6 @@ import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlParseException
-import com.merxury.core.ifw.xml.IfwXmlSerializer
 import com.merxury.core.ifw.xml.requireIfwRulesDocument
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
@@ -61,9 +60,8 @@ class IfwRuleImporter @Inject constructor(
     private val installedApps: InstalledAppRepository,
     private val channel: PrivilegedChannel,
     private val deserializer: IfwXmlDeserializer,
-    serializer: IfwXmlSerializer,
 ) {
-    private val merge = IfwRuleMerge(serializer, canExtend = { !ifwStore.blocksOwnComponent(it) })
+    private val merge = IfwRuleMerge(canExtend = { !ifwStore.blocksOwnComponent(it) })
 
     /**
      * Restores every backed-up file, merging those of installed apps, third-party apps only unless

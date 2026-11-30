@@ -19,7 +19,7 @@
   </broadcast>
   <service block="true" log="false">
     <and>
-      <component-filter name="com.example.app/com.example.app.NestedService" />
+      <component equals="com.example.app/com.example.app.NestedService" />
       <sender type="system" />
     </and>
     <component-filter name="com.example.app/com.example.app.PlainService" />

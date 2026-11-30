@@ -62,6 +62,16 @@ class IntentFirewallStoreTest {
     }
 
     @Test
+    fun givenBlankRuleFile_whenBlockingComponent_thenTreatedAsEmptyAndEditable() = runTest {
+        fileSystem.putFile(PKG, "   \n")
+
+        assertThat(store.blocks(PKG, listOf(MAIN))).containsExactly(MAIN.id, IfwBlock.NOT_BLOCKED)
+        assertThat(store.setBlocked(PKG, mapOf(MAIN to true))).isEqualTo(
+            IfwResult.Success(mapOf(MAIN.id to IfwBlock.BLOCKED)),
+        )
+    }
+
+    @Test
     fun givenLegacyFile_whenBlocks_thenEveryNamedComponentBlocked() = runTest {
         fileSystem.putFile(PKG, LEGACY_XML)
 

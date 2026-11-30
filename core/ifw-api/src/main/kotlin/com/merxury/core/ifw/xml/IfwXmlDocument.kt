@@ -31,17 +31,24 @@ import java.io.StringReader
  * @throws IfwXmlParseException if [xml] is not well-formed, ends early, or has another root element
  */
 fun requireIfwRulesDocument(xml: String) {
-    val parser = XmlPullParserFactory.newInstance().newPullParser()
+    val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
     parser.setInput(StringReader(xml))
     var root: String? = null
     try {
         var event = parser.next()
         while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG && root == null) root = parser.name
+            if (event == XmlPullParser.START_TAG) {
+                if (parser.depth == 1) {
+                    if (root != null) {
+                        throw IfwXmlParseException("Unexpected element <${parser.name}> after <$root> at line ${parser.lineNumber}")
+                    }
+                    root = parser.name
+                }
+            }
             event = parser.next()
         }
     } catch (e: XmlPullParserException) {
-        throw IfwXmlParseException("Not well-formed at line ${parser.lineNumber}: ${e.message}")
+        throw IfwXmlParseException("Not well-formed at line ${parser.lineNumber}: ${e.message}", e)
     }
     if (parser.depth != 0) throw IfwXmlParseException("Unexpected end of document at line ${parser.lineNumber}")
     if (root != TAG_RULES) throw IfwXmlParseException("The root element is <$root>, not <$TAG_RULES>")

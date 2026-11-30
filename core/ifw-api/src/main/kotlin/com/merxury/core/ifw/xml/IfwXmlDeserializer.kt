@@ -16,6 +16,7 @@
 
 package com.merxury.core.ifw.xml
 
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.core.ifw.model.IfwComponentType
 import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.model.IfwIntentFilter
@@ -82,26 +83,58 @@ class IfwXmlDeserializer {
      * @throws IfwXmlParseException if the XML is malformed, truncated or contains unrecognized elements
      */
     fun deserialize(xml: String): IfwRules {
-        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        val parser = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }.newPullParser()
         parser.setInput(StringReader(xml))
 
         val rules = mutableListOf<IfwRule>()
         try {
-            var eventType = parser.eventType
+            var rootFound = false
+            var eventType = parser.next()
             while (eventType != XmlPullParser.END_DOCUMENT) {
-                if (eventType == XmlPullParser.START_TAG && parser.name != TAG_RULES) {
-                    val componentType = IfwComponentType.fromXmlTag(parser.name)
-                    if (componentType != null) {
-                        rules.add(parseRule(parser, componentType))
+                if (eventType == XmlPullParser.START_TAG) {
+                    if (rootFound) {
+                        throw IfwXmlParseException(
+                            "Unexpected element <${parser.name}> after <$TAG_RULES> at line ${parser.lineNumber}",
+                        )
                     }
+                    if (parser.name != TAG_RULES) {
+                        throw IfwXmlParseException(
+                            "Expected root element <$TAG_RULES>, found <${parser.name}> at line ${parser.lineNumber}",
+                        )
+                    }
+                    rootFound = true
+                    parseRulesChildren(parser, rules)
                 }
                 eventType = parser.next()
+            }
+            if (!rootFound) {
+                throw IfwXmlParseException("Expected root element <$TAG_RULES> at line ${parser.lineNumber}")
             }
         } catch (e: XmlPullParserException) {
             throw IfwXmlParseException("Not well-formed at line ${parser.lineNumber}: ${e.message}", e)
         }
         if (parser.depth != 0) throw unexpectedEndOfDocument(parser)
         return IfwRules(rules)
+    }
+
+    private fun parseRulesChildren(parser: XmlPullParser, rules: MutableList<IfwRule>) {
+        val outerDepth = parser.depth
+        while (true) {
+            when (parser.next()) {
+                XmlPullParser.START_TAG -> {
+                    val componentType = IfwComponentType.fromXmlTag(parser.name)
+                    if (componentType != null) {
+                        rules.add(parseRule(parser, componentType))
+                    } else {
+                        skipCurrentTag(parser)
+                    }
+                }
+
+                XmlPullParser.END_TAG -> if (parser.depth == outerDepth) break
+
+                XmlPullParser.END_DOCUMENT -> throw unexpectedEndOfDocument(parser)
+            }
+        }
     }
 
     private fun parseRule(parser: XmlPullParser, componentType: IfwComponentType): IfwRule {
@@ -127,10 +160,13 @@ class IfwXmlDeserializer {
         while (true) {
             when (parser.next()) {
                 XmlPullParser.START_TAG -> {
-                    if (parser.name == TAG_INTENT_FILTER) {
-                        intentFilters += parseIntentFilter(parser)
-                    } else {
-                        filters += parseFilter(parser)
+                    when (parser.name) {
+                        TAG_INTENT_FILTER -> intentFilters += parseIntentFilter(parser)
+
+                        // AOSP only allows <component-filter> as a direct child of a rule, not inside <and>/<or>/<not>.
+                        TAG_COMPONENT_FILTER -> filters += parseLeaf(parser) { parseComponentFilter(parser) }
+
+                        else -> filters += parseFilter(parser)
                     }
                 }
 
@@ -146,74 +182,73 @@ class IfwXmlDeserializer {
         return filters
     }
 
-    private fun parseFilter(parser: XmlPullParser): IfwFilter = when (parser.name) {
-        TAG_AND -> IfwFilter.And(parseFilterChildren(parser))
+    private fun parseFilter(parser: XmlPullParser, depth: Int = 0): IfwFilter {
+        if (depth > MAX_FILTER_DEPTH) {
+            throw IfwXmlParseException("Filter nesting exceeds maximum depth at line ${parser.lineNumber}")
+        }
+        return when (parser.name) {
+            TAG_AND -> IfwFilter.And(parseFilterChildren(parser, depth + 1))
 
-        TAG_OR -> IfwFilter.Or(parseFilterChildren(parser))
+            TAG_OR -> IfwFilter.Or(parseFilterChildren(parser, depth + 1))
 
-        TAG_NOT -> {
-            val children = parseFilterChildren(parser)
-            when (children.size) {
-                0 -> throw IfwXmlParseException("<not> must contain a child filter at line ${parser.lineNumber}")
+            TAG_NOT -> {
+                val children = parseFilterChildren(parser, depth + 1)
+                when (children.size) {
+                    0 -> throw IfwXmlParseException("<not> must contain a child filter at line ${parser.lineNumber}")
 
-                1 -> IfwFilter.Not(children.first())
+                    1 -> IfwFilter.Not(children.first())
 
-                else -> throw IfwXmlParseException(
-                    "<not> can only contain a single child filter at line ${parser.lineNumber}",
-                )
+                    else -> throw IfwXmlParseException(
+                        "<not> can only contain a single child filter at line ${parser.lineNumber}",
+                    )
+                }
             }
+
+            // Leaf filters — read attributes, then skip to closing tag
+            TAG_ACTION -> parseLeaf(parser) { IfwFilter.Action(parseStringMatcher(parser)) }
+
+            TAG_COMPONENT -> parseLeaf(parser) { IfwFilter.Component(parseStringMatcher(parser)) }
+
+            TAG_COMPONENT_NAME -> parseLeaf(parser) { IfwFilter.ComponentName(parseStringMatcher(parser)) }
+
+            TAG_COMPONENT_PACKAGE -> parseLeaf(parser) { IfwFilter.ComponentPackage(parseStringMatcher(parser)) }
+
+            TAG_DATA -> parseLeaf(parser) { IfwFilter.Data(parseStringMatcher(parser)) }
+
+            TAG_HOST -> parseLeaf(parser) { IfwFilter.Host(parseStringMatcher(parser)) }
+
+            TAG_MIME_TYPE -> parseLeaf(parser) { IfwFilter.MimeType(parseStringMatcher(parser)) }
+
+            TAG_SCHEME -> parseLeaf(parser) { IfwFilter.Scheme(parseStringMatcher(parser)) }
+
+            TAG_SCHEME_SPECIFIC_PART -> parseLeaf(parser) { IfwFilter.SchemeSpecificPart(parseStringMatcher(parser)) }
+
+            TAG_PATH -> parseLeaf(parser) { IfwFilter.Path(parseStringMatcher(parser)) }
+
+            TAG_CATEGORY -> parseLeaf(parser) { IfwFilter.Category(name = requireAttr(parser, ATTR_NAME)) }
+
+            TAG_PORT -> parseLeaf(parser) { parsePort(parser) }
+
+            TAG_SENDER -> parseLeaf(parser) { parseSender(parser) }
+
+            TAG_SENDER_PACKAGE -> parseLeaf(parser) { IfwFilter.SenderPackage(name = requireAttr(parser, ATTR_NAME)) }
+
+            TAG_SENDER_PERMISSION -> parseLeaf(parser) {
+                IfwFilter.SenderPermission(name = requireAttr(parser, ATTR_NAME))
+            }
+
+            else -> throw IfwXmlParseException(
+                "Unknown element in filter list: ${parser.name} at line ${parser.lineNumber}",
+            )
         }
-
-        // Leaf filters — read attributes, then skip to closing tag
-        TAG_ACTION -> parseLeaf(parser) { IfwFilter.Action(parseStringMatcher(parser)) }
-
-        TAG_COMPONENT -> parseLeaf(parser) { IfwFilter.Component(parseStringMatcher(parser)) }
-
-        TAG_COMPONENT_NAME -> parseLeaf(parser) { IfwFilter.ComponentName(parseStringMatcher(parser)) }
-
-        TAG_COMPONENT_PACKAGE -> parseLeaf(parser) { IfwFilter.ComponentPackage(parseStringMatcher(parser)) }
-
-        TAG_DATA -> parseLeaf(parser) { IfwFilter.Data(parseStringMatcher(parser)) }
-
-        TAG_HOST -> parseLeaf(parser) { IfwFilter.Host(parseStringMatcher(parser)) }
-
-        TAG_MIME_TYPE -> parseLeaf(parser) { IfwFilter.MimeType(parseStringMatcher(parser)) }
-
-        TAG_SCHEME -> parseLeaf(parser) { IfwFilter.Scheme(parseStringMatcher(parser)) }
-
-        TAG_SCHEME_SPECIFIC_PART -> parseLeaf(parser) { IfwFilter.SchemeSpecificPart(parseStringMatcher(parser)) }
-
-        TAG_PATH -> parseLeaf(parser) { IfwFilter.Path(parseStringMatcher(parser)) }
-
-        TAG_CATEGORY -> parseLeaf(parser) { IfwFilter.Category(name = requireAttr(parser, ATTR_NAME)) }
-
-        TAG_PORT -> parseLeaf(parser) { parsePort(parser) }
-
-        TAG_SENDER -> parseLeaf(parser) {
-            IfwFilter.Sender(type = SenderType.fromXmlValue(requireAttr(parser, ATTR_TYPE)))
-        }
-
-        TAG_SENDER_PACKAGE -> parseLeaf(parser) { IfwFilter.SenderPackage(name = requireAttr(parser, ATTR_NAME)) }
-
-        TAG_SENDER_PERMISSION -> parseLeaf(parser) {
-            IfwFilter.SenderPermission(name = requireAttr(parser, ATTR_NAME))
-        }
-
-        TAG_COMPONENT_FILTER -> parseLeaf(parser) {
-            IfwFilter.ComponentFilter(name = requireAttr(parser, ATTR_NAME))
-        }
-
-        else -> throw IfwXmlParseException(
-            "Unknown element in filter list: ${parser.name} at line ${parser.lineNumber}",
-        )
     }
 
-    private fun parseFilterChildren(parser: XmlPullParser): List<IfwFilter> {
+    private fun parseFilterChildren(parser: XmlPullParser, depth: Int): List<IfwFilter> {
         val filters = mutableListOf<IfwFilter>()
         val outerDepth = parser.depth
         while (true) {
             when (parser.next()) {
-                XmlPullParser.START_TAG -> filters += parseFilter(parser)
+                XmlPullParser.START_TAG -> filters += parseFilter(parser, depth)
                 XmlPullParser.END_TAG -> if (parser.depth == outerDepth) break
                 XmlPullParser.END_DOCUMENT -> throw unexpectedEndOfDocument(parser)
             }
@@ -230,26 +265,48 @@ class IfwXmlDeserializer {
         return filter
     }
 
+    private fun parseComponentFilter(parser: XmlPullParser): IfwFilter.ComponentFilter {
+        val name = requireAttr(parser, ATTR_NAME)
+        if (ComponentId.unflatten(name) == null) {
+            throw IfwXmlParseException("Invalid component name '$name' at line ${parser.lineNumber}")
+        }
+        return IfwFilter.ComponentFilter(name = name)
+    }
+
+    private fun parseSender(parser: XmlPullParser): IfwFilter.Sender {
+        val raw = requireAttr(parser, ATTR_TYPE)
+        return try {
+            IfwFilter.Sender(type = SenderType.fromXmlValue(raw))
+        } catch (e: IllegalArgumentException) {
+            throw IfwXmlParseException("Invalid sender type '$raw' at line ${parser.lineNumber}", e)
+        }
+    }
+
     private fun parseStringMatcher(parser: XmlPullParser): StringMatcher {
-        parser.getAttributeValue(null, ATTR_EQUALS)?.let {
-            return StringMatcher.Equals(it)
+        var matcher: StringMatcher? = null
+        // Match Android's StringFilter: dispatch standard matcher attributes by local name
+        // regardless of XML namespace, and reject multiple standard matchers on one element.
+        for (index in 0 until parser.attributeCount) {
+            val parsed = when (parser.getAttributeName(index)) {
+                ATTR_EQUALS -> StringMatcher.Equals(parser.getAttributeValue(index))
+                ATTR_STARTS_WITH -> StringMatcher.StartsWith(parser.getAttributeValue(index))
+                ATTR_CONTAINS -> StringMatcher.Contains(parser.getAttributeValue(index))
+                ATTR_PATTERN -> StringMatcher.Pattern(parser.getAttributeValue(index))
+                ATTR_REGEX -> StringMatcher.Regex(parser.getAttributeValue(index))
+                ATTR_IS_NULL -> StringMatcher.IsNull(parser.getAttributeValue(index).toBoolean())
+                else -> null
+            }
+            if (parsed != null) {
+                if (matcher != null) {
+                    throw IfwXmlParseException(
+                        "Multiple string matcher attributes found on <${parser.name}> at line ${parser.lineNumber}",
+                    )
+                }
+                matcher = parsed
+            }
         }
-        parser.getAttributeValue(null, ATTR_STARTS_WITH)?.let {
-            return StringMatcher.StartsWith(it)
-        }
-        parser.getAttributeValue(null, ATTR_CONTAINS)?.let {
-            return StringMatcher.Contains(it)
-        }
-        parser.getAttributeValue(null, ATTR_PATTERN)?.let {
-            return StringMatcher.Pattern(it)
-        }
-        parser.getAttributeValue(null, ATTR_REGEX)?.let {
-            return StringMatcher.Regex(it)
-        }
-        parser.getAttributeValue(null, ATTR_IS_NULL)?.let {
-            return StringMatcher.IsNull(it.toBoolean())
-        }
-        // Fallback: check for legacy "name" attribute (used by old Blocker format)
+        if (matcher != null) return matcher
+        // Fallback: legacy "name" attribute (used by old Blocker format) only when no standard matcher is present.
         parser.getAttributeValue(null, ATTR_NAME)?.let {
             return StringMatcher.Equals(it)
         }
@@ -265,6 +322,8 @@ class IfwXmlDeserializer {
         )
     } catch (e: NumberFormatException) {
         throw IfwXmlParseException("Invalid port at line ${parser.lineNumber}: ${e.message}", e)
+    } catch (e: IllegalArgumentException) {
+        throw IfwXmlParseException("Invalid port at line ${parser.lineNumber}: ${e.message}", e)
     }
 
     private fun requireAttr(parser: XmlPullParser, attr: String): String = parser.getAttributeValue(null, attr)
@@ -272,6 +331,8 @@ class IfwXmlDeserializer {
             "Missing required attribute '$attr' on <${parser.name}> at line ${parser.lineNumber}",
         )
 }
+
+private const val MAX_FILTER_DEPTH = 64
 
 /**
  * Thrown when IFW XML content cannot be parsed.

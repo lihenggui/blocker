@@ -16,8 +16,12 @@
 
 package com.merxury.core.ifw.xml
 
+import android.os.PersistableBundle
+import android.util.Xml
 import com.merxury.core.ifw.model.IfwComponentType
+import com.merxury.core.ifw.model.IfwExtraValue
 import com.merxury.core.ifw.model.IfwFilter
+import com.merxury.core.ifw.model.IfwIntentExtras
 import com.merxury.core.ifw.model.IfwIntentFilter
 import com.merxury.core.ifw.model.IfwMimeTypeEntry
 import com.merxury.core.ifw.model.IfwMimeTypeKind
@@ -25,12 +29,18 @@ import com.merxury.core.ifw.model.IfwPatternMatcher
 import com.merxury.core.ifw.model.IfwPatternMatcherType
 import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.model.IfwRules
+import com.merxury.core.ifw.model.IfwUriRelativeFilter
+import com.merxury.core.ifw.model.IfwUriRelativeFilterGroup
 import com.merxury.core.ifw.model.SenderType
 import com.merxury.core.ifw.model.StringMatcher
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlSerializer
+import java.io.StringReader
+import java.io.StringWriter
 import kotlin.test.assertEquals
 
 /**
@@ -203,6 +213,41 @@ class IfwXmlRoundTripTest {
                             paths = listOf(
                                 IfwPatternMatcher("/items", IfwPatternMatcherType.LITERAL),
                             ),
+                            uriRelativeFilterGroups = listOf(
+                                IfwUriRelativeFilterGroup(
+                                    action = IfwUriRelativeFilterGroup.ACTION_ALLOW,
+                                    filters = listOf(
+                                        IfwUriRelativeFilter(
+                                            uriPart = IfwUriRelativeFilter.PART_PATH,
+                                            patternType = IfwPatternMatcherType.PREFIX,
+                                            filter = "/items/",
+                                        ),
+                                        IfwUriRelativeFilter(
+                                            uriPart = IfwUriRelativeFilter.PART_QUERY,
+                                            patternType = IfwPatternMatcherType.LITERAL,
+                                            filter = "k=v",
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            extras = IfwIntentExtras(
+                                mapOf(
+                                    "nullVal" to IfwExtraValue.Null,
+                                    "boolVal" to IfwExtraValue.BooleanValue(true),
+                                    "intVal" to IfwExtraValue.IntValue(7),
+                                    "longVal" to IfwExtraValue.LongValue(9_000_000_000L),
+                                    "doubleVal" to IfwExtraValue.DoubleValue(3.5),
+                                    "mode" to IfwExtraValue.StringValue("strict"),
+                                    "bools" to IfwExtraValue.BooleanArrayValue(listOf(true, false)),
+                                    "ints" to IfwExtraValue.IntArrayValue(listOf(1, 2)),
+                                    "longs" to IfwExtraValue.LongArrayValue(listOf(3L, 4L)),
+                                    "doubles" to IfwExtraValue.DoubleArrayValue(listOf(1.25, 2.5)),
+                                    "tags" to IfwExtraValue.StringArrayValue(listOf("a", null, "b")),
+                                    "nested" to IfwExtraValue.BundleValue(
+                                        IfwIntentExtras(mapOf("inner" to IfwExtraValue.StringValue("ok"))),
+                                    ),
+                                ),
+                            ),
                         ),
                     ),
                     filters = listOf(IfwFilter.SenderPackage("com.example.sender")),
@@ -299,5 +344,66 @@ class IfwXmlRoundTripTest {
             setOf("com.example/com.example.Boot"),
             roundTrip(parsed).componentFiltersFor(IfwComponentType.BROADCAST),
         )
+    }
+
+    @Test
+    fun givenPlatformPersistableBundleXml_whenRoundTripping_thenMatchesFrameworkFormat() {
+        val bundle = PersistableBundle().apply {
+            putString(null, "anon")
+            putString("str", "hello")
+            putInt("num", 42)
+            putLong("big", 123_456_789_012L)
+            putDouble("ratio", 0.75)
+            putBoolean("enabled", true)
+            putIntArray("ints", intArrayOf(1, 2, 3))
+            putStringArray("strs", arrayOf("x", "y"))
+            putPersistableBundle("child", PersistableBundle().apply { putString("k", "v") })
+        }
+        val extrasWriter = StringWriter()
+        Xml.newSerializer().apply {
+            setOutput(extrasWriter)
+            startTag(null, "extras")
+            PersistableBundle::class.java
+                .getMethod("saveToXml", XmlSerializer::class.java)
+                .invoke(bundle, this)
+            endTag(null, "extras")
+            flush()
+        }
+        val ruleXml = """<rules><broadcast block="true" log="false"><intent-filter><action name="a" />$extrasWriter</intent-filter></broadcast></rules>"""
+
+        val parsed = deserializer.deserialize(ruleXml)
+        val reserialized = serializer.serialize(parsed)
+        assertEquals(parsed, deserializer.deserialize(reserialized))
+
+        val restored = restorePlatformBundle(reserialized)
+        assertEquals("anon", restored.getString(null))
+        assertEquals("hello", restored.getString("str"))
+        assertEquals(42, restored.getInt("num"))
+        assertEquals(123_456_789_012L, restored.getLong("big"))
+        assertEquals(0.75, restored.getDouble("ratio"))
+        assertEquals(true, restored.getBoolean("enabled"))
+        assertEquals(listOf(1, 2, 3), restored.getIntArray("ints")?.toList())
+        assertEquals(listOf("x", "y"), restored.getStringArray("strs")?.toList())
+        assertEquals("v", restored.getPersistableBundle("child")?.getString("k"))
+
+        // Also verify null string-array entries serialize in the exact <item /> form Android reads.
+        val withNullItem = """
+            <rules><broadcast block="true" log="false"><intent-filter>
+              <action name="a" />
+              <extras><string-array name="s" num="3"><item value="x" /><item /><item value="y" /></string-array></extras>
+            </intent-filter></broadcast></rules>
+        """.trimIndent()
+        val rewrittenNullItem = serializer.serialize(deserializer.deserialize(withNullItem))
+        assertEquals(listOf("x", null, "y"), restorePlatformBundle(rewrittenNullItem).getStringArray("s")?.toList())
+    }
+
+    private fun restorePlatformBundle(ruleXml: String): PersistableBundle {
+        val parser = Xml.newPullParser().apply { setInput(StringReader(ruleXml)) }
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "extras") break
+        }
+        return PersistableBundle::class.java
+            .getMethod("restoreFromXml", XmlPullParser::class.java)
+            .invoke(null, parser) as PersistableBundle
     }
 }

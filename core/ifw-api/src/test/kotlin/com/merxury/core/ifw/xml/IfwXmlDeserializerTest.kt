@@ -18,9 +18,13 @@ package com.merxury.core.ifw.xml
 
 import com.google.common.truth.Truth.assertThat
 import com.merxury.core.ifw.model.IfwComponentType
+import com.merxury.core.ifw.model.IfwExtraValue
 import com.merxury.core.ifw.model.IfwFilter
+import com.merxury.core.ifw.model.IfwIntentExtras
 import com.merxury.core.ifw.model.IfwMimeTypeKind
 import com.merxury.core.ifw.model.IfwPatternMatcherType
+import com.merxury.core.ifw.model.IfwUriRelativeFilter
+import com.merxury.core.ifw.model.IfwUriRelativeFilterGroup
 import com.merxury.core.ifw.model.SenderType
 import com.merxury.core.ifw.model.StringMatcher
 import org.junit.Assert.assertThrows
@@ -502,7 +506,7 @@ class IfwXmlDeserializerTest {
     }
 
     @Test
-    fun givenUnknownSenderType_whenDeserializing_thenThrowsIllegalArgumentException() {
+    fun givenUnknownSenderType_whenDeserializing_thenThrowsParseException() {
         val xml = """
             <rules>
               <broadcast block="true" log="false">
@@ -510,9 +514,267 @@ class IfwXmlDeserializerTest {
               </broadcast>
             </rules>
         """.trimIndent()
-        assertFailsWith<IllegalArgumentException> {
+        val failure = assertFailsWith<IfwXmlParseException> {
             deserializer.deserialize(xml)
         }
+        assertThat(failure).hasMessageThat().contains("line")
+        assertThat(failure).hasCauseThat().isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun givenNonRulesRootOrEmptyDocument_whenDeserializing_thenThrowsParseException() {
+        listOf(
+            "",
+            "   ",
+            """<other><activity block="true"><component-filter name="a/b" /></activity></other>""",
+        ).forEach { xml ->
+            assertThrows(xml, IfwXmlParseException::class.java) {
+                deserializer.deserialize(xml)
+            }
+        }
+    }
+
+    @Test
+    fun givenUnknownElementUnderRulesWrappingActivity_whenDeserializing_thenSkipsWholeSubtree() {
+        val xml = """
+            <rules>
+              <unknown>
+                <activity block="true">
+                  <component-filter name="com.example/.Hidden" />
+                </activity>
+              </unknown>
+              <service block="true" log="false">
+                <component-filter name="com.example/.Kept" />
+              </service>
+            </rules>
+        """.trimIndent()
+
+        val result = deserializer.deserialize(xml)
+
+        assertEquals(1, result.rules.size)
+        assertEquals(IfwComponentType.SERVICE, result.rules.single().componentType)
+    }
+
+    @Test
+    fun givenComponentFilterInsideComposite_whenDeserializing_thenThrowsParseException() {
+        listOf(
+            """<rules><activity block="true"><and><component-filter name="a/b" /></and></activity></rules>""",
+            """<rules><activity block="true"><or><component-filter name="a/b" /></or></activity></rules>""",
+            """<rules><activity block="true"><not><component-filter name="a/b" /></not></activity></rules>""",
+        ).forEach { xml ->
+            assertThrows(xml, IfwXmlParseException::class.java) {
+                deserializer.deserialize(xml)
+            }
+        }
+    }
+
+    @Test
+    fun givenInvalidComponentFilterName_whenDeserializing_thenThrowsParseException() {
+        listOf("no-slash", "/ClassOnly", "pkg/", "a/b/c").forEach { name ->
+            val xml = """<rules><activity block="true"><component-filter name="$name" /></activity></rules>"""
+            assertThrows(name, IfwXmlParseException::class.java) {
+                deserializer.deserialize(xml)
+            }
+        }
+    }
+
+    @Test
+    fun givenMultipleStringMatcherAttributes_whenDeserializing_thenThrowsParseException() {
+        val xml = """
+            <rules>
+              <broadcast block="true" log="false">
+                <action equals="a" contains="b" />
+              </broadcast>
+            </rules>
+        """.trimIndent()
+        val failure = assertFailsWith<IfwXmlParseException> {
+            deserializer.deserialize(xml)
+        }
+        assertThat(failure).hasMessageThat().contains("Multiple string matcher attributes")
+    }
+
+    @Test
+    fun givenConflictingPortAttributes_whenDeserializing_thenThrowsParseException() {
+        val xml = """<rules><service block="true"><port equals="80" min="1" /></service></rules>"""
+        val failure = assertFailsWith<IfwXmlParseException> {
+            deserializer.deserialize(xml)
+        }
+        assertThat(failure).hasMessageThat().startsWith("Invalid port at line")
+        assertThat(failure).hasCauseThat().isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun givenStandardMatcherAndLegacyName_whenDeserializing_thenUsesStandardMatcher() {
+        val xml = """
+            <rules>
+              <broadcast block="true" log="false">
+                <action equals="android.intent.action.VIEW" name="ignored.legacy" />
+              </broadcast>
+            </rules>
+        """.trimIndent()
+        val filter = deserializer.deserialize(xml).rules.single().filters.single()
+        assertIs<IfwFilter.Action>(filter)
+        assertEquals(StringMatcher.Equals("android.intent.action.VIEW"), filter.matcher)
+    }
+
+    @Test
+    fun givenNamespacePrefixedRulesAndAttributes_whenDeserializing_thenParsesAndValidatesConsistently() {
+        val xml = """
+            <rules xmlns:r="urn:rule">
+              <r:activity block="true" log="false">
+                <r:component-filter name="com.example/.Main" />
+                <r:action r:equals="android.intent.action.VIEW" />
+              </r:activity>
+            </rules>
+        """.trimIndent()
+
+        requireIfwRulesDocument(xml)
+        val result = deserializer.deserialize(xml)
+
+        assertEquals(1, result.rules.size)
+        val rule = result.rules.single()
+        assertEquals(IfwComponentType.ACTIVITY, rule.componentType)
+        assertEquals(setOf("com.example/.Main"), result.componentFiltersFor(IfwComponentType.ACTIVITY))
+        assertEquals(IfwFilter.Action(StringMatcher.Equals("android.intent.action.VIEW")), rule.filters[1])
+    }
+
+    @Test
+    fun givenIntentFilterWithValidExtras_whenDeserializing_thenParsesTypedValuesRegardlessOfAttrOrder() {
+        val first = """
+            <rules>
+              <activity block="true" log="false">
+                <intent-filter>
+                  <action name="android.intent.action.VIEW" />
+                  <extras>
+                    <string name="k">hello &amp; world</string>
+                    <int value="42" name="n" />
+                    <pbundle_as_map name="nested">
+                      <boolean name="flag" value="true" />
+                    </pbundle_as_map>
+                  </extras>
+                </intent-filter>
+              </activity>
+            </rules>
+        """.trimIndent()
+        val second = """
+            <rules>
+              <activity block="true" log="false">
+                <intent-filter>
+                  <action name="android.intent.action.VIEW" />
+                  <extras>
+                    <int name="n" value="42" />
+                    <string name="k">hello &amp; world</string>
+                    <pbundle_as_map name="nested">
+                      <boolean value="true" name="flag" />
+                    </pbundle_as_map>
+                  </extras>
+                </intent-filter>
+              </activity>
+            </rules>
+        """.trimIndent()
+
+        val firstRules = deserializer.deserialize(first)
+        val secondRules = deserializer.deserialize(second)
+        assertEquals(firstRules, secondRules)
+        assertEquals(
+            IfwIntentExtras(
+                mapOf(
+                    "k" to IfwExtraValue.StringValue("hello & world"),
+                    "n" to IfwExtraValue.IntValue(42),
+                    "nested" to IfwExtraValue.BundleValue(
+                        IfwIntentExtras(mapOf("flag" to IfwExtraValue.BooleanValue(true))),
+                    ),
+                ),
+            ),
+            firstRules.rules.single().intentFilters.single().extras,
+        )
+    }
+
+    @Test
+    fun givenIntentFilterWithInvalidUriRelativeGroupOrInvalidExtras_whenDeserializing_thenThrowsParseException() {
+        listOf(
+            """<rules><activity block="true"><intent-filter><uriRelativeFilterGroup allow="true" /></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><uriRelativeFilterGroup allow="9" /></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><uriRelativeFilterGroup allow="0"><uriRelativeFilter part="9" pattern="0" filter="/a" /></uriRelativeFilterGroup></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><float name="x" value="1.0" /></extras></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><int name="x" value="abc" /></extras></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><int name="x" value="1">unexpected</int></extras></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><null name="x"><child /></null></extras></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><int-array name="a" num="1"><item value="1" /><item value="2" /></int-array></extras></intent-filter></activity></rules>""",
+            """<rules><activity block="true"><intent-filter><extras><boolean-array name="a" num="1000000000" /></extras></intent-filter></activity></rules>""",
+        ).forEach { xml ->
+            assertThrows(xml, IfwXmlParseException::class.java) {
+                deserializer.deserialize(xml)
+            }
+        }
+    }
+
+    @Test
+    fun givenIntentFilterWithUriRelativeGroupIgnoredAnnotationAndOmittedArrayDefaults_whenDeserializing_thenParsesCleanly() {
+        val xml = """
+            <rules>
+              <activity block="true" log="false">
+                <intent-filter>
+                  <action name="android.intent.action.VIEW" />
+                  <staticType name="image" />
+                  <metadata name="ignored" />
+                  <uriRelativeFilterGroup allow="0">
+                    <uriRelativeFilter pattern="1" part="0" filter="/docs" />
+                  </uriRelativeFilterGroup>
+                  <extras>
+                    <string>anonymous</string>
+                    <int-array name="nums" num="2"><item value="5" /></int-array>
+                    <map name="nested">
+                      <int name="v" value="7" />
+                    </map>
+                  </extras>
+                </intent-filter>
+              </activity>
+            </rules>
+        """.trimIndent()
+
+        val filter = deserializer.deserialize(xml).rules.single().intentFilters.single()
+        assertEquals("image", filter.dataTypes.single().value)
+        assertEquals(
+            listOf(
+                IfwUriRelativeFilterGroup(
+                    action = IfwUriRelativeFilterGroup.ACTION_ALLOW,
+                    filters = listOf(
+                        IfwUriRelativeFilter(
+                            uriPart = IfwUriRelativeFilter.PART_PATH,
+                            patternType = IfwPatternMatcherType.PREFIX,
+                            filter = "/docs",
+                        ),
+                    ),
+                ),
+            ),
+            filter.uriRelativeFilterGroups,
+        )
+        assertEquals(
+            IfwIntentExtras(
+                mapOf(
+                    null to IfwExtraValue.StringValue("anonymous"),
+                    "nums" to IfwExtraValue.IntArrayValue(listOf(5, 0)),
+                    "nested" to IfwExtraValue.BundleValue(
+                        IfwIntentExtras(mapOf("v" to IfwExtraValue.IntValue(7))),
+                    ),
+                ),
+            ),
+            filter.extras,
+        )
+    }
+
+    @Test
+    fun givenExcessiveNestingDepth_whenDeserializing_thenThrowsParseExceptionInsteadOfStackOverflow() {
+        val deepFilters = "<rules><broadcast block='true'>" +
+            "<and>".repeat(80) + "<action equals='a' />" + "</and>".repeat(80) +
+            "</broadcast></rules>"
+        val deepExtras = "<rules><broadcast block='true'><intent-filter><extras>" +
+            "<pbundle_as_map name='n'>".repeat(40) + "</pbundle_as_map>".repeat(40) +
+            "</extras></intent-filter></broadcast></rules>"
+
+        assertThrows(IfwXmlParseException::class.java) { deserializer.deserialize(deepFilters) }
+        assertThrows(IfwXmlParseException::class.java) { deserializer.deserialize(deepExtras) }
     }
 
     @Test(timeout = 5_000)
@@ -520,8 +782,9 @@ class IfwXmlDeserializerTest {
         val documents = listOf(
             "<rules>",
             "<rules><broadcast>",
-            "<rules><broadcast><and><component-filter name='a/b' />",
+            "<rules><broadcast><and><action equals='a' />",
             "<rules><broadcast><intent-filter><action name='a' />",
+            "<rules><broadcast><intent-filter><extras><string name='k'>v",
             "<rules><broadcast><intent-filter><unknown>",
         )
         documents.forEach { xml ->
