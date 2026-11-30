@@ -56,7 +56,6 @@ import com.merxury.blocker.core.designsystem.component.BlockerLabelSmallText
 import com.merxury.blocker.core.designsystem.component.BlockerSwitch
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.designsystem.theme.condensedRegular
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.ComponentType.ACTIVITY
 import com.merxury.blocker.core.model.ComponentType.RECEIVER
@@ -149,13 +148,11 @@ fun ComponentListItem(
             }
             BlockerBodyMediumText(
                 text = name,
-                style = MaterialTheme.typography.bodyMedium.condensedRegular(),
             )
             description?.let {
                 Spacer(modifier = Modifier.height(4.dp))
                 BlockerBodyMediumText(
                     text = it,
-                    style = MaterialTheme.typography.bodyMedium.condensedRegular(),
                 )
             }
         }

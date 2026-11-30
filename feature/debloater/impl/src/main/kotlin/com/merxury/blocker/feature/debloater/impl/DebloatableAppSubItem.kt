@@ -44,7 +44,6 @@ import com.merxury.blocker.core.designsystem.component.BlockerBodyMediumText
 import com.merxury.blocker.core.designsystem.component.BlockerSwitch
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.designsystem.theme.condensedRegular
 import com.merxury.blocker.feature.appdebloater.api.R
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,7 +82,6 @@ fun DebloatableAppSubItem(
             )
             BlockerBodyMediumText(
                 text = item.className,
-                style = MaterialTheme.typography.bodyMedium.condensedRegular(),
             )
 
             // Display chips for different component types
