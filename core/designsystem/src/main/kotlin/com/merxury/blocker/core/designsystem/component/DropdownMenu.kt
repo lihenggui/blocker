@@ -36,7 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +54,7 @@ fun BlockerAppTopBarMenu(
     menuList: List<DropDownMenuItem>,
     modifier: Modifier = Modifier,
 ) {
-    val expanded = remember { mutableStateOf(false) }
+    val expanded = rememberSaveable { mutableStateOf(false) }
     Box(modifier.wrapContentSize(Alignment.TopStart)) {
         IconButton(
             onClick = {
@@ -128,7 +128,7 @@ fun <T> BlockerDropdownMenuButton(
     itemLeadingIcon: @Composable ((item: T) -> Unit)? = null,
     itemTrailingIcon: @Composable ((item: T) -> Unit)? = null,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = { expanded = true },
