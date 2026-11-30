@@ -139,10 +139,10 @@ androidx.navigation3:navigation3-runtime-android:1.2.1
 androidx.navigation3:navigation3-runtime:1.2.1
 androidx.navigation3:navigation3-ui-android:1.2.1
 androidx.navigation3:navigation3-ui:1.2.1
-androidx.navigationevent:navigationevent-android:1.1.2
-androidx.navigationevent:navigationevent-compose-android:1.1.2
-androidx.navigationevent:navigationevent-compose:1.1.2
-androidx.navigationevent:navigationevent:1.1.2
+androidx.navigationevent:navigationevent-android:1.2.0
+androidx.navigationevent:navigationevent-compose-android:1.2.0
+androidx.navigationevent:navigationevent-compose:1.2.0
+androidx.navigationevent:navigationevent:1.2.0
 androidx.palette:palette-ktx:1.1.0
 androidx.palette:palette:1.1.0
 androidx.print:print:1.0.0
