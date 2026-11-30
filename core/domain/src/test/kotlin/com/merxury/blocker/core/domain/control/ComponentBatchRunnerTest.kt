@@ -114,6 +114,38 @@ class ComponentBatchRunnerTest {
     }
 
     @Test
+    fun givenInterleavedPackagesExceedingChunkLimit_whenRunning_thenEachPackageIsSentInSingleChunk() = runTest {
+        val packageCount = 30
+        val componentsPerPackage = 10 // 300 total > BATCH_LIMIT (200)
+        // Interleave components across packages, as general-rule matching produces.
+        val components = buildList {
+            for (componentIndex in 0 until componentsPerPackage) {
+                for (packageIndex in 0 until packageCount) {
+                    val pkg = "com.example.app$packageIndex"
+                    val id = ComponentId(pkg, "$pkg.Service$componentIndex")
+                    add(ComponentDeclaration(id, ComponentType.SERVICE, exported = false, enabledInManifest = true))
+                }
+            }
+        }
+        val chunkPackages = mutableListOf<Set<String>>()
+        val repository = object : ComponentStatusRepository by FakeComponentStatusRepository() {
+            override fun control(request: ControlRequest, operation: OperationScope) = flow {
+                chunkPackages += request.components.mapTo(mutableSetOf()) { it.id.packageName }
+                emit(ControlEvent.Finished(achieved = request.components.size, partial = 0, failed = 0))
+            }
+        }
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder())
+        val run = runner.reserve(BatchKey.GeneralRules(owner), ControlGoal.BLOCK, components.map { it.id })!!
+        runner.start(run, components, setOf(ControlLayer.INTENT_FIREWALL))
+        run.outcomes.await()
+
+        assertThat(chunkPackages).hasSize(2)
+        // No package appears in more than one chunk.
+        assertThat(chunkPackages[0].intersect(chunkPackages[1])).isEmpty()
+        assertThat(chunkPackages[0].size + chunkPackages[1].size).isEqualTo(packageCount)
+    }
+
+    @Test
     fun givenReservedBatch_whenPreparationCompletes_thenSendPreparedComponentsAndReturnTheirOutcomes() = runTest {
         val repository = FakeComponentStatusRepository()
         val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder())
