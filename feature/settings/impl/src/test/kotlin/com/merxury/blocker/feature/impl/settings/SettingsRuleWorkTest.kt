@@ -64,6 +64,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -325,5 +326,50 @@ class SettingsRuleWorkTest {
     fun givenResetPmSetting_whenSummaryIsRead_thenItDescribesTheComponentsBlockerDisabled() {
         assertThat(application.getString(R.string.feature_settings_api_reset_pm_summary))
             .isEqualTo("Restore the components that Blocker disabled via PM to their default state")
+    }
+
+    @Test
+    fun givenResetIfwRequested_whenNotConfirmed_thenConfirmationDialogIsShownWithoutEnqueueingWork() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.settingsUiState.collect { } }
+        runCurrent()
+
+        viewModel.requestResetIfwRules()
+        runCurrent()
+
+        assertThat((viewModel.settingsUiState.value as SettingsUiState.Success).ruleDialog)
+            .isEqualTo(SettingsRuleDialog.ConfirmResetIfw)
+        verify(workManager, never()).enqueueUniqueWork(any<String>(), any(), any<OneTimeWorkRequest>())
+    }
+
+    @Test
+    fun givenResetIfwConfirmationDialog_whenDismissed_thenDialogClosesWithoutEnqueueingWork() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.settingsUiState.collect { } }
+        runCurrent()
+
+        viewModel.requestResetIfwRules()
+        runCurrent()
+        viewModel.dismissRuleDialog()
+        runCurrent()
+
+        assertThat((viewModel.settingsUiState.value as SettingsUiState.Success).ruleDialog).isNull()
+        verify(workManager, never()).enqueueUniqueWork(any<String>(), any(), any<OneTimeWorkRequest>())
+    }
+
+    @Test
+    fun givenResetIfwConfirmationDialog_whenConfirmed_thenResetIfwWorkIsEnqueued() = runTest {
+        whenever(workManager.getWorkInfosForUniqueWorkLiveData("ResetIfw")) doReturn ended(WorkInfo.State.SUCCEEDED)
+        val events = mutableListOf<SettingsRuleEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.settingsUiState.collect { } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.eventFlow.toList(events) }
+        runCurrent()
+
+        viewModel.requestResetIfwRules()
+        runCurrent()
+        viewModel.confirmRuleAction { error("Reset IFW does not open a file picker") }
+        runCurrent()
+
+        assertThat((viewModel.settingsUiState.value as SettingsUiState.Success).ruleDialog).isNull()
+        verify(workManager).enqueueUniqueWork(eq("ResetIfw"), eq(ExistingWorkPolicy.KEEP), any<OneTimeWorkRequest>())
+        assertThat(events).containsExactly(SettingsRuleEvent(RuleWorkEvent(RuleWorkType.RESET_IFW, RuleWorkResult.FINISHED)))
     }
 }

@@ -145,7 +145,7 @@ fun SettingsScreen(
         exportRules = { viewModel.startRuleAction(SettingsRuleAction.EXPORT) },
         importIfwRules = viewModel::importIfwRules,
         exportIfwRules = viewModel::exportIfwRules,
-        resetIfwRules = viewModel::resetIfwRules,
+        resetIfwRules = viewModel::requestResetIfwRules,
         resetPmRules = { viewModel.startRuleAction(SettingsRuleAction.RESET_PM) },
         importMatRules = { viewModel.startRuleAction(SettingsRuleAction.IMPORT_MAT, pickMatFile) },
     )

@@ -27,6 +27,8 @@
     <string name="feature_settings_api_import_rules">导入规则</string>
     <string name="feature_settings_api_export_rules">导出规则</string>
     <string name="feature_settings_api_reset_ifw">重置IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">重置 IFW？</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">清除此设备上的所有 Intent Firewall 规则。PM 修改不受影响。要继续吗？</string>
     <string name="feature_settings_api_file_manager_required">未找到文件管理器，请先从商店下载。</string>
     <string name="feature_settings_api_backup">备份</string>
     <string name="feature_settings_api_folder_to_save">保存目录</string>

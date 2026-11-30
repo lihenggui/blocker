@@ -5,6 +5,8 @@
     <string name="feature_settings_api_show_service_info">Afficher les informations sur le service</string>
     <string name="feature_settings_api_backup">Sauvegarde</string>
     <string name="feature_settings_api_reset_ifw">Réinitialiser IFW</string>
+    <string name="feature_settings_api_reset_ifw_dialog_title">Réinitialiser IFW ?</string>
+    <string name="feature_settings_api_reset_ifw_dialog_message">Effacer toutes les règles Intent Firewall sur cet appareil. Les modifications PM ne sont pas affectées. Continuer ?</string>
     <string name="feature_settings_api_online_rule_source">Source de règles en ligne</string>
     <string name="feature_settings_api_settings">Paramètres</string>
     <string name="feature_settings_api_folder_to_save">Dossier à sauvegarder</string>

@@ -24,6 +24,8 @@
     <string name="feature_appdetail_api_export_ifw_rules">Exportar Regras IFW</string>
     <string name="feature_appdetail_api_import_ifw_rules">Importar Regras IFW</string>
     <string name="feature_appdetail_api_reset_ifw">Resetar IFW</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_title">Resetar IFW?</string>
+    <string name="feature_appdetail_api_reset_ifw_dialog_message">Limpar todas as regras do Intent Firewall para este aplicativo. As modificações do PM não são afetadas. Continuar?</string>
     <string name="feature_appdetail_api_last_update_time">Última atualização</string>
     <string name="feature_appdetail_api_data_dir">Diretório de dados</string>
     <string name="feature_appdetail_api_blocking_effect">Efeito do bloqueio</string>
