@@ -70,7 +70,6 @@ fun BlockerSettings(
             ),
             onValueChange = onChangeRuleServerProvider,
         )
-        // Hide per app language settings for now since Compose support is bad
         DialogSettingsItems(
             icon = ImageVectorIcon(BlockerIcons.Language),
             titleRes = string.feature_settings_api_display_language,
