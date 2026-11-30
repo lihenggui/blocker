@@ -15,7 +15,7 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="NightAdjusted.Theme.Blocker" parent="android:Theme.Material.NoActionBar" />
+    <style name="NightAdjusted.Theme.Blocker" parent="Theme.AppCompat.NoActionBar" />
 
     <style name="NightAdjusted.Theme.Splash" parent="Theme.SplashScreen">
         <item name="android:windowLightStatusBar">false</item>

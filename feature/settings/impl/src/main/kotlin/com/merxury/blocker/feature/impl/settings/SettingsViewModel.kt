@@ -200,6 +200,7 @@ class SettingsViewModel @Inject constructor(
 
     fun updateAppDisplayLanguage(language: String) {
         viewModelScope.launch {
+            userDataRepository.setAppDisplayLanguage(language)
             val context = getApplication<Application>()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.getSystemService(LocaleManager::class.java).applicationLocales =
@@ -209,7 +210,6 @@ class SettingsViewModel @Inject constructor(
                     LocaleListCompat.forLanguageTags(language),
                 )
             }
-            userDataRepository.setAppDisplayLanguage(language)
         }
     }
 

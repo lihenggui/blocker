@@ -18,7 +18,7 @@
 
     <!-- Allows us to override night specific attributes in the
          values-night folder. -->
-    <style name="NightAdjusted.Theme.Blocker" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="NightAdjusted.Theme.Blocker" parent="Theme.AppCompat.Light.NoActionBar" />
 
     <!-- The final theme we use -->
     <style name="Theme.Blocker" parent="NightAdjusted.Theme.Blocker">
