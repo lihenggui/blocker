@@ -89,8 +89,13 @@ internal object IfwXmlConstants {
     const val TAG_INTENT_SSP = "ssp"
     const val TAG_INTENT_AUTH = "auth"
     const val TAG_INTENT_EXTRAS = "extras"
+    const val TAG_INTENT_URI_RELATIVE_FILTER_GROUP = "uriRelativeFilterGroup"
+    const val TAG_INTENT_URI_RELATIVE_FILTER = "uriRelativeFilter"
 
     // IntentFilter.readFromXml / writeToXml attributes
+    const val ATTR_ALLOW = "allow"
+    const val ATTR_PART = "part"
+    const val ATTR_FILTER = "filter"
     const val ATTR_HOST = "host"
     const val ATTR_PORT = "port"
     const val ATTR_LITERAL = "literal"

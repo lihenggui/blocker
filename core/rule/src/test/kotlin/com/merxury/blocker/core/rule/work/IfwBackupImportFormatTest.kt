@@ -12,7 +12,8 @@ import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.model.SenderType
 import com.merxury.core.ifw.model.StringMatcher
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
-import com.merxury.core.ifw.xml.IfwXmlSerializer
+import com.merxury.core.ifw.xml.IfwXmlParseException
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class IfwBackupImportFormatTest {
     private val deserializer = IfwXmlDeserializer()
-    private val merge = IfwRuleMerge(IfwXmlSerializer(), canExtend = { true })
+    private val merge = IfwRuleMerge(canExtend = { true })
 
     private fun resource(name: String): String = checkNotNull(javaClass.classLoader?.getResource("ifw-backup/$name")) {
         "Missing test resource $name"
@@ -93,7 +94,7 @@ class IfwBackupImportFormatTest {
         val merged = merge.merge(IfwRules.empty(), backup)
 
         // The intent-filter of the activity rule, the BOOT_COMPLETED rule without a
-        // component-filter, the sender-package condition and the nested component-filter all
+        // component-filter, the sender-package condition and the nested component condition all
         // survive; earlier versions blocked bare component names instead.
         assertThat(merged.rules).isEqualTo(backup)
         assertThat(merged.added).isEqualTo(4)
@@ -126,19 +127,20 @@ class IfwBackupImportFormatTest {
     }
 
     @Test
-    fun givenComponentFilterWithoutSlash_whenMerging_thenTheFilterIsKeptAsWritten() {
-        // Earlier versions threw IndexOutOfBoundsException for this file.
-        val backup = parse(
-            """
-            <rules>
-              <activity block="true" log="false">
-                <component-filter name="com.example.app" />
-              </activity>
-            </rules>
-            """.trimIndent(),
-        )
-
-        assertThat(merge.merge(IfwRules.empty(), backup).rules).isEqualTo(backup)
+    fun givenComponentFilterWithoutSlash_whenDeserializing_thenThrowsParseException() {
+        // AOSP ComponentName.unflattenFromString rejects names without a slash; rejecting it here
+        // avoids poisoning a merged package rule file with XML that Android will discard.
+        assertThrows(IfwXmlParseException::class.java) {
+            parse(
+                """
+                <rules>
+                  <activity block="true" log="false">
+                    <component-filter name="com.example.app" />
+                  </activity>
+                </rules>
+                """.trimIndent(),
+            )
+        }
     }
 
     @Test

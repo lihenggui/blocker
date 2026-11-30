@@ -20,7 +20,6 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.core.ifw.model.IfwFilter
 import com.merxury.core.ifw.model.IfwRule
 import com.merxury.core.ifw.model.IfwRules
-import com.merxury.core.ifw.xml.IfwXmlSerializer
 
 /**
  * The rules of [MergedIfwRules.rules] with how many backup rules were added or merged in
@@ -39,7 +38,6 @@ internal data class MergedIfwRules(val rules: IfwRules, val added: Int, val pres
  * conditions or `block="false"`, is added as it is.
  */
 internal class IfwRuleMerge(
-    private val serializer: IfwXmlSerializer,
     private val canExtend: (IfwRule) -> Boolean,
 ) {
 
@@ -49,7 +47,7 @@ internal class IfwRuleMerge(
         var present = 0
         backup.rules.filterNot { it.filters.isEmpty() && it.intentFilters.isEmpty() }.forEach { rule ->
             val changed = when {
-                rules.any { serializer.sameRule(it, rule) } -> false
+                rules.any { it == rule } -> false
                 rule.isComponentList -> mergeComponents(rules, rule)
                 else -> rules.add(rule)
             }

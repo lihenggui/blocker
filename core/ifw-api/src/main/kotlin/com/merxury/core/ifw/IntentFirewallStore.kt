@@ -261,7 +261,7 @@ class IntentFirewallStore(
         when {
             updated == current.rules -> IfwResult.Success(updated)
 
-            updated.rules.any { rule -> blocksOwnComponent(rule) && current.rules.rules.none { serializer.sameRule(rule, it) } } ->
+            updated.rules.any { rule -> blocksOwnComponent(rule) && current.rules.rules.none { rule == it } } ->
                 IfwResult.Failure(IfwFailure.ProtectedComponent)
 
             updated.isEmpty() && !current.exists -> IfwResult.Success(IfwRules.empty())
@@ -324,7 +324,7 @@ class IntentFirewallStore(
             Timber.e(e, "Cannot read the IFW rules of $packageName")
             return IfwResult.Failure(IfwFailure.Unreadable(packageName))
         }
-        val rules = if (content == null) {
+        val rules = if (content.isNullOrBlank()) {
             IfwRules.empty()
         } else {
             try {

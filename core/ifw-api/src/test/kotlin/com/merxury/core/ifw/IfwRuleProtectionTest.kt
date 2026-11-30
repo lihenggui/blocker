@@ -3,11 +3,12 @@
 
 package com.merxury.core.ifw
 
-import android.os.PersistableBundle
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.ifw.IfwFailure
 import com.merxury.blocker.core.model.ifw.IfwResult
 import com.merxury.blocker.core.testing.controller.FakeIfwFileSystem
+import com.merxury.core.ifw.model.IfwExtraValue
+import com.merxury.core.ifw.model.IfwIntentExtras
 import com.merxury.core.ifw.model.IfwIntentFilter
 import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
@@ -124,7 +125,7 @@ class IfwRuleProtectionTest {
 
     @Test
     fun givenAnExistingOwnBlockWithIntentExtras_whenSavingTheSameRuleWithAnotherRule_thenBothAreSaved() = runTest {
-        val extras = PersistableBundle().apply { putString("key", "value") }
+        val extras = IfwIntentExtras(mapOf("key" to IfwExtraValue.StringValue("value")))
         val original = xml.deserialize(ownComponentBlock).rules.single()
         val ownWithExtras = original.copy(intentFilters = listOf(IfwIntentFilter(actions = listOf("com.example.OPEN"), extras = extras)))
         val serializer = IfwXmlSerializer()
@@ -134,6 +135,19 @@ class IfwRuleProtectionTest {
 
         assertThat(store.update("custom") { edited }).isEqualTo(IfwResult.Success(edited))
         assertThat(fs.fileContent("custom")).isEqualTo(serializer.serialize(edited))
+    }
+
+    @Test
+    fun givenRuleWithIntentExtras_whenUpdatingWithEquivalentExtrasInstance_thenNoWriteOccurs() = runTest {
+        fun makeExtras() = IfwIntentExtras(mapOf("key" to IfwExtraValue.StringValue("value")))
+        val original = xml.deserialize("""<rules><activity block="true"><component-filter name="com.other/.Main" /></activity></rules>""").rules.single()
+        val withExtras = original.copy(intentFilters = listOf(IfwIntentFilter(actions = listOf("com.example.OPEN"), extras = makeExtras())))
+        val serializer = IfwXmlSerializer()
+        fs.putFile("custom", serializer.serialize(IfwRules(listOf(withExtras))))
+
+        val equivalent = original.copy(intentFilters = listOf(IfwIntentFilter(actions = listOf("com.example.OPEN"), extras = makeExtras())))
+        assertThat(store.update("custom") { IfwRules(listOf(equivalent)) }).isEqualTo(IfwResult.Success(IfwRules(listOf(equivalent))))
+        assertThat(fs.changeCount).isEqualTo(0)
     }
 
     private val ownActivityRule = """<activity block="true">

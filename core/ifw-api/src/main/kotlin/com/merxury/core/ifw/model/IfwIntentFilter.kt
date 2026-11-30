@@ -17,7 +17,32 @@
 package com.merxury.core.ifw.model
 
 import android.os.PatternMatcher
-import android.os.PersistableBundle
+
+/**
+ * Pure Kotlin value representation of an `<extras>` block inside an `<intent-filter>`, matching
+ * the types supported by Android's `PersistableBundle` XML format without calling `@hide` APIs.
+ */
+data class IfwIntentExtras(
+    val values: Map<String?, IfwExtraValue> = emptyMap(),
+)
+
+/**
+ * A typed value inside [IfwIntentExtras], corresponding to `PersistableBundle.isValidType`.
+ */
+sealed interface IfwExtraValue {
+    data object Null : IfwExtraValue
+    data class BooleanValue(val value: Boolean) : IfwExtraValue
+    data class IntValue(val value: Int) : IfwExtraValue
+    data class LongValue(val value: Long) : IfwExtraValue
+    data class DoubleValue(val value: Double) : IfwExtraValue
+    data class StringValue(val value: String) : IfwExtraValue
+    data class BooleanArrayValue(val values: List<Boolean>) : IfwExtraValue
+    data class IntArrayValue(val values: List<Int>) : IfwExtraValue
+    data class LongArrayValue(val values: List<Long>) : IfwExtraValue
+    data class DoubleArrayValue(val values: List<Double>) : IfwExtraValue
+    data class StringArrayValue(val values: List<String?>) : IfwExtraValue
+    data class BundleValue(val value: IfwIntentExtras) : IfwExtraValue
+}
 
 /**
  * A snapshot of the framework's `<intent-filter>` representation used by IFW rules.
@@ -35,8 +60,50 @@ data class IfwIntentFilter(
     val schemeSpecificParts: List<IfwPatternMatcher> = emptyList(),
     val authorities: List<IfwAuthorityEntry> = emptyList(),
     val paths: List<IfwPatternMatcher> = emptyList(),
-    val extras: PersistableBundle? = null,
+    val uriRelativeFilterGroups: List<IfwUriRelativeFilterGroup> = emptyList(),
+    val extras: IfwIntentExtras? = null,
 )
+
+/**
+ * Mirrors `android.content.UriRelativeFilterGroup` XML serialization (`<uriRelativeFilterGroup>`),
+ * introduced in Android 15 (API 35).
+ */
+data class IfwUriRelativeFilterGroup(
+    val action: Int,
+    val filters: List<IfwUriRelativeFilter> = emptyList(),
+) {
+    init {
+        require(action == ACTION_ALLOW || action == ACTION_BLOCK) {
+            "Unsupported UriRelativeFilterGroup action: $action"
+        }
+    }
+
+    companion object {
+        const val ACTION_ALLOW = 0
+        const val ACTION_BLOCK = 1
+    }
+}
+
+/**
+ * Mirrors `android.content.UriRelativeFilter` XML serialization (`<uriRelativeFilter>`).
+ */
+data class IfwUriRelativeFilter(
+    val uriPart: Int,
+    val patternType: IfwPatternMatcherType,
+    val filter: String,
+) {
+    init {
+        require(uriPart == PART_PATH || uriPart == PART_QUERY || uriPart == PART_FRAGMENT) {
+            "Unsupported UriRelativeFilter part: $uriPart"
+        }
+    }
+
+    companion object {
+        const val PART_PATH = 0
+        const val PART_QUERY = 1
+        const val PART_FRAGMENT = 2
+    }
+}
 
 data class IfwMimeTypeEntry(
     val value: String,

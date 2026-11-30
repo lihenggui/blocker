@@ -70,7 +70,7 @@ class IfwRuleBackupTest {
     private val installedApps = FakeInstalledAppRepository()
     private val channel = FakePrivilegedChannel()
     private val exporter = IfwRuleExporter(store, channel)
-    private val importer = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer(), IfwXmlSerializer())
+    private val importer = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer())
 
     private fun rulesOn(name: String) = fileSystem.fileContent(name)?.let { IfwXmlDeserializer().deserialize(it) }
 
@@ -265,7 +265,7 @@ class IfwRuleBackupTest {
         installedApps.sendApps(listOf(installedApp(user = WORK)))
         storage.putFile("ifw/$APP.xml", BLOCKER_RULE)
 
-        val result = IfwRuleImporter(store, users, installedApps, channel, IfwXmlDeserializer(), IfwXmlSerializer()).import(storage)
+        val result = IfwRuleImporter(store, users, installedApps, channel, IfwXmlDeserializer()).import(storage)
 
         assertThat(channel.connectCount).isEqualTo(1)
         assertThat(result.summary.apps).isEqualTo(1)
@@ -331,7 +331,7 @@ class IfwRuleBackupTest {
         val apps = object : InstalledAppRepository by installedApps {
             override suspend fun refresh(user: UserId): ReadResult<Unit> = if (user == WORK) ReadResult.Failure(ReadFailure.UserNotReachable(WORK)) else installedApps.refresh(user)
         }
-        return IfwRuleImporter(store, deviceUsers, apps, channel, IfwXmlDeserializer(), IfwXmlSerializer())
+        return IfwRuleImporter(store, deviceUsers, apps, channel, IfwXmlDeserializer())
     }
 
     @Test
