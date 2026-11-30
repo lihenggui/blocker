@@ -31,7 +31,6 @@ dependencies {
     implementation(projects.core.ifwApi)
     implementation(projects.core.wake)
 
-    implementation(libs.kotlinx.serialization.json)
     implementation(libs.hilt.android)
     implementation(libs.timber)
     implementation(libs.javax.inject)

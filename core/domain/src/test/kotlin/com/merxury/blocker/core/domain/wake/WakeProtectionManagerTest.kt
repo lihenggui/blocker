@@ -10,7 +10,6 @@ import com.merxury.blocker.core.data.wake.ReviewedWakePaths
 import com.merxury.blocker.core.data.wake.UserWakeFirewall
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeComponentOwnership
-import com.merxury.blocker.core.data.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.data.wake.WakeImport
 import com.merxury.blocker.core.data.wake.WakeRepository
 import com.merxury.blocker.core.data.wake.WakeRuleLock
@@ -20,6 +19,7 @@ import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.model.wake.WakePathBlock
 import com.merxury.blocker.core.model.wake.WakePathState
@@ -34,6 +34,7 @@ import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecords
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
 import com.merxury.blocker.core.wake.ManagedWakeRules
+import com.merxury.blocker.core.wake.toWakePath
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async

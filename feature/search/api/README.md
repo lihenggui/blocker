@@ -69,6 +69,7 @@ graph TB
   :core:system -.-> :core:common
   :core:system --> :core:model
   :core:wake -.-> :core:ifw-api
+  :core:wake -.-> :core:model
   :feature:search:api -.-> :core:component-controller
   :feature:search:api -.-> :core:data
   :feature:search:api -.-> :core:domain

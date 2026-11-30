@@ -23,12 +23,12 @@ import com.merxury.blocker.core.data.wake.LocalWakeProtectionRepository
 import com.merxury.blocker.core.data.wake.ReviewedWakePaths
 import com.merxury.blocker.core.data.wake.UserWakeFirewall
 import com.merxury.blocker.core.data.wake.WakeComponentOwnership
-import com.merxury.blocker.core.data.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.data.wake.WakeImport
 import com.merxury.blocker.core.data.wake.WakeRepository
 import com.merxury.blocker.core.data.wake.WakeRuleLock
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakeProtection
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository

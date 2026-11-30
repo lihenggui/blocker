@@ -4,6 +4,9 @@
 package com.merxury.blocker.core.privileged.wake
 
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.wake.WAKE_START_INFO
+import com.merxury.blocker.core.wake.WAKE_START_INFO_CLOCK
+import com.merxury.blocker.core.wake.WAKE_START_INFO_SLEEP
 import org.junit.Test
 
 class WakeStartInfoTest {

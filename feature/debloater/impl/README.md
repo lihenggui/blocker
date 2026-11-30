@@ -75,6 +75,7 @@ graph TB
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
   :core:wake -.-> :core:ifw-api
+  :core:wake -.-> :core:model
   :feature:debloater:api --> :core:navigation
   :feature:debloater:impl -.-> :core:component-controller
   :feature:debloater:impl -.-> :core:data

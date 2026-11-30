@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.merxury.blocker.core.model.component.isRegularAppUid
 import com.merxury.blocker.core.model.component.userOfUid
@@ -13,15 +13,12 @@ import com.merxury.blocker.core.model.wake.WakeContinuation
 import com.merxury.blocker.core.model.wake.WakeFinding
 import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.qualifiedWakeComponent
-import com.merxury.blocker.core.privileged.wake.WAKE_START_INFO
-import com.merxury.blocker.core.privileged.wake.WAKE_START_INFO_CLOCK
-import com.merxury.blocker.core.privileged.wake.WAKE_START_INFO_SLEEP
 
 /**
  * A finding, the part of its duration that fell while the screen was off, and for a chained revive
  * the origin revive it is credited to.
  */
-internal data class Detected(val finding: WakeFinding, val screenOffNanos: Long = 0, val root: WakeFinding? = null)
+data class Detected(val finding: WakeFinding, val screenOffNanos: Long = 0, val root: WakeFinding? = null)
 
 internal data class WakeTrigger(
     val trigger: ReviveTrigger,

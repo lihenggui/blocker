@@ -65,6 +65,7 @@ graph TB
   :core:system -.-> :core:common
   :core:system --> :core:model
   :core:wake -.-> :core:ifw-api
+  :core:wake -.-> :core:model
   :sync:work -.-> :core:analytics
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore

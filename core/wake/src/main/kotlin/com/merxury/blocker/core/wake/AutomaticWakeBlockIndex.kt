@@ -1,13 +1,13 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.merxury.blocker.core.model.wake.AutomaticWakeBlock
 import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.model.wake.qualifiedWakeComponent
 
-internal class AutomaticWakeBlockIndex(blocks: List<AutomaticWakeBlock>) {
+class AutomaticWakeBlockIndex(blocks: List<AutomaticWakeBlock>) {
     private val byComponent = blocks.groupBy { block ->
         Identity(block.caller, block.target, qualifiedWakeComponent(block.target, block.component))
     }

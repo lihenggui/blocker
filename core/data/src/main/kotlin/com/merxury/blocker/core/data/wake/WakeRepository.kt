@@ -5,6 +5,7 @@ package com.merxury.blocker.core.data.wake
 
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.wake.WakeContinuation
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakeExemption
 import com.merxury.blocker.core.model.wake.WakeFindingDay
 import com.merxury.blocker.core.model.wake.WakeHoldAssociation
@@ -32,17 +33,6 @@ data class WakeImport(
     val channelUnavailable: Boolean = false,
     val everyReadRefused: Boolean = false,
     val secondaryPackagesAvailable: Boolean = true,
-)
-
-/** Stored evidence for detection. [packages] maps each uid to the packages installed under it. */
-data class WakeDetectionEvidence(
-    val records: List<WakeRecord>,
-    val relations: List<WakeRelation>,
-    val continuations: List<WakeContinuation>,
-    val periods: List<WakeHoldPeriod>,
-    val processes: List<WakeHoldProcess>,
-    val associations: List<WakeHoldAssociation>,
-    val packages: Map<Int, Set<String>>,
 )
 
 interface WakeRepository {

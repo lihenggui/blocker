@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.wake.AppWakeActivity
@@ -52,7 +52,7 @@ private val componentHolds = setOf(
 // the spelling looks like a class, keeping action constants such as c2dm.intent.RECEIVE as actions.
 private val pushComponentClass = Regex("""(?:\.|(?:[A-Za-z_$][A-Za-z0-9_$]*\.)+)[A-Z][A-Za-z0-9_$]*""")
 
-internal fun buildAppWakeActivity(
+fun buildAppWakeActivity(
     packageName: String,
     fromDay: Long,
     throughDay: Long,
@@ -75,7 +75,7 @@ internal fun buildAppWakeActivity(
     )
 }
 
-internal fun AppWakeActivity.withSavedPaths(blocks: List<WakeBlock>, findings: Map<String, WakeFindingDay>): AppWakeActivity {
+fun AppWakeActivity.withSavedPaths(blocks: List<WakeBlock>, findings: Map<String, WakeFindingDay>): AppWakeActivity {
     val retained = blocks.map { block ->
         val path = findings[block.pathKey]?.toWakePath() ?: block.toWakePath()
         path.copy(
@@ -147,7 +147,7 @@ private fun buildPeerLinks(packageName: String, paths: List<WakePath>): List<Wak
 
 // Ignore transient sub-minute screen-off blips (e.g. brief IPC provider binds) in per-app method lists
 // while still retaining any path the user explicitly blocked.
-internal const val MIN_DISPLAY_SCREEN_OFF_NANOS = 60L * 1_000_000_000L
+const val MIN_DISPLAY_SCREEN_OFF_NANOS = 60L * 1_000_000_000L
 
 private data class OwnMethodKey(val kind: OwnWakeKind, val component: String? = null, val action: String? = null, val hold: HoldCause? = null)
 
@@ -202,7 +202,7 @@ private fun WakePath.ownMethodKey(): OwnMethodKey? = when {
     else -> null
 }
 
-internal fun buildWakeOverview(
+fun buildWakeOverview(
     fromDay: Long,
     throughDay: Long,
     findings: List<WakeFindingDay>,
@@ -289,7 +289,7 @@ private val WakePath.isPeerPath get() =
     (trigger in peerTriggers || hold in peerHolds) && actor != target && actor.isAppPackage() && target.isAppPackage()
 
 /** Maps a stored detection finding to a wake path and its available block method. */
-internal fun WakeFindingDay.toWakePath(): WakePath {
+fun WakeFindingDay.toWakePath(): WakePath {
     val trigger = trigger?.let(ReviveTrigger::valueOf)
     val hold = hold?.let(HoldCause::valueOf)
     val broadcast = trigger == ReviveTrigger.PEER_BROADCAST || trigger == ReviveTrigger.SYSTEM_BROADCAST

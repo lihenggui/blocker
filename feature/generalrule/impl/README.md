@@ -79,6 +79,7 @@ graph TB
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
   :core:wake -.-> :core:ifw-api
+  :core:wake -.-> :core:model
   :feature:generalrule:api --> :core:navigation
   :feature:generalrule:impl -.-> :core:component-controller
   :feature:generalrule:impl -.-> :core:data

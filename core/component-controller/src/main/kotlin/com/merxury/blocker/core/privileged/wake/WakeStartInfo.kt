@@ -5,18 +5,10 @@ package com.merxury.blocker.core.privileged.wake
 
 import com.merxury.blocker.core.model.component.isRegularAppUid
 import com.merxury.blocker.core.model.wake.WakeObservation
+import com.merxury.blocker.core.wake.WAKE_START_INFO
+import com.merxury.blocker.core.wake.WAKE_START_INFO_CLOCK
+import com.merxury.blocker.core.wake.WAKE_START_INFO_SLEEP
 import java.security.MessageDigest
-
-const val WAKE_START_INFO = "ApplicationStartInfo"
-
-/** Timestamp clock of a start-info record: `uptime` (CLOCK_MONOTONIC) or `elapsed` (with deep sleep). */
-const val WAKE_START_INFO_CLOCK = "clock"
-
-/**
- * How much later than its recorded elapsed time an `uptime` record may have happened: the deep sleep
- * between the previous read of this boot (or boot) and this read. Zero for `elapsed` records.
- */
-const val WAKE_START_INFO_SLEEP = "sleep_ns"
 
 /**
  * Decodes `dumpsys activity start-info` (AppStartInfoTracker, Android 15).

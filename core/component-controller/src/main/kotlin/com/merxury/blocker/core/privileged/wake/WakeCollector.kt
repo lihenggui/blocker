@@ -17,14 +17,14 @@ import com.merxury.blocker.core.model.wake.WakeBatch
 import com.merxury.blocker.core.model.wake.WakeObservation
 import com.merxury.blocker.core.privileged.PrivilegedExecutor
 import com.merxury.blocker.core.privileged.uid
+import com.merxury.blocker.core.wake.WAKE_DEVICE_ADMIN
+import com.merxury.blocker.core.wake.WAKE_START_INFO_SOURCE
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import java.io.IOException
 import java.time.ZoneId
 import javax.inject.Inject
-
-const val WAKE_START_INFO_SOURCE = "START_INFO"
 
 private const val CLOCK_BOOT = "start-info clock/boot"
 private const val CLOCK_UPTIME = "start-info clock/uptime"
