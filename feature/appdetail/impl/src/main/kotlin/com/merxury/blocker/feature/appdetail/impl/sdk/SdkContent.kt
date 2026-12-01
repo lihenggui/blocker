@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.collapseList.CollapsibleHeader
 import com.merxury.blocker.core.ui.component.NoComponentScreen
@@ -98,7 +99,7 @@ private fun MatchedRuleList(
                 val isExpanded = rule.id in expanded
                 item(key = rule.id) {
                     CollapsibleHeader(
-                        modifier = Modifier.animateItem(),
+                        modifier = animateExpressiveItem(),
                         title = rule.title,
                         icon = rule.icon,
                         matchedCount = rule.rows.size,
@@ -116,7 +117,7 @@ private fun MatchedRuleList(
                 }
                 if (isExpanded) {
                     items(items = rule.rows, key = { "${rule.id}/${it.id.className}" }) { row ->
-                        ComponentRowItem(row = row, inFlight = row.id in inFlight, actions = actions, modifier = Modifier.animateItem())
+                        ComponentRowItem(row = row, inFlight = row.id in inFlight, actions = actions, modifier = animateExpressiveItem())
                     }
                     item(key = "${rule.id}/divider") { HorizontalDivider() }
                 }

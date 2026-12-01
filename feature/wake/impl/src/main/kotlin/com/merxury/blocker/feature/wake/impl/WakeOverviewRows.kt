@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.merxury.blocker.core.designsystem.icon.BlockerActionIcon
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.ui.applist.AppIcon
 import com.merxury.blocker.feature.wake.api.R.plurals
 import com.merxury.blocker.feature.wake.api.R.string
@@ -67,14 +67,14 @@ internal fun LazyListScope.wakeAppGroup(
     if (apps.isEmpty()) return
 
     item(key = "$key-header", contentType = "group header") {
-        WakeGroupHeader(title, Modifier.animateWakeItem(this))
+        WakeGroupHeader(title, animateExpressiveItem())
     }
     itemsIndexed(apps, key = { _, app -> "app:${app.packageName}" }, contentType = { _, _ -> "app" }) { index, app ->
         SegmentedListItem(
             onClick = { onAppClick(app.packageName) },
             shapes = animatedSegmentedShapes(index, apps.size),
             colors = wakeSegmentedColors(),
-            modifier = Modifier.animateWakeItem(this)
+            modifier = animateExpressiveItem()
                 .padding(top = if (index == 0) 0.dp else ListItemDefaults.SegmentedGap),
             leadingContent = { AppIcon(app.icon, Modifier.size(WakeListAvatarSize)) },
             supportingContent = app.headline?.let { headline ->
@@ -84,7 +84,7 @@ internal fun LazyListScope.wakeAppGroup(
         )
     }
     item(key = "$key-spacing", contentType = "group spacing") {
-        Spacer(Modifier.animateWakeItem(this).height(WakeContentSpacing))
+        Spacer(animateExpressiveItem().height(WakeContentSpacing))
     }
 }
 
@@ -97,7 +97,7 @@ internal fun LazyListScope.wakeOverviewTotals(state: WakeOverviewUiState.Ready) 
                 text = pluralStringResource(plurals.feature_wake_api_automatic_blocks, automatic, automatic),
                 icon = BlockerIcons.VerifiedUser,
                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                modifier = Modifier.animateWakeItem(this),
+                modifier = animateExpressiveItem(),
             )
         }
     }
@@ -106,7 +106,7 @@ internal fun LazyListScope.wakeOverviewTotals(state: WakeOverviewUiState.Ready) 
         item(key = "otherApps") {
             Text(
                 text = pluralStringResource(plurals.feature_wake_api_other_apps, other, other),
-                modifier = Modifier.animateWakeItem(this).padding(ListItemDefaults.ContentPadding),
+                modifier = animateExpressiveItem().padding(ListItemDefaults.ContentPadding),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -285,17 +285,6 @@ private fun WakeInformationalRow(
             BlockerActionIcon(icon, contentDescription = null, tint = LocalContentColor.current)
         },
         content = { Text(text) },
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Modifier.animateWakeItem(scope: LazyItemScope): Modifier = with(scope) {
-    val motion = MaterialTheme.motionScheme
-    animateItem(
-        fadeInSpec = motion.defaultEffectsSpec(),
-        placementSpec = motion.defaultSpatialSpec(),
-        fadeOutSpec = motion.defaultEffectsSpec(),
     )
 }
 

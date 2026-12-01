@@ -43,6 +43,7 @@ import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScroll
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.ui.collapseList.rememberSavableSnapshotStateMap
 import timber.log.Timber
@@ -71,7 +72,7 @@ fun DebloatableAppList(
                 val expanded = isExpandedMap[index] ?: false
                 item(key = debloatableApp.app.packageName) {
                     DebloatCollapsibleItem(
-                        modifier = Modifier.animateItem(),
+                        modifier = animateExpressiveItem(),
                         matchedTarget = debloatableApp,
                         onBlockAllInItemClick = onBlockAllInItemClick,
                         onEnableAllInItemClick = onEnableAllInItemClick,
@@ -92,7 +93,7 @@ fun DebloatableAppList(
                     ) { itemIndex ->
                         val uiItem = debloatableApp.targets[itemIndex]
                         DebloatableAppSubItem(
-                            modifier = Modifier.animateItem(),
+                            modifier = animateExpressiveItem(),
                             item = uiItem,
                             enabled = uiItem.component.enabled,
                             inFlight = uiItem.key in inFlight,

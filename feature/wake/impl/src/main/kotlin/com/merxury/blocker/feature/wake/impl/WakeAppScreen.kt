@@ -117,7 +117,7 @@ internal fun WakeAppScreen(
     onOpenSettings: () -> Unit = {},
     initiallyExpanded: String? = null,
     initiallyShowingSheet: Boolean = false,
-) = WakeTheme {
+) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     var normalExpanded by rememberSaveable { mutableStateOf(false) }
     var potentialExpanded by rememberSaveable { mutableStateOf(false) }

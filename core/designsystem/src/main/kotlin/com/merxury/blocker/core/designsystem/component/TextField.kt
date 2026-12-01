@@ -19,10 +19,13 @@ package com.merxury.blocker.core.designsystem.component
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +64,7 @@ import com.merxury.blocker.core.designsystem.theme.BlockerTheme
  *
  * @param focusOnStart whether the field takes the focus, which opens the keyboard, when first shown
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BlockerSearchTextField(
     onSearchQueryChange: (String) -> Unit,
@@ -94,10 +98,11 @@ fun BlockerSearchTextField(
             )
         },
         trailingIcon = {
+            val motion = MaterialTheme.motionScheme
             AnimatedVisibility(
                 visible = searchQuery.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(motion.fastEffectsSpec()) + scaleIn(motion.fastSpatialSpec(), initialScale = 0.8f),
+                exit = fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.8f),
             ) {
                 IconButton(
                     onClick = {

@@ -17,8 +17,6 @@
 package com.merxury.blocker.feature.debloater.impl
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -30,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,7 +45,7 @@ import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.feature.appdebloater.api.R
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DebloatableAppSubItem(
     item: DebloatableComponentUiItem,
@@ -62,7 +61,7 @@ fun DebloatableAppSubItem(
         } else {
             MaterialTheme.colorScheme.background
         },
-        animationSpec = tween(300, 0, LinearEasing),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "color",
     )
 

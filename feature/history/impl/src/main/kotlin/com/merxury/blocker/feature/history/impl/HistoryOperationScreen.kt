@@ -46,6 +46,7 @@ import com.merxury.blocker.core.designsystem.component.BlockerOutlinedButton
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.ui.applist.AppIcon
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.core.ui.profile.text
@@ -114,7 +115,7 @@ internal fun HistoryOperationScreen(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
                     item(key = "header") {
-                        Column(Modifier.animateItem()) {
+                        Column(animateExpressiveItem()) {
                             OperationHeader(row, dates)
                             OperationActions(state, dates, onUndo, onRequestUndoLater)
                         }
@@ -226,7 +227,7 @@ private fun LazyListScope.componentGroups(groups: List<HistoryAppGroup>) {
         if (groups.size > 1) {
             item(key = "app:${group.appIcon.packageName}", contentType = "app") {
                 Row(
-                    modifier = Modifier.animateItem().padding(top = HistoryMargin, bottom = HistorySpacing),
+                    modifier = animateExpressiveItem().padding(top = HistoryMargin, bottom = HistorySpacing),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(HistorySpacing),
                 ) {
@@ -246,7 +247,7 @@ private fun LazyListScope.componentGroups(groups: List<HistoryAppGroup>) {
             val profile = entry.profile
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(index, group.entries.size),
-                modifier = Modifier.animateItem().then(
+                modifier = animateExpressiveItem().then(
                     if (groups.size == 1 && index == 0) Modifier.padding(top = HistoryMargin) else Modifier,
                 ),
                 colors = historySegmentedColors(),

@@ -17,8 +17,6 @@
 package com.merxury.blocker.core.designsystem.component.scrollbar
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.Orientation.Horizontal
 import androidx.compose.foundation.gestures.Orientation.Vertical
@@ -34,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -216,6 +215,7 @@ private class ScrollThumbNode(var colorProducer: ColorProducer) :
  * The color of the scrollbar thumb as a function of its interaction state.
  * @param interactionSource source of interactions in the scrolling container
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun scrollbarThumbColor(
     scrollableState: ScrollableState,
@@ -234,9 +234,7 @@ private fun scrollbarThumbColor(
             Inactive -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
             Dormant -> Color.Transparent
         },
-        animationSpec = SpringSpec(
-            stiffness = Spring.StiffnessLow,
-        ),
+        animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "Scrollbar thumb color",
     )
     LaunchedEffect(active) {

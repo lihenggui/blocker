@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
@@ -92,7 +93,7 @@ private fun HistoryList(
             item(key = day.date.toEpochDay(), contentType = "day") {
                 HistorySectionTitle(
                     text = dates.day(day.date),
-                    modifier = Modifier.animateItem()
+                    modifier = animateExpressiveItem()
                         .then(if (dayIndex > 0) Modifier.padding(top = HistoryMargin) else Modifier)
                         .padding(bottom = HistorySpacing),
                 )
@@ -108,7 +109,7 @@ private fun HistoryList(
                     selected = id == selectedOperationId,
                     onClick = { onOperationClick(id) },
                     shapes = ListItemDefaults.segmentedShapes(index, day.operations.size),
-                    modifier = Modifier.animateItem(),
+                    modifier = animateExpressiveItem(),
                     colors = historySegmentedColors(),
                     leadingContent = { OperationIcon(row) },
                     supportingContent = {

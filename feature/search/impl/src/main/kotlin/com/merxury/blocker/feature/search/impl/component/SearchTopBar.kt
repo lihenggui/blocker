@@ -21,7 +21,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +42,7 @@ import kotlinx.coroutines.launch
  *
  * @param query the text in the search field, which the results follow once typing pauses
  */
-@OptIn(ExperimentalAnimationApi::class)
+@OptIn(ExperimentalAnimationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SearchTopBar(
     uiState: SearchUiState,
@@ -70,7 +71,10 @@ internal fun SearchTopBar(
         if (selecting) onExitSelection()
     }
 
-    transition.Crossfade(animationSpec = tween(500), modifier = modifier) { target ->
+    transition.Crossfade(
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        modifier = modifier,
+    ) { target ->
         if (target) {
             SelectedAppTopBar(
                 title = R.plurals.feature_search_api_selected_app_count,

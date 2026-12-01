@@ -26,6 +26,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +67,7 @@ data class ProcessingProgress(
     val isIndeterminate: Boolean = false,
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProcessingProgressSnackbar(
     progress: ProcessingProgress?,
@@ -91,11 +93,12 @@ fun ProcessingProgressSnackbar(
         SideEffect { lastProgress = visibleProgress }
     }
     val displayProgress = visibleProgress ?: lastProgress
+    val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = visibleProgress != null,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { it },
-        exit = fadeOut() + slideOutVertically { it },
+        enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it },
+        exit = fadeOut(motion.fastEffectsSpec()) + slideOutVertically(motion.defaultSpatialSpec()) { it },
     ) {
         if (displayProgress != null) {
             val message = if (displayProgress.isComplete && displayProgress.failed > 0) {

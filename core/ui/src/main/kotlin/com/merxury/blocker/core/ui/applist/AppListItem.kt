@@ -18,8 +18,6 @@ package com.merxury.blocker.core.ui.applist
 
 import android.view.MotionEvent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -30,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -69,7 +68,11 @@ import com.merxury.blocker.core.model.component.ServiceCounts
 import com.merxury.blocker.core.ui.R.string
 import com.merxury.blocker.core.ui.TouchPointHolder
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalComposeUiApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun AppListItem(
     label: String,
@@ -98,7 +101,7 @@ fun AppListItem(
     val density = LocalDensity.current
     val animatedColor = animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.background,
-        animationSpec = tween(300, 0, LinearEasing),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "color",
     )
     Row(

@@ -18,9 +18,7 @@ package com.merxury.blocker.feature.search.impl.component
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +56,7 @@ import com.merxury.blocker.feature.search.impl.IndexingProgress
  * how many of each type were found. A tap opens the app or, in selection mode, selects it; a long
  * press starts selection mode with it.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ComponentGroupItem(
     group: ComponentGroup,
@@ -68,18 +67,23 @@ internal fun ComponentGroupItem(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val motion = MaterialTheme.motionScheme
     val background by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.background,
-        animationSpec = tween(300, 0, LinearEasing),
+        animationSpec = motion.fastEffectsSpec(),
         label = "color",
     )
-    val cornerRadius by animateDpAsState(targetValue = if (selected) 12.dp else 0.dp, label = "shape")
+    val cornerRadius by animateDpAsState(
+        targetValue = if (selected) 12.dp else 0.dp,
+        animationSpec = motion.defaultSpatialSpec(),
+        label = "shape",
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .testTag("search:group:${group.app.packageName}")
-            .background(color = background, shape = RoundedCornerShape(cornerRadius))
+            .background(color = background, shape = RoundedCornerShape(cornerRadius.coerceAtLeast(0.dp)))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -91,7 +95,7 @@ internal fun ComponentGroupItem(
             )
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Crossfade(selected, animationSpec = tween(500), label = "icon") { checked ->
+        Crossfade(selected, animationSpec = motion.defaultEffectsSpec(), label = "icon") { checked ->
             if (checked) {
                 Icon(
                     imageVector = BlockerIcons.Check,

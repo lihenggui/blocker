@@ -17,8 +17,6 @@
 package com.merxury.blocker.core.ui.rule
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -29,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.ui.R.string
 import com.merxury.blocker.core.ui.previewparameter.RuleListPreviewParameterProvider
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RuleItem(
     item: GeneralRule,
@@ -64,7 +64,7 @@ fun RuleItem(
 ) {
     val animatedColor = animateColorAsState(
         targetValue = if (isSelected) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.background,
-        animationSpec = tween(300, 0, LinearEasing),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "color",
     )
     Row(
