@@ -476,10 +476,12 @@ jobs:
 
       - name: Prepare Magisk-rooted Android 17 AVD
         run: |
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME" "$HOME/.cache/magisk"
           MAGISK_VERSION="v31.1"
           MAGISK_SHA256="89cefac0a318afa39fb3880c45c87b036c05bc1ebf02a7a715b7f8d7c26ac6e7"
           MAGISK_APK="$HOME/.cache/magisk/Magisk-${MAGISK_VERSION}.apk"
-          mkdir -p "$HOME/.cache/magisk"
           if [ ! -f "$MAGISK_APK" ]; then
             curl -fsSL -o "$MAGISK_APK" \
               "https://github.com/topjohnwu/Magisk/releases/download/${MAGISK_VERSION}/Magisk-${MAGISK_VERSION}.apk"
@@ -494,8 +496,8 @@ jobs:
             -k "system-images;android-37.0;default;x86_64" \
             -d pixel_6 \
             --force
-          sed -i 's/hw.gpu.enabled=no/hw.gpu.enabled=yes/; s/hw.ramSize=.*/hw.ramSize=4096M/; s/vm.heapSize=.*/vm.heapSize=576M/' \
-            "$HOME/.android/avd/ci-api37.avd/config.ini"
+          sed -i -E 's/^hw\.gpu\.enabled[[:space:]]*=.*/hw.gpu.enabled=yes/; s/^hw\.ramSize[[:space:]]*=.*/hw.ramSize=4096M/; s/^vm\.heapSize[[:space:]]*=.*/vm.heapSize=576M/' \
+            "$ANDROID_AVD_HOME/ci-api37.avd/config.ini"
 
       - name: Run rooted privileged device tests on Android 17
         run: ./scripts/run-rooted-api37-tests.sh ci-api37 "$HOME/.android/ramdisk37-magisk.img"
