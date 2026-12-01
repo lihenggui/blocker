@@ -16,6 +16,8 @@ PATCHED_RAMDISK="$(realpath "$2")"
 TEST_PKG="com.merxury.blocker.core.controller.test"
 EMU_LOG="${RUNNER_TEMP:-/tmp}/emulator-api37.log"
 
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+
 EMU_PID=""
 cleanup() {
   if [ -n "${ANDROID_SERIAL:-}" ]; then
