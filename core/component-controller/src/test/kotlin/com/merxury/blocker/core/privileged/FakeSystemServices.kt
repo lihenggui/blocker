@@ -60,7 +60,7 @@ internal class FakePackageManager : IPackageManager {
     var ignoreAppSettingChanges = false
 
     /** Thrown by every call when set, as a dead or refusing system would. */
-    var failure: Exception? = null
+    var failure: Throwable? = null
 
     /** Each system call that changed something, by method name. */
     val changes = mutableListOf<String>()
@@ -180,7 +180,7 @@ internal class FakeActivityManager : IActivityManager {
     val runningUsers = mutableSetOf(0)
     val unlockedUsers = mutableSetOf(0)
     val forceStopped = mutableListOf<Pair<String, Int>>()
-    var failure: Exception? = null
+    var failure: Throwable? = null
 
     override fun forceStopPackage(packageName: String, userId: Int) {
         failure?.let { throw it }
