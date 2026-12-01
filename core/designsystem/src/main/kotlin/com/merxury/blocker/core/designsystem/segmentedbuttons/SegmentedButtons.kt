@@ -18,7 +18,6 @@ package com.merxury.blocker.core.designsystem.segmentedbuttons
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.R
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
-import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonsDefaults.ITEM_ANIMATION_MILLIS
 import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonsDefaults.minimumHeight
 import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonsDefaults.outlineThickness
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
@@ -193,6 +192,7 @@ fun SegmentedButtons(
  * @param colors Colors to style this item.
  * @param textStyle Text style to be applied to the label of this item.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SegmentedButtonItem(
     selected: Boolean,
@@ -226,7 +226,7 @@ fun SegmentedButtonItem(
 
     val animationProgress: Float by animateFloatAsState(
         targetValue = if (selected) colors.indicatorColor.alpha else 0f,
-        animationSpec = tween(ITEM_ANIMATION_MILLIS),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "SegmentedButton",
     )
 
@@ -275,7 +275,6 @@ object SegmentedButtonsDefaults {
 
     internal val outlineThickness: Dp = 1.dp
     internal val minimumHeight: Dp = 40.dp
-    internal const val ITEM_ANIMATION_MILLIS: Int = 100
 }
 
 @ConsistentCopyVisibility
@@ -288,6 +287,7 @@ data class SegmentedButtonColors internal constructor(
     val indicatorColor: Color,
     val outlineColor: Color,
 ) {
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     internal fun textColor(selected: Boolean): State<Color> {
         val targetValue = when {
@@ -296,11 +296,12 @@ data class SegmentedButtonColors internal constructor(
         }
         return animateColorAsState(
             targetValue = targetValue,
-            animationSpec = tween(ITEM_ANIMATION_MILLIS),
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "SegmentedButtonsTextColor",
         )
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     fun iconColor(selected: Boolean): State<Color> {
         val targetValue = when {
@@ -309,7 +310,7 @@ data class SegmentedButtonColors internal constructor(
         }
         return animateColorAsState(
             targetValue = targetValue,
-            animationSpec = tween(ITEM_ANIMATION_MILLIS),
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "SegmentedButtonsIconColor",
         )
     }

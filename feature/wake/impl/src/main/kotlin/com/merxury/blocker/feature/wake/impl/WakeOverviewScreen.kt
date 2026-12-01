@@ -92,41 +92,39 @@ internal fun WakeOverviewScreen(
     }
     BackHandler(enabled = searching != null, onBack = closeSearch)
 
-    WakeTheme {
-        Column(modifier.fillMaxSize()) {
-            if (searching != null) {
-                WakeOverviewSearchBar(searchQuery, { searchQuery = it }, closeSearch)
-                val results = remember(searching, searchQuery) { searching.searchResults(searchQuery) }
-                val focus = LocalFocusManager.current
-                WakeOverviewSearchResults(
-                    results = results,
-                    onAppClick = { packageName ->
-                        focus.clearFocus()
-                        onAppClick(packageName)
-                    },
-                    modifier = Modifier.weight(1f).imePadding(),
-                )
-                return@Column
-            }
-            WakeOverviewTopBar(ready, onCheckNow, onSearch = { searchOpen = true })
-            if (state != WakeOverviewUiState.Loading) {
-                WakeOverviewList(
-                    state = state,
-                    listState = overviewListState,
-                    blockedExpanded = blockedExpanded,
-                    trustedExpanded = trustedExpanded,
-                    dormantExpanded = dormantExpanded,
-                    installedExpanded = installedExpanded,
-                    onBlockedSectionToggle = { blockedExpanded = !blockedExpanded },
-                    onTrustedSectionToggle = { trustedExpanded = !trustedExpanded },
-                    onDormantSectionToggle = { dormantExpanded = !dormantExpanded },
-                    onInstalledSectionToggle = { installedExpanded = !installedExpanded },
-                    onGrantAccess = onGrantAccess,
-                    onCheckNow = onCheckNow,
-                    onAppClick = onAppClick,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                )
-            }
+    Column(modifier.fillMaxSize()) {
+        if (searching != null) {
+            WakeOverviewSearchBar(searchQuery, { searchQuery = it }, closeSearch)
+            val results = remember(searching, searchQuery) { searching.searchResults(searchQuery) }
+            val focus = LocalFocusManager.current
+            WakeOverviewSearchResults(
+                results = results,
+                onAppClick = { packageName ->
+                    focus.clearFocus()
+                    onAppClick(packageName)
+                },
+                modifier = Modifier.weight(1f).imePadding(),
+            )
+            return@Column
+        }
+        WakeOverviewTopBar(ready, onCheckNow, onSearch = { searchOpen = true })
+        if (state != WakeOverviewUiState.Loading) {
+            WakeOverviewList(
+                state = state,
+                listState = overviewListState,
+                blockedExpanded = blockedExpanded,
+                trustedExpanded = trustedExpanded,
+                dormantExpanded = dormantExpanded,
+                installedExpanded = installedExpanded,
+                onBlockedSectionToggle = { blockedExpanded = !blockedExpanded },
+                onTrustedSectionToggle = { trustedExpanded = !trustedExpanded },
+                onDormantSectionToggle = { dormantExpanded = !dormantExpanded },
+                onInstalledSectionToggle = { installedExpanded = !installedExpanded },
+                onGrantAccess = onGrantAccess,
+                onCheckNow = onCheckNow,
+                onAppClick = onAppClick,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
         }
     }
 }

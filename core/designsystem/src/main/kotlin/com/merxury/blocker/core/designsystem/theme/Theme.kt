@@ -20,7 +20,9 @@ package com.merxury.blocker.core.designsystem.theme
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -148,6 +150,7 @@ val DarkBlockerBackgroundTheme = BackgroundTheme(color = Color.Black)
  * @param useDynamicTheming Whether to use colors from an icon seed or the system wallpaper.
  * @param iconThemingState The icon seed, if available, for dynamic colors.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BlockerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -156,6 +159,7 @@ fun BlockerTheme(
     iconThemingState: IconThemingState = IconThemingState(),
     content: @Composable () -> Unit,
 ) {
+    val motionScheme = MotionScheme.expressive()
     val seedColor = iconThemingState.seedColor
     val useDynamicColors = useDynamicTheming && (seedColor != null || supportsDynamicTheming())
     val targetColorScheme = when {
@@ -173,7 +177,14 @@ fun BlockerTheme(
 
         else -> if (darkTheme) DarkBlockerColorScheme else LightBlockerColorScheme
     }
-    val colorScheme = if (useDynamicTheming) animateColorScheme(targetColorScheme) else targetColorScheme
+    val colorScheme = if (useDynamicTheming) {
+        animateColorScheme(
+            colorScheme = targetColorScheme,
+            animationSpec = { motionScheme.slowEffectsSpec() },
+        )
+    } else {
+        targetColorScheme
+    }
     // Gradient colors
     val emptyGradientColors = GradientColors(container = colorScheme.surfaceColorAtElevation(2.dp))
     val defaultGradientColors = GradientColors(
@@ -207,6 +218,7 @@ fun BlockerTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            motionScheme = motionScheme,
             typography = BlockerTypography,
             content = content,
         )

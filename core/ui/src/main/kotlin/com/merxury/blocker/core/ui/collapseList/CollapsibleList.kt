@@ -51,6 +51,7 @@ import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScroll
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.ComponentType.ACTIVITY
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.R.string
@@ -120,7 +121,7 @@ fun <T> CollapsibleList(
                         matchedCount = group.items.size,
                         blockedCount = group.blockedCount,
                         enabledCount = group.enabledCount,
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateExpressiveItem(this),
                         navigationMenuItemDesc = navigationMenuItemDesc,
                         navigation = { navigateToDetail(group) },
                         onBlockAllClick = { onBlockAllClick(group) },
@@ -135,7 +136,7 @@ fun <T> CollapsibleList(
                         items = group.items,
                         key = { item -> group.key + "/" + itemKey(item) },
                     ) { item ->
-                        itemContent(item, Modifier.animateItem())
+                        itemContent(item, Modifier.animateExpressiveItem(this))
                         // Add horizontal divider after last item
                         if (group.items.last() == item) {
                             HorizontalDivider()

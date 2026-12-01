@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -47,6 +48,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,8 +64,6 @@ import androidx.navigation3.scene.NavigationBackHandler
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.defaultPopTransitionSpec
-import androidx.navigation3.ui.defaultTransitionSpec
 import androidx.navigationevent.NavigationEventTransitionState.InProgress
 import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import com.merxury.blocker.R
@@ -89,7 +90,10 @@ import com.merxury.blocker.feature.ruledetail.impl.navigation.ruleDetailEntry
 import com.merxury.blocker.feature.search.impl.navigation.searchEntry
 import com.merxury.blocker.feature.wake.impl.navigation.wakeAppEntry
 import com.merxury.blocker.feature.wake.impl.navigation.wakeOverviewEntry
+import com.merxury.blocker.navigation.SharedAxisSlideDistance
 import com.merxury.blocker.navigation.TOP_LEVEL_NAV_ITEMS
+import com.merxury.blocker.navigation.sharedAxisPredictivePop
+import com.merxury.blocker.navigation.sharedAxisTransition
 import com.merxury.blocker.navigation.topLevelTransition
 
 @Composable
@@ -133,7 +137,11 @@ fun BlockerApp(
 }
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(
+    ExperimentalComposeUiApi::class,
+    ExperimentalMaterial3AdaptiveApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 internal fun BlockerApp(
     appState: BlockerAppState,
     snackbarHostState: SnackbarHostState,
@@ -278,11 +286,24 @@ internal fun BlockerApp(
                         ),
                     ),
             ) {
+                val motion = MaterialTheme.motionScheme
+                val layoutDirection = LocalLayoutDirection.current
+                val sharedAxisDistance = with(LocalDensity.current) { SharedAxisSlideDistance.roundToPx() }
                 NavDisplay(
                     sceneState = sceneState,
                     navigationEventState = navigationEventState,
-                    transitionSpec = { topLevelTransition(roots) ?: defaultTransitionSpec<NavKey>()(this) },
-                    popTransitionSpec = { topLevelTransition(roots) ?: defaultPopTransitionSpec<NavKey>()(this) },
+                    transitionSpec = {
+                        topLevelTransition(roots)
+                            ?: sharedAxisTransition(motion, forward = true, layoutDirection, sharedAxisDistance)
+                    },
+                    popTransitionSpec = {
+                        topLevelTransition(roots)
+                            ?: sharedAxisTransition(motion, forward = false, layoutDirection, sharedAxisDistance)
+                    },
+                    predictivePopTransitionSpec = { swipeEdge ->
+                        topLevelTransition(roots)
+                            ?: sharedAxisPredictivePop(motion, swipeEdge, layoutDirection, sharedAxisDistance)
+                    },
                 )
             }
         }
