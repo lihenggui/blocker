@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.privileged.calls
 
+import android.annotation.SuppressLint
 import android.content.pm.UserInfo
 import android.os.Build
 import android.os.IUserManager
@@ -36,11 +37,7 @@ import kotlinx.parcelize.Parcelize
 internal data object ListUsers : PrivilegedCall<List<DeviceUser>> {
     override fun run(system: SystemServices): List<DeviceUser> {
         val users = system.userManager
-        val infos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            users.getUsers(true, true, true)
-        } else {
-            users.getUsers(true)
-        }
+        val infos = readUsers(users)
         return infos.map { info ->
             val parent = profileParent(users, info)
             DeviceUser(
@@ -51,6 +48,20 @@ internal data object ListUsers : PrivilegedCall<List<DeviceUser>> {
                 running = system.activityManager.isUserRunning(info.id, 0),
                 unlocked = system.activityManager.isUserRunning(info.id, FLAG_AND_UNLOCKED),
             )
+        }
+    }
+
+    // Guarded by sdk >= R (defaulting to Build.VERSION.SDK_INT) and a NoSuchMethodError fallback.
+    @SuppressLint("NewApi")
+    internal fun readUsers(users: IUserManager, sdk: Int = Build.VERSION.SDK_INT): List<UserInfo> {
+        if (sdk < Build.VERSION_CODES.R) {
+            return users.getUsers(true)
+        }
+        return try {
+            users.getUsers(true, true, true)
+        } catch (_: NoSuchMethodError) {
+            // Android 16 QPR1+ removed the 3-boolean overload and reverted to getUsers(boolean).
+            users.getUsers(true)
         }
     }
 

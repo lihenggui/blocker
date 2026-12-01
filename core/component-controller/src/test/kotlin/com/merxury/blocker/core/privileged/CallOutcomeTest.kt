@@ -140,6 +140,15 @@ class CallOutcomeTest {
     }
 
     @Test
+    fun givenSystemThrowsLinkageError_whenRoundTrip_thenMappedToSystemError() {
+        val error = NoSuchMethodError("No interface method getUsers(ZZZ)Ljava/util/List;")
+        system.packageManager.failure = error
+
+        assertThat(roundTrip(GetPackageInfo(PKG, 0, WORK)))
+            .isEqualTo(CallResult.Failure(CallFailure.SystemError(error.toString())))
+    }
+
+    @Test
     fun givenMissingPackage_whenRoundTrip_thenTargetNotFound() {
         val result = roundTrip(GetPackageInfo(PKG, 0, WORK))
 

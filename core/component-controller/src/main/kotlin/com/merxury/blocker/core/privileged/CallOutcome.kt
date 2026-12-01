@@ -45,15 +45,23 @@ internal fun <R> encodeOutcome(call: PrivilegedCall<R>, system: SystemServices):
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            parcel.setDataSize(0)
-            parcel.setDataPosition(0)
-            parcel.writeInt(OUTCOME_FAILURE)
-            parcel.writeCallFailure(e.toCallFailure())
+            parcel.writeFailure(e)
+        } catch (e: LinkageError) {
+            // Hidden framework APIs can change across Android updates or OEM ROMs; report them
+            // as a call failure instead of letting the error tear down the privileged channel.
+            parcel.writeFailure(e)
         }
         return parcel.marshall()
     } finally {
         parcel.recycle()
     }
+}
+
+private fun Parcel.writeFailure(error: Throwable) {
+    setDataSize(0)
+    setDataPosition(0)
+    writeInt(OUTCOME_FAILURE)
+    writeCallFailure(error.toCallFailure())
 }
 
 /** Reads what [encodeOutcome] wrote for [call]. */

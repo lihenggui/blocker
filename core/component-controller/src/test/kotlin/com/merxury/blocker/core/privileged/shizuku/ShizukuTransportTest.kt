@@ -406,6 +406,17 @@ class ShizukuTransportTest {
 
         assertThat(transport.state.value).isEqualTo(ChannelState.Unavailable(UnavailableReason.DENIED))
     }
+
+    @Test
+    fun givenInProcessCallThrowsLinkageError_whenExecute_thenSystemErrorAndChannelStaysReady() = scope.runTest {
+        transport.connect()
+        val error = NoSuchMethodError("missing framework method")
+        system.activityManager.failure = error
+
+        assertThat(transport.execute(ForceStop(PKG, WORK)))
+            .isEqualTo(CallResult.Failure(CallFailure.SystemError(error.toString())))
+        assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.SHELL))
+    }
 }
 
 /** Answers both registrations with [result]; the one that may ask counts as asking. */

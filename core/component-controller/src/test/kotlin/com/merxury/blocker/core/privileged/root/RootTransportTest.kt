@@ -331,6 +331,17 @@ class RootTransportTest {
         assertThat(transport.execute(CALL)).isEqualTo(CallResult.Failure(CallFailure.NotPermitted("no", PrivilegedIdentity.ROOT)))
         assertThat(runner.sent).isEqualTo(2)
     }
+
+    @Test
+    fun givenCallThrowsLinkageErrorInRootProcess_whenExecute_thenSystemErrorAndChannelStaysReady() = scope.runTest {
+        transport.connect()
+        val error = NoSuchMethodError("missing framework method")
+        runner.system.activityManager.failure = error
+
+        assertThat(transport.execute(CALL)).isEqualTo(CallResult.Failure(CallFailure.SystemError(error.toString())))
+        assertThat(runner.sent).isEqualTo(2)
+        assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+    }
 }
 
 private class FakeRootGrantMemory : RootGrantMemory {

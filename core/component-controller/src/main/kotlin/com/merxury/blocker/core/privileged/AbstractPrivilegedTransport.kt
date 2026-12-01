@@ -159,13 +159,21 @@ internal abstract class AbstractPrivilegedTransport : PrivilegedTransport {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            val failure = e.toCallFailure()
-            onFailure(ready, call, failure, e)
-            CallResult.Failure(failure)
+            failCall(ready, call, e)
+        } catch (e: LinkageError) {
+            // In-process Shizuku calls invoke hidden framework APIs directly; turn signature
+            // mismatches into a call failure instead of crashing or losing the channel.
+            failCall(ready, call, e)
         }
     }
 
-    private fun onFailure(ready: ChannelState.Ready, call: PrivilegedCall<*>, failure: CallFailure, cause: Exception?) {
+    private fun failCall(ready: ChannelState.Ready, call: PrivilegedCall<*>, error: Throwable): CallResult.Failure {
+        val failure = error.toCallFailure()
+        onFailure(ready, call, failure, error)
+        return CallResult.Failure(failure)
+    }
+
+    private fun onFailure(ready: ChannelState.Ready, call: PrivilegedCall<*>, failure: CallFailure, cause: Throwable?) {
         when (failure) {
             // The channel still answers calls that need no privileged process.
             CallFailure.ChannelUnavailable if cause is PrivilegedProcessUnavailableException ->

@@ -27,7 +27,7 @@ import java.util.List;
  */
 public interface IUserManager extends IInterface {
 
-    /** Up to Android 10. */
+    /** Up to Android 10, and Android 16 QPR1+ where the 3-argument overload was removed. */
     List<UserInfo> getUsers(boolean excludeDying) throws RemoteException;
 
     @RequiresApi(Build.VERSION_CODES.R)

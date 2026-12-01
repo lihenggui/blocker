@@ -83,6 +83,19 @@ class PrivilegedCallsTest {
     }
 
     @Test
+    @Config(sdk = [29])
+    fun givenThreeArgGetUsersMissingOnNewerSdk_whenReadUsers_thenFallsBackToOneArgumentOverload() {
+        system.userManager.addUser(0, "Owner")
+        system.userManager.addUser(10, "Work", FLAG_MANAGED_PROFILE, parent = 0)
+
+        // SDK 29's IUserManager interface omits getUsers(ZZZ), matching Android 16 QPR1+.
+        val users = ListUsers.readUsers(system.userManager, sdk = 36)
+
+        assertThat(users.map { it.id }).containsExactly(0, 10).inOrder()
+        assertThat(system.userManager.getUsersArity).isEqualTo(1)
+    }
+
+    @Test
     @Config(sdk = [28])
     fun givenProfileParentRefused_whenListUsers_thenParentFromProfileGroup() {
         system.userManager.addUser(0, "Owner")
