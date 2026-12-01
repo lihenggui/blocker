@@ -17,11 +17,15 @@
 package com.merxury.blocker.core.ui.profile
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
-import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonItem
 import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtons
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.component.UserId
@@ -56,6 +59,7 @@ fun DeviceUser.toProfileTab() = ProfileTab(
  * Switches a screen between the users in [profiles], whose apps it shows one user at a time; a
  * stopped or locked user says it is not running.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProfileSwitcher(
     profiles: List<ProfileTab>,
@@ -63,37 +67,36 @@ fun ProfileSwitcher(
     onSelect: (UserId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SegmentedButtons(modifier = modifier.padding(vertical = 8.dp).testTag("profileSwitcher")) {
-        profiles.forEach { profile ->
-            val selected = profile.user == selectedUser
-            SegmentedButtonItem(
-                selected = selected,
-                onClick = { onSelect(profile.user) },
-                icon = if (selected) {
-                    { Icon(imageVector = BlockerIcons.CheckSmall, contentDescription = null) }
-                } else {
-                    null
-                },
-                label = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = profile.label.text(),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (!profile.running) {
-                            Text(
-                                text = stringResource(string.core_ui_profile_not_running),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                },
+    SegmentedButtons(
+        items = profiles,
+        isSelected = { it.user == selectedUser },
+        onItemSelection = { onSelect(it.user) },
+        modifier = modifier.padding(vertical = 8.dp).testTag("profileSwitcher"),
+    ) { profile, selected ->
+        if (selected) {
+            Icon(
+                imageVector = BlockerIcons.CheckSmall,
+                contentDescription = null,
+                modifier = Modifier.size(ToggleButtonDefaults.IconSize),
             )
+            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = profile.label.text(),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!profile.running) {
+                Text(
+                    text = stringResource(string.core_ui_profile_not_running),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

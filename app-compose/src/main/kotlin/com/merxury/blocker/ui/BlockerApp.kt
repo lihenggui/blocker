@@ -17,6 +17,7 @@
 
 package com.merxury.blocker.ui
 
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -58,11 +59,13 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.NavigationBackHandler
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventTransitionState.InProgress
 import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
@@ -74,6 +77,8 @@ import com.merxury.blocker.core.designsystem.component.BlockerNavigationSuiteSca
 import com.merxury.blocker.core.designsystem.icon.Icon.DrawableResourceIcon
 import com.merxury.blocker.core.designsystem.icon.Icon.ImageVectorIcon
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
+import com.merxury.blocker.core.designsystem.theme.LocalNavAnimatedVisibilityScope
+import com.merxury.blocker.core.designsystem.theme.LocalSharedTransitionScope
 import com.merxury.blocker.core.navigation.Navigator
 import com.merxury.blocker.core.navigation.toEntries
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
@@ -186,8 +191,20 @@ internal fun BlockerApp(
         }
     }
 
+    val animatedScopeDecorator = remember {
+        NavEntryDecorator<NavKey> { entry ->
+            CompositionLocalProvider(
+                LocalNavAnimatedVisibilityScope provides LocalNavAnimatedContentScope.current,
+            ) {
+                entry.Content()
+            }
+        }
+    }
     val sceneState = rememberSceneState(
-        entries = navigationState.toEntries(entryProvider),
+        entries = navigationState.toEntries(
+            entryProvider = entryProvider,
+            extraDecorators = listOf(animatedScopeDecorator),
+        ),
         sceneStrategies = listOf(listDetailStrategy),
         onBack = navigator::goBack,
     )
@@ -289,22 +306,27 @@ internal fun BlockerApp(
                 val motion = MaterialTheme.motionScheme
                 val layoutDirection = LocalLayoutDirection.current
                 val sharedAxisDistance = with(LocalDensity.current) { SharedAxisSlideDistance.roundToPx() }
-                NavDisplay(
-                    sceneState = sceneState,
-                    navigationEventState = navigationEventState,
-                    transitionSpec = {
-                        topLevelTransition(roots)
-                            ?: sharedAxisTransition(motion, forward = true, layoutDirection, sharedAxisDistance)
-                    },
-                    popTransitionSpec = {
-                        topLevelTransition(roots)
-                            ?: sharedAxisTransition(motion, forward = false, layoutDirection, sharedAxisDistance)
-                    },
-                    predictivePopTransitionSpec = { swipeEdge ->
-                        topLevelTransition(roots)
-                            ?: sharedAxisPredictivePop(motion, swipeEdge, layoutDirection, sharedAxisDistance)
-                    },
-                )
+                SharedTransitionLayout {
+                    val sharedTransitionScope = takeIf { directive.maxHorizontalPartitions == 1 }
+                    CompositionLocalProvider(LocalSharedTransitionScope provides sharedTransitionScope) {
+                        NavDisplay(
+                            sceneState = sceneState,
+                            navigationEventState = navigationEventState,
+                            transitionSpec = {
+                                topLevelTransition(roots)
+                                    ?: sharedAxisTransition(motion, forward = true, layoutDirection, sharedAxisDistance)
+                            },
+                            popTransitionSpec = {
+                                topLevelTransition(roots)
+                                    ?: sharedAxisTransition(motion, forward = false, layoutDirection, sharedAxisDistance)
+                            },
+                            predictivePopTransitionSpec = { swipeEdge ->
+                                topLevelTransition(roots)
+                                    ?: sharedAxisPredictivePop(motion, swipeEdge, layoutDirection, sharedAxisDistance)
+                            },
+                        )
+                    }
+                }
             }
         }
 

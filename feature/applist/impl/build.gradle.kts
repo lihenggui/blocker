@@ -33,7 +33,6 @@ dependencies {
     implementation(projects.feature.applist.api)
     implementation(projects.feature.appdetail.api)
     implementation(projects.feature.settings.api)
-    implementation(libs.androidx.compose.material)
     implementation(libs.androidx.compose.material3.adaptive.navigation3)
 
     testImplementation(libs.hilt.android.testing)

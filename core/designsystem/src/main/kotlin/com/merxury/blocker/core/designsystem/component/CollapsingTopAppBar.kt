@@ -81,6 +81,7 @@ fun BlockerCollapsingTopAppBar(
     subtitle: String,
     summary: String,
     modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     onNavigationClick: () -> Unit = {},
     actions: (@Composable RowScope.() -> Unit)? = {},
@@ -151,6 +152,7 @@ fun BlockerCollapsingTopAppBar(
                     title = title,
                     opacity = detailsAlpha,
                     onClick = onIconClick,
+                    modifier = iconModifier,
                 )
             }
         }
@@ -169,6 +171,7 @@ private fun CollapsingToolbarIcon(
     title: String,
     opacity: Float,
     onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val iconClick = onClick?.takeIf { opacity > 0.05f }
     val iconDescription = if (iconClick != null) {
@@ -185,7 +188,7 @@ private fun CollapsingToolbarIcon(
             .build()
     }
     Box(
-        modifier = Modifier.wrapContentSize(),
+        modifier = modifier.wrapContentSize(),
         contentAlignment = Alignment.CenterEnd,
     ) {
         AsyncImage(

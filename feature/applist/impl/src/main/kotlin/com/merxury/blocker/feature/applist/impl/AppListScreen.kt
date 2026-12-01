@@ -17,17 +17,12 @@
 package com.merxury.blocker.feature.applist.impl
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
@@ -231,7 +227,6 @@ private fun AppListTopBar(
     )
 }
 
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun AppListContent(
     uiState: AppListUiState,
@@ -240,8 +235,10 @@ private fun AppListContent(
     onAction: (AppRow, AppAction) -> Unit,
     countServices: suspend (AppKey) -> Unit,
 ) {
-    val refreshingState = rememberPullRefreshState(refreshing = uiState.isRefreshing, onRefresh = onRefresh)
-    Box(modifier = Modifier.pullRefresh(refreshingState)) {
+    BlockerPullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = onRefresh,
+    ) {
         when (val apps = uiState.apps) {
             AppsUiState.Loading -> LoadingScreen()
 
@@ -261,12 +258,6 @@ private fun AppListContent(
                 }
             }
         }
-        PullRefreshIndicator(
-            refreshing = uiState.isRefreshing,
-            state = refreshingState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            scale = true,
-        )
     }
 }
 

@@ -16,52 +16,43 @@
 
 package com.merxury.blocker.core.designsystem.segmentedbuttons
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.R
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
-import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonsDefaults.minimumHeight
-import com.merxury.blocker.core.designsystem.segmentedbuttons.SegmentedButtonsDefaults.outlineThickness
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 
+/**
+ * Single-select Material 3 Expressive connected button group for labeled options.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> SegmentedButtons(
     selectedValue: T,
@@ -69,270 +60,75 @@ fun <T> SegmentedButtons(
     modifier: Modifier = Modifier,
     onItemSelection: (item: T) -> Unit = {},
 ) {
-    SegmentedButtons(modifier = modifier.fillMaxWidth()) {
-        items.forEachIndexed { _, item ->
-            SegmentedButtonItem(
-                selected = selectedValue == item.first,
-                onClick = {
-                    onItemSelection(item.first)
-                },
-                label = {
-                    if (selectedValue == item.first) {
-                        Icon(
-                            imageVector = BlockerIcons.CheckSmall,
-                            contentDescription = null,
-                        )
-                    }
-                    Text(
-                        text = stringResource(id = item.second),
-                        textAlign = TextAlign.Center,
-                    )
-                },
+    SegmentedButtons(
+        items = items,
+        isSelected = { it.first == selectedValue },
+        onItemSelection = { onItemSelection(it.first) },
+        modifier = modifier,
+    ) { (_, labelRes), selected ->
+        if (selected) {
+            Icon(
+                imageVector = BlockerIcons.CheckSmall,
+                contentDescription = null,
+                modifier = Modifier.size(ToggleButtonDefaults.IconSize),
             )
+            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
         }
+        Text(
+            text = stringResource(id = labelRes),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 /**
- * Segmented buttons implemented similar to M3 spec. Use for simple choices between two to five items.
- * Each button contains a label and an icon.
- *
- * @param modifier The modifier to be applied to these SegmentedButtons.
- * @param shape The shape of the SegmentedButtons.
- * @param colors The colors to style these SegmentedButtons.
- * @param outlineThickness The thickness of the outline and divider for these Segmented Buttons.
- * @param border The border stroke for the outline of these Segmented Buttons.
- * @param content The content of the SegmentedButtons, usually 3-5 [SegmentedButtonItem].
- */
-
-@Composable
-fun SegmentedButtons(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(percent = 50),
-    colors: SegmentedButtonColors = SegmentedButtonsDefaults.colors(),
-    outlineThickness: Dp = SegmentedButtonsDefaults.outlineThickness,
-    border: BorderStroke = BorderStroke(outlineThickness, colors.outlineColor),
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        shape = shape,
-        border = border,
-        modifier = modifier
-            .defaultMinSize(minHeight = minimumHeight)
-            .padding(horizontal = 16.dp),
-    ) {
-        SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
-            val bottonRowWidth = constraints.maxWidth
-            val buttonMeasurables = subcompose(ButtonSlots.Buttons, content)
-            val buttonCount = buttonMeasurables.size
-            val dividerCount = buttonMeasurables.size - 1
-
-            val outlineThicknessPx = outlineThickness.roundToPx()
-
-            var buttonWidth = 0
-            if (buttonCount > 0) {
-                buttonWidth = (bottonRowWidth / buttonCount)
-            }
-            val buttonRowHeight =
-                buttonMeasurables.fold(initial = minimumHeight.roundToPx()) { max, curr ->
-                    maxOf(curr.maxIntrinsicHeight(buttonWidth), max)
-                }
-
-            val buttonPlaceables = buttonMeasurables.map {
-                it.measure(
-                    constraints.copy(
-                        minWidth = buttonWidth,
-                        maxWidth = buttonWidth,
-                        minHeight = buttonRowHeight,
-                        maxHeight = buttonRowHeight,
-                    ),
-                )
-            }
-            val dividers = @Composable {
-                repeat(dividerCount) {
-                    colors.SegmentedDivider()
-                }
-            }
-            val dividerPlaceables =
-                subcompose(ButtonSlots.Divider, dividers).map {
-                    it.measure(
-                        constraints.copy(
-                            minWidth = outlineThicknessPx,
-                            maxWidth = outlineThicknessPx,
-                            minHeight = buttonRowHeight - outlineThicknessPx * 2,
-                            maxHeight = buttonRowHeight - outlineThicknessPx * 2,
-                        ),
-                    )
-                }
-
-            layout(bottonRowWidth, buttonRowHeight) {
-                buttonPlaceables.forEachIndexed { index, button ->
-                    if (index < dividerPlaceables.size) {
-                        dividerPlaceables[index].placeRelative(
-                            index * buttonWidth + buttonWidth,
-                            outlineThicknessPx,
-                            1f,
-                        )
-                    }
-                    button.placeRelative(index * buttonWidth, 0, 0f)
-                }
-            }
-        }
-    }
-}
-
-/**
- * Material Design Segmented Button item. Use for simple choices between two to five items.
- *
- * @param selected Whether this item is selected.
- * @param onClick Called when this item is clicked.
- * @param modifier The modifier to apply to this item.
- * @param label Optional label for this item.
- * @param icon Optional icon for this item.
- * @param colors Colors to style this item.
- * @param textStyle Text style to be applied to the label of this item.
+ * Single-select Material 3 Expressive connected button group with custom item content.
+ * Each segment animates its corner radius via the active expressive motion scheme when pressed
+ * or selected.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SegmentedButtonItem(
-    selected: Boolean,
-    onClick: () -> Unit,
+fun <T> SegmentedButtons(
+    items: List<T>,
+    isSelected: (T) -> Boolean,
+    onItemSelection: (T) -> Unit,
     modifier: Modifier = Modifier,
-    label: @Composable (() -> Unit)? = null,
-    icon: @Composable (() -> Unit)? = null,
-    colors: SegmentedButtonColors = SegmentedButtonsDefaults.colors(),
-    textStyle: TextStyle = MaterialTheme.typography.labelLarge,
+    itemContent: @Composable RowScope.(item: T, selected: Boolean) -> Unit,
 ) {
-    val styledLabel: @Composable (() -> Unit)? =
-        label?.let {
-            @Composable {
-                val textColor by colors.textColor(selected = selected)
-                CompositionLocalProvider(LocalContentColor provides textColor) {
-                    ProvideTextStyle(textStyle, content = label)
-                }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        items.forEachIndexed { index, item ->
+            val selected = isSelected(item)
+            val shapes = when {
+                items.size == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
+                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                index == items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            FilledTonalToggleButton(
+                checked = selected,
+                onCheckedChange = { onItemSelection(item) },
+                shapes = shapes,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .semantics {
+                        role = Role.RadioButton
+                        this.selected = selected
+                    },
+            ) {
+                itemContent(item, selected)
             }
         }
-
-    val styledIcon: @Composable (() -> Unit)? =
-        icon?.let {
-            @Composable {
-                val iconColor by colors.iconColor(selected = selected)
-                val clearSemantics = label != null && selected
-                Box(modifier = if (clearSemantics) Modifier.clearAndSetSemantics {} else Modifier) {
-                    CompositionLocalProvider(LocalContentColor provides iconColor, content = icon)
-                }
-            }
-        }
-
-    val animationProgress: Float by animateFloatAsState(
-        targetValue = if (selected) colors.indicatorColor.alpha else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "SegmentedButton",
-    )
-
-    Box(
-        modifier
-            .fillMaxSize()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.Tab,
-            )
-            .background(
-                color = colors.indicatorColor.copy(alpha = animationProgress),
-            )
-            .padding(12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            styledIcon?.invoke()
-            styledLabel?.invoke()
-        }
     }
-}
-
-object SegmentedButtonsDefaults {
-
-    @Composable
-    fun colors(
-        selectedTextColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-        selectedIconColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-        unselectedTextColor: Color = MaterialTheme.colorScheme.onSurface,
-        unselectedIconColor: Color = MaterialTheme.colorScheme.onSurface,
-        indicatorColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-        outlineColor: Color = MaterialTheme.colorScheme.outline,
-    ): SegmentedButtonColors = SegmentedButtonColors(
-        selectedTextColor = selectedTextColor,
-        selectedIconColor = selectedIconColor,
-        indicatorColor = indicatorColor,
-        unselectedTextColor = unselectedTextColor,
-        unselectedIconColor = unselectedIconColor,
-        outlineColor = outlineColor,
-    )
-
-    internal val outlineThickness: Dp = 1.dp
-    internal val minimumHeight: Dp = 40.dp
-}
-
-@ConsistentCopyVisibility
-@Stable
-data class SegmentedButtonColors internal constructor(
-    val selectedTextColor: Color,
-    val selectedIconColor: Color,
-    val unselectedTextColor: Color,
-    val unselectedIconColor: Color,
-    val indicatorColor: Color,
-    val outlineColor: Color,
-) {
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-    @Composable
-    internal fun textColor(selected: Boolean): State<Color> {
-        val targetValue = when {
-            selected -> selectedTextColor
-            else -> unselectedTextColor
-        }
-        return animateColorAsState(
-            targetValue = targetValue,
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-            label = "SegmentedButtonsTextColor",
-        )
-    }
-
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-    @Composable
-    fun iconColor(selected: Boolean): State<Color> {
-        val targetValue = when {
-            selected -> selectedIconColor
-            else -> unselectedIconColor
-        }
-        return animateColorAsState(
-            targetValue = targetValue,
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-            label = "SegmentedButtonsIconColor",
-        )
-    }
-
-    @Composable
-    fun SegmentedDivider(
-        modifier: Modifier = Modifier,
-        thickness: Dp = outlineThickness,
-        color: Color = outlineColor,
-    ) {
-        Box(
-            modifier
-                .fillMaxHeight()
-                .width(thickness)
-                .background(color = color),
-        )
-    }
-}
-
-private enum class ButtonSlots {
-    Buttons,
-    Divider,
 }
 
 @PreviewThemes
@@ -346,7 +142,7 @@ private fun SegmentedButtonThreePreview() {
     BlockerTheme {
         Surface {
             SegmentedButtons(
-                selectedValue = 1,
+                selectedValue = 0,
                 items = list,
             )
         }

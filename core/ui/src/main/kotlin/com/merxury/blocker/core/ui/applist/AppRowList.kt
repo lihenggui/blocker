@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
+import com.merxury.blocker.core.designsystem.theme.appIconSharedElementKey
+import com.merxury.blocker.core.designsystem.theme.sharedElementIfAvailable
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.system.AppAction
 import com.merxury.blocker.core.ui.TrackScrollJank
@@ -70,6 +72,7 @@ fun AppRowList(
                     versionCode = app.versionCode,
                     isAppEnabled = !app.isDisabled,
                     isAppRunning = app.isRunning == true,
+                    iconModifier = Modifier.sharedElementIfAvailable(appIconSharedElementKey(app.key.packageName)),
                     icon = app.icon,
                     serviceCounts = app.services,
                     onClick = { onAppClick(app) },
