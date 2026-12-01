@@ -93,7 +93,7 @@ private fun HistoryList(
             item(key = day.date.toEpochDay(), contentType = "day") {
                 HistorySectionTitle(
                     text = dates.day(day.date),
-                    modifier = animateExpressiveItem()
+                    modifier = Modifier.animateExpressiveItem(this)
                         .then(if (dayIndex > 0) Modifier.padding(top = HistoryMargin) else Modifier)
                         .padding(bottom = HistorySpacing),
                 )
@@ -109,7 +109,7 @@ private fun HistoryList(
                     selected = id == selectedOperationId,
                     onClick = { onOperationClick(id) },
                     shapes = ListItemDefaults.segmentedShapes(index, day.operations.size),
-                    modifier = animateExpressiveItem(),
+                    modifier = Modifier.animateExpressiveItem(this),
                     colors = historySegmentedColors(),
                     leadingContent = { OperationIcon(row) },
                     supportingContent = {

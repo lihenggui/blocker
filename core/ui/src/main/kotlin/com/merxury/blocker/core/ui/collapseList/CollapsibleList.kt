@@ -121,7 +121,7 @@ fun <T> CollapsibleList(
                         matchedCount = group.items.size,
                         blockedCount = group.blockedCount,
                         enabledCount = group.enabledCount,
-                        modifier = animateExpressiveItem(),
+                        modifier = Modifier.animateExpressiveItem(this),
                         navigationMenuItemDesc = navigationMenuItemDesc,
                         navigation = { navigateToDetail(group) },
                         onBlockAllClick = { onBlockAllClick(group) },
@@ -136,7 +136,7 @@ fun <T> CollapsibleList(
                         items = group.items,
                         key = { item -> group.key + "/" + itemKey(item) },
                     ) { item ->
-                        itemContent(item, animateExpressiveItem())
+                        itemContent(item, Modifier.animateExpressiveItem(this))
                         // Add horizontal divider after last item
                         if (group.items.last() == item) {
                             HorizontalDivider()

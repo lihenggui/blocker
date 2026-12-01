@@ -115,7 +115,7 @@ internal fun HistoryOperationScreen(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
                     item(key = "header") {
-                        Column(animateExpressiveItem()) {
+                        Column(Modifier.animateExpressiveItem(this)) {
                             OperationHeader(row, dates)
                             OperationActions(state, dates, onUndo, onRequestUndoLater)
                         }
@@ -227,7 +227,7 @@ private fun LazyListScope.componentGroups(groups: List<HistoryAppGroup>) {
         if (groups.size > 1) {
             item(key = "app:${group.appIcon.packageName}", contentType = "app") {
                 Row(
-                    modifier = animateExpressiveItem().padding(top = HistoryMargin, bottom = HistorySpacing),
+                    modifier = Modifier.animateExpressiveItem(this).padding(top = HistoryMargin, bottom = HistorySpacing),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(HistorySpacing),
                 ) {
@@ -247,7 +247,7 @@ private fun LazyListScope.componentGroups(groups: List<HistoryAppGroup>) {
             val profile = entry.profile
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(index, group.entries.size),
-                modifier = animateExpressiveItem().then(
+                modifier = Modifier.animateExpressiveItem(this).then(
                     if (groups.size == 1 && index == 0) Modifier.padding(top = HistoryMargin) else Modifier,
                 ),
                 colors = historySegmentedColors(),

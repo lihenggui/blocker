@@ -67,14 +67,14 @@ internal fun LazyListScope.wakeAppGroup(
     if (apps.isEmpty()) return
 
     item(key = "$key-header", contentType = "group header") {
-        WakeGroupHeader(title, animateExpressiveItem())
+        WakeGroupHeader(title, Modifier.animateExpressiveItem(this))
     }
     itemsIndexed(apps, key = { _, app -> "app:${app.packageName}" }, contentType = { _, _ -> "app" }) { index, app ->
         SegmentedListItem(
             onClick = { onAppClick(app.packageName) },
             shapes = animatedSegmentedShapes(index, apps.size),
             colors = wakeSegmentedColors(),
-            modifier = animateExpressiveItem()
+            modifier = Modifier.animateExpressiveItem(this)
                 .padding(top = if (index == 0) 0.dp else ListItemDefaults.SegmentedGap),
             leadingContent = { AppIcon(app.icon, Modifier.size(WakeListAvatarSize)) },
             supportingContent = app.headline?.let { headline ->
@@ -84,7 +84,7 @@ internal fun LazyListScope.wakeAppGroup(
         )
     }
     item(key = "$key-spacing", contentType = "group spacing") {
-        Spacer(animateExpressiveItem().height(WakeContentSpacing))
+        Spacer(Modifier.animateExpressiveItem(this).height(WakeContentSpacing))
     }
 }
 
@@ -97,7 +97,7 @@ internal fun LazyListScope.wakeOverviewTotals(state: WakeOverviewUiState.Ready) 
                 text = pluralStringResource(plurals.feature_wake_api_automatic_blocks, automatic, automatic),
                 icon = BlockerIcons.VerifiedUser,
                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                modifier = animateExpressiveItem(),
+                modifier = Modifier.animateExpressiveItem(this),
             )
         }
     }
@@ -106,7 +106,7 @@ internal fun LazyListScope.wakeOverviewTotals(state: WakeOverviewUiState.Ready) 
         item(key = "otherApps") {
             Text(
                 text = pluralStringResource(plurals.feature_wake_api_other_apps, other, other),
-                modifier = animateExpressiveItem().padding(ListItemDefaults.ContentPadding),
+                modifier = Modifier.animateExpressiveItem(this).padding(ListItemDefaults.ContentPadding),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

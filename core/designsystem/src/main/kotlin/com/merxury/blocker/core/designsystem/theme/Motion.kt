@@ -15,9 +15,9 @@ import androidx.compose.ui.Modifier
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LazyItemScope.animateExpressiveItem(modifier: Modifier = Modifier): Modifier {
+fun Modifier.animateExpressiveItem(scope: LazyItemScope): Modifier = with(scope) {
     val motion = MaterialTheme.motionScheme
-    return modifier.animateItem(
+    animateItem(
         fadeInSpec = motion.defaultEffectsSpec(),
         placementSpec = motion.defaultSpatialSpec(),
         fadeOutSpec = motion.defaultEffectsSpec(),

@@ -99,7 +99,7 @@ private fun MatchedRuleList(
                 val isExpanded = rule.id in expanded
                 item(key = rule.id) {
                     CollapsibleHeader(
-                        modifier = animateExpressiveItem(),
+                        modifier = Modifier.animateExpressiveItem(this),
                         title = rule.title,
                         icon = rule.icon,
                         matchedCount = rule.rows.size,
@@ -117,7 +117,7 @@ private fun MatchedRuleList(
                 }
                 if (isExpanded) {
                     items(items = rule.rows, key = { "${rule.id}/${it.id.className}" }) { row ->
-                        ComponentRowItem(row = row, inFlight = row.id in inFlight, actions = actions, modifier = animateExpressiveItem())
+                        ComponentRowItem(row = row, inFlight = row.id in inFlight, actions = actions, modifier = Modifier.animateExpressiveItem(this))
                     }
                     item(key = "${rule.id}/divider") { HorizontalDivider() }
                 }

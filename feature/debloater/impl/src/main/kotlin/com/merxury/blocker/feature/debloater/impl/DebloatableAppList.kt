@@ -72,7 +72,7 @@ fun DebloatableAppList(
                 val expanded = isExpandedMap[index] ?: false
                 item(key = debloatableApp.app.packageName) {
                     DebloatCollapsibleItem(
-                        modifier = animateExpressiveItem(),
+                        modifier = Modifier.animateExpressiveItem(this),
                         matchedTarget = debloatableApp,
                         onBlockAllInItemClick = onBlockAllInItemClick,
                         onEnableAllInItemClick = onEnableAllInItemClick,
@@ -93,7 +93,7 @@ fun DebloatableAppList(
                     ) { itemIndex ->
                         val uiItem = debloatableApp.targets[itemIndex]
                         DebloatableAppSubItem(
-                            modifier = animateExpressiveItem(),
+                            modifier = Modifier.animateExpressiveItem(this),
                             item = uiItem,
                             enabled = uiItem.component.enabled,
                             inFlight = uiItem.key in inFlight,
