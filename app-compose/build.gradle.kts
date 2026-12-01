@@ -39,7 +39,7 @@ android {
             commandLine("git", "rev-list", "--count", "HEAD")
         }.standardOutput.asText.get().trim()
         versionCode = gitCommitCount.toIntOrNull() ?: 1
-        versionName = "2.0.$gitCommitCount" // X.Y.Z; X = Major, Y = minor, Z = version code
+        versionName = "3.0.$gitCommitCount" // X.Y.Z; X = Major, Y = minor, Z = version code
 
         // Custom test runner to set up Hilt dependency graph
         testInstrumentationRunner = "com.merxury.blocker.core.testing.BlockerTestRunner"
