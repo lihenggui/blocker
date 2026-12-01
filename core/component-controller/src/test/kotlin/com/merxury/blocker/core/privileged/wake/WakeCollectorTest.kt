@@ -16,6 +16,7 @@ import com.merxury.blocker.core.model.wake.WakeBatch
 import com.merxury.blocker.core.privileged.PrivilegedCall
 import com.merxury.blocker.core.privileged.ScriptedExecutor
 import com.merxury.blocker.core.privileged.calls.ReadWakeSource
+import com.merxury.blocker.core.wake.WAKE_DEVICE_ADMIN
 import com.merxury.blocker.core.wake.proto.WakeStats
 import kotlinx.coroutines.test.runTest
 import org.junit.Before

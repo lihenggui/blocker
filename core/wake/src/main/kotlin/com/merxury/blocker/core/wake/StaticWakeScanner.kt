@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.manifest.AndroidManifest
@@ -14,7 +14,7 @@ import com.merxury.blocker.core.model.wake.PotentialWakeCategory.SCHEDULED_JOB
 import com.merxury.blocker.core.model.wake.PotentialWakeCategory.SYSTEM_BROADCAST
 import com.merxury.blocker.core.model.wake.qualifiedWakeComponent
 
-internal data class StaticWakeDeclaration(
+data class StaticWakeDeclaration(
     val packageName: String,
     val component: String,
     val componentType: ComponentType,
@@ -23,7 +23,7 @@ internal data class StaticWakeDeclaration(
     val enabledInManifest: Boolean,
 )
 
-internal object StaticWakeScanner {
+object StaticWakeScanner {
     fun scan(manifest: AndroidManifest): List<StaticWakeDeclaration> {
         val packageName = manifest.packageName
         val hasBootPermission = manifest.usesPermissions.any { it.name == RECEIVE_BOOT_COMPLETED }

@@ -7,6 +7,7 @@ import com.merxury.blocker.core.data.wake.WakeRepository
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.wake.AppWakeActivity
+import com.merxury.blocker.core.wake.buildAppWakeActivity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

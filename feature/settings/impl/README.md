@@ -80,6 +80,7 @@ graph TB
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
   :core:wake -.-> :core:ifw-api
+  :core:wake -.-> :core:model
   :feature:settings:api --> :core:navigation
   :feature:settings:impl -.-> :core:data
   :feature:settings:impl -.-> :core:designsystem

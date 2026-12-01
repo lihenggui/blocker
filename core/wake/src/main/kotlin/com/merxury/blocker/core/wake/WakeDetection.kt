@@ -1,13 +1,13 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
-import com.merxury.blocker.core.data.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.Confidence
 import com.merxury.blocker.core.model.wake.HoldCause
 import com.merxury.blocker.core.model.wake.Justification
 import com.merxury.blocker.core.model.wake.ReviveTrigger
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakeFinding
 import com.merxury.blocker.core.model.wake.WakeFindingDay
 import com.merxury.blocker.core.model.wake.WakeVerdict
@@ -28,9 +28,9 @@ object WakeVerdictThresholds {
 }
 
 /** Local days whose rows a detection run rewrites ([from]..[through]); rows before [firstKeptDay] expire. */
-internal data class WakeDetectionWindow(val from: Long, val through: Long, val firstKeptDay: Long)
+data class WakeDetectionWindow(val from: Long, val through: Long, val firstKeptDay: Long)
 
-internal object WakeDetection {
+object WakeDetection {
     private const val SYSTEM_ACTOR = "android"
     private val peerTriggers = setOf(ReviveTrigger.PEER_SERVICE, ReviveTrigger.PEER_BROADCAST, ReviveTrigger.PEER_PROVIDER, ReviveTrigger.PEER_ACTIVITY)
 
@@ -46,6 +46,9 @@ internal object WakeDetection {
     fun day(wallNanos: Long, zone: ZoneId): Long = Instant.ofEpochMilli(Math.floorDiv(wallNanos, 1_000_000)).atZone(zone).toLocalDate().toEpochDay()
 
     fun dayStartMillis(day: Long, zone: ZoneId): Long = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
+
+    /** Earliest wall-clock timestamp needed to detect revives within [window], including the pre-start kill lookback. */
+    fun evidenceStartMillis(window: WakeDetectionWindow, zone: ZoneId): Long = dayStartMillis(window.from, zone) - WakeRevives.KILL_WINDOW / 1_000_000
 
     /**
      * The day containing the retention cutoff is incomplete and is dropped. A busy device trims history

@@ -5,7 +5,6 @@ package com.merxury.blocker.core.domain.wake
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.data.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentId
@@ -18,12 +17,17 @@ import com.merxury.blocker.core.model.wake.ReviveTrigger
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
 import com.merxury.blocker.core.model.wake.WakeAppEnvironment
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakeDirection
 import com.merxury.blocker.core.model.wake.WakeExemption
 import com.merxury.blocker.core.model.wake.WakePathBlock
+import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.WakeRelation
 import com.merxury.blocker.core.model.wake.WakeSpecialAccess
 import com.merxury.blocker.core.model.wake.WakeVerdict
+import com.merxury.blocker.core.wake.MIN_DISPLAY_SCREEN_OFF_NANOS
+import com.merxury.blocker.core.wake.WakeDetection
+import com.merxury.blocker.core.wake.toWakePath
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -53,16 +57,19 @@ class ObserveWakeStateTest {
 
     @Test fun givenGrantsInHistory_whenLatestSnapshotsChange_thenRevokedAccessDisappears() = runTest {
         val f = WakeStateTestFixture(this)
+        fun grant(id: String, kind: String, action: String? = null) = WakeRecord(
+            id, "boot", 10, 10, "snapshot", kind, null, 10022, null, TEST_APP, null, action, null, null, null, "{}",
+        )
         val rows = listOf(
-            wakeRecord("a11y", "SystemBinding", 10, targetPackage = TEST_APP, action = "ACCESSIBILITY"),
-            wakeRecord("listener", "SystemBinding", 10, targetPackage = TEST_APP, action = "LISTENERS"),
-            wakeRecord("vpn", "SystemBinding", 10, targetPackage = TEST_APP, action = "VPN"),
-            wakeRecord("ime", "SystemBinding", 10, targetPackage = TEST_APP, action = "INPUT"),
-            wakeRecord("admin", "DeviceAdmin", 10, targetPackage = TEST_APP),
-            wakeRecord("companion", "CompanionAssociation", 10, targetPackage = TEST_APP),
-            wakeRecord("wallpaper", "WallpaperBinding", 10, targetPackage = TEST_APP),
-            wakeRecord("widget", "WidgetProvider", 10, targetPackage = TEST_APP),
-            wakeRecord("sync", "SyncAdapter", 10, targetPackage = TEST_APP),
+            grant("a11y", "SystemBinding", action = "ACCESSIBILITY"),
+            grant("listener", "SystemBinding", action = "LISTENERS"),
+            grant("vpn", "SystemBinding", action = "VPN"),
+            grant("ime", "SystemBinding", action = "INPUT"),
+            grant("admin", "DeviceAdmin"),
+            grant("companion", "CompanionAssociation"),
+            grant("wallpaper", "WallpaperBinding"),
+            grant("widget", "WidgetProvider"),
+            grant("sync", "SyncAdapter"),
         )
         f.bindings.value = rows
 
@@ -130,21 +137,14 @@ class ObserveWakeStateTest {
         f.status(receiver, off = false)
         val uid = 10022
         val pid = 42
-        val start = wakeRecord(
-            "start",
-            "am_proc_start",
-            2_000_000_000,
-            source = SYSTEM_WAKE_EVENTS,
-            targetUid = uid,
-            targetPackage = TEST_APP,
-            process = "$TEST_APP:remote",
-            component = "$TEST_APP/.Wake",
-            pid = pid,
+        val start = WakeRecord(
+            "start", "boot", 2_000_000_000, 1_795_335_235_000L, SYSTEM_WAKE_EVENTS, "am_proc_start",
+            null, uid, null, TEST_APP, "$TEST_APP/.Wake", null, null, pid, "$TEST_APP:remote", "{}",
         )
         val stats = start.copy(id = "stats", kind = "ProcessStartTime", source = "statsd", startType = 3)
-        val broadcast = wakeRecord(
-            "broadcast", "BroadcastDeliveryEventReported", 1_000_000_000, callerUid = uid, callerPackage = TEST_APP,
-            targetUid = uid, targetPackage = TEST_APP, action = "$TEST_APP.WAKE", attributes = mapOf("sender_proc_state" to "1004"),
+        val broadcast = WakeRecord(
+            "broadcast", "boot", 1_000_000_000, 1_795_335_234_000L, "statsd", "BroadcastDeliveryEventReported",
+            uid, uid, TEST_APP, TEST_APP, null, "$TEST_APP.WAKE", null, null, null, """{"sender_proc_state":"1004"}""",
         )
         val evidence = WakeDetectionEvidence(
             listOf(broadcast, start, stats),

@@ -11,6 +11,8 @@ import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.wake.WakeSourceStatus
 import com.merxury.blocker.core.wake.ManagedWakeReset
+import com.merxury.blocker.core.wake.WakeAttribution
+import com.merxury.blocker.core.wake.WakeDetection
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -110,7 +112,7 @@ class WakeProtectionManager @Inject constructor(
         try {
             val zone = ZoneId.systemDefault()
             val window = WakeDetection.window(now, repository.retentionStart(now), repository.oldestRecord(), repository.oldestImported(), zone)
-            val since = WakeDetection.dayStartMillis(window.from, zone) - WakeRevives.KILL_WINDOW / 1_000_000
+            val since = WakeDetection.evidenceStartMillis(window, zone)
             val detected = WakeDetection.detect(repository.detectionEvidence(since, now), zone)
             repository.saveDetection(window.from, window.through, WakeDetection.daily(detected, zone), WakeDetection.verdicts(detected, zone), window.firstKeptDay)
             repository.reportStatus(WakeSourceStatus(DETECTION_SOURCE, now, DETECTION_OK_STATUS))

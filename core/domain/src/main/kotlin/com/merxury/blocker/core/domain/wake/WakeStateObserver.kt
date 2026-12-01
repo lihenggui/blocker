@@ -34,7 +34,10 @@ import com.merxury.blocker.core.model.wake.WakePathBlock
 import com.merxury.blocker.core.model.wake.WakePathState
 import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.WakeSpecialAccess
-import com.merxury.blocker.core.privileged.wake.WAKE_DEVICE_ADMIN
+import com.merxury.blocker.core.wake.AutomaticWakeBlockIndex
+import com.merxury.blocker.core.wake.WAKE_DEVICE_ADMIN
+import com.merxury.blocker.core.wake.buildAppWakeActivity
+import com.merxury.blocker.core.wake.withSavedPaths
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

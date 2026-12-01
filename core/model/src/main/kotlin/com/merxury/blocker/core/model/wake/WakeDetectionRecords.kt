@@ -81,3 +81,14 @@ data class WakeVerdictDay(
     // Cold starts down the chains whose origin revive this package's request caused.
     val downstreamStarts: Long,
 )
+
+/** Stored evidence for detection. [packages] maps each uid to the packages installed under it. */
+data class WakeDetectionEvidence(
+    val records: List<WakeRecord>,
+    val relations: List<WakeRelation>,
+    val continuations: List<WakeContinuation>,
+    val periods: List<WakeHoldPeriod>,
+    val processes: List<WakeHoldProcess>,
+    val associations: List<WakeHoldAssociation>,
+    val packages: Map<Int, Set<String>>,
+)

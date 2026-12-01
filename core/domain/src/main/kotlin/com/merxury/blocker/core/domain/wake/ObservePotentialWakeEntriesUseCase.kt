@@ -24,6 +24,9 @@ import com.merxury.blocker.core.model.wake.WakeBlockMethod
 import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.model.wake.WakePathBlock
 import com.merxury.blocker.core.model.wake.WakePathState
+import com.merxury.blocker.core.wake.AutomaticWakeBlockIndex
+import com.merxury.blocker.core.wake.StaticWakeDeclaration
+import com.merxury.blocker.core.wake.StaticWakeScanner
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

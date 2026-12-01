@@ -5,6 +5,10 @@ package com.merxury.blocker.core.privileged.wake
 
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.wake.WakeObservation
+import com.merxury.blocker.core.wake.WAKE_AUDIO_PLAYBACK
+import com.merxury.blocker.core.wake.WAKE_DEVICE_ADMIN
+import com.merxury.blocker.core.wake.WAKE_NOTIFICATIONS_OFF
+import com.merxury.blocker.core.wake.WAKE_OVERLAY_WINDOWS
 import org.junit.Test
 
 class WakeSystemEvidenceTest {

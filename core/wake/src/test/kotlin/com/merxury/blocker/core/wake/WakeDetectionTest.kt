@@ -1,17 +1,9 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.data.wake.WakeDetectionEvidence
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.PEER
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.PEER_UID
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.SECOND
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.START
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.TARGET
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.TARGET_UID
-import com.merxury.blocker.core.domain.wake.WakeDetectionTestValues.WALL
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.UIDS_PER_USER
 import com.merxury.blocker.core.model.wake.Confidence
@@ -21,6 +13,7 @@ import com.merxury.blocker.core.model.wake.OwnWakeKind
 import com.merxury.blocker.core.model.wake.ReviveTrigger
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakeDetectionEvidence
 import com.merxury.blocker.core.model.wake.WakeFinding
 import com.merxury.blocker.core.model.wake.WakeHoldAssociation
 import com.merxury.blocker.core.model.wake.WakeHoldPeriod
@@ -28,9 +21,13 @@ import com.merxury.blocker.core.model.wake.WakeHoldProcess
 import com.merxury.blocker.core.model.wake.WakeRecord
 import com.merxury.blocker.core.model.wake.WakeRelation
 import com.merxury.blocker.core.model.wake.WakeVerdict
-import com.merxury.blocker.core.privileged.wake.WAKE_AUDIO_PLAYBACK
-import com.merxury.blocker.core.privileged.wake.WAKE_NOTIFICATIONS_OFF
-import com.merxury.blocker.core.privileged.wake.WAKE_OVERLAY_WINDOWS
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.PEER
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.PEER_UID
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.SECOND
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.START
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.TARGET
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.TARGET_UID
+import com.merxury.blocker.core.wake.WakeDetectionTestValues.WALL
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test

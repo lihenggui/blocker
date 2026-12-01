@@ -24,8 +24,9 @@ Edit this file to update either agent entry point. `CLAUDE.md` links here.
 - [`core/component-controller`](core/component-controller) runs typed privileged
   calls over the root and Shizuku transports. [`core/ifw-api`](core/ifw-api) owns
   `IfwStore` and the complete Intent Firewall rule XML model.
-  [`core/wake`](core/wake) renders and manages the wake feature's separate Intent
-  Firewall files and peer-filter capability probe.
+  [`core/wake`](core/wake) owns the core wake detection and attribution engine,
+  static wake scanner, read-model projection, evidence contract, and the wake
+  feature's separate Intent Firewall rules and peer-filter capability probe.
   [`core/system`](core/system) reads users, installed apps, and declared components.
 - [`core/database`](core/database), [`core/datastore`](core/datastore), and
   [`core/datastore-proto`](core/datastore-proto) own Room and Proto DataStore.
@@ -149,11 +150,12 @@ device tests, coverage, graphs, release builds, and baseline profiles.
 - Collection and privileged calls live in
   [`core/component-controller`](core/component-controller) under `privileged.wake`
   and `privileged.calls`. The wake repository in [`core/data`](core/data) stores
-  evidence in the wake history database. [`core/domain`](core/domain) owns wake
-  attribution, detection, and protection reconciliation.
+  evidence in the wake history database. [`core/wake`](core/wake) owns wake
+  attribution, detection, static scanning, read-model projection, and the wake
+  feature's separate Intent Firewall files on top of [`core/ifw-api`](core/ifw-api).
+  [`core/domain`](core/domain) wraps repositories and [`core/wake`](core/wake)
+  into high-level use cases and protection reconciliation.
 - `WakeWork` in [`sync/work`](sync/work) schedules `WakeHistoryWorker`.
-  [`core/wake`](core/wake) renders and manages the wake feature's separate
-  Intent Firewall files on top of [`core/ifw-api`](core/ifw-api).
 
 ## Tests
 

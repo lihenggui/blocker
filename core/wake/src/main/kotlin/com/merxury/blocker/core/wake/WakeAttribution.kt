@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.domain.wake
+package com.merxury.blocker.core.wake
 
 import com.merxury.blocker.core.model.wake.SYSTEM_WAKE_EVENTS
 import com.merxury.blocker.core.model.wake.WakeContinuation
@@ -11,7 +11,7 @@ import com.merxury.blocker.core.model.wake.qualifiedWakeComponent
 import org.json.JSONObject
 import kotlin.math.abs
 
-internal object WakeAttribution {
+object WakeAttribution {
     private const val WINDOW = 5_000_000_000L
 
     // Find the first included timestamp even when several records share an endpoint.

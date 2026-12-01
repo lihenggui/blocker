@@ -7,15 +7,11 @@ import com.merxury.blocker.core.model.component.UIDS_PER_USER
 import com.merxury.blocker.core.model.component.isRegularAppUid
 import com.merxury.blocker.core.model.component.userOfUid
 import com.merxury.blocker.core.model.wake.WakeObservation
+import com.merxury.blocker.core.wake.WAKE_AUDIO_PLAYBACK
+import com.merxury.blocker.core.wake.WAKE_DEVICE_ADMIN
+import com.merxury.blocker.core.wake.WAKE_NOTIFICATIONS_OFF
+import com.merxury.blocker.core.wake.WAKE_OVERLAY_WINDOWS
 import java.math.BigDecimal
-
-/** One snapshot of the apps that may not show notifications: attribute "apps" lists them as `package/uid`. */
-const val WAKE_NOTIFICATIONS_OFF = "NotificationsOff"
-
-/** Snapshots of visible overlay packages and app UIDs with started, unmuted audio tracks. */
-const val WAKE_OVERLAY_WINDOWS = "OverlayWindow"
-const val WAKE_AUDIO_PLAYBACK = "AudioPlayback"
-const val WAKE_DEVICE_ADMIN = "DeviceAdmin"
 
 private val appUid = Regex("""u(\d+)a(\d+)""")
 private val eventTime = Regex("""^\s*(\d+)\.(\d{3})\d*\s""")
