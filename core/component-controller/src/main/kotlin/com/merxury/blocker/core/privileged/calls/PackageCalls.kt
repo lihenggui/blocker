@@ -16,9 +16,12 @@
 
 package com.merxury.blocker.core.privileged.calls
 
+import android.annotation.SuppressLint
+import android.content.pm.IPackageManager
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.NameNotFoundException
+import android.content.pm.ParceledListSlice
 import android.os.Build
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.privileged.PrivilegedAction
@@ -27,6 +30,7 @@ import com.merxury.blocker.core.privileged.SystemServices
 import com.merxury.blocker.core.privileged.UserIdParceler
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.TypeParceler
+import java.lang.reflect.InvocationTargetException
 
 /**
  * Every package installed for [user], with flags 0, as `PackageManager.getInstalledPackages`
@@ -38,12 +42,38 @@ import kotlinx.parcelize.TypeParceler
 internal data class InstalledPackages(val user: UserId) : PrivilegedCall<List<PackageInfo>> {
     override fun run(system: SystemServices): List<PackageInfo> {
         requireUser(system, user)
-        val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            system.packageManager.getInstalledPackages(0L, user.value)
-        } else {
-            system.packageManager.getInstalledPackages(0, user.value)
+        return readInstalledPackages(system.packageManager, user.value)
+    }
+
+    // Guarded by sdk >= TIRAMISU (defaulting to Build.VERSION.SDK_INT) and a reflection fallback.
+    @SuppressLint("NewApi")
+    internal fun readInstalledPackages(
+        pm: IPackageManager,
+        userId: Int,
+        sdk: Int = Build.VERSION.SDK_INT,
+    ): List<PackageInfo> {
+        if (sdk < Build.VERSION_CODES.TIRAMISU) {
+            return pm.getInstalledPackages(0, userId).list
         }
-        return packages.list
+        return try {
+            pm.getInstalledPackages(0L, userId).list
+        } catch (_: NoSuchMethodError) {
+            // Android 17 changed the return type from ParceledListSlice to its subclass
+            // PackageInfoList, changing the JVM method descriptor. Look up the public interface
+            // method by parameter types and unwrap it via ParceledListSlice.
+            val method = IPackageManager::class.java.getMethod(
+                "getInstalledPackages",
+                Long::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+            )
+            val result = try {
+                method.invoke(pm, 0L, userId)
+            } catch (e: InvocationTargetException) {
+                throw e.targetException
+            }
+            @Suppress("UNCHECKED_CAST")
+            (result as? ParceledListSlice<PackageInfo>)?.list.orEmpty()
+        }
     }
 }
 

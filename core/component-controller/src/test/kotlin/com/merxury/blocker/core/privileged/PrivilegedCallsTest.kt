@@ -136,6 +136,24 @@ class PrivilegedCallsTest {
     }
 
     @Test
+    fun givenChangedReturnTypeDescriptor_whenListInstalledPackages_thenReflectionFallbackAnswers() {
+        system.userManager.addUser(0, "Owner")
+        pm.install(0, PKG)
+        pm.failFirstLongGetInstalledPackages = true
+
+        assertThat(InstalledPackages(OWNER).run(system).map { it.packageName }).containsExactly(PKG)
+    }
+
+    @Test
+    fun givenReflectionFallbackThrows_whenListInstalledPackages_thenOriginalExceptionUnwrapped() {
+        system.userManager.addUser(0, "Owner")
+        pm.failFirstLongGetInstalledPackages = true
+        pm.failure = SecurityException("denied")
+
+        assertThrows(SecurityException::class.java) { InstalledPackages(OWNER).run(system) }
+    }
+
+    @Test
     fun givenPackageInOtherUserOnly_whenGetPackageInfo_thenNameNotFound() {
         pm.install(10, PKG)
 
