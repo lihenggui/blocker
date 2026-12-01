@@ -62,6 +62,9 @@ internal class FakePackageManager : IPackageManager {
     /** Thrown by every call when set, as a dead or refusing system would. */
     var failure: Throwable? = null
 
+    /** Throws NoSuchMethodError on the first long getInstalledPackages call to exercise fallback. */
+    var failFirstLongGetInstalledPackages = false
+
     /** Each system call that changed something, by method name. */
     val changes = mutableListOf<String>()
     val flagsSeen = mutableListOf<Long>()
@@ -79,6 +82,10 @@ internal class FakePackageManager : IPackageManager {
     override fun getInstalledPackages(flags: Int, userId: Int): ParceledListSlice<PackageInfo> = getInstalledPackages(flags.toLong(), userId)
 
     override fun getInstalledPackages(flags: Long, userId: Int): ParceledListSlice<PackageInfo> {
+        if (failFirstLongGetInstalledPackages) {
+            failFirstLongGetInstalledPackages = false
+            throw NoSuchMethodError("getInstalledPackages(JI)Landroid/content/pm/ParceledListSlice;")
+        }
         check()
         flagsSeen += flags
         return ParceledListSlice(installed[userId].orEmpty().toList())
