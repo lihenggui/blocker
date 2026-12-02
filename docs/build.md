@@ -87,6 +87,9 @@ provides explicit profile generation tasks.
   to main and pull requests. It covers formatting, dependency baselines, graphs,
   screenshots, JVM tests, open-source license verification, APKs, lint, and
   release badging. Its device test matrix runs debug instrumentation on API 26 and 35.
+  On pull requests from this repository, it records changed screenshots, Dependency
+  Guard baselines, graphs, and badging and commits them to the branch. Pull requests
+  from forks fail on these checks instead.
 - [Release](../.github/workflows/Release.yml) builds from release tags, generates
   categorized release notes, and publishes the release APK to GitHub Releases
   and the release bundle to the Play Store beta track.
