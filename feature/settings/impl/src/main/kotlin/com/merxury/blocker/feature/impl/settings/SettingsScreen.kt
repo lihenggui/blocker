@@ -18,6 +18,7 @@ package com.merxury.blocker.feature.impl.settings
 
 import android.Manifest.permission
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,20 +37,18 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.icon.Icon.ImageVectorIcon
@@ -91,7 +90,6 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import com.merxury.blocker.core.rule.R.string as CoreRuleR
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun SettingsScreen(
     onNavigationClick: () -> Unit,
@@ -101,7 +99,7 @@ fun SettingsScreen(
 ) {
     val settingsUiState by viewModel.settingsUiState.collectAsStateWithLifecycle()
     val events = remember(viewModel) { viewModel.eventFlow.withIndex() }
-    val event by events.collectAsState(initial = null)
+    val event by events.collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
     val getMatFileResult = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), viewModel::importMyAndroidToolsRules)
     val fileManagerRequired = stringResource(string.feature_settings_api_file_manager_required)
@@ -150,10 +148,17 @@ fun SettingsScreen(
         importMatRules = { viewModel.startRuleAction(SettingsRuleAction.IMPORT_MAT, pickMatFile) },
     )
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val notificationPermissionState = rememberPermissionState(permission.POST_NOTIFICATIONS)
-        if (!notificationPermissionState.status.isGranted) {
-            LaunchedEffect(Unit) {
-                notificationPermissionState.launchPermissionRequest()
+        val context = LocalContext.current
+        val requestNotificationPermission = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { }
+        LaunchedEffect(Unit) {
+            val isGranted = ContextCompat.checkSelfPermission(
+                context,
+                permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!isGranted) {
+                requestNotificationPermission.launch(permission.POST_NOTIFICATIONS)
             }
         }
     }

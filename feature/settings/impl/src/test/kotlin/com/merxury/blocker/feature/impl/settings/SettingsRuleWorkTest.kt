@@ -18,7 +18,6 @@ package com.merxury.blocker.feature.impl.settings
 
 import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ExistingWorkPolicy
@@ -103,7 +102,7 @@ class SettingsRuleWorkTest {
         ioDispatcher = mainDispatcherRule.testDispatcher,
     )
 
-    private fun ended(state: WorkInfo.State, vararg output: Pair<String, Any>) = MutableLiveData(listOf(WorkInfo(UUID.randomUUID(), state, emptySet(), workDataOf(*output))))
+    private fun ended(state: WorkInfo.State, vararg output: Pair<String, Any>) = flowOf(listOf(WorkInfo(UUID.randomUUID(), state, emptySet(), workDataOf(*output))))
 
     private fun successfulEnqueue() = mock<Operation>().also {
         whenever(it.result) doReturn Futures.immediateFuture(Operation.SUCCESS)
@@ -179,7 +178,7 @@ class SettingsRuleWorkTest {
 
     @Test
     fun givenUnreachableFolder_whenImportFails_thenTheMessageSaysTheFolderCannotBeAccessed() = runTest {
-        whenever(workManager.getWorkInfosForUniqueWorkLiveData("ImportIfwRule")) doReturn
+        whenever(workManager.getWorkInfosForUniqueWorkFlow("ImportIfwRule")) doReturn
             ended(WorkInfo.State.FAILED, RuleWorkResult.PARAM_WORK_RESULT to RuleWorkResult.MISSING_STORAGE_PERMISSION)
         val events = mutableListOf<SettingsRuleEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.eventFlow.toList(events) }
@@ -357,7 +356,7 @@ class SettingsRuleWorkTest {
 
     @Test
     fun givenResetIfwConfirmationDialog_whenConfirmed_thenResetIfwWorkIsEnqueued() = runTest {
-        whenever(workManager.getWorkInfosForUniqueWorkLiveData("ResetIfw")) doReturn ended(WorkInfo.State.SUCCEEDED)
+        whenever(workManager.getWorkInfosForUniqueWorkFlow("ResetIfw")) doReturn ended(WorkInfo.State.SUCCEEDED)
         val events = mutableListOf<SettingsRuleEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.settingsUiState.collect { } }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.eventFlow.toList(events) }
