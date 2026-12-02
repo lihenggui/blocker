@@ -337,8 +337,9 @@ jobs:
 
       - name: Generate coverage reports for Debug variants (API 35)
         if: matrix.api-level == 35
-        run: ./gradlew createDebugCombinedCoverageReport --no-daemon \
-          -Dorg.gradle.jvmargs="-Dfile.encoding=UTF-8 -XX:+UseG1GC -Xmx3g"
+        run: |
+          ./gradlew createDebugCombinedCoverageReport --no-daemon \
+            -Dorg.gradle.jvmargs="-Dfile.encoding=UTF-8 -XX:+UseG1GC -Xmx3g"
 
       - name: Upload test reports
         if: ${{ !cancelled() }}
