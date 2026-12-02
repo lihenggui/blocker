@@ -40,7 +40,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
 import com.merxury.blocker.core.model.data.ComponentDetail
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.componentdetail.ComponentDetailUiState.Error
 import com.merxury.blocker.feature.appdetail.impl.componentdetail.ComponentDetailUiState.Loading
@@ -115,7 +114,6 @@ fun ComponentDetailDialog(
                     )
                 }
             }
-            TrackScreenViewEvent(screenName = "ComponentDetail")
         },
         confirmButton = {
             BlockerTextButton(

@@ -84,7 +84,6 @@ class AppHeaderViewModelTest {
             workManager = fixture.workManager,
             zipAppRule = ZipAppRuleUseCase(fixture.components, fixture.userData, tempFolder.newFolder(), tempFolder.newFolder(), "generated", dispatcher),
             zipAllRule = ZipAllRuleUseCase(fixture.userData, tempFolder.newFolder(), tempFolder.newFolder(), "generated", dispatcher),
-            analyticsHelper = fixture.analytics,
             packageName = PACKAGE,
             userId = userId,
         )

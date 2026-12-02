@@ -18,8 +18,6 @@ package com.merxury.blocker.feature.search.impl
 
 import androidx.lifecycle.viewModelScope
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.AnalyticsEvent
-import com.merxury.blocker.core.analytics.AnalyticsEvent.Param
 import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -161,7 +159,6 @@ class SearchSelectionTest {
         assertThat(viewModel.uiState.value.isSelectionMode).isFalse()
         val availability = fixture.components.allComponents(OWNER).first().map { it.availability }
         assertThat(availability.all { it is Availability.Blocked }).isTrue()
-        assertThat(fixture.analytics.hasLogged(AnalyticsEvent("search_screen_batch_operation_performed", listOf(Param("new_state", "false"))))).isTrue()
     }
 
     @Test

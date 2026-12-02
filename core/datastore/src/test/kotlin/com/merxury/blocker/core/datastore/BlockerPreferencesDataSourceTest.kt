@@ -66,11 +66,6 @@ class BlockerPreferencesDataSourceTest {
     }
 
     @Test
-    fun givenDefaultPreferences_whenReadingStatisticsPreference_thenItIsEnabled() = testScope.runTest {
-        assertTrue(subject.userData.first().enableStatistics)
-    }
-
-    @Test
     fun givenDefaultPreferences_whenReadingDynamicColorPreference_thenItIsDisabled() = testScope.runTest {
         assertFalse(subject.userData.first().useDynamicColor)
     }
@@ -192,11 +187,5 @@ class BlockerPreferencesDataSourceTest {
         val language = "fr"
         subject.setLibDisplayLanguage(language)
         assertEquals(subject.userData.first().libDisplayLanguage, language)
-    }
-
-    @Test
-    fun whenDisablingStatistics_thenItIsDisabled() = testScope.runTest {
-        subject.setEnableStatistics(false)
-        assertFalse(subject.userData.first().enableStatistics)
     }
 }

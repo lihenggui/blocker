@@ -40,6 +40,6 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.truth)
     testImplementation(projects.core.testing)
-    testFossImplementation(projects.core.screenshotTesting)
+    testImplementation(projects.core.screenshotTesting)
 
 }

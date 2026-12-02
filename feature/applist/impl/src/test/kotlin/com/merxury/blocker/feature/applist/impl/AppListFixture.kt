@@ -46,7 +46,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import com.merxury.blocker.core.ui.applist.AppRow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Instant
@@ -112,7 +111,6 @@ internal class AppListFixture(private val dispatcher: CoroutineDispatcher) {
     val serviceControl = FakeServiceControl()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
-    val analytics = TestAnalyticsHelper()
 
     val viewModel by lazy { createViewModel(selectedUsers) }
 
@@ -125,7 +123,6 @@ internal class AppListFixture(private val dispatcher: CoroutineDispatcher) {
         countAppServices = CountServicesUseCase(components, LocalComponentActions(appControl, serviceControl), channel),
         channel = channel,
         userDataRepository = userData,
-        analyticsHelper = analytics,
         cpuDispatcher = dispatcher,
         appPackageName = SELF_PACKAGE,
     )

@@ -68,8 +68,6 @@
     <string name="feature_settings_api_provide_additional_details">Пожалуйста, предоставьте дополнительные сведения о проблеме, с которой вы столкнулись: \n</string>
     <string name="feature_settings_api_no_sharable_app_found">Приложение для обмена не найдено.</string>
     <string name="feature_settings_api_others">Другие</string>
-    <string name="feature_settings_api_anonymous_statistics">Анонимная статистика</string>
-    <string name="feature_settings_api_anonymous_statistics_summary">Мы используем Firebase Analytics для сбора и анализа данных о наиболее часто используемых функциях и поведении пользователей с целью улучшения функциональности Blocker.</string>
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">Восстановить изменения PM</string>
     <string name="feature_settings_api_operation_history">История операций</string>

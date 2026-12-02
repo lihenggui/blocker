@@ -29,7 +29,6 @@ import androidx.work.workDataOf
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.Futures
-import com.merxury.blocker.core.analytics.NoOpAnalyticsHelper
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.DeviceUser
 import com.merxury.blocker.core.model.system.UserKind
@@ -93,7 +92,6 @@ class SettingsRuleWorkTest {
         appContext = application,
         userDataRepository = userDataRepository,
         syncManager = TestSyncManager(),
-        analyticsHelper = NoOpAnalyticsHelper(),
         workManager = workManager,
         savedStateHandle = state,
         selectedUsers = selected,

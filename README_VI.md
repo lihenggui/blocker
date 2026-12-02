@@ -71,8 +71,8 @@ AOSP: [frameworks/base/services/core/java/com/android/server/pm/PackageManagerSe
 
 ## Kiểm tra chụp màn hình
 
-**Blocker** sử dụng [Roborazzi](https://github.com/takahirom/roborazzi) để kiểm tra xem bạn có đang chụp màn hình toàn phần hoặc thành phần không. để chạy kiểm tra, chạy `verifyRoborazziFossDebug` hoặc
-`recordRoborazziFossDebug` tiến trình. Nhớ rằng bản ghi chụp màn hình được ghi lại trong CI sử dụng Linux và sử dụng một vài nền tảng khác có thể tạo ra hình ảnh khác biệt, gây ra lỗi.
+**Blocker** sử dụng [Roborazzi](https://github.com/takahirom/roborazzi) để kiểm tra xem bạn có đang chụp màn hình toàn phần hoặc thành phần không. để chạy kiểm tra, chạy `verifyRoborazziDebug` hoặc
+`recordRoborazziDebug` tiến trình. Nhớ rằng bản ghi chụp màn hình được ghi lại trong CI sử dụng Linux và sử dụng một vài nền tảng khác có thể tạo ra hình ảnh khác biệt, gây ra lỗi.
 
 ## Kiến trúc
 Kiến trúc của ứng dụng Blocker được miêu tả trong [Now in Android](https://github.com/android/nowinandroid/blob/main/docs/ArchitectureLearningJourney.md), và cũng được nói trong [official architecture guidance](https://developer.android.com/topic/architecture).  
@@ -110,6 +110,6 @@ Bạn có thể dùng [Weblate](https://weblate.sanmer.app/projects/blocker/) đ
   Để thay đổi trạng thái thành phần của ứng dụng thông thường, cần khởi chạy Shizuku với quyền Root.
   Nếu Android từ chối thay đổi trạng thái thành phần bằng quyền ADB, Blocker sẽ yêu cầu bạn khởi chạy Shizuku với quyền Root rồi thử lại.
 
-2. Sự khác biệt giữa bản `foss` và bản `market` ?
+2. Blocker có chứa thư viện mã đóng hay theo dõi người dùng không?
 
-* Bạn có thể xem chi tiết tại [#619 Build & Check F-Droid version](https://github.com/lihenggui/blocker/pull/619/files). Bản `foss` không có các thành phần mã đóng của GMS và Firebase, bản `market` bao gồm Firebase Crashlytics và Firebase Analytics , cho phép nhà phát triển theo dõi thông tin lỗi và người dùng. Những phản hồi này giúp nhà phát triển dễ dàng sửa lỗi và phát triển hơn. The version available on Google Play is the market version. Nếu bạn không muốn có các thành phần theo dõi, bạn có thể tải bản `foss` tại [GitHub release page](https://github.com/lihenggui/blocker/releases) hoặc [F-Droid](https://f-droid.org/packages/com.merxury.blocker/).
+* Không. Blocker hoàn toàn là phần mềm mã nguồn mở và không chứa Firebase, GMS hay bất kỳ SDK thu thập dữ liệu nào trên tất cả các kênh phát hành ([GitHub Releases](https://github.com/lihenggui/blocker/releases), [F-Droid](https://f-droid.org/packages/com.merxury.blocker/) và Google Play). Nhật ký lỗi và nhật ký sự cố chỉ được lưu cục bộ trên thiết bị và chỉ được xuất khi bạn chọn **Export error log**.

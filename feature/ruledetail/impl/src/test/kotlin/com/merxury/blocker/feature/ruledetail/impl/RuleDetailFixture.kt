@@ -54,7 +54,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -140,7 +139,6 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
     val rules = TestGeneralRuleRepository().apply { sendRuleList(listOf(TRACKER)) }
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     val appControl = FakeAppControl()
-    val analytics = TestAnalyticsHelper()
 
     /** The application's scope, which batches, indexing and matching run in. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -162,7 +160,6 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
         componentActions = LocalComponentActions(appControl, FakeServiceControl()),
         channel = channel,
         userDataRepository = userData,
-        analyticsHelper = analytics,
         cpuDispatcher = dispatcher,
         ruleId = TRACKER.id.toString(),
         tab = "applicable_app",

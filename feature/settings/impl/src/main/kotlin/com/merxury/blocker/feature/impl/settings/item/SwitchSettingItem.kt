@@ -143,7 +143,7 @@ private fun SwitchSettingsItemWithSummaryPreview() {
         Surface {
             SwitchSettingItem(
                 itemRes = R.string.feature_settings_api_show_system_apps,
-                itemSummaryRes = R.string.feature_settings_api_anonymous_statistics_summary,
+                itemSummaryRes = R.string.feature_settings_api_file_manager_required,
                 icon = ImageVectorIcon(BlockerIcons.Apps),
                 checked = true,
                 enabled = false,

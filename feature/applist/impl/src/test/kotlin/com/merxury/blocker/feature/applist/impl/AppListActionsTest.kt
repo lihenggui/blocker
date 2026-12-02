@@ -17,7 +17,6 @@
 package com.merxury.blocker.feature.applist.impl
 
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.AnalyticsEvent
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.ChannelState
@@ -67,7 +66,6 @@ class AppListActionsTest {
         assertThat(fixture.installedApps.calls).contains("setEnabled $workApp false")
         assertThat(fixture.rows().single().isDisabled).isTrue()
         assertThat(failure()).isNull()
-        assertThat(fixture.analytics.hasLogged(AnalyticsEvent("app_list_disable_app_clicked"))).isTrue()
     }
 
     @Test

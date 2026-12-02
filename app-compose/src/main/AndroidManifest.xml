@@ -60,12 +60,6 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
-
-        <!-- Disable Firebase analytics by default. This setting is overwritten for the `market`
-        flavor -->
-        <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true" />
-        <!-- Disable collection of AD_ID for all build variants -->
-        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
     </application>
 
 </manifest>

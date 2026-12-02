@@ -19,7 +19,6 @@ package com.merxury.blocker.feature.generalrule.impl
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.DEFAULT
@@ -88,7 +87,6 @@ class GeneralRulesViewModel @AssistedInject constructor(
     private val batches: ComponentBatchRunner,
     private val layersFor: GetControlLayersUseCase,
     private val channel: PrivilegedChannel,
-    private val analyticsHelper: AnalyticsHelper,
     private val savedStateHandle: SavedStateHandle,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     @Assisted val initialRuleId: String,
@@ -175,7 +173,6 @@ class GeneralRulesViewModel @AssistedInject constructor(
         viewModelScope.launch {
             try {
                 val started = try {
-                    analyticsHelper.logControlAllSdksClicked(newState = enable)
                     startBatch(user, goal, targets)
                 } finally {
                     gathering.value = null

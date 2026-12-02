@@ -33,6 +33,7 @@ import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.di.ApplicationScope
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
+import com.merxury.blocker.core.logging.CrashLogHandler
 import com.merxury.blocker.core.logging.ReleaseTree
 import com.merxury.blocker.core.model.preference.RuleServerProvider.GITHUB
 import com.merxury.blocker.core.model.preference.RuleServerProvider.GITLAB
@@ -80,7 +81,7 @@ class BlockerApplication :
     lateinit var releaseTree: ReleaseTree
 
     @Inject
-    lateinit var analyticsCollectionObserver: AnalyticsCollectionObserver
+    lateinit var crashLogHandler: CrashLogHandler
 
     @Inject
     lateinit var appDebugChecker: AppDebugChecker
@@ -124,6 +125,7 @@ class BlockerApplication :
         }
         releaseTree.start()
         Timber.plant(releaseTree)
+        crashLogHandler.install()
         initAppSettings()
         addApiExemptions()
         packageChangeMonitor.start()
@@ -134,7 +136,6 @@ class BlockerApplication :
     override fun newImageLoader(context: Context): ImageLoader = imageLoader.get()
 
     private fun initAppSettings() {
-        applicationScope.launch { analyticsCollectionObserver.observe() }
         deviceUserMonitor.start()
         applicationScope.launch(ioDispatcher) {
             removeLegacyDebloaterDatabase(this@BlockerApplication)

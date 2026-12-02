@@ -19,7 +19,6 @@ package com.merxury.blocker.feature.appdetail.impl
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentActions
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -89,7 +88,6 @@ class ComponentListViewModel @AssistedInject constructor(
     private val componentDetails: ComponentDetailRepository,
     generalRules: GeneralRuleRepository,
     userDataRepository: UserDataRepository,
-    private val analyticsHelper: AnalyticsHelper,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     @Assisted("packageName") packageName: String,
@@ -268,7 +266,6 @@ class ComponentListViewModel @AssistedInject constructor(
     }
 
     fun setSearchMode(enabled: Boolean) {
-        if (enabled && typedQuery.value == null) analyticsHelper.logSearchButtonClicked()
         typedQuery.value = if (enabled) typedQuery.value.orEmpty() else null
     }
 
@@ -300,7 +297,6 @@ class ComponentListViewModel @AssistedInject constructor(
 
     /** Starts [activity]; a blocked one stays blocked, as its switch shows. */
     fun launchActivity(activity: ComponentId) = viewModelScope.launch {
-        analyticsHelper.logStartActivityClicked()
         val result = componentActions.startActivity(ComponentKey(activity, app.userId))
         if (result is CallResult.Failure) {
             Timber.w("Cannot launch $activity: ${result.reason}")
@@ -309,7 +305,6 @@ class ComponentListViewModel @AssistedInject constructor(
     }
 
     fun stopService(service: ComponentId) = viewModelScope.launch {
-        analyticsHelper.logStopServiceClicked()
         val result = componentActions.stopService(ComponentKey(service, app.userId))
         if (result is CallResult.Failure) {
             Timber.w("Cannot stop $service: ${result.reason}")

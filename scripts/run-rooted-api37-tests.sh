@@ -19,8 +19,9 @@ EMU_LOG="${RUNNER_TEMP:-/tmp}/emulator-api37.log"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 
 EMU_PID=""
+EMU_VERIFIED=0
 cleanup() {
-  if [ -n "${ANDROID_SERIAL:-}" ]; then
+  if [ "$EMU_VERIFIED" -eq 1 ] && [ -n "${ANDROID_SERIAL:-}" ] && [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
     adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true
   fi
   if [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
@@ -30,20 +31,66 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Assemble the instrumentation APK before booting so we can pre-install and grant Magisk policy.
-./gradlew :core:component-controller:assembleMarketDebugAndroidTest --daemon
+find_free_emulator_port() {
+  local devices port
+  devices="$(adb devices 2>/dev/null || true)"
+  for port in $(seq 5554 2 5584); do
+    if grep -q "^emulator-${port}[[:space:]]" <<< "$devices"; then
+      continue
+    fi
+    if python3 - "$port" <<'PY'
+import socket, sys
+port = int(sys.argv[1])
+for p in (port, port + 1):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex(("127.0.0.1", p)) == 0:
+            raise SystemExit(1)
+PY
+    then
+      echo "$port"
+      return 0
+    fi
+  done
+  return 1
+}
 
-TEST_APK="$(find core/component-controller/build/outputs/apk/androidTest/market/debug -name '*.apk' -type f | head -n 1)"
+wait_for_emulator_state() {
+  local timeout_secs="${1:-120}"
+  local elapsed=0
+  while [ "$elapsed" -lt "$timeout_secs" ]; do
+    if ! kill -0 "$EMU_PID" 2>/dev/null; then
+      echo "Emulator process $EMU_PID exited early:" >&2
+      cat "$EMU_LOG" >&2
+      return 1
+    fi
+    if [ "$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null | tr -d '\r')" = "device" ]; then
+      return 0
+    fi
+    sleep 2
+    elapsed=$((elapsed + 2))
+  done
+  echo "Timed out waiting for $ANDROID_SERIAL to enter device state" >&2
+  return 1
+}
+
+# Assemble the instrumentation APK before booting so we can pre-install and grant Magisk policy.
+./gradlew :core:component-controller:assembleDebugAndroidTest --daemon
+
+TEST_APK="$(find core/component-controller/build/outputs/apk/androidTest/debug -name '*.apk' -type f | head -n 1)"
 if [ -z "$TEST_APK" ]; then
   echo "Could not find component-controller androidTest APK" >&2
   exit 1
 fi
 
-export ANDROID_SERIAL="emulator-5554"
+EMU_PORT="$(find_free_emulator_port)" || {
+  echo "No free Android emulator port available in 5554..5584" >&2
+  exit 1
+}
+export ANDROID_SERIAL="emulator-${EMU_PORT}"
 
 "$ANDROID_HOME/emulator/emulator" \
   -avd "$AVD_NAME" \
-  -port 5554 \
+  -port "$EMU_PORT" \
   -ramdisk "$PATCHED_RAMDISK" \
   -no-window \
   -no-audio \
@@ -58,18 +105,26 @@ export ANDROID_SERIAL="emulator-5554"
   >"$EMU_LOG" 2>&1 &
 EMU_PID=$!
 
-echo "Waiting for $ANDROID_SERIAL to boot..."
-adb -s "$ANDROID_SERIAL" wait-for-device
+echo "Waiting for $ANDROID_SERIAL (pid=$EMU_PID, avd=$AVD_NAME) to boot..."
+wait_for_emulator_state 120
+
+RUNNING_AVD="$(adb -s "$ANDROID_SERIAL" emu avd name 2>/dev/null | head -n 1 | tr -d '\r')"
+if [ "$RUNNING_AVD" != "$AVD_NAME" ]; then
+  echo "Expected AVD '$AVD_NAME' on $ANDROID_SERIAL, but found '$RUNNING_AVD'" >&2
+  exit 1
+fi
+EMU_VERIFIED=1
+
 BOOTED=0
 for _ in $(seq 1 90); do
-  if [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-    BOOTED=1
-    break
-  fi
   if ! kill -0 "$EMU_PID" 2>/dev/null; then
     echo "Emulator exited early:" >&2
     cat "$EMU_LOG" >&2
     exit 1
+  fi
+  if [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    BOOTED=1
+    break
   fi
   sleep 2
 done
@@ -82,7 +137,7 @@ fi
 # Briefly elevate adbd to verify Magisk, create the secondary profile, and seed Magisk policy.
 adb -s "$ANDROID_SERIAL" root
 sleep 2
-adb -s "$ANDROID_SERIAL" wait-for-device
+wait_for_emulator_state 60
 
 echo "Magisk version: $(adb -s "$ANDROID_SERIAL" shell /debug_ramdisk/magisk -v | tr -d '\r')"
 adb -s "$ANDROID_SERIAL" shell settings put global window_animation_scale 0
@@ -106,7 +161,7 @@ adb -s "$ANDROID_SERIAL" shell "/debug_ramdisk/magisk --sqlite \"REPLACE INTO po
 # Drop adbd back to shell (uid 2000) so UiAutomation shell assertions match real devices.
 adb -s "$ANDROID_SERIAL" unroot
 sleep 2
-adb -s "$ANDROID_SERIAL" wait-for-device
+wait_for_emulator_state 60
 
 TEST_CLASSES="com.merxury.blocker.core.privileged.PrivilegedChannelDeviceTest"
 TEST_CLASSES+=",com.merxury.blocker.core.privileged.IfwStoreDeviceTest"
@@ -115,7 +170,7 @@ TEST_CLASSES+=",com.merxury.blocker.core.privileged.wake.WakeFirewallDeviceTest"
 TEST_CLASSES+=",com.merxury.blocker.core.privileged.wake.UserWakeFirewallDeviceTest"
 TEST_CLASSES+=",com.merxury.blocker.core.privileged.WakeChannelCallsDeviceTest"
 
-./gradlew :core:component-controller:connectedMarketDebugAndroidTest --daemon \
+./gradlew :core:component-controller:connectedDebugAndroidTest --daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$TEST_CLASSES" \
   -Pandroid.testInstrumentationRunnerArguments.privilegedRootTest=true \
   -Pandroid.testInstrumentationRunnerArguments.ifwStoreTest=root \

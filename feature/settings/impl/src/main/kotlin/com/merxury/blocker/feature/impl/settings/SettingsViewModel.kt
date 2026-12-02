@@ -24,7 +24,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
 import android.system.Os
-import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.net.toFile
 import androidx.core.net.toUri
@@ -38,8 +37,6 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
-import com.merxury.blocker.core.analytics.AnalyticsHelper
-import com.merxury.blocker.core.analytics.StubAnalyticsHelper
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
@@ -106,7 +103,6 @@ class SettingsViewModel @Inject constructor(
     appContext: Application,
     private val userDataRepository: UserDataRepository,
     private val syncManager: SyncManager,
-    private val analyticsHelper: AnalyticsHelper,
     private val workManager: WorkManager,
     private val savedStateHandle: SavedStateHandle,
     private val selectedUsers: SelectedUserRepository,
@@ -134,9 +130,7 @@ class SettingsViewModel @Inject constructor(
                         showServiceInfo = userData.showServiceInfo,
                         darkThemeConfig = userData.darkThemeConfig,
                         useDynamicColor = userData.useDynamicColor,
-                        enableStatistics = userData.enableStatistics,
                     ),
-                    allowStatistics = isAllowStatistics(),
                 )
             }
             .combine(ruleDialog) { state, dialog -> state.copy(ruleDialog = dialog) }
@@ -241,12 +235,6 @@ class SettingsViewModel @Inject constructor(
     fun updateRestoreSystemApp(shouldRestore: Boolean) {
         viewModelScope.launch {
             userDataRepository.setRestoreSystemApp(shouldRestore)
-        }
-    }
-
-    fun updateCheckedStatistics(checked: Boolean) {
-        viewModelScope.launch {
-            userDataRepository.setEnableStatistics(checked)
         }
     }
 
@@ -500,10 +488,6 @@ class SettingsViewModel @Inject constructor(
             userDataRepository.setDynamicColorPreference(useDynamicColor)
         }
     }
-
-    // Only FOSS version provides StubAnalyticsHelper
-    @VisibleForTesting
-    fun isAllowStatistics(): Boolean = analyticsHelper !is StubAnalyticsHelper
 }
 
 sealed interface SettingsUiState {
@@ -511,7 +495,6 @@ sealed interface SettingsUiState {
 
     data class Success(
         val settings: UserEditableSettings,
-        val allowStatistics: Boolean = false,
         val ruleDialog: SettingsRuleDialog? = null,
     ) : SettingsUiState
 }

@@ -20,7 +20,6 @@ import android.app.Application
 import android.os.Bundle
 import android.os.Process
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.NoOpAnalyticsHelper
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.model.ComponentType
@@ -77,7 +76,6 @@ class ProviderOperationRecordingTest : DeviceRepositoryTestBase() {
             override fun controlLayers() = GetControlLayersUseCase(userData)
             override fun operationRecorder() = recorder
             override fun privilegedChannel() = channel
-            override fun analyticsHelper() = NoOpAnalyticsHelper()
             override fun applicationScope() = scope
             override fun ioDispatcher() = Dispatchers.IO
         }

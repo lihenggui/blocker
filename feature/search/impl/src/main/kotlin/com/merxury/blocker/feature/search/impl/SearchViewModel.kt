@@ -18,7 +18,6 @@ package com.merxury.blocker.feature.search.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -107,7 +106,6 @@ class SearchViewModel @Inject internal constructor(
     private val countAppServices: CountServicesUseCase,
     private val channel: PrivilegedChannel,
     private val userDataRepository: UserDataRepository,
-    private val analyticsHelper: AnalyticsHelper,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     @AppPackageName appPackageName: String,
 ) : ViewModel() {
@@ -272,7 +270,6 @@ class SearchViewModel @Inject internal constructor(
     fun perform(action: AppAction, app: AppKey) = viewModelScope.launch {
         val label = installedApps.app(app).first()?.label ?: app.packageName
         val failure = performAppAction(app, action)
-        analyticsHelper.logAppAction(action)
         if (failure != null) tell(SearchMessage.AppFailed(AppActionFailed(action, label, failure)))
         // Counted again when the row is next shown, as the action may have stopped services.
         serviceCounts.update { it - app }
@@ -330,7 +327,6 @@ class SearchViewModel @Inject internal constructor(
         val ids = chosen.ids.toList()
         if (ids.isEmpty()) return
         val run = batches.reserve(BatchKey.Search(user), goal, ids) ?: return
-        analyticsHelper.logBatchOperationPerformed(enable = goal != ControlGoal.BLOCK)
         viewModelScope.launch {
             var started = false
             try {

@@ -25,7 +25,6 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.Process
 import androidx.core.os.bundleOf
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.FirewallRead
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -89,7 +88,6 @@ class ComponentProvider internal constructor(
         fun controlLayers(): GetControlLayersUseCase
         fun operationRecorder(): OperationRecorder
         fun privilegedChannel(): PrivilegedChannel
-        fun analyticsHelper(): AnalyticsHelper
 
         @ApplicationScope
         fun applicationScope(): CoroutineScope
@@ -234,8 +232,6 @@ class ComponentProvider internal constructor(
         // A repeated class ends in the state asked for by its last entry.
         val changes = entries.associate { it.name to it.block }
         if (packageName.isNotBlank() && !writeBeforeDeadline(packageName, changes, caller)) return null
-        // The old provider logged each input entry, including entries that made no change.
-        entries.forEach { analyticsHelper().logControlComponentViaProvider(newState = !it.block) }
         return data
     }
 

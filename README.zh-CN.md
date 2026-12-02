@@ -72,7 +72,7 @@ AOSP中关于此限制的实现：[frameworks/base/services/core/java/com/androi
 ## 截图测试
 
 **Blocker** 使用 [Roborazzi](https://github.com/takahirom/roborazzi) 进行截图测试某些屏幕和组件。
-要运行这些测试，请运行“verifyRoborazziFossDebug”或`recordRoborazziFossDebug`任务。
+要运行这些测试，请运行 `verifyRoborazziDebug` 或 `recordRoborazziDebug` 任务。
 请注意，屏幕截图是在CI上记录的，使用Linux等平台可能会生成略有不同的图像，从而导致测试失败。
 
 
@@ -111,6 +111,6 @@ Blocker app的默认字符串资源在工程以下几个位置：
 * 通过 ADB 启动的 Shizuku 只能更改标记为 Test-Only 的应用的组件状态。更改正常应用的组件状态需要以 Root 身份启动 Shizuku。
   如果 Android 拒绝在 ADB 权限下更改组件状态，Blocker 会提示您以 Root 身份启动 Shizuku 后重试。
 
-2. `foss`版本和`market`版本有什么区别？
+2. Blocker 是否包含统计或闭源依赖？
 
-* 您可以在 [#619 Build & Check F-Droid version](https://github.com/lihenggui/blocker/pull/619/files) 查看详细的更改。`foss`版本移除了如Firebase和GMS这样的闭源库， 而`market`版本整合了Firebase Crashlytics和Firebase Analytics服务，使开发者能够接收到崩溃报告和使用数据。开发者可以更容易解决问题或根据功能的使用情况调整功能。在Google Play上提供的是`market`版本。如果您不想使用分析服务，可以从 [GitHub发布页面](https://github.com/lihenggui/blocker/releases) 或 [F-Droid](https://f-droid.org/packages/com.merxury.blocker/) 下载`foss`版本。
+* 不包含。Blocker 现已完全开源，所有发布渠道（[GitHub 发布页面](https://github.com/lihenggui/blocker/releases)、[F-Droid](https://f-droid.org/packages/com.merxury.blocker/) 与 Google Play）均不包含 Firebase、GMS 或任何遥测 SDK。运行日志与崩溃日志仅保存在设备本地，只有当你在「支持与反馈」中主动点击「导出错误日志」时才会导出。

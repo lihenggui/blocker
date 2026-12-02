@@ -21,7 +21,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -83,7 +82,6 @@ class AppHeaderViewModel @AssistedInject constructor(
     private val workManager: WorkManager,
     private val zipAppRule: ZipAppRuleUseCase,
     private val zipAllRule: ZipAllRuleUseCase,
-    private val analyticsHelper: AnalyticsHelper,
     @Assisted packageName: String,
     @Assisted userId: Int?,
 ) : ViewModel() {
@@ -138,28 +136,23 @@ class AppHeaderViewModel @AssistedInject constructor(
     )
 
     fun exportBlockerRules() = startRuleWork(RuleWorkType.EXPORT_BLOCKER_RULES, "ExportBlockerRule", ExistingWorkPolicy.REPLACE) {
-        analyticsHelper.logExportBlockerRuleClicked()
         ExportBlockerRulesWorker.exportWork(it.ruleBackupFolder, it.backupSystemApp, backupPackageName = app.packageName, user = app.userId)
     }
 
     fun importBlockerRules() = startRuleWork(RuleWorkType.IMPORT_BLOCKER_RULES, "ImportBlockerRule", ExistingWorkPolicy.REPLACE) {
-        analyticsHelper.logImportBlockerRuleClicked()
         ImportBlockerRuleWorker.importWork(it.ruleBackupFolder, it.restoreSystemApp, backupPackageName = app.packageName, targetUser = app.userId)
     }
 
     // Intent Firewall rules apply to every user, so these works name no user.
     fun exportIfwRules() = startRuleWork(RuleWorkType.EXPORT_IFW_RULES, "ExportIfwRule", ExistingWorkPolicy.KEEP) {
-        analyticsHelper.logExportIfwRuleClicked()
         ExportIfwRulesWorker.exportWork(it.ruleBackupFolder, backupPackageName = app.packageName)
     }
 
     fun importIfwRules() = startRuleWork(RuleWorkType.IMPORT_IFW_RULES, "ImportIfwRule", ExistingWorkPolicy.KEEP) {
-        analyticsHelper.logImportIfwRuleClicked()
         ImportIfwRulesWorker.importIfwWork(it.ruleBackupFolder, it.restoreSystemApp, packageName = app.packageName)
     }
 
     fun resetIfw() = startRuleWork(RuleWorkType.RESET_IFW, "ResetIfw", ExistingWorkPolicy.KEEP) {
-        analyticsHelper.logResetIfwRuleClicked()
         ResetIfwWorker.clearIfwWork(packageName = app.packageName)
     }
 

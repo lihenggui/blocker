@@ -50,8 +50,6 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
-import com.merxury.blocker.core.designsystem.icon.BlockerIcons
-import com.merxury.blocker.core.designsystem.icon.Icon.ImageVectorIcon
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.designsystem.theme.supportsDynamicTheming
 import com.merxury.blocker.core.model.data.ControllerType
@@ -82,7 +80,6 @@ import com.merxury.blocker.feature.impl.settings.item.BlockerRulesSettings
 import com.merxury.blocker.feature.impl.settings.item.BlockerSettings
 import com.merxury.blocker.feature.impl.settings.item.IfwRulesSettings
 import com.merxury.blocker.feature.impl.settings.item.PmRulesSettings
-import com.merxury.blocker.feature.impl.settings.item.SwitchSettingItem
 import com.merxury.blocker.feature.impl.settings.item.ThemeSettings
 import com.merxury.blocker.feature.settings.api.R.string
 import kotlinx.coroutines.flow.withIndex
@@ -138,7 +135,6 @@ fun SettingsScreen(
         onChangeBackupSystemApp = viewModel::updateBackupSystemApp,
         onChangeRestoreSystemApp = viewModel::updateRestoreSystemApp,
         onChangeRuleBackupFolder = viewModel::updateRuleBackupFolder,
-        onChangeCheckedStatistics = viewModel::updateCheckedStatistics,
         importRules = { viewModel.startRuleAction(SettingsRuleAction.IMPORT) },
         exportRules = { viewModel.startRuleAction(SettingsRuleAction.EXPORT) },
         importIfwRules = viewModel::importIfwRules,
@@ -214,7 +210,6 @@ fun SettingsScreen(
     onChangeBackupSystemApp: (Boolean) -> Unit = { },
     onChangeRestoreSystemApp: (Boolean) -> Unit = { },
     onChangeRuleBackupFolder: (Uri?) -> Unit = { },
-    onChangeCheckedStatistics: (Boolean) -> Unit = { },
     exportRules: () -> Unit = { },
     importRules: () -> Unit = { },
     exportIfwRules: () -> Unit = { },
@@ -242,7 +237,6 @@ fun SettingsScreen(
             is Success -> {
                 SettingsContent(
                     settings = uiState.settings,
-                    allowStatistics = uiState.allowStatistics,
                     supportDynamicColor = supportsDynamicTheming(),
                     snackbarHostState = snackbarHostState,
                     onChangeControllerType = onChangeControllerType,
@@ -256,7 +250,6 @@ fun SettingsScreen(
                     onChangeBackupSystemApp = onChangeBackupSystemApp,
                     onChangeRestoreSystemApp = onChangeRestoreSystemApp,
                     onChangeRuleBackupFolder = onChangeRuleBackupFolder,
-                    onChangeCheckedStatistics = onChangeCheckedStatistics,
                     exportRules = exportRules,
                     importRules = importRules,
                     exportIfwRules = exportIfwRules,
@@ -274,7 +267,6 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     settings: UserEditableSettings,
-    allowStatistics: Boolean,
     supportDynamicColor: Boolean,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
@@ -289,7 +281,6 @@ fun SettingsContent(
     onChangeBackupSystemApp: (Boolean) -> Unit = { },
     onChangeRestoreSystemApp: (Boolean) -> Unit = { },
     onChangeRuleBackupFolder: (Uri?) -> Unit = { },
-    onChangeCheckedStatistics: (Boolean) -> Unit = { },
     exportRules: () -> Unit = { },
     importRules: () -> Unit = { },
     exportIfwRules: () -> Unit = { },
@@ -360,15 +351,6 @@ fun SettingsContent(
             onItemClick = importMatRules,
             extraIconPadding = true,
         )
-
-        SwitchSettingItem(
-            itemRes = string.feature_settings_api_anonymous_statistics,
-            itemSummaryRes = string.feature_settings_api_anonymous_statistics_summary,
-            checked = settings.enableStatistics,
-            onCheckedChange = onChangeCheckedStatistics,
-            enabled = allowStatistics,
-            icon = ImageVectorIcon(BlockerIcons.Analytics),
-        )
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
     }
 }
@@ -390,7 +372,6 @@ private fun SettingsScreenPreview() {
                         showServiceInfo = true,
                         darkThemeConfig = FOLLOW_SYSTEM,
                         useDynamicColor = false,
-                        enableStatistics = true,
                     ),
                 ),
             )

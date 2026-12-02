@@ -24,7 +24,6 @@ android {
     namespace = "com.merxury.blocker.provider"
 }
 dependencies {
-    implementation(projects.core.analytics)
     implementation(projects.core.common)
     implementation(projects.core.componentController)
     implementation(projects.core.data)

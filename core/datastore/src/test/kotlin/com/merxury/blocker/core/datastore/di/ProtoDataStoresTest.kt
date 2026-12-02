@@ -18,7 +18,6 @@ package com.merxury.blocker.core.datastore.di
 
 import com.merxury.blocker.core.datastore.AppProperties
 import com.merxury.blocker.core.datastore.AppPropertiesSerializer
-import com.merxury.blocker.core.datastore.BlockerPreferencesDataSource
 import com.merxury.blocker.core.datastore.UserPreferences
 import com.merxury.blocker.core.datastore.UserPreferencesSerializer
 import com.merxury.blocker.core.datastore.appProperties
@@ -38,7 +37,6 @@ import org.junit.rules.TemporaryFolder
 import timber.log.Timber
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,7 +51,7 @@ class ProtoDataStoresTest {
     private val garbage = byteArrayOf(0)
 
     @Test
-    fun givenCorruptUserPreferencesFile_whenRead_thenReturnsDefaultWithStatisticsDisabled() = testScope.runTest {
+    fun givenCorruptUserPreferencesFile_whenRead_thenReturnsDefaultValue() = testScope.runTest {
         val file = tempFolder.newFile("user_preferences.pb").apply { writeBytes(garbage) }
         val dataStore = createUserPreferencesDataStore(
             serializer = UserPreferencesSerializer(),
@@ -61,31 +59,11 @@ class ProtoDataStoresTest {
             produceFile = { file },
         )
 
-        // Statistics are off after a reset because the user's choice is unknown.
-        assertEquals(userPreferences { disableStatistics = true }, dataStore.data.first())
+        assertEquals(UserPreferences.getDefaultInstance(), dataStore.data.first())
     }
 
     @Test
-    fun givenCorruptUserPreferencesFile_whenRead_thenStatisticsDisabledAndOtherFieldsDefault() = testScope.runTest {
-        val file = tempFolder.newFile("user_preferences.pb").apply { writeBytes(garbage) }
-        val dataStore = createUserPreferencesDataStore(
-            serializer = UserPreferencesSerializer(),
-            scope = backgroundScope,
-            produceFile = { file },
-        )
-
-        val actual = dataStore.data.first()
-
-        assertTrue(actual.disableStatistics)
-        assertEquals(
-            UserPreferences.getDefaultInstance(),
-            actual.copy { disableStatistics = false },
-        )
-        assertFalse(BlockerPreferencesDataSource(dataStore).userData.first().enableStatistics)
-    }
-
-    @Test
-    fun givenNoUserPreferencesFile_whenRead_thenStatisticsStayAtDefault() = testScope.runTest {
+    fun givenNoUserPreferencesFile_whenRead_thenReturnsDefaultValue() = testScope.runTest {
         val file = File(tempFolder.root, "user_preferences.pb")
         val dataStore = createUserPreferencesDataStore(
             serializer = UserPreferencesSerializer(),
@@ -94,7 +72,6 @@ class ProtoDataStoresTest {
         )
 
         assertEquals(UserPreferences.getDefaultInstance(), dataStore.data.first())
-        assertTrue(BlockerPreferencesDataSource(dataStore).userData.first().enableStatistics)
     }
 
     @Test
@@ -121,10 +98,45 @@ class ProtoDataStoresTest {
         assertEquals(
             userPreferences {
                 appDisplayLanguage = "en"
-                disableStatistics = true
             },
             reopened.data.first(),
         )
+    }
+
+    @Test
+    fun givenLegacyDisableStatisticsField_whenReadAndUpdated_thenParsesCleanlyAndPreservesUnknownField() = testScope.runTest {
+        // Legacy protobuf wire bytes: field 20 (reserved disable_statistics), varint tag (20 << 3) | 0 = 0xA0 0x01, value = 1 (true).
+        val legacyDisableStatistics = byteArrayOf(0xA0.toByte(), 0x01, 0x01)
+        val initialBytes = userPreferences {
+            appDisplayLanguage = "zh"
+        }.toByteArray() + legacyDisableStatistics
+        val file = tempFolder.newFile("user_preferences.pb").apply { writeBytes(initialBytes) }
+        val firstScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler) + Job())
+        val dataStore = createUserPreferencesDataStore(
+            serializer = UserPreferencesSerializer(),
+            scope = firstScope,
+            produceFile = { file },
+        )
+
+        assertEquals("zh", dataStore.data.first().appDisplayLanguage)
+
+        dataStore.updateData { it.copy { appDisplayLanguage = "en" } }
+        firstScope.cancel()
+
+        val reopened = createUserPreferencesDataStore(
+            serializer = UserPreferencesSerializer(),
+            scope = backgroundScope,
+            produceFile = { file },
+        )
+        assertEquals("en", reopened.data.first().appDisplayLanguage)
+        // Protobuf preserves reserved field 20 as an unknown field across parse/update/reserialize.
+        val raw = file.readBytes()
+        val hasField20 = (0..raw.size - legacyDisableStatistics.size).any { offset ->
+            raw[offset] == legacyDisableStatistics[0] &&
+                raw[offset + 1] == legacyDisableStatistics[1] &&
+                raw[offset + 2] == legacyDisableStatistics[2]
+        }
+        assertTrue(hasField20, "Expected legacy field 20 wire bytes to be preserved")
     }
 
     @Test

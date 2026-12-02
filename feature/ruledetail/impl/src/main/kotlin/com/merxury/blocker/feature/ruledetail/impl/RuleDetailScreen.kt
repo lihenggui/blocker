@@ -59,7 +59,6 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
 import com.merxury.blocker.core.ui.TabState
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
@@ -215,7 +214,6 @@ fun RuleDetailScreen(
             ErrorScreen(error = ruleInfoUiState.error)
         }
     }
-    TrackScreenViewEvent(screenName = "RuleDetailScreen")
 }
 
 @Composable

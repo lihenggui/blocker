@@ -21,7 +21,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.IOException
 
-internal fun File.isSymbolicLink(): Boolean {
+fun File.isSymbolicLink(): Boolean {
     val canonicalParent = absoluteFile.parentFile?.canonicalFile ?: return false
     return File(canonicalParent, name).path != canonicalPath
 }

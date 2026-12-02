@@ -62,3 +62,7 @@ freeline_project_description.json
 
 # Kotlin 2.0
 .kotlin/
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -1,0 +1,60 @@
+name: PR Auto Labeler
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apply label from branch prefix
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const existing = new Set((pr.labels || []).map(l => l.name.toLowerCase()));
+            // Respect maintainer intent: skip auto-labeling if any category or exclusion label is already set.
+            const managedLabels = new Set([
+              'skip-changelog', 'ignore-for-release', 'no-changelog',
+              'feature', 'enhancement', 'feat',
+              'bug', 'fix', 'bugfix',
+              'performance', 'perf', 'refactor', 'refactoring',
+              'translation', 'translations', 'l10n', 'i18n',
+              'ci', 'chore', 'documentation', 'docs', 'maintenance', 'build', 'test', 'tests',
+              'version update', 'dependencies', 'dependency', 'deps',
+            ]);
+            for (const label of existing) {
+              if (managedLabels.has(label)) return;
+            }
+            const branch = (pr.head.ref || '').toLowerCase();
+            const prefixMap = [
+              ['feat/', 'feature'],
+              ['feature/', 'feature'],
+              ['fix/', 'bug'],
+              ['bugfix/', 'bug'],
+              ['hotfix/', 'bug'],
+              ['perf/', 'performance'],
+              ['refactor/', 'refactor'],
+              ['docs/', 'documentation'],
+              ['ci/', 'ci'],
+              ['chore/', 'chore'],
+              ['l10n_', 'translation'],
+              ['l10n/', 'translation'],
+              ['i18n/', 'translation'],
+              ['weblate/', 'translation'],
+              ['weblate-', 'translation'],
+              ['translation/', 'translation'],
+            ];
+            const match = prefixMap.find(([prefix]) => branch.startsWith(prefix));
+            if (!match) return;
+            const label = match[1];
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.number,
+              labels: [label],
+            });

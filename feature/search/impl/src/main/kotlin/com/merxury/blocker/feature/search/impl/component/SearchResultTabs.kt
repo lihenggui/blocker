@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.merxury.blocker.core.analytics.LocalAnalyticsHelper
 import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.BlockerTab
 import com.merxury.blocker.core.designsystem.component.BlockerTabRow
@@ -61,9 +60,6 @@ import com.merxury.blocker.feature.search.impl.ComponentGroup
 import com.merxury.blocker.feature.search.impl.SearchResults
 import com.merxury.blocker.feature.search.impl.SearchTab
 import com.merxury.blocker.feature.search.impl.SearchUiState
-import com.merxury.blocker.feature.search.impl.logAppSearchResultClicked
-import com.merxury.blocker.feature.search.impl.logComponentSearchResultClicked
-import com.merxury.blocker.feature.search.impl.logRuleSearchResultClicked
 import com.merxury.blocker.feature.search.impl.screen.SearchingScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -157,13 +153,9 @@ private fun AppResults(results: SearchResults.Loaded, actions: SearchActions, on
         EmptyScreen(textRes = string.feature_search_api_no_search_result)
         return
     }
-    val analyticsHelper = LocalAnalyticsHelper.current
     AppRowList(
         apps = results.apps,
-        onAppClick = { app ->
-            analyticsHelper.logAppSearchResultClicked()
-            actions.onOpenApp(app)
-        },
+        onAppClick = actions.onOpenApp,
         onAction = onAppAction,
         countServices = actions.countServices.takeIf { results.showServiceInfo },
         modifier = Modifier.testTag("search:appList"),
@@ -206,7 +198,6 @@ private fun ComponentResults(uiState: SearchUiState, groups: List<ComponentGroup
  */
 @Composable
 private fun ComponentGroupList(groups: List<ComponentGroup>, uiState: SearchUiState, actions: SearchActions) {
-    val analyticsHelper = LocalAnalyticsHelper.current
     val selecting = uiState.isSelectionMode
     val listState = rememberLazyListState()
     val scrollbarState = listState.scrollbarState(itemsAvailable = groups.size)
@@ -221,7 +212,6 @@ private fun ComponentGroupList(groups: List<ComponentGroup>, uiState: SearchUiSt
                         if (selecting) {
                             actions.onToggleSelectedApp(group.app)
                         } else {
-                            analyticsHelper.logComponentSearchResultClicked()
                             actions.onOpenGroup(group)
                         }
                     },
@@ -257,14 +247,10 @@ private fun RuleResults(results: SearchResults.Loaded, actions: SearchActions) {
         EmptyScreen(textRes = string.feature_search_api_no_search_result)
         return
     }
-    val analyticsHelper = LocalAnalyticsHelper.current
     GeneralRulesList(
         modifier = Modifier.fillMaxSize(),
         matchedRules = results.matchedRules,
         unmatchedRules = results.unmatchedRules,
-        onClick = { id ->
-            analyticsHelper.logRuleSearchResultClicked(id)
-            actions.onOpenRule(id)
-        },
+        onClick = actions.onOpenRule,
     )
 }

@@ -68,8 +68,6 @@
     <string name="feature_settings_api_provide_additional_details">Proporcione detalles adicionales sobre el problema que encontró: \n</string>
     <string name="feature_settings_api_no_sharable_app_found">No se encontró ninguna aplicación compartible.</string>
     <string name="feature_settings_api_others">Otros</string>
-    <string name="feature_settings_api_anonymous_statistics">Estadísticas anónimas</string>
-    <string name="feature_settings_api_anonymous_statistics_summary">Utilizamos Firebase Analytics para recopilar y analizar datos sobre las funciones más utilizadas y el comportamiento del usuario con el fin de mejorar la funcionalidad de Blocker.</string>
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">Restaurar modificaciones de PM</string>
     <string name="feature_settings_api_operation_history">Historial de operaciones</string>

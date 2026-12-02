@@ -560,7 +560,6 @@ class ComponentControlViewModelTest {
             fixture.batches,
             ControlComponentUseCase(gated, GetControlLayersUseCase(fixture.userData), fakeOperationRecorder()),
             GetControlLayersUseCase(fixture.userData),
-            fixture.analytics,
             PACKAGE,
             null,
         )

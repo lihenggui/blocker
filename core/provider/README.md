@@ -13,7 +13,6 @@ config:
 graph TB
   subgraph :core
     direction TB
-    :core:analytics[analytics]:::android-library
     :core:common[common]:::android-library
     :core:component-controller[component-controller]:::android-library
     :core:data[data]:::android-library
@@ -36,7 +35,6 @@ graph TB
   :core:component-controller -.-> :core:model
   :core:component-controller -.-> :core:system
   :core:component-controller -.-> :core:wake
-  :core:data -.-> :core:analytics
   :core:data --> :core:common
   :core:data -.-> :core:component-controller
   :core:data -.-> :core:database
@@ -59,7 +57,6 @@ graph TB
   :core:ifw-api -.-> :core:common
   :core:ifw-api -.-> :core:model
   :core:network --> :core:common
-  :core:provider -.-> :core:analytics
   :core:provider -.-> :core:common
   :core:provider -.-> :core:component-controller
   :core:provider -.-> :core:data

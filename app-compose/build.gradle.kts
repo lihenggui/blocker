@@ -19,10 +19,8 @@ import com.merxury.blocker.BlockerBuildType
 plugins {
     alias(libs.plugins.blocker.android.application)
     alias(libs.plugins.blocker.android.application.compose)
-    alias(libs.plugins.blocker.android.application.flavors)
     alias(libs.plugins.blocker.android.application.jacoco)
     alias(libs.plugins.blocker.android.hilt)
-    alias(libs.plugins.blocker.android.application.firebase)
     alias(libs.plugins.blocker.flashable.apk)
     alias(libs.plugins.ksp)
     id("kotlin-parcelize")
@@ -65,10 +63,10 @@ android {
 
             // To publish on the Play store a private signing key is required, but to allow anyone
             // who clones the code to sign and run the release variant, use the debug signing key.
-            val releaseStoreFile = providers.gradleProperty("releaseStoreFile")
-            signingConfig = if (releaseStoreFile.isPresent) {
+            val releaseStoreFile = providers.gradleProperty("releaseStoreFile").orNull?.takeIf { it.isNotBlank() }
+            signingConfig = if (releaseStoreFile != null) {
                 signingConfigs.create("release") {
-                    storeFile = File(releaseStoreFile.get())
+                    storeFile = File(releaseStoreFile)
                     storePassword = providers.gradleProperty("releaseStorePassword").get()
                     keyAlias = providers.gradleProperty("releaseKeyAlias").get()
                     keyPassword = providers.gradleProperty("releaseKeyPassword").get()
@@ -106,7 +104,6 @@ dependencies {
     implementation(projects.feature.settings.api)
     implementation(projects.feature.settings.impl)
 
-    implementation(projects.core.analytics)
     implementation(projects.core.common)
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
@@ -166,9 +163,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.truth)
     testImplementation(libs.work.testing)
-
-    testFossImplementation(libs.robolectric)
-    testFossImplementation(projects.core.screenshotTesting)
+    testImplementation(libs.robolectric)
+    testImplementation(projects.core.screenshotTesting)
 
     baselineProfile(projects.benchmarks)
 }
@@ -184,5 +180,5 @@ baselineProfile {
 }
 
 dependencyGuard {
-    configuration("marketReleaseRuntimeClasspath")
+    configuration("releaseRuntimeClasspath")
 }

@@ -36,7 +36,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.merxury.blocker.core.analytics.LocalAnalyticsHelper
 import com.merxury.blocker.core.designsystem.component.BlockerAppTopBarMenu
 import com.merxury.blocker.core.designsystem.component.BlockerErrorAlertDialog
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBarWithProgress
@@ -48,7 +47,6 @@ import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
 import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.core.ui.previewparameter.RuleListPreviewParameterProvider
@@ -146,7 +144,6 @@ fun GeneralRulesScreen(
                 },
             )
         }
-        val analyticsHelper = LocalAnalyticsHelper.current
         when (uiState) {
             GeneralRuleUiState.Loading -> {
                 LoadingScreen()
@@ -157,10 +154,7 @@ fun GeneralRulesScreen(
                 unmatchedRules = uiState.unmatchedRules,
                 highlightSelectedRule = highlightSelectedRule,
                 selectedRuleId = uiState.selectedRuleId,
-                onClick = { id ->
-                    navigateToRuleDetail(id)
-                    analyticsHelper.logGeneralRuleClicked(id)
-                },
+                onClick = navigateToRuleDetail,
             )
 
             is GeneralRuleUiState.Error -> ErrorScreen(error = uiState.error)
@@ -188,7 +182,6 @@ fun GeneralRulesScreen(
             },
         )
     }
-    TrackScreenViewEvent(screenName = "GeneralRulesScreen")
 }
 
 @Composable

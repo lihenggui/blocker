@@ -52,7 +52,6 @@ import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.AppAction
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.applist.AppActionConfirmDialog
 import com.merxury.blocker.core.ui.applist.AppRow
 import com.merxury.blocker.core.ui.applist.AppRowList
@@ -195,7 +194,6 @@ fun AppListScreen(
             onDismissRequest = { confirming = null },
         )
     }
-    TrackScreenViewEvent(screenName = "AppListScreen")
 }
 
 @Composable

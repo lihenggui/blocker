@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.FirewallRead
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -51,7 +50,6 @@ import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import dagger.hilt.internal.GeneratedComponent
 import dagger.hilt.internal.GeneratedComponentManager
 import kotlinx.coroutines.CancellationException
@@ -122,7 +120,6 @@ class ComponentProviderContractTest {
     }
 
     private val repository = FakeComponentStatusRepository()
-    private val analytics = TestAnalyticsHelper()
     private val channel = FakePrivilegedChannel()
     private val selectedUsers = FakeSelectedUserRepository(OWN_USER)
     private val userData = FakeUserDataRepository(
@@ -150,7 +147,6 @@ class ComponentProviderContractTest {
             override fun controlLayers() = GetControlLayersUseCase(userData)
             override fun operationRecorder() = fakeOperationRecorder()
             override fun privilegedChannel(): PrivilegedChannel = channel
-            override fun analyticsHelper(): AnalyticsHelper = analytics
             override fun applicationScope(): CoroutineScope = scope
             override fun ioDispatcher(): CoroutineDispatcher = Dispatchers.IO
         }
@@ -389,7 +385,7 @@ class ComponentProviderContractTest {
     }
 
     @Test
-    fun givenMixedEntriesAndDifferentJsonPackage_whenBlocks_thenUsesTheArgumentAndLogsEachEntry() = runTest {
+    fun givenMixedEntriesAndDifferentJsonPackage_whenBlocks_thenUsesTheArgument() = runTest {
         val a = status("A")
         val b = status("B", ifw = IfwBlock.BLOCKED)
         val c = status("C")
@@ -403,8 +399,6 @@ class ComponentProviderContractTest {
             ControlRequest(OWN_USER, listOf(a.declaration, c.declaration), ControlGoal.BLOCK, setOf(INTENT_FIREWALL)),
             ControlRequest(OWN_USER, listOf(b.declaration), ControlGoal.ENABLE, ControlLayer.entries.toSet()),
         ).inOrder()
-        assertThat(analytics.loggedEvents.map { it.type }.distinct()).containsExactly("control_component_via_provider_activated")
-        assertThat(analytics.loggedEvents.map { it.extras.single().value }).containsExactly("true", "false", "false").inOrder()
     }
 
     @Test
@@ -416,7 +410,6 @@ class ComponentProviderContractTest {
 
         assertThat(call("blocks", PACKAGE_NAME, input)).isSameInstanceAs(input)
         assertThat(repository.requests.single().goal).isEqualTo(ControlGoal.BLOCK)
-        assertThat(analytics.loggedEvents).hasSize(2)
     }
 
     @Test
@@ -429,7 +422,6 @@ class ComponentProviderContractTest {
         assertThat(call("blocks", PACKAGE_NAME, input)).isSameInstanceAs(input)
 
         assertThat(repository.requests.single().components).containsExactly(known.declaration)
-        assertThat(analytics.loggedEvents).hasSize(3)
     }
 
     @Test
@@ -543,7 +535,6 @@ class ComponentProviderContractTest {
         val input = input("A" to true)
 
         assertThat(call("blocks", PACKAGE_NAME, input)).isSameInstanceAs(input)
-        assertThat(analytics.loggedEvents).hasSize(1)
     }
 
     @Test
@@ -552,7 +543,6 @@ class ComponentProviderContractTest {
         repository.controlEvents = { error("Control failed") }
 
         assertThat(call("blocks", PACKAGE_NAME, input("A" to true))).isNull()
-        assertThat(analytics.loggedEvents).isEmpty()
     }
 
     @Test
@@ -561,7 +551,6 @@ class ComponentProviderContractTest {
         beforeControl = { _, _ -> throw CancellationException("Control cancelled") }
 
         assertThat(call("blocks", PACKAGE_NAME, input("A" to true))).isNull()
-        assertThat(analytics.loggedEvents).isEmpty()
     }
 
     @Test
@@ -691,7 +680,6 @@ class ComponentProviderContractTest {
             Timber.uproot(tree)
         }
         assertThat(repository.requests.map { it.goal }).containsExactly(ControlGoal.BLOCK)
-        assertThat(analytics.loggedEvents).isEmpty()
         assertThat(messages.any { "timed out" in it && early.declaration.id.className in it }).isTrue()
         assertThat(messages.any { "writes after timeout" in it && late.declaration.id.className in it }).isTrue()
     }

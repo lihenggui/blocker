@@ -78,10 +78,12 @@ class CollapsingHeaderLayoutTest {
     fun givenScrolledList_whenDraggingDownMidList_thenScrollsListBeforeExpandingHeader() {
         lateinit var headerState: CollapsingHeaderState
         lateinit var listState: LazyListState
+        lateinit var density: Density
         composeTestRule.setContent {
             BlockerTheme {
-                headerState = rememberCollapsingHeaderState()
-                listState = rememberLazyListState()
+                density = LocalDensity.current
+                headerState = rememberCollapsingHeaderState(initialCollapsedFraction = 1f)
+                listState = rememberLazyListState(initialFirstVisibleItemIndex = 12, initialFirstVisibleItemScrollOffset = 0)
                 BlockerCollapsingHeaderLayout(
                     state = headerState,
                     pinnedTopBar = {
@@ -119,27 +121,31 @@ class CollapsingHeaderLayoutTest {
             }
         }
 
-        // Scroll well down the list so the header is collapsed and the list is far from the top.
-        composeTestRule.onNodeWithTag("list").performTouchInput {
-            swipeUp(startY = bottom * 0.8f, endY = top + 50f)
-        }
-        composeTestRule.onNodeWithTag("list").performTouchInput {
-            swipeUp(startY = bottom * 0.8f, endY = top + 50f)
-        }
         composeTestRule.waitForIdle()
         assertThat(headerState.isCollapsed).isTrue()
         val indexBeforePullDown = listState.firstVisibleItemIndex
-        assertThat(indexBeforePullDown).isGreaterThan(3)
+        val offsetBeforePullDown = listState.firstVisibleItemScrollOffset
+        assertThat(indexBeforePullDown).isEqualTo(12)
 
-        // A small downward drag mid-list should scroll the list back up without expanding the hero.
+        // A downward drag mid-list should scroll the list upward without expanding the hero.
+        // Assert while the pointer is still down so a transient header expansion cannot snap back.
+        val dragPx = with(density) { 120.dp.toPx() }
         composeTestRule.onNodeWithTag("list").performTouchInput {
             down(Offset(centerX, centerY))
-            moveBy(Offset(0f, 120f))
-            up()
+            moveBy(Offset(0f, dragPx), delayMillis = 300L)
         }
         composeTestRule.waitForIdle()
 
-        assertThat(listState.firstVisibleItemIndex).isLessThan(indexBeforePullDown)
+        val scrolledUp = listState.firstVisibleItemIndex < indexBeforePullDown ||
+            (listState.firstVisibleItemIndex == indexBeforePullDown && listState.firstVisibleItemScrollOffset < offsetBeforePullDown)
+        assertThat(scrolledUp).isTrue()
+        assertThat(headerState.collapsedFraction).isEqualTo(1f)
+
+        composeTestRule.onNodeWithTag("list").performTouchInput {
+            advanceEventTime(200L)
+            up()
+        }
+        composeTestRule.waitForIdle()
         assertThat(headerState.isCollapsed).isTrue()
     }
 

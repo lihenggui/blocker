@@ -19,6 +19,8 @@ package com.merxury.blocker.core.di
 import android.app.Application
 import android.content.pm.PackageManager
 import android.content.res.AssetManager
+import com.merxury.blocker.core.logging.AndroidProcessExitReasonProvider
+import com.merxury.blocker.core.logging.ProcessExitReasonProvider
 import com.merxury.blocker.core.utils.AppDebugChecker
 import com.merxury.blocker.core.utils.PmAppDebugChecker
 import dagger.Module
@@ -65,4 +67,10 @@ object SysModule {
     fun provideAssetManager(
         app: Application,
     ): AssetManager = app.assets
+
+    @Singleton
+    @Provides
+    fun provideProcessExitReasonProvider(
+        impl: AndroidProcessExitReasonProvider,
+    ): ProcessExitReasonProvider = impl
 }

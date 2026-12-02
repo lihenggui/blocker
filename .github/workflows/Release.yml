@@ -6,10 +6,19 @@ on:
       - 'v*'
       - '!v*-fdroid'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      apk_name: ${{ steps.validate-artifacts.outputs.apk_name }}
+      version_name: ${{ steps.validate-artifacts.outputs.version_name }}
+      version_code: ${{ steps.validate-artifacts.outputs.version_code }}
 
     steps:
       - name: Enable KVM group perms
@@ -23,19 +32,30 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Copy CI gradle.properties
-        run: mkdir -p ~/.gradle ; cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
 
-      - name: Write sign info
+      - name: Prepare release signing keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
-            echo releaseStorePassword='${{ secrets.SIGNING_STORE_PASSWORD }}' >> gradle.properties
-            echo releaseKeyAlias='${{ secrets.SIGNING_KEY_ALIAS }}' >> gradle.properties
-            echo releaseKeyPassword='${{ secrets.SIGNING_KEY_PASSWORD }}' >> gradle.properties
-            echo releaseStoreFile='${{ github.workspace }}/key.jks' >> gradle.properties
-            echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
-          fi
+          set -euo pipefail
+          for var_name in KEYSTORE SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [ -z "${!var_name}" ]; then
+              echo "::error::Missing required release signing secret: $var_name"
+              exit 1
+            fi
+          done
+          keystore_path="$RUNNER_TEMP/release.jks"
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$keystore_path"
+          chmod 600 "$keystore_path"
+          echo "RELEASE_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -52,7 +72,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Accept licenses
-        run: yes | sdkmanager --licenses || true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Setup GMD
         run: ./gradlew :benchmarks:pixel6Api33Setup
@@ -60,90 +80,213 @@ jobs:
           -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
           -Pandroid.testoptions.manageddevices.emulator.gpu="swiftshader_indirect"
 
-      - name: Build release variant including baseline profile generation
-        run: ./gradlew :app-compose:assembleRelease :app-compose:bundleRelease
+      - name: Verify open-source licenses
+        run: ./gradlew :app-compose:licenseeAndroidRelease
+
+      - name: Generate release baseline profile
+        run: ./gradlew :app-compose:generateReleaseBaselineProfile
           -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
           -Pandroid.testoptions.manageddevices.emulator.gpu="swiftshader_indirect"
           -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
           -Pandroid.experimental.androidTest.numManagedDeviceShards=1
           -Pandroid.experimental.testOptions.managedDevices.maxConcurrentDevices=1
 
-      - name: Set apk path
-        id: apk-path
-        run: |
-          foss_path=$(find **/build/outputs/apk/foss -name '*.apk' -type f | head -1)
-          echo "foss_path=$foss_path" >> $GITHUB_OUTPUT
-          market_path=$(find **/build/outputs/apk/market -name '*.apk' -type f | head -1)
-          echo "market_path=$market_path" >> $GITHUB_OUTPUT
-
-      - name: Get apk info
-        id: apk-info
-        uses: zhaobozhen/apk-info-action@v1.1.3
-        with:
-          apk-path: ${{ steps.apk-path.outputs.foss_path }}
-
-      - name: Build Changelog
-        id: build_changelog
-        uses: mikepenz/release-changelog-builder-action@v6
+      - name: Build release APK and AAB
         env:
-          GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
+          ORG_GRADLE_PROJECT_releaseStoreFile: ${{ env.RELEASE_KEYSTORE_PATH }}
+          ORG_GRADLE_PROJECT_releaseStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_releaseKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_releaseKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :app-compose:assembleRelease :app-compose:bundleRelease
 
-      - name: Write whats new info
+      - name: Validate artifacts, tag version, and signing certificate
+        id: validate-artifacts
         env:
-          CHANGELOG: ${{ steps.build_changelog.outputs.changelog }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
         run: |
-          mkdir -p ${{ github.workspace }}/distribution/whatsnew/
-          printf '%s' "$CHANGELOG" | head -c 490 > ${{ github.workspace }}/distribution/whatsnew/whatsnew-en-US
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$RELEASE_TAG' must match v<major>.<minor>.<patch>"
+            exit 1
+          fi
 
-      - name: Upload built Market apk
-        if: success()
+          metadata_file="app-compose/build/outputs/apk/release/output-metadata.json"
+          if [ ! -f "$metadata_file" ]; then
+            echo "::error::Missing AGP output metadata: $metadata_file"
+            exit 1
+          fi
+
+          readarray -t apk_meta < <(python3 - "$metadata_file" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          elements = data.get("elements", [])
+          if len(elements) != 1:
+              raise SystemExit(f"Expected 1 APK output element, found {len(elements)}")
+          el = elements[0]
+          print(el["outputFile"])
+          print(el["versionName"])
+          print(el["versionCode"])
+          PY
+          )
+          apk_file="app-compose/build/outputs/apk/release/${apk_meta[0]}"
+          version_name="${apk_meta[1]}"
+          version_code="${apk_meta[2]}"
+          aab_file="app-compose/build/outputs/bundle/release/app-compose-release.aab"
+          mapping_file="app-compose/build/outputs/mapping/release/mapping.txt"
+
+          if [ "v${version_name}" != "$RELEASE_TAG" ]; then
+            echo "::error::APK versionName (v${version_name}) does not match release tag (${RELEASE_TAG})"
+            exit 1
+          fi
+
+          for required in "$apk_file" "$aab_file" "$mapping_file"; do
+            if [ ! -f "$required" ]; then
+              echo "::error::Expected release artifact missing: $required"
+              exit 1
+            fi
+          done
+
+          # Verify both APK and AAB are signed with the release keystore (not debug signing).
+          expected_sha256=$(
+            keytool -list -v \
+              -keystore "$RELEASE_KEYSTORE_PATH" \
+              -storepass:env SIGNING_STORE_PASSWORD \
+              -alias "$SIGNING_KEY_ALIAS" \
+              | awk '/SHA256:/ {gsub(/:/, "", $2); print tolower($2); exit}'
+          )
+          if [ -z "$expected_sha256" ]; then
+            echo "::error::Unable to read release keystore certificate SHA-256"
+            exit 1
+          fi
+
+          apksigner_bin=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -n 1)
+          if [ -z "$apksigner_bin" ]; then
+            echo "::error::apksigner not found in ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          apk_certs=$("$apksigner_bin" verify --print-certs "$apk_file")
+          if grep -qi "CN=Android Debug" <<< "$apk_certs"; then
+            echo "::error::Release APK is signed with Android Debug certificate"
+            exit 1
+          fi
+          apk_sha256=$(awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}' <<< "$apk_certs")
+          if [ "$apk_sha256" != "$expected_sha256" ]; then
+            echo "::error::Release APK certificate SHA-256 does not match release keystore"
+            exit 1
+          fi
+
+          aab_verify=$(
+            jarsigner -verify -strict \
+              -keystore "$RELEASE_KEYSTORE_PATH" \
+              -storepass:env SIGNING_STORE_PASSWORD \
+              "$aab_file" "$SIGNING_KEY_ALIAS"
+          )
+          if ! grep -q "jar verified\." <<< "$aab_verify"; then
+            echo "::error::Release AAB failed strict jarsigner verification"
+            exit 1
+          fi
+          aab_certs=$(keytool -printcert -jarfile "$aab_file")
+          if grep -qi "CN=Android Debug" <<< "$aab_certs"; then
+            echo "::error::Release AAB is signed with Android Debug certificate"
+            exit 1
+          fi
+          aab_sha256=$(awk '/SHA256:/ {gsub(/:/, "", $2); print tolower($2); exit}' <<< "$aab_certs")
+          if [ -z "$aab_sha256" ] || [ "$aab_sha256" != "$expected_sha256" ]; then
+            echo "::error::Release AAB certificate SHA-256 does not match release keystore"
+            exit 1
+          fi
+
+          apk_name="Blocker-${version_name}-release.apk"
+          stage_dir="$RUNNER_TEMP/release-bundle"
+          mkdir -p "$stage_dir/distribution/whatsnew"
+          cp "$apk_file" "$stage_dir/$apk_name"
+          cp "$aab_file" "$stage_dir/app-compose-release.aab"
+          cp "$mapping_file" "$stage_dir/mapping.txt"
+
+          {
+            echo "apk_name=$apk_name"
+            echo "version_name=$version_name"
+            echo "version_code=$version_code"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Generate categorized release notes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          CURRENT_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          stage_dir="$RUNNER_TEMP/release-bundle"
+          python3 .github/scripts/generate_release_notes.py \
+            --repo "$REPO" \
+            --current-tag "$CURRENT_TAG" \
+            --github-output "$stage_dir/distribution/release-notes.md" \
+            --play-output "$stage_dir/distribution/whatsnew/whatsnew-en-US"
+          # Print only line/byte counts to avoid feeding contributor PR titles into the Actions command parser.
+          wc -l -c "$stage_dir/distribution/release-notes.md" "$stage_dir/distribution/whatsnew/whatsnew-en-US"
+
+      - name: Upload release bundle artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Blocker-${{ steps.apk-info.outputs.version-name }}-market-release.apk
-          path: ${{ steps.apk-path.outputs.market_path }}
+          name: release-bundle
+          path: ${{ runner.temp }}/release-bundle
+          if-no-files-found: error
 
-      - name: Upload built Foss apk
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: Blocker-${{ steps.apk-info.outputs.version-name }}-foss-release.apk
-          path: ${{ steps.apk-path.outputs.foss_path }}
+  publish_github:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
-      - name: Upload mappings
-        if: success()
-        uses: actions/upload-artifact@v7
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v7
         with:
-          name: mappings
-          path: "app-compose/build/outputs/mapping/marketRelease"
+          name: release-bundle
+          path: release-bundle
+
+      - name: Create GitHub Release
+        id: create_release
+        uses: softprops/action-gh-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: true
+          fail_on_unmatched_files: true
+          body_path: release-bundle/distribution/release-notes.md
+          files: |
+            release-bundle/${{ needs.build.outputs.apk_name }}
+            release-bundle/mapping.txt
+
+  publish_play:
+    name: Publish Play Store Open Beta
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: play-store-publish-${{ github.ref_name }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v7
+        with:
+          name: release-bundle
+          path: release-bundle
 
       - name: Publish to Play Store open beta track
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.ANDROID_SERVICE_ACCOUNT_JSON }}
           packageName: com.merxury.blocker
-          releaseFiles: app-compose/build/outputs/bundle/marketRelease/app-compose-market-release.aab
+          releaseFiles: release-bundle/app-compose-release.aab
           track: beta
           inAppUpdatePriority: 2
-          mappingFile: app-compose/build/outputs/mapping/marketRelease/mapping.txt
-          whatsNewDirectory: ${{ github.workspace }}/distribution/whatsnew
-
-      - name: Rename output APKs
-        run: |
-          mv ${{ steps.apk-path.outputs.market_path }} Blocker-${{ steps.apk-info.outputs.version-name }}-market-release.apk
-          mv ${{ steps.apk-path.outputs.foss_path }} Blocker-${{ steps.apk-info.outputs.version-name }}-foss-release.apk
-
-      - name: Create Release
-        id: create_release
-        uses: softprops/action-gh-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GIT_TOKEN }}
-        with:
-          tag_name: v${{ steps.apk-info.outputs.version-name }}
-          draft: false
-          prerelease: true
-          append_body: true
-          generate_release_notes: true
-          body: ${{steps.build_changelog.outputs.changelog}}
-          files: |
-            Blocker-${{ steps.apk-info.outputs.version-name }}-market-release.apk
-            Blocker-${{ steps.apk-info.outputs.version-name }}-foss-release.apk
+          mappingFile: release-bundle/mapping.txt
+          whatsNewDirectory: release-bundle/distribution/whatsnew

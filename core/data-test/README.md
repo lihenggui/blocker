@@ -17,7 +17,6 @@ graph TB
   end
   subgraph :core
     direction TB
-    :core:analytics[analytics]:::android-library
     :core:common[common]:::android-library
     :core:component-controller[component-controller]:::android-library
     :core:data[data]:::android-library
@@ -42,7 +41,6 @@ graph TB
   :core:component-controller -.-> :core:model
   :core:component-controller -.-> :core:system
   :core:component-controller -.-> :core:wake
-  :core:data -.-> :core:analytics
   :core:data --> :core:common
   :core:data -.-> :core:component-controller
   :core:data -.-> :core:database
@@ -75,7 +73,6 @@ graph TB
   :core:rule -.-> :core:ifw-api
   :core:system -.-> :core:common
   :core:system --> :core:model
-  :core:testing --> :core:analytics
   :core:testing -.-> :core:common
   :core:testing -.-> :core:component-controller
   :core:testing --> :core:data
@@ -85,7 +82,6 @@ graph TB
   :core:testing -.-> :core:rule
   :core:wake -.-> :core:ifw-api
   :core:wake -.-> :core:model
-  :sync:work -.-> :core:analytics
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore
   :sync:work -.-> :core:domain

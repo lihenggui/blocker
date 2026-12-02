@@ -20,7 +20,6 @@ import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.work.WorkManager
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.NoOpAnalyticsHelper
 import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.data.UserEditableSettings
 import com.merxury.blocker.core.model.preference.RuleServerProvider
@@ -54,7 +53,6 @@ class SettingsViewModelTest {
 
     private val userDataRepository = TestUserDataRepository()
     private val syncManager = TestSyncManager()
-    private val analyticsHelper = NoOpAnalyticsHelper()
     private val dispatcher: CoroutineDispatcher = mainDispatcherRule.testDispatcher
     private val appContext = mock<Application>()
     private lateinit var viewModel: SettingsViewModel
@@ -66,7 +64,6 @@ class SettingsViewModelTest {
             userDataRepository = userDataRepository,
             syncManager = syncManager,
             appContext = appContext,
-            analyticsHelper = analyticsHelper,
             workManager = mock<WorkManager>(),
             savedStateHandle = SavedStateHandle(),
             selectedUsers = FakeSelectedUserRepository(),
@@ -88,9 +85,8 @@ class SettingsViewModelTest {
         val collectJob = launch(UnconfinedTestDispatcher()) { viewModel.settingsUiState.collect() }
         userDataRepository.sendUserData(defaultUserData)
         val defaultUserData = defaultUserData.toUserEditableSettings()
-        val allowStatistics = viewModel.isAllowStatistics()
         assertEquals(
-            Success(defaultUserData, allowStatistics),
+            Success(defaultUserData),
             viewModel.settingsUiState.value,
         )
         collectJob.cancel()

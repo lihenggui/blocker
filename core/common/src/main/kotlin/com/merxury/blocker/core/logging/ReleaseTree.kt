@@ -47,7 +47,8 @@ import kotlin.time.Instant
 const val LOG_DIR = "logs"
 private const val MAX_FILE_SIZE = 5 * 1024 * 1024
 private const val RETENTION_DAYS = 7
-private val logFilePattern = Regex("""(\d{4}-\d{2}-\d{2})\.log(?:\.1)?""")
+private const val STALE_TEMP_AGE_MS = 24L * 60 * 60 * 1000
+private val logFilePattern = Regex("""(?:(\d{4}-\d{2}-\d{2})\.log(?:\.1)?|crash-(\d{4}-\d{2}-\d{2})-\d{6}(?:-\d+)?\.log)""")
 
 object LogFileLock {
     val mutex = Mutex()
@@ -125,16 +126,26 @@ class ReleaseTree internal constructor(
     private fun clearOldLogs(date: LocalDate) {
         if (!logDir.exists()) return
         val cutoff = date.minus(RETENTION_DAYS, DateTimeUnit.DAY).toString()
+        val staleTempCutoffMs = clock.now().toEpochMilliseconds() - STALE_TEMP_AGE_MS
         val files = logDir.listFiles() ?: throw IOException("Cannot list logs in $logDir")
         for (file in files) {
-            val dateText = logFilePattern.matchEntire(file.name)?.groupValues?.get(1) ?: continue
             if (!file.isFile) continue
+            if ((file.name.startsWith("crash-") || file.name.startsWith("log-tail-")) && file.name.endsWith(".tmp")) {
+                if (file.lastModified() < staleTempCutoffMs && !file.delete() && file.exists()) {
+                    throw IOException("Cannot delete stale temporary log $file")
+                }
+                continue
+            }
+            val match = logFilePattern.matchEntire(file.name) ?: continue
+            val isRuntimeLog = match.groupValues[1].isNotEmpty()
+            val dateText = match.groupValues[1].ifEmpty { match.groupValues[2] }
             if (dateText < cutoff) {
                 if (!file.delete()) throw IOException("Cannot delete old log $file")
-            } else if (file.length() > MAX_FILE_SIZE) {
+            } else if (isRuntimeLog && file.length() > MAX_FILE_SIZE) {
                 keepNewestLogBytes(file)
             }
         }
+        CrashLogHandler.pruneCrashReports(logDir)
     }
 
     private fun keepNewestLogBytes(file: File) {
@@ -167,8 +178,11 @@ class ReleaseTree internal constructor(
         entry: LogEntry,
         date: LocalDate,
     ) {
-        if (!logDir.isDirectory && !logDir.mkdirs()) {
-            throw IOException("Cannot create log directory $logDir")
+        if (!logDir.isDirectory) {
+            logDir.mkdirs()
+            if (!logDir.isDirectory) {
+                throw IOException("Cannot create log directory $logDir")
+            }
         }
         val file = logDir.resolve("$date.log")
         val bytes = entry.encode()

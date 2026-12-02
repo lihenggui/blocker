@@ -115,13 +115,42 @@ class ReleaseTreeTest {
     fun givenDatedFiles_whenWriterStarts_thenRemovesLogsOlderThanSevenDays() = runTest {
         val tree = plantTree()
         logDir.mkdirs()
-        listOf("2025-04-30.log", "2025-04-30.log.1", "2025-05-01.log", "2025-05-08.log", "notes.txt")
-            .forEach { logDir.resolve(it).writeText(it) }
+        listOf(
+            "2025-04-30.log",
+            "2025-04-30.log.1",
+            "crash-2025-04-30-120000.log",
+            "2025-05-01.log",
+            "crash-2025-05-01-120000.log",
+            "2025-05-08.log",
+            "notes.txt",
+        ).forEach { logDir.resolve(it).writeText(it) }
 
         tree.start()
         runCurrent()
 
-        assertThat(logDir.list().orEmpty().asList()).containsExactly("2025-05-01.log", "2025-05-08.log", "notes.txt")
+        assertThat(logDir.list().orEmpty().asList())
+            .containsExactly("2025-05-01.log", "crash-2025-05-01-120000.log", "2025-05-08.log", "notes.txt")
+    }
+
+    @Test
+    fun givenOversizedCrashReportAndStaleTempFile_whenWriterStarts_thenKeepsCrashHeaderAndRemovesStaleTemp() = runTest {
+        val clock = TestClock("2025-05-08T12:00:00")
+        val tree = plantTree(clock)
+        logDir.mkdirs()
+        val crash = logDir.resolve("crash-2025-05-08-120000.log")
+        val header = "Timestamp: 2025-05-08T12:00:00Z\nIllegalStateException: root cause\n"
+        crash.writeText(header + "x".repeat(5 * 1024 * 1024 + 128))
+        val staleTemp = logDir.resolve("crash-abandoned.tmp").apply {
+            writeText("partial")
+            setLastModified(clock.now().toEpochMilliseconds() - 25L * 60 * 60 * 1000)
+        }
+
+        tree.start()
+        runCurrent()
+
+        // Crash logs are bounded on write to keep their header; ReleaseTree must not tail-trim them.
+        assertThat(crash.readText()).startsWith(header)
+        assertThat(staleTemp.exists()).isFalse()
     }
 
     @Test

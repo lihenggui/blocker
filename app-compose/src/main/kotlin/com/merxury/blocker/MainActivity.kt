@@ -23,7 +23,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,8 +33,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.metrics.performance.JankStats
 import com.merxury.blocker.MainActivityUiState.Loading
-import com.merxury.blocker.core.analytics.AnalyticsHelper
-import com.merxury.blocker.core.analytics.LocalAnalyticsHelper
 import com.merxury.blocker.core.data.device.DeviceUserMonitor
 import com.merxury.blocker.core.data.device.PackageChangeMonitor
 import com.merxury.blocker.core.data.util.PermissionMonitor
@@ -63,9 +60,6 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var permissionMonitor: PermissionMonitor
-
-    @Inject
-    lateinit var analyticsHelper: AnalyticsHelper
 
     @Inject
     lateinit var deviceUserMonitor: DeviceUserMonitor
@@ -144,17 +138,15 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val appState = rememberBlockerAppState(permissionMonitor = permissionMonitor)
 
-            CompositionLocalProvider(LocalAnalyticsHelper provides analyticsHelper) {
-                BlockerTheme(
-                    darkTheme = themeSettings.darkTheme,
-                    useDynamicTheming = themeSettings.useDynamicTheming,
-                    iconThemingState = iconThemingState,
-                ) {
-                    BlockerApp(
-                        appState,
-                        updateIconThemingState = viewModel::updateIconThemingState,
-                    )
-                }
+            BlockerTheme(
+                darkTheme = themeSettings.darkTheme,
+                useDynamicTheming = themeSettings.useDynamicTheming,
+                iconThemingState = iconThemingState,
+            ) {
+                BlockerApp(
+                    appState,
+                    updateIconThemingState = viewModel::updateIconThemingState,
+                )
             }
         }
     }

@@ -27,15 +27,16 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   test_and_apk:
     name: "Local tests and APKs"
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
-      security-events: write
-      pull-requests: write
+      contents: read
 
     timeout-minutes: 60
 
@@ -43,9 +44,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Enable KVM group perms
         run: |
@@ -65,19 +65,22 @@ jobs:
           docker-images: false # Takes 16s, enable if needed in the future
           large-packages: false # includes google-cloud-sdk and it's slow
 
-      - name: Write sign info
+      - name: Prepare main branch signing keystore
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'lihenggui/Blocker'
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
-            echo releaseStorePassword='${{ secrets.SIGNING_STORE_PASSWORD }}' >> gradle.properties
-            echo releaseKeyAlias='${{ secrets.SIGNING_KEY_ALIAS }}' >> gradle.properties
-            echo releaseKeyPassword='${{ secrets.SIGNING_KEY_PASSWORD }}' >> gradle.properties
-            echo releaseStoreFile='${{ github.workspace }}/key.jks' >> gradle.properties
-            echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
+          set -euo pipefail
+          if [ -n "$KEYSTORE" ]; then
+            keystore_path="$RUNNER_TEMP/release.jks"
+            umask 077
+            printf '%s' "$KEYSTORE" | base64 --decode > "$keystore_path"
+            chmod 600 "$keystore_path"
+            echo "RELEASE_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
           fi
 
       - name: Copy CI gradle.properties
-        run: mkdir -p ~/.gradle ; cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -103,6 +106,9 @@ jobs:
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
+      - name: Test release notes script
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
       - name: Check build-logic
         run: ./gradlew :build-logic:convention:check
 
@@ -110,104 +116,48 @@ jobs:
         run: ./gradlew spotlessCheck --no-configuration-cache
 
       - name: Check Dependency Guard
-        id: dependencyguard_verify
-        continue-on-error: true
         run: ./gradlew dependencyGuard
 
-      - name: Prevent updating Dependency Guard baselines if this is a fork
-        id: checkfork_dependencyguard
-        continue-on-error: false
-        if: steps.dependencyguard_verify.outcome == 'failure' && github.event.pull_request.head.repo.full_name != github.repository
+      - name: Update and verify module dependency graphs
         run: |
-          echo "::error::Dependency Guard failed, please update baselines with: ./gradlew dependencyGuardBaseline" && exit 1
-        # Runs if previous job failed
-      - name: Generate new Dependency Guard baselines if verification failed and it's a PR
-        id: dependencyguard_baseline
-        if: steps.dependencyguard_verify.outcome == 'failure' && github.event_name == 'pull_request'
-        run: |
-          ./gradlew dependencyGuardBaseline
-      - name: Push new Dependency Guard baselines if available
-        uses: stefanzweifel/git-auto-commit-action@v7
-        if: steps.dependencyguard_baseline.outcome == 'success'
-        with:
-          file_pattern: '**/dependencies/*.txt'
-          disable_globbing: true
-          commit_message: "🤖 Updates baselines for Dependency Guard"
-
-      - name: Update Graphs
-        run: ./gradlew graphUpdate
-        continue-on-error: true
-
-      - name: Check Graphs
-        id: graphs_verify
-        continue-on-error: true
-        run: git add -- "**/README.md" && git diff --cached --quiet --exit-code -- "**/README.md"
-
-      - name: Prevent updating graphs if this is a fork
-        id: checkfork_graphs
-        continue-on-error: false
-        if: steps.graphs_verify.outcome == 'failure' && github.event.pull_request.head.repo.full_name != github.repository
-        run: |
-          echo "::error::Check Graphs failed, please update graphs with: ./gradlew graphUpdate" && exit 1
-
-      - name: Push new graphs if available
-        if: steps.graphs_verify.outcome == 'failure' && github.event_name == 'pull_request'
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          file_pattern: '**/README.md'
-          disable_globbing: true
-          commit_message: "🤖 Updates graphs"
+          ./gradlew graphUpdate
+          graph_status="$(git status --porcelain -- "**/README.md")"
+          if [ -n "$graph_status" ]; then
+            echo "::error::Module dependency graphs are out of date. Run ./gradlew graphUpdate."
+            printf '%s\n' "$graph_status"
+            exit 1
+          fi
 
       - name: Run all local screenshot tests (Roborazzi)
-        id: screenshotsverify
-        continue-on-error: true
-        run: ./gradlew verifyRoborazziFossDebug
-
-      - name: Prevent pushing new screenshots if this is a fork
-        id: checkfork_screenshots
-        continue-on-error: false
-        if: steps.screenshotsverify.outcome == 'failure' && github.event.pull_request.head.repo.full_name != github.repository
-        run: |
-          echo "::error::Screenshot tests failed, please create a PR in your fork first." 
-          echo "Your fork's CI will take screenshots for your fork."
-          exit 1
-
-      # Runs if previous job failed
-      - name: Generate new screenshots if verification failed and it's a PR
-        id: screenshotsrecord
-        if: steps.screenshotsverify.outcome == 'failure' && github.event_name == 'pull_request'
-        run: |
-          ./gradlew recordRoborazziFossDebug
-
-      - name: Push new screenshots if available
-        uses: stefanzweifel/git-auto-commit-action@v7
-        if: steps.screenshotsrecord.outcome == 'success'
-        with:
-          file_pattern: '*/*.png'
-          disable_globbing: true
-          commit_message: "🤖 Updates screenshots"
+        run: ./gradlew verifyRoborazziDebug
 
       # Run local tests after screenshot tests to avoid wrong UP-TO-DATE. TODO: Ignore screenshots.
       - name: Run local tests
-        if: always()
-        run: ./gradlew testFossDebug :lint:test
+        run: ./gradlew testDebugUnitTest :lint:test
 
-      - name: Build all build type and flavor permutations
+      - name: Verify open-source licenses
+        run: ./gradlew :app-compose:licenseeAndroidRelease
+
+      - name: Build all build types (PR, unminified)
+        if: github.event_name == 'pull_request'
         run: ./gradlew :app-compose:assemble -PminifyWithR8=false
 
-      - name: Upload Foss apk
-        if: success() && github.event_name != 'pull_request' && github.repository == 'lihenggui/Blocker'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Foss-APK
-          path: ${{ github.workspace }}/app-compose/build/outputs/apk/foss/release
+      - name: Build all build types (main, minified)
+        if: github.event_name != 'pull_request'
+        env:
+          ORG_GRADLE_PROJECT_releaseStoreFile: ${{ env.RELEASE_KEYSTORE_PATH }}
+          ORG_GRADLE_PROJECT_releaseStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_releaseKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_releaseKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :app-compose:assemble
 
-      - name: Upload Market apk
+      - name: Upload Release apk
         if: success() && github.event_name != 'pull_request' && github.repository == 'lihenggui/Blocker'
         uses: actions/upload-artifact@v7
         with:
-          name: Market-APK
-          path: ${{ github.workspace }}/app-compose/build/outputs/apk/market/release
+          name: Release-APK
+          path: ${{ github.workspace }}/app-compose/build/outputs/apk/release
+          if-no-files-found: error
 
       - name: Upload build outputs (APKs)
         uses: actions/upload-artifact@v7
@@ -220,22 +170,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: mappings
-          path: "app-compose/build/outputs/mapping/marketRelease"
-
-      - name: Set apk path
-        id: apk-path
-        run: |
-          foss_path=$(find **/build/outputs/apk/foss -name '*.apk' -type f | head -1)
-          echo "foss_path=$foss_path" >> $GITHUB_OUTPUT
-          market_path=$(find **/build/outputs/apk/market -name '*.apk' -type f | head -1)
-          echo "market_path=$market_path" >> $GITHUB_OUTPUT
-
-      - name: Get apk info
-        if: success() && github.event_name != 'pull_request' && github.repository == 'lihenggui/Blocker'
-        id: apk-info
-        uses: zhaobozhen/apk-info-action@v1.1.3
-        with:
-          apk-path: ${{ steps.apk-path.outputs.foss_path }}
+          path: "app-compose/build/outputs/mapping/release"
+          if-no-files-found: error
 
       - name: Upload JVM local results (XML)
         if: ${{ !cancelled() }}
@@ -245,7 +181,7 @@ jobs:
           path: '**/build/test-results/test*UnitTest/**.xml'
 
       - name: Check lint
-        run: ./gradlew :app-compose:lintMarketRelease :lint:lint
+        run: ./gradlew :app-compose:lintRelease :lint:lint
 
       - name: Upload lint reports (HTML)
         if: ${{ !cancelled() }}
@@ -254,49 +190,55 @@ jobs:
           name: lint-reports
           path: '**/build/reports/lint-results-*.html'
 
+      - name: Upload lint SARIF reports artifact
+        if: ${{ !cancelled() && (hashFiles('app-compose/**/*.sarif') != '' || hashFiles('lint/**/*.sarif') != '') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-sarif-reports
+          path: |
+            app-compose/**/*.sarif
+            lint/**/*.sarif
+
+      - name: Check badging
+        run: ./gradlew :app-compose:checkReleaseBadging
+
+  upload_sarif:
+    name: "Upload lint SARIF"
+    needs: test_and_apk
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Download SARIF artifact
+        id: download_sarif
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: lint-sarif-reports
+          path: sarif
+
       - name: Upload lint reports (SARIF) for app module
-        if: ${{ !cancelled() && hashFiles('app-compose/**/*.sarif') != '' }}
+        if: ${{ steps.download_sarif.outcome == 'success' && hashFiles('sarif/app-compose/**/*.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: './app-compose/'
+          sarif_file: './sarif/app-compose/'
           category: app-compose
 
       - name: Upload lint reports (SARIF) for lint module
-        if: ${{ !cancelled() && hashFiles('lint/**/*.sarif') != '' }}
+        if: ${{ steps.download_sarif.outcome == 'success' && hashFiles('sarif/lint/**/*.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: './lint/'
+          sarif_file: './sarif/lint/'
           category: lint
-
-      - name: Check badging
-        id: check_badging
-        continue-on-error: true
-        run: ./gradlew :app-compose:checkMarketReleaseBadging
-
-      - name: Prevent updating badging if this is a fork
-        id: checkfork_badging
-        continue-on-error: false
-        if: steps.check_badging.outcome == 'failure' && github.event.pull_request.head.repo.full_name != github.repository
-        run: |
-          echo "::error::Badging check failed, please create a PR in your fork first." && exit 1
-
-      - name: Update badging if verification failed and it's a PR
-        id: update_badging
-        if: steps.check_badging.outcome == 'failure' && github.event_name == 'pull_request'
-        run: |
-          ./gradlew updateMarketReleaseBadging
-
-      - name: Push new badging if available
-        uses: stefanzweifel/git-auto-commit-action@v7
-        if: steps.update_badging.outcome == 'success'
-        with:
-          file_pattern: '*/*-badging.txt'
-          disable_globbing: true
-          commit_message: "🤖 Updates badging"
 
   androidTest:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
     strategy:
       matrix:
         api-level: [ 26, 35 ]
@@ -316,9 +258,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Enable KVM group perms
         run: |
@@ -328,7 +269,7 @@ jobs:
           ls /dev/kvm
 
       - name: Copy CI gradle.properties
-        run: mkdir -p ~/.gradle ; cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -373,17 +314,16 @@ jobs:
           disable-animations: true
           disk-size: 6000M
           heap-size: 600M
-          script: ./gradlew connectedMarketDebugAndroidTest --daemon
+          script: ./gradlew connectedDebugAndroidTest --daemon
 
-      - name: Run local tests (including Roborazzi) for the combined coverage report (only API 30)
-        if: matrix.api-level == 30
+      - name: Run local tests (including Roborazzi) for the combined coverage report (API 35)
+        if: matrix.api-level == 35
         # There is no need to verify Roborazzi tests to generate coverage.
-        run: ./gradlew testFossDebugUnitTest -Proborazzi.test.verify=false # Add Prod if we ever add JVM tests for prod
+        run: ./gradlew testDebugUnitTest -Proborazzi.test.verify=false
 
-      # Add `createProdDebugUnitTestCoverageReport` if we ever add JVM tests for prod
-      - name: Generate coverage reports for Debug variants (only API 30)
-        if: matrix.api-level == 30
-        run: ./gradlew createFossDebugCombinedCoverageReport
+      - name: Generate coverage reports for Debug variants (API 35)
+        if: matrix.api-level == 35
+        run: ./gradlew createDebugCombinedCoverageReport
 
       - name: Upload test reports
         if: ${{ !cancelled() }}
@@ -392,20 +332,8 @@ jobs:
           name: test-reports-${{ matrix.api-level }}
           path: '**/build/reports/androidTests'
 
-      - name: Display local test coverage (only API 30)
-        if: matrix.api-level == 30
-        id: jacoco
-        uses: madrapps/jacoco-report@v1.8.0
-        with:
-          title: Combined test coverage report
-          min-coverage-overall: 40
-          min-coverage-changed-files: 60
-          paths: |
-            ${{ github.workspace }}/**/build/reports/jacoco/**/*Report.xml
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload local coverage reports (XML + HTML) (only API 30)
-        if: matrix.api-level == 30
+      - name: Upload local coverage reports (XML + HTML) (API 35)
+        if: matrix.api-level == 35
         uses: actions/upload-artifact@v7
         with:
           name: coverage-reports
@@ -418,6 +346,8 @@ jobs:
     name: "androidTest (37, Magisk root)"
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
 
     steps:
       - name: Delete unnecessary tools 🔧
@@ -434,9 +364,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Enable KVM group perms
         run: |
@@ -446,7 +375,7 @@ jobs:
           ls /dev/kvm
 
       - name: Copy CI gradle.properties
-        run: mkdir -p ~/.gradle ; cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6

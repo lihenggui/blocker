@@ -21,16 +21,12 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import com.merxury.blocker.benchmarks.BuildConfig
 import java.io.ByteArrayOutputStream
 
 /**
- * Convenience parameter to use proper package name with regards to build type and build flavor.
+ * Convenience parameter to use the target application package name.
  */
-val PACKAGE_NAME = buildString {
-    append("com.merxury.blocker")
-    append(BuildConfig.APP_FLAVOR_SUFFIX)
-}
+const val PACKAGE_NAME = "com.merxury.blocker"
 
 fun UiDevice.flingElementDownUp(element: UiObject2) {
     // Set some margin from the sides to prevent triggering system navigation
