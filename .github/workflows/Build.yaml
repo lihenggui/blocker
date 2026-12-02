@@ -240,6 +240,7 @@ jobs:
     permissions:
       contents: read
     strategy:
+      fail-fast: false
       matrix:
         api-level: [ 26, 35 ]
 
@@ -251,7 +252,7 @@ jobs:
           preinstalled-runtimes: true # Remove image tool cache - rm -rf "$AGENT_TOOLSDIRECTORY"
           dotnet: true # rm -rf /usr/share/dotnet
           haskell: true # rm -rf /opt/ghc...
-          swap-storage: true # rm -f /mnt/swapfile (4GiB)
+          swap-storage: false # Keep swapfile so emulator + coverage runs do not trigger OOM killer
           docker-images: false # Takes 16s, enable if needed in the future
           large-packages: false # includes google-cloud-sdk and it's slow
 
@@ -281,6 +282,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Cache Robolectric Android runtimes (API 35)
+        if: matrix.api-level == 35
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-runtimes-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-runtimes-
 
       # Cache AVD. See https://github.com/ReactiveCircus/android-emulator-runner
       - name: AVD cache
@@ -314,16 +323,22 @@ jobs:
           disable-animations: true
           disk-size: 6000M
           heap-size: 600M
-          script: ./gradlew connectedDebugAndroidTest --daemon
+          script: ./gradlew connectedDebugAndroidTest --no-daemon
 
       - name: Run local tests (including Roborazzi) for the combined coverage report (API 35)
         if: matrix.api-level == 35
         # There is no need to verify Roborazzi tests to generate coverage.
-        run: ./gradlew testDebugUnitTest -Proborazzi.test.verify=false
+        # Stop any lingering daemon and cap JVM heaps so unit tests + JaCoCo stay within runner RAM.
+        run: |
+          ./gradlew --stop || true
+          ./gradlew testDebugUnitTest -Proborazzi.test.verify=false --no-daemon \
+            -Dorg.gradle.jvmargs="-Dfile.encoding=UTF-8 -XX:+UseG1GC -Xmx3g" \
+            -Dkotlin.daemon.jvmargs="-Dfile.encoding=UTF-8 -XX:+UseG1GC -Xmx2g"
 
       - name: Generate coverage reports for Debug variants (API 35)
         if: matrix.api-level == 35
-        run: ./gradlew createDebugCombinedCoverageReport
+        run: ./gradlew createDebugCombinedCoverageReport --no-daemon \
+          -Dorg.gradle.jvmargs="-Dfile.encoding=UTF-8 -XX:+UseG1GC -Xmx3g"
 
       - name: Upload test reports
         if: ${{ !cancelled() }}
