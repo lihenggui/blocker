@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -164,6 +165,92 @@ class AppDetailScreenTest {
         composeTestRule.onNodeWithTag(COLLAPSING_TOP_APP_BAR_ICON_TAG).assert(hasClickAction()).performClick()
 
         assertThat(launched).isEqualTo(1)
+    }
+
+    @Test
+    fun givenSearchMode_whenShown_thenSearchFieldAppearsAndHeroIconIsHidden() {
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = previewHeaderApp, launch = LaunchMode.OWN_USER),
+                    list = componentTab(),
+                    control = ControlUiState(),
+                    searchQuery = "Main",
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("BlockerSearchTextField").assertIsDisplayed()
+        composeTestRule.onNodeWithTag(COLLAPSING_TOP_APP_BAR_ICON_TAG).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun givenSelectionMode_whenShown_thenSelectionTopBarReplacesHero() {
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = previewHeaderApp, launch = LaunchMode.OWN_USER),
+                    list = componentTab().copy(
+                        isSelectionMode = true,
+                        selected = setOf(previewActivityRows.first().id),
+                    ),
+                    control = ControlUiState(),
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag(COLLAPSING_TOP_APP_BAR_ICON_TAG).assertDoesNotExist()
+        composeTestRule.onNodeWithText(plural(plurals.feature_appdetail_api_selected_component_count, 1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun givenLoadingAppWithPlaceholderTabs_whenShown_thenDoesNotReportTabSelection() {
+        val selectedTabs = mutableListOf<AppDetailTabs>()
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = null),
+                    list = ComponentListUiState(
+                        tabs = TabState(listOf(AppDetailTabs.Info, AppDetailTabs.Receiver), AppDetailTabs.Receiver),
+                        components = ComponentsUiState.Loading,
+                    ),
+                    control = ControlUiState(),
+                    actions = AppDetailActions(onSelectTab = { selectedTabs += it }),
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertThat(selectedTabs).isEmpty()
+    }
+
+    @Test
+    fun givenRetainedSearchOnAppInfoTab_whenBackTapped_thenClosesSearchInsteadOfLeavingScreen() {
+        var backClicks = 0
+        val searchModeChanges = mutableListOf<Boolean>()
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = previewHeaderApp),
+                    list = componentTab().copy(
+                        tabs = TabState(listOf(AppDetailTabs.Info, AppDetailTabs.Activity), AppDetailTabs.Info),
+                    ),
+                    control = ControlUiState(),
+                    searchQuery = "Main",
+                    topBarActions = TopBarActions(
+                        onBack = { backClicks++ },
+                        onSearchModeChange = { searchModeChanges += it },
+                    ),
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription(
+            text(com.merxury.blocker.core.designsystem.R.string.core_designsystem_back),
+        ).performClick()
+
+        assertThat(searchModeChanges).containsExactly(false)
+        assertThat(backClicks).isEqualTo(0)
     }
 
     @Test

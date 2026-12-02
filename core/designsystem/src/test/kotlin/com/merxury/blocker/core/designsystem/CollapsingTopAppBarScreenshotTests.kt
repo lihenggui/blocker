@@ -17,15 +17,11 @@
 package com.merxury.blocker.core.designsystem
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -33,7 +29,6 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.merxury.blocker.core.designsystem.R.drawable
 import com.merxury.blocker.core.designsystem.component.BlockerAppTopBarMenu
@@ -157,85 +152,69 @@ class CollapsingTopAppBarScreenshotTests {
     @Composable
     private fun CollapsingToolbarCollapsedExample() {
         BlockerCollapsingTopAppBar(
-            progress = 0f,
+            collapsedFraction = { 1f },
             title = "Title",
             actions = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+                IconButton(
+                    onClick = { },
                 ) {
-                    IconButton(
-                        onClick = { },
-                    ) {
-                        BlockerActionIcon(
-                            imageVector = BlockerIcons.Search,
-                            contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
-                        )
-                    }
-                    BlockerAppTopBarMenu(
-                        menuIcon = BlockerIcons.MoreVert,
-                        menuIconDesc = R.string.core_designsystem_more_icon,
-                        menuList = listOf(),
+                    BlockerActionIcon(
+                        imageVector = BlockerIcons.Search,
+                        contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
                     )
                 }
+                BlockerAppTopBarMenu(
+                    menuIcon = BlockerIcons.MoreVert,
+                    menuIconDesc = R.string.core_designsystem_more_icon,
+                    menuList = listOf(),
+                )
             },
             subtitle = "packageName",
             summary = "versionCode",
             iconSource = drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
         )
     }
 
     @Composable
     private fun CollapsingToolbarHalfwayExample() {
         BlockerCollapsingTopAppBar(
-            progress = 0.5f,
+            collapsedFraction = { 0.5f },
             title = "Title with long name 0123456789",
             actions = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+                IconButton(
+                    onClick = { },
                 ) {
-                    IconButton(
-                        onClick = { },
-                    ) {
-                        BlockerActionIcon(
-                            imageVector = BlockerIcons.Search,
-                            contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
-                        )
-                    }
-                    BlockerAppTopBarMenu(
-                        menuIcon = BlockerIcons.MoreVert,
-                        menuIconDesc = R.string.core_designsystem_more_icon,
-                        menuList = listOf(),
+                    BlockerActionIcon(
+                        imageVector = BlockerIcons.Search,
+                        contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
                     )
                 }
+                BlockerAppTopBarMenu(
+                    menuIcon = BlockerIcons.MoreVert,
+                    menuIconDesc = R.string.core_designsystem_more_icon,
+                    menuList = listOf(),
+                )
             },
             subtitle = "packageName",
             summary = "versionCode",
             iconSource = drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(94.dp),
         )
     }
 
     @Composable
     private fun CollapsingToolbarExpandedExample() {
         BlockerCollapsingTopAppBar(
-            progress = 1f,
+            collapsedFraction = { 0f },
             title = "Title with long name 0123456789",
-            actions = {
+            titleContent = {
                 BlockerSearchTextField(
                     searchQuery = "blocker",
                     onSearchQueryChange = { },
                     onSearchTrigger = { },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            },
+            actions = {
                 BlockerAppTopBarMenu(
                     menuIcon = BlockerIcons.MoreVert,
                     menuIconDesc = R.string.core_designsystem_more_icon,
@@ -245,9 +224,6 @@ class CollapsingTopAppBarScreenshotTests {
             subtitle = "packageName with long long long name 0123456789",
             summary = "versionCode with long long long name 0123456789",
             iconSource = drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(188.dp),
         )
     }
 }

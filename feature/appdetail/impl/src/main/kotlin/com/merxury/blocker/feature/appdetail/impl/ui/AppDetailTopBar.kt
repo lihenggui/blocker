@@ -16,27 +16,31 @@
 
 package com.merxury.blocker.feature.appdetail.impl.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.merxury.blocker.core.designsystem.component.BlockerCollapsingTopAppBar
+import com.merxury.blocker.core.designsystem.component.BlockerCollapsingHeaderHero
+import com.merxury.blocker.core.designsystem.component.BlockerCollapsingTopBarPinnedRow
 import com.merxury.blocker.core.designsystem.component.BlockerSearchTextField
+import com.merxury.blocker.core.designsystem.component.CollapsingHeaderState
 import com.merxury.blocker.core.designsystem.theme.appIconSharedElementKey
 import com.merxury.blocker.core.designsystem.theme.sharedElementIfAvailable
-import com.merxury.blocker.core.ui.state.toolbar.ToolbarState
 import com.merxury.blocker.core.ui.topbar.SelectedAppTopBar
 import com.merxury.blocker.feature.appdetail.api.R.plurals
 import com.merxury.blocker.feature.appdetail.api.R.string
@@ -64,135 +68,162 @@ class TopBarActions(
 )
 
 /**
- * The collapsing header with the app's icon, name, package and version, and the profile when the
- * app is not of the user Blocker runs in; in selection mode, the count of the selected components
- * and the actions on them.
- *
- * @param batchRunning whether a batch runs for the app, which disables the batch actions
+ * The pinned top bar of the app detail screen. Smoothly transitions between the normal navigation
+ * bar (which fades in the compact app title as the hero collapses, or hosts the full-width search
+ * field) and [SelectedAppTopBar] while components are being selected.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun AppDetailTopBar(
+internal fun AppDetailPinnedTopBar(
     header: AppHeaderUiState,
     list: ComponentListUiState,
     searchQuery: String?,
-    toolbarState: ToolbarState,
+    headerState: CollapsingHeaderState,
     actions: TopBarActions,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     batchRunning: Boolean = false,
 ) {
-    if (list.isSelectionMode) {
-        SelectedAppTopBar(
-            title = plurals.feature_appdetail_api_selected_component_count,
-            selectedItemCount = list.selected.size,
-            selectedComponentCount = list.selected.size,
-            onNavigationClick = { actions.onSelectionModeChange(false) },
-            onSelectAll = actions.onSelectAll,
-            onBlockAllSelectedComponents = actions.onBlockSelected,
-            onEnableAllSelectedComponents = actions.onEnableSelected,
-            actionsEnabled = !batchRunning,
-            modifier = modifier,
-        )
-        return
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        targetState = list.isSelectionMode,
+        transitionSpec = {
+            fadeIn(motion.defaultEffectsSpec()) togetherWith
+                fadeOut(motion.fastEffectsSpec()) using
+                SizeTransform(clip = false)
+        },
+        label = "AppDetailPinnedTopBar",
+        modifier = modifier,
+    ) { inSelectionMode ->
+        if (inSelectionMode) {
+            SelectedAppTopBar(
+                title = plurals.feature_appdetail_api_selected_component_count,
+                selectedItemCount = list.selected.size,
+                selectedComponentCount = list.selected.size,
+                onNavigationClick = { actions.onSelectionModeChange(false) },
+                onSelectAll = actions.onSelectAll,
+                onBlockAllSelectedComponents = actions.onBlockSelected,
+                onEnableAllSelectedComponents = actions.onEnableSelected,
+                actionsEnabled = !batchRunning,
+            )
+        } else {
+            val tab = list.tabs.selectedItem
+            val isSearching = tab.listsComponents && searchQuery != null
+            BlockerCollapsingTopBarPinnedRow(
+                title = header.app?.label.orEmpty(),
+                collapsedFraction = { headerState.collapsedFraction },
+                showBackButton = showBackButton || searchQuery != null,
+                onNavigationClick = {
+                    if (searchQuery != null) actions.onSearchModeChange(false) else actions.onBack()
+                },
+                titleContent = if (isSearching) {
+                    {
+                        // Opened with a keyword, as from the search screen, the keyboard stays closed.
+                        val focusOnStart = remember { searchQuery.isEmpty() }
+                        BlockerSearchTextField(
+                            modifier = Modifier.fillMaxWidth(),
+                            focusOnStart = focusOnStart,
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = actions.onSearch,
+                            onSearchTrigger = actions.onSearch,
+                            placeholder = {
+                                Text(
+                                    text = stringResource(id = string.feature_appdetail_api_search_components),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        )
+                    }
+                } else {
+                    null
+                },
+                actions = {
+                    TopBarActionIcons(
+                        tab = tab,
+                        isSearching = isSearching,
+                        hasCustomizedRules = header.hasCustomizedRules,
+                        actions = actions,
+                        batchRunning = batchRunning,
+                    )
+                },
+            )
+        }
     }
+}
+
+/**
+ * The collapsible hero section with the app's name, package, version, profile label (when outside
+ * Blocker's own user), and launchable icon.
+ */
+@Composable
+internal fun AppDetailHeaderHero(
+    header: AppHeaderUiState,
+    headerState: CollapsingHeaderState,
+    onLaunchApp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val app = header.app
-    val version = app?.let { stringResource(string.feature_appdetail_api_data_with_explanation, it.versionName, it.versionCode) }
+    val version = app?.let {
+        stringResource(string.feature_appdetail_api_data_with_explanation, it.versionName, it.versionCode)
+    }
     val profile = header.profile?.headerText()
     // Without the app, as while it cannot be read, the profile stands alone.
     val summary = when {
         version != null && profile != null -> stringResource(string.feature_appdetail_api_summary_with_profile, version, profile)
         else -> version ?: profile.orEmpty()
     }
-    BlockerCollapsingTopAppBar(
-        showBackButton = showBackButton,
-        progress = toolbarState.progress,
-        onNavigationClick = {
-            if (searchQuery != null) actions.onSearchModeChange(false) else actions.onBack()
-        },
+    val sharedElementEnabled by remember(headerState) {
+        derivedStateOf { headerState.collapsedFraction < 0.75f }
+    }
+    BlockerCollapsingHeaderHero(
         title = app?.label.orEmpty(),
-        actions = {
-            TopBarActionRow(
-                list = list,
-                searchQuery = searchQuery,
-                hasCustomizedRules = header.hasCustomizedRules,
-                actions = actions,
-                batchRunning = batchRunning,
-            )
-        },
         subtitle = app?.packageName.orEmpty(),
         summary = summary,
+        collapsedFraction = { headerState.collapsedFraction },
         iconSource = app?.icon,
         iconModifier = if (app != null) {
             Modifier.sharedElementIfAvailable(
                 key = appIconSharedElementKey(app.packageName),
-                enabled = toolbarState.progress > 0.25f,
+                enabled = sharedElementEnabled,
             )
         } else {
             Modifier
         },
         // An app that cannot be opened from here offers no launch action at all.
-        onIconClick = actions.onLaunchApp.takeIf { header.launch != LaunchMode.NONE },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(with(LocalDensity.current) { toolbarState.height.toDp() }),
+        onIconClick = onLaunchApp.takeIf { header.launch != LaunchMode.NONE },
+        modifier = modifier,
     )
 }
 
 /**
- * Search and the menu on a tab of rows; on the matched rules tab only the menu, whose block all
- * and enable all act on every component the rules match. Nothing of either on the app info tab.
+ * Search icon and overflow menus for the pinned top bar: on component tabs both search and the
+ * menu; on the matched rules tab only the menu; nothing on the app info tab (except Share when
+ * customized rules exist).
  */
 @Composable
-private fun TopBarActionRow(
-    list: ComponentListUiState,
-    searchQuery: String?,
+private fun RowScope.TopBarActionIcons(
+    tab: AppDetailTabs,
+    isSearching: Boolean,
     hasCustomizedRules: Boolean,
     actions: TopBarActions,
     batchRunning: Boolean,
 ) {
-    val tab = list.tabs.selectedItem
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(end = 16.dp),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (tab.listsComponents) {
-            if (searchQuery != null) {
-                // Opened with a keyword, as from the search, the keyboard stays closed.
-                val focusOnStart = remember { searchQuery.isEmpty() }
-                BlockerSearchTextField(
-                    modifier = Modifier.weight(1f),
-                    focusOnStart = focusOnStart,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = actions.onSearch,
-                    onSearchTrigger = actions.onSearch,
-                    placeholder = {
-                        Text(
-                            text = stringResource(id = string.feature_appdetail_api_search_components),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                )
-            } else {
-                SearchActionMenu(onSearchModeChange = actions.onSearchModeChange)
-            }
-        }
-        if (hasCustomizedRules) {
-            ShareAction(shareAppRule = actions.onShareAppRules, shareAllRules = actions.onShareAllRules)
-        }
-        if (tab != AppDetailTabs.Info) {
-            MoreActionMenu(
-                blockAllComponents = actions.onBlockAllInTab,
-                enableAllComponents = actions.onEnableAllInTab,
-                onAdvanceSortClick = actions.onSortClick,
-                switchSelectedMode = actions.onSelectionModeChange,
-                listActions = tab.listsComponents,
-                batchActionsEnabled = !batchRunning,
-            )
-        }
+    if (tab.listsComponents && !isSearching) {
+        SearchActionMenu(onSearchModeChange = actions.onSearchModeChange)
+    }
+    if (hasCustomizedRules) {
+        ShareAction(shareAppRule = actions.onShareAppRules, shareAllRules = actions.onShareAllRules)
+    }
+    if (tab != AppDetailTabs.Info) {
+        MoreActionMenu(
+            blockAllComponents = actions.onBlockAllInTab,
+            enableAllComponents = actions.onEnableAllInTab,
+            onAdvanceSortClick = actions.onSortClick,
+            switchSelectedMode = actions.onSelectionModeChange,
+            listActions = tab.listsComponents,
+            batchActionsEnabled = !batchRunning,
+        )
     }
 }

@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -182,18 +183,25 @@ class ComponentListViewModel @AssistedInject constructor(
         selection,
         message,
     ) { lists, requestedTab, selection, message ->
+        val tabs = tabsOf(lists.components, lists.matchedRules, requestedTab)
+        val effectiveSelection = if (tabs.selectedItem.listsComponents) selection else Selection()
         ComponentListUiState(
-            tabs = tabsOf(lists.components, lists.matchedRules, requestedTab),
+            tabs = tabs,
             components = lists.components,
             matchedRules = lists.matchedRules,
-            isSelectionMode = selection.active,
-            selected = selection.ids,
+            isSelectionMode = effectiveSelection.active,
+            selected = effectiveSelection.ids,
             isRefreshing = lists.isRefreshing,
             refreshFailure = lists.refreshFailure,
             accessCheckFailed = lists.accessCheckFailed,
             message = message,
         )
     }
+        .onEach { state ->
+            if (!state.tabs.selectedItem.listsComponents && selection.value.active) {
+                selection.value = Selection()
+            }
+        }
         .flowOn(cpuDispatcher)
         .stateIn(
             scope = viewModelScope,
