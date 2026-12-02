@@ -657,6 +657,22 @@ class ComponentListViewModelTest {
     }
 
     @Test
+    fun givenSelectionMode_whenActiveComponentTabDisappears_thenSelectionModeEnds() = runTest {
+        fixture.sendComponents(component("Main"))
+        show()
+        viewModel.selectTab(AppDetailTabs.Activity)
+        viewModel.setSelectionMode(true)
+        viewModel.toggleSelected(id("Main"))
+        assertThat(viewModel.uiState.value.isSelectionMode).isTrue()
+
+        // Removing the last component falls back to App info, which must clear selection.
+        fixture.sendComponents()
+
+        assertThat(viewModel.uiState.value.tabs.selectedItem).isEqualTo(AppDetailTabs.Info)
+        assertThat(viewModel.uiState.value.let { it.isSelectionMode to it.selected }).isEqualTo(false to emptySet<Any>())
+    }
+
+    @Test
     fun givenMatchedRulesTab_whenItsPageIsTaken_thenEveryMatchedComponentOnce() = runTest {
         fixture.rules.sendRuleList(
             listOf(

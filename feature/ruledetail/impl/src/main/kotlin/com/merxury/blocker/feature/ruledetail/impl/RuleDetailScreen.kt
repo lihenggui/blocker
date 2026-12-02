@@ -18,25 +18,17 @@ package com.merxury.blocker.feature.ruledetail.impl
 
 import android.content.ClipData
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.FloatExponentialDecaySpec
-import androidx.compose.animation.core.animateDecay
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,29 +36,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.merxury.blocker.core.designsystem.component.BlockerCollapsingTopAppBar
+import com.merxury.blocker.core.designsystem.component.BlockerCollapsingHeaderHero
+import com.merxury.blocker.core.designsystem.component.BlockerCollapsingHeaderLayout
+import com.merxury.blocker.core.designsystem.component.BlockerCollapsingTopBarPinnedRow
 import com.merxury.blocker.core.designsystem.component.BlockerTab
 import com.merxury.blocker.core.designsystem.component.BlockerTabRow
-import com.merxury.blocker.core.designsystem.component.MaxToolbarHeight
-import com.merxury.blocker.core.designsystem.component.MinToolbarHeight
+import com.merxury.blocker.core.designsystem.component.rememberCollapsingHeaderState
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentId
@@ -77,15 +63,12 @@ import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
-import com.merxury.blocker.core.ui.state.toolbar.ExitUntilCollapsedState
-import com.merxury.blocker.core.ui.state.toolbar.ToolbarState
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs
 import com.merxury.blocker.feature.ruledetail.impl.RuleInfoUiState.Error
 import com.merxury.blocker.feature.ruledetail.impl.component.MatchedAppActions
 import com.merxury.blocker.feature.ruledetail.impl.component.RuleDescription
 import com.merxury.blocker.feature.ruledetail.impl.component.RuleMatchedAppList
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import com.merxury.blocker.core.ui.R.string as uiString
 
@@ -251,92 +234,84 @@ fun RuleDetailContent(
     onBlockAllInPageClick: () -> Unit = { },
     onEnableAllInPageClick: () -> Unit = { },
 ) {
-    val listState = rememberLazyListState()
-    val systemStatusHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
-    val toolbarHeightRange = with(LocalDensity.current) {
-        MinToolbarHeight.roundToPx() + systemStatusHeight.roundToPx()..MaxToolbarHeight.roundToPx() + systemStatusHeight.roundToPx()
-    }
-    val toolbarState = rememberToolbarState(toolbarHeightRange)
-    val nestedScrollConnection = rememberToolbarScrollConnection(toolbarState, listState)
-    Scaffold(
-        topBar = {
-            BlockerCollapsingTopAppBar(
-                showBackButton = showBackButton,
-                progress = toolbarState.progress,
-                onNavigationClick = onBackClick,
-                title = ruleInfoUiState.ruleInfo.name,
-                subtitle = ruleInfoUiState.ruleInfo.company.toString(),
-                summary = "",
-                iconSource = ruleInfoUiState.ruleInfo.iconUrl,
-                actions = {
-                    RuleDetailAppBarActions(
-                        appBarUiState = appBarUiState,
-                        sortType = sortType,
-                        onSortTypeChange = onSortTypeChange,
-                        blockAllComponents = onBlockAllInPageClick,
-                        enableAllComponents = onEnableAllInPageClick,
-                        batchActionsEnabled = ruleInfoUiState.batchActionsEnabled,
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(with(LocalDensity.current) { toolbarState.height.toDp() }),
-            )
-        },
-        modifier = modifier.nestedScroll(nestedScrollConnection),
-    ) { innerPadding ->
-        RuleDetailTabContent(
-            modifier = Modifier
-                .padding(top = innerPadding.calculateTopPadding())
-                .fillMaxSize(),
-            ruleInfoUiState = ruleInfoUiState,
-            tabState = tabState,
-            switchTab = switchTab,
-            inFlight = inFlight,
-            actions = actions,
-        )
-    }
-}
-
-/** Collapses and expands the toolbar with the scroll of [listState]. */
-@Composable
-private fun rememberToolbarScrollConnection(toolbarState: ToolbarState, listState: LazyListState): NestedScrollConnection {
-    val scope = rememberCoroutineScope()
-    return remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                toolbarState.scrollTopLimitReached =
-                    listState.firstVisibleItemIndex == 0 &&
-                    listState.firstVisibleItemScrollOffset == 0
-                toolbarState.scrollOffset -= available.y
-                return Offset(0f, toolbarState.consumed)
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (available.y > 0) {
-                    scope.launch {
-                        animateDecay(
-                            initialValue = toolbarState.height + toolbarState.offset,
-                            initialVelocity = available.y,
-                            animationSpec = FloatExponentialDecaySpec(),
-                        ) { value, _ ->
-                            toolbarState.scrollTopLimitReached =
-                                listState.firstVisibleItemIndex == 0 &&
-                                listState.firstVisibleItemScrollOffset == 0
-                            toolbarState.scrollOffset -= (value - (toolbarState.height + toolbarState.offset))
-                            if (toolbarState.scrollOffset == 0f) scope.coroutineContext.cancelChildren()
-                        }
+    val headerState = rememberCollapsingHeaderState()
+    val pagerState = rememberPagerState(initialPage = tabState.currentIndex) { tabState.items.size }
+    val coroutineScope = rememberCoroutineScope()
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        BlockerCollapsingHeaderLayout(
+            state = headerState,
+            pinnedTopBar = {
+                BlockerCollapsingTopBarPinnedRow(
+                    title = ruleInfoUiState.ruleInfo.name,
+                    collapsedFraction = { headerState.collapsedFraction },
+                    showBackButton = showBackButton,
+                    onNavigationClick = onBackClick,
+                    actions = {
+                        RuleDetailAppBarActions(
+                            appBarUiState = appBarUiState,
+                            sortType = sortType,
+                            onSortTypeChange = onSortTypeChange,
+                            blockAllComponents = onBlockAllInPageClick,
+                            enableAllComponents = onEnableAllInPageClick,
+                            batchActionsEnabled = ruleInfoUiState.batchActionsEnabled,
+                        )
+                    },
+                )
+            },
+            collapsibleHero = {
+                BlockerCollapsingHeaderHero(
+                    title = ruleInfoUiState.ruleInfo.name,
+                    subtitle = ruleInfoUiState.ruleInfo.company.orEmpty(),
+                    summary = "",
+                    collapsedFraction = { headerState.collapsedFraction },
+                    iconSource = ruleInfoUiState.ruleInfo.iconUrl,
+                )
+            },
+            stickyHeader = {
+                BlockerTabRow(
+                    selectedTabIndex = pagerState.currentPage,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    tabState.items.forEachIndexed { index, tabItem ->
+                        BlockerTab(
+                            selected = index == pagerState.currentPage,
+                            onClick = {
+                                switchTab(tabItem)
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            },
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        id = tabItem.titleRes,
+                                    ),
+                                )
+                            },
+                        )
                     }
                 }
-                return super.onPostFling(consumed, available)
+            },
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when (it) {
+                    0 -> RuleMatchedAppList(
+                        ruleMatchedAppListUiState = ruleInfoUiState.matchedAppsUiState,
+                        inFlight = inFlight,
+                        actions = actions,
+                    )
+
+                    1 -> RuleDescription(rule = ruleInfoUiState.ruleInfo)
+                }
             }
         }
     }
-}
-
-@Composable
-private fun rememberToolbarState(toolbarHeightRange: IntRange): ToolbarState = rememberSaveable(saver = ExitUntilCollapsedState.Saver) {
-    ExitUntilCollapsedState(heightRange = toolbarHeightRange)
 }
 
 @get:StringRes
@@ -345,57 +320,3 @@ private val RuleDetailTabs.titleRes: Int
         RuleDetailTabs.Description -> uiString.core_ui_description
         RuleDetailTabs.Applicable -> uiString.core_ui_applicable_application
     }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun RuleDetailTabContent(
-    ruleInfoUiState: RuleInfoUiState.Success,
-    tabState: TabState<RuleDetailTabs>,
-    switchTab: (RuleDetailTabs) -> Unit,
-    modifier: Modifier = Modifier,
-    inFlight: Set<ComponentId> = emptySet(),
-    actions: MatchedAppActions = MatchedAppActions(),
-) {
-    val pagerState = rememberPagerState(initialPage = tabState.currentIndex) { tabState.items.size }
-    val coroutineScope = rememberCoroutineScope()
-    Column(
-        modifier = modifier,
-    ) {
-        BlockerTabRow(
-            selectedTabIndex = pagerState.currentPage,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ) {
-            tabState.items.forEachIndexed { index, tabItem ->
-                BlockerTab(
-                    selected = index == pagerState.currentPage,
-                    onClick = {
-                        switchTab(tabItem)
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                    text = {
-                        Text(
-                            text = stringResource(
-                                id = tabItem.titleRes,
-                            ),
-                        )
-                    },
-                )
-            }
-        }
-        HorizontalPager(
-            state = pagerState,
-        ) {
-            when (it) {
-                0 -> RuleMatchedAppList(
-                    ruleMatchedAppListUiState = ruleInfoUiState.matchedAppsUiState,
-                    inFlight = inFlight,
-                    actions = actions,
-                )
-
-                1 -> RuleDescription(rule = ruleInfoUiState.ruleInfo)
-            }
-        }
-    }
-}

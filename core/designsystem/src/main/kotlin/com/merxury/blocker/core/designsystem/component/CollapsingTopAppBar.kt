@@ -18,14 +18,14 @@ package com.merxury.blocker.core.designsystem.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,21 +35,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -61,119 +65,324 @@ import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import kotlin.math.roundToInt
 
-private val contentPadding = 16.dp
-private val appIconSize = 80.dp
-private val collapsedTitleSize = 22.sp
-private val expandedTitleSize = 28.sp
-private val padding = 4.dp
-private val minNavWidth = 1.dp
+private val ContentHorizontalPadding = 16.dp
+private val AppIconSize = 80.dp
+private val CollapsedTitleGlideDistance = 8.dp
+private const val ICON_MIN_SCALE = 0.88f
+internal val HeroPreferredTopPadding = 4.dp
+internal val HeroPreferredBottomPadding = 16.dp
+internal val HeroMinPaddedContentHeight = 24.dp
+
+internal fun heroVerticalPadding(
+    maxHeightPx: Int,
+    preferredTopPx: Int,
+    preferredBottomPx: Int,
+    minContentPx: Int,
+): Pair<Int, Int> {
+    val verticalPadBudget = (maxHeightPx - minContentPx).coerceAtLeast(0)
+    val topPadPx = minOf(preferredTopPx, verticalPadBudget / 5)
+    val bottomPadPx = minOf(preferredBottomPx, verticalPadBudget - topPadPx)
+    return topPadPx to bottomPadPx
+}
 
 val MinToolbarHeight = 64.dp
-val MaxToolbarHeight = 188.dp
 
-/** The test tag of the app icon in [BlockerCollapsingTopAppBar]. */
+/** The test tag of the app icon in [BlockerCollapsingTopAppBar] and [BlockerCollapsingHeaderHero]. */
 const val COLLAPSING_TOP_APP_BAR_ICON_TAG = "collapsingTopAppBar:icon"
 
+/**
+ * Pinned top row of a collapsing header.
+ *
+ * When [titleContent] is supplied (for example, an active search field), it takes the full
+ * remaining width between the navigation button and [actions] so it never collides with the
+ * collapsed title. Otherwise, [title] fades and glides in during the draw phase as
+ * [collapsedFraction] approaches `1f`.
+ */
 @Composable
-fun BlockerCollapsingTopAppBar(
-    progress: Float,
+fun BlockerCollapsingTopBarPinnedRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    collapsedFraction: () -> Float = { 1f },
+    showBackButton: Boolean = true,
+    onNavigationClick: () -> Unit = {},
+    titleContent: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val headerState = LocalCollapsingHeaderState.current
+    val effectiveFraction: () -> Float = remember(headerState, collapsedFraction) {
+        {
+            val provided = collapsedFraction()
+            val override = headerState?.pinnedTitleFraction ?: 0f
+            maxOf(provided, override)
+        }
+    }
+    val exposeCollapsedTitleSemantics by remember(effectiveFraction) {
+        derivedStateOf { effectiveFraction() >= 0.45f }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .heightIn(min = MinToolbarHeight)
+            .padding(
+                start = if (showBackButton) 4.dp else ContentHorizontalPadding,
+                end = 4.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showBackButton) {
+            IconButton(onClick = onNavigationClick) {
+                Icon(
+                    imageVector = BlockerIcons.Back,
+                    contentDescription = stringResource(id = R.string.core_designsystem_back),
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (titleContent != null) {
+                titleContent()
+            } else {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            val titleAlpha = collapsedTitleAlpha(effectiveFraction())
+                            alpha = titleAlpha
+                            translationY = (1f - titleAlpha) * CollapsedTitleGlideDistance.toPx()
+                        }
+                        .then(
+                            if (title.isBlank() || !exposeCollapsedTitleSemantics) {
+                                Modifier.clearAndSetSemantics {}
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+    }
+}
+
+/**
+ * Self-sizing hero header displaying [title], optional [subtitle] and [summary], and a trailing
+ * 80dp icon. Adapts naturally to multi-line text and accessibility font scaling.
+ */
+@Composable
+fun BlockerCollapsingHeaderHero(
     title: String,
     subtitle: String,
     summary: String,
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
-    showBackButton: Boolean = true,
-    onNavigationClick: () -> Unit = {},
-    actions: (@Composable RowScope.() -> Unit)? = {},
+    collapsedFraction: () -> Float = { 0f },
     iconSource: Any? = null,
     onIconClick: (() -> Unit)? = null,
 ) {
-    val titleSize = with(LocalDensity.current) {
-        lerp(collapsedTitleSize.toPx(), expandedTitleSize.toPx(), progress).toSp()
+    val headerState = LocalCollapsingHeaderState.current
+    val exposeHeroTitleSemantics by remember(headerState, collapsedFraction) {
+        derivedStateOf {
+            collapsedFraction() < 0.45f && (headerState == null || headerState.pinnedTitleFraction < 1f)
+        }
     }
-    val detailsAlpha = ((progress - 0.25f) * 4).coerceIn(0f, 1f)
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier,
-    ) {
-        Box(
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(horizontal = contentPadding)
-                .fillMaxSize(),
-        ) {
-            CollapsingToolbarLayout(progress = progress) {
-                if (showBackButton) {
-                    IconButton(onClick = onNavigationClick) {
-                        Icon(
-                            imageVector = BlockerIcons.Back,
-                            contentDescription = stringResource(id = R.string.core_designsystem_back),
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+    val heroVisible by remember(collapsedFraction) {
+        derivedStateOf { heroContentAlpha(collapsedFraction()) > 0.05f }
+    }
+    val hideClippedHeroText by remember(headerState) {
+        derivedStateOf { headerState != null && headerState.pinnedTitleFraction >= 1f && headerState.collapsedFraction < 1f }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val horizontalPadPx = ContentHorizontalPadding.roundToPx()
+                val preferredTopPx = HeroPreferredTopPadding.roundToPx()
+                val preferredBottomPx = HeroPreferredBottomPadding.roundToPx()
+                val (topPadPx, bottomPadPx) = if (constraints.hasBoundedHeight) {
+                    heroVerticalPadding(
+                        maxHeightPx = constraints.maxHeight,
+                        preferredTopPx = preferredTopPx,
+                        preferredBottomPx = preferredBottomPx,
+                        minContentPx = HeroMinPaddedContentHeight.roundToPx(),
+                    )
                 } else {
-                    Spacer(modifier = Modifier.width(minNavWidth))
+                    preferredTopPx to preferredBottomPx
                 }
-                BlockerBodyLargeText(
+                val childMaxWidth = (constraints.maxWidth - horizontalPadPx * 2).coerceAtLeast(0)
+                val childMaxHeight = if (constraints.hasBoundedHeight) {
+                    (constraints.maxHeight - topPadPx - bottomPadPx).coerceAtLeast(0)
+                } else {
+                    Constraints.Infinity
+                }
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minWidth = 0,
+                        maxWidth = childMaxWidth,
+                        minHeight = 0,
+                        maxHeight = childMaxHeight,
+                    ),
+                )
+                val totalHeight = (placeable.height + topPadPx + bottomPadPx).let { measured ->
+                    if (constraints.hasBoundedHeight) minOf(measured, constraints.maxHeight) else measured
+                }
+                layout(constraints.maxWidth, totalHeight) {
+                    placeable.placeRelative(horizontalPadPx, topPadPx)
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = ContentHorizontalPadding),
+        ) {
+            if (!hideClippedHeroText && title.isNotBlank()) {
+                Text(
                     text = title,
                     maxLines = 2,
-                    fontSize = titleSize,
-                    modifier = Modifier
-                        .fillMaxWidth(0.7f)
-                        .clearBlankTextSemantics(title),
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = if (!exposeHeroTitleSemantics) {
+                        Modifier.clearAndSetSemantics {}
+                    } else {
+                        Modifier
+                    },
                 )
-                Row {
-                    if (actions != null) {
-                        actions()
-                    }
-                }
+            }
+            if (!hideClippedHeroText && subtitle.isNotBlank()) {
+                if (title.isNotBlank()) Spacer(modifier = Modifier.height(4.dp))
                 BlockerBodySmallText(
                     text = subtitle,
                     maxLines = 2,
-                    modifier = Modifier
-                        .padding(vertical = padding)
-                        .fillMaxWidth(0.7f)
-                        .graphicsLayer { alpha = detailsAlpha }
-                        .clearBlankTextSemantics(subtitle),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (!heroVisible) {
+                        Modifier.clearAndSetSemantics {}
+                    } else {
+                        Modifier
+                    },
                 )
+            }
+            if (!hideClippedHeroText && summary.isNotBlank()) {
+                if (title.isNotBlank() || subtitle.isNotBlank()) Spacer(modifier = Modifier.height(2.dp))
                 BlockerBodySmallText(
                     text = summary,
                     maxLines = 2,
-                    modifier = Modifier
-                        .padding(vertical = padding)
-                        .fillMaxWidth(0.7f)
-                        .graphicsLayer { alpha = detailsAlpha }
-                        .clearBlankTextSemantics(summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = if (!heroVisible) {
+                        Modifier.clearAndSetSemantics {}
+                    } else {
+                        Modifier
+                    },
                 )
-                CollapsingToolbarIcon(
-                    iconSource = iconSource,
+            }
+        }
+        CollapsingToolbarIcon(
+            iconSource = iconSource,
+            title = title,
+            collapsedFraction = collapsedFraction,
+            isInteractive = heroVisible,
+            onClick = onIconClick,
+            modifier = iconModifier,
+        )
+    }
+}
+
+/**
+ * Standalone collapsing top app bar composing [BlockerCollapsingTopBarPinnedRow] and
+ * [BlockerCollapsingHeaderHero] for previews and screens that manage [collapsedFraction] directly.
+ */
+@Composable
+fun BlockerCollapsingTopAppBar(
+    title: String,
+    subtitle: String,
+    summary: String,
+    modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
+    collapsedFraction: () -> Float = { 0f },
+    showBackButton: Boolean = true,
+    onNavigationClick: () -> Unit = {},
+    titleContent: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    iconSource: Any? = null,
+    onIconClick: (() -> Unit)? = null,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BlockerCollapsingTopBarPinnedRow(
+                title = title,
+                collapsedFraction = collapsedFraction,
+                showBackButton = showBackButton,
+                onNavigationClick = onNavigationClick,
+                titleContent = titleContent,
+                actions = actions,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+                        )
+                        val fraction = collapsedFraction().coerceIn(0f, 1f)
+                        val visibleHeight = (placeable.height * (1f - fraction))
+                            .roundToInt()
+                            .coerceIn(0, placeable.height)
+                        layout(placeable.width, visibleHeight) {
+                            if (visibleHeight > 0) {
+                                val offset = -placeable.height * fraction
+                                val parallaxY = (offset * HERO_PARALLAX_FACTOR).roundToInt()
+                                placeable.placeRelativeWithLayer(0, parallaxY) {
+                                    alpha = heroContentAlpha(fraction)
+                                }
+                            }
+                        }
+                    },
+            ) {
+                BlockerCollapsingHeaderHero(
                     title = title,
-                    opacity = detailsAlpha,
-                    onClick = onIconClick,
-                    modifier = iconModifier,
+                    subtitle = subtitle,
+                    summary = summary,
+                    collapsedFraction = collapsedFraction,
+                    iconModifier = iconModifier,
+                    iconSource = iconSource,
+                    onIconClick = onIconClick,
                 )
             }
         }
     }
 }
 
-private fun Modifier.clearBlankTextSemantics(text: String): Modifier = if (text.isBlank()) {
-    clearAndSetSemantics {}
-} else {
-    this
-}
-
 @Composable
 private fun CollapsingToolbarIcon(
     iconSource: Any?,
     title: String,
-    opacity: Float,
+    collapsedFraction: () -> Float,
+    isInteractive: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val iconClick = onClick?.takeIf { opacity > 0.05f }
+    val iconClick = onClick?.takeIf { isInteractive }
     val iconDescription = if (iconClick != null) {
         title.takeIf { it.isNotBlank() } ?: stringResource(R.string.core_designsystem_app_icon)
     } else {
@@ -193,7 +402,7 @@ private fun CollapsingToolbarIcon(
     ) {
         AsyncImage(
             modifier = Modifier
-                .size(appIconSize)
+                .size(AppIconSize)
                 .testTag(COLLAPSING_TOP_APP_BAR_ICON_TAG)
                 .then(
                     if (iconClick != null) {
@@ -206,99 +415,14 @@ private fun CollapsingToolbarIcon(
                         Modifier
                     },
                 )
-                .graphicsLayer { alpha = opacity },
+                .graphicsLayer {
+                    val scale = lerp(1f, ICON_MIN_SCALE, collapsedFraction().coerceIn(0f, 1f))
+                    scaleX = scale
+                    scaleY = scale
+                },
             model = imageRequest,
             contentDescription = iconDescription,
         )
-    }
-}
-
-@Composable
-private fun CollapsingToolbarLayout(
-    progress: Float,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit = {},
-) {
-    Layout(
-        modifier = modifier,
-        content = content,
-    ) { measurables, constraints ->
-        check(measurables.size == 6)
-
-        val navigationIcon = measurables[0].measure(constraints)
-        val title = measurables[1].measure(constraints)
-        val actions = measurables[2].measure(
-            constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth - navigationIcon.width),
-        )
-        val subtitle = measurables[3].measure(constraints)
-        val summary = measurables[4].measure(constraints)
-        val icon = measurables[5].measure(constraints)
-        layout(
-            width = constraints.maxWidth,
-            height = constraints.maxHeight,
-        ) {
-            val expandedHorizontalGuideline = (constraints.maxHeight * 0.4f).roundToInt()
-            val collapsedHorizontalGuideline = (constraints.maxHeight * 0.5f).roundToInt()
-
-            navigationIcon.placeRelative(
-                x = 0,
-                y = MinToolbarHeight.roundToPx() / 2 - navigationIcon.height / 2,
-            )
-            val navWidth = navigationIcon.width
-            val space = if (navWidth == minNavWidth.roundToPx()) {
-                0
-            } else {
-                contentPadding.roundToPx()
-            }
-            title.placeRelative(
-                x = lerp(
-                    start = navWidth + space,
-                    stop = 0,
-                    fraction = progress,
-                ),
-                y = lerp(
-                    start = MinToolbarHeight.roundToPx() / 2 - title.height / 2,
-                    stop = expandedHorizontalGuideline + title.height / 4,
-                    fraction = progress,
-                ),
-            )
-            actions.placeRelative(
-                x = navigationIcon.width,
-                y = MinToolbarHeight.roundToPx() / 2 - actions.height / 2,
-            )
-            subtitle.placeRelative(
-                x = lerp(
-                    start = navigationIcon.width + contentPadding.roundToPx(),
-                    stop = 0,
-                    fraction = progress,
-                ),
-                y = lerp(
-                    start = collapsedHorizontalGuideline + title.height - subtitle.height / 2,
-                    stop = expandedHorizontalGuideline + title.height + subtitle.height / 2,
-                    fraction = progress,
-                ),
-            )
-            summary.placeRelative(
-                x = lerp(
-                    start = navigationIcon.width + contentPadding.roundToPx(),
-                    stop = 0,
-                    fraction = progress,
-                ),
-                y = lerp(
-                    start = collapsedHorizontalGuideline + title.height + subtitle.height,
-                    stop = expandedHorizontalGuideline + title.height + subtitle.height + summary.height / 4,
-                    fraction = progress,
-                ),
-            )
-            icon.placeRelative(
-                x = constraints.maxWidth - icon.width,
-                y = lerp(
-                    start = collapsedHorizontalGuideline + title.height,
-                    stop = expandedHorizontalGuideline,
-                    fraction = progress,
-                ),
-            )
-        }
     }
 }
 
@@ -307,35 +431,24 @@ private fun CollapsingToolbarLayout(
 private fun CollapsingToolbarCollapsedPreview() {
     BlockerTheme {
         BlockerCollapsingTopAppBar(
-            progress = 0f,
+            collapsedFraction = { 1f },
             title = "Title name",
             actions = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { },
-                    ) {
-                        BlockerActionIcon(
-                            imageVector = BlockerIcons.Search,
-                            contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
-                        )
-                    }
-                    BlockerAppTopBarMenu(
-                        menuIcon = BlockerIcons.MoreVert,
-                        menuIconDesc = R.string.core_designsystem_more_icon,
-                        menuList = listOf(),
+                IconButton(onClick = {}) {
+                    BlockerActionIcon(
+                        imageVector = BlockerIcons.Search,
+                        contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
                     )
                 }
+                BlockerAppTopBarMenu(
+                    menuIcon = BlockerIcons.MoreVert,
+                    menuIconDesc = R.string.core_designsystem_more_icon,
+                    menuList = listOf(),
+                )
             },
             subtitle = "packageName",
             summary = "versionCode",
             iconSource = R.drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
         )
     }
 }
@@ -345,36 +458,25 @@ private fun CollapsingToolbarCollapsedPreview() {
 private fun CollapsingToolbarHalfwayPreview() {
     BlockerTheme {
         BlockerCollapsingTopAppBar(
-            progress = 0.5f,
+            collapsedFraction = { 0.5f },
             title = "Title with long name 0123456789",
             showBackButton = false,
             actions = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(
-                        onClick = { },
-                    ) {
-                        BlockerActionIcon(
-                            imageVector = BlockerIcons.Search,
-                            contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
-                        )
-                    }
-                    BlockerAppTopBarMenu(
-                        menuIcon = BlockerIcons.MoreVert,
-                        menuIconDesc = R.string.core_designsystem_more_icon,
-                        menuList = listOf(),
+                IconButton(onClick = {}) {
+                    BlockerActionIcon(
+                        imageVector = BlockerIcons.Search,
+                        contentDescription = stringResource(id = R.string.core_designsystem_search_icon),
                     )
                 }
+                BlockerAppTopBarMenu(
+                    menuIcon = BlockerIcons.MoreVert,
+                    menuIconDesc = R.string.core_designsystem_more_icon,
+                    menuList = listOf(),
+                )
             },
             subtitle = "packageName",
             summary = "versionCode",
             iconSource = R.drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(94.dp),
         )
     }
 }
@@ -384,15 +486,17 @@ private fun CollapsingToolbarHalfwayPreview() {
 private fun CollapsingToolbarExpandedPreview() {
     BlockerTheme {
         BlockerCollapsingTopAppBar(
-            progress = 1f,
+            collapsedFraction = { 0f },
             title = "Title with long name 0123456789",
-            actions = {
+            titleContent = {
                 BlockerSearchTextField(
                     searchQuery = "blocker",
                     onSearchQueryChange = {},
                     onSearchTrigger = {},
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
+            },
+            actions = {
                 BlockerAppTopBarMenu(
                     menuIcon = BlockerIcons.MoreVert,
                     menuIconDesc = R.string.core_designsystem_more_icon,
@@ -402,9 +506,6 @@ private fun CollapsingToolbarExpandedPreview() {
             subtitle = "packageName with long long long name 0123456789",
             summary = "versionCode with long long long name 0123456789",
             iconSource = R.drawable.core_designsystem_ic_android,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(188.dp),
         )
     }
 }
