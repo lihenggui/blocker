@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,14 +35,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.collapseList.CollapsibleHeader
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.NoComponentScreen
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.appdetail.impl.MatchedRule
 import com.merxury.blocker.feature.appdetail.impl.MatchedRulesUiState
-import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowActions
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowItem
 import com.merxury.blocker.core.ui.R.string as uiString
 
@@ -49,11 +53,13 @@ import com.merxury.blocker.core.ui.R.string as uiString
  * block and enable actions of a rule go through the same control path as the switches.
  *
  * @param batchRunning whether a batch runs for the app, which disables the actions of every rule
+ * @param switches the switches the user turned, see [ComponentRowItem]
  */
 @Composable
 internal fun SdkContent(
     data: MatchedRulesUiState,
-    inFlight: Set<ComponentId>,
+    inBatch: Set<ComponentId>,
+    switches: Map<ComponentId, SwitchRequest>,
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
     batchRunning: Boolean = false,
@@ -69,7 +75,8 @@ internal fun SdkContent(
         } else {
             MatchedRuleList(
                 rules = data.rules,
-                inFlight = inFlight,
+                inBatch = inBatch,
+                switches = switches,
                 batchRunning = batchRunning,
                 actions = actions,
                 navigateToRuleDetail = navigateToRuleDetail,
@@ -81,10 +88,12 @@ internal fun SdkContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MatchedRuleList(
     rules: List<MatchedRule>,
-    inFlight: Set<ComponentId>,
+    inBatch: Set<ComponentId>,
+    switches: Map<ComponentId, SwitchRequest>,
     batchRunning: Boolean,
     actions: ComponentRowActions,
     navigateToRuleDetail: (Int) -> Unit,
@@ -116,10 +125,17 @@ private fun MatchedRuleList(
                     HorizontalDivider()
                 }
                 if (isExpanded) {
-                    items(items = rule.rows, key = { "${rule.id}/${it.id.className}" }) { row ->
-                        ComponentRowItem(row = row, inFlight = row.id in inFlight, actions = actions, modifier = Modifier.animateExpressiveItem(this))
+                    val count = rule.rows.size
+                    itemsIndexed(items = rule.rows, key = { _, row -> "${rule.id}/${row.id.className}" }) { index, row ->
+                        ComponentRowItem(
+                            row = row,
+                            shapes = ListItemDefaults.segmentedShapes(index, count),
+                            request = switches[row.id],
+                            inBatch = row.id in inBatch,
+                            actions = actions,
+                            modifier = Modifier.animateExpressiveItem(this).segmentPadding(index, count),
+                        )
                     }
-                    item(key = "${rule.id}/divider") { HorizontalDivider() }
                 }
             }
             item {

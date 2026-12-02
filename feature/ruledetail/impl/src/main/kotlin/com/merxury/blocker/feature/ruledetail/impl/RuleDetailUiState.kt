@@ -18,13 +18,14 @@ package com.merxury.blocker.feature.ruledetail.impl
 
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
-import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.ui.ProcessingProgress
 import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.QueuedControlMessage
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
@@ -36,8 +37,10 @@ import kotlin.time.Instant
  * What the detail screen of one general rule shows, for the user selected in the app list.
  *
  * @property ownUser the user Blocker runs in, for which an app opens without naming its user
- * @property inFlight the components whose change has not ended, including those a batch of
- * another screen changes; their switches ignore taps
+ * @property inBatch the components a batch changes, of this screen or another; their switches
+ * are disabled until it ends
+ * @property switches the switches the user turned, shown in place of the cached state until the
+ * cache shows what was read back; see [RuleDetailViewModel.onSwitchSettled]
  * @property batch the progress of the batch running for the rule, or null
  * @property messages outcomes to tell, oldest first; see [RuleDetailViewModel.onMessageShown]
  * @property actionFailure a launch of an activity that failed, to tell once; see
@@ -48,7 +51,8 @@ data class RuleDetailUiState(
     val ruleInfo: RuleInfoUiState = RuleInfoUiState.Loading,
     val tabState: TabState<RuleDetailTabs> = TabState(items = listOf(RuleDetailTabs.Applicable, RuleDetailTabs.Description), selectedItem = RuleDetailTabs.Applicable),
     val sortType: RuleDetailSortType = RuleDetailSortType.NAME,
-    val inFlight: Set<ComponentId> = emptySet(),
+    val inBatch: Set<ComponentKey> = emptySet(),
+    val switches: Map<ComponentKey, SwitchRequest> = emptyMap(),
     val batch: ProcessingProgress? = null,
     val messages: List<QueuedControlMessage> = emptyList(),
     val actionFailure: ActivityLaunchFailed? = null,

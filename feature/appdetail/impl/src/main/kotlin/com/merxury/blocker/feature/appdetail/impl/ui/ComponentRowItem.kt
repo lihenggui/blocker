@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Blocker
+ * Copyright 2025 Blocker
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,55 +16,41 @@
 
 package com.merxury.blocker.feature.appdetail.impl.ui
 
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.merxury.blocker.core.ui.component.ComponentListItem
 import com.merxury.blocker.core.ui.component.ComponentRow
-
-/** What a component row can ask for. */
-class ComponentRowActions(
-    /** The switch was turned; true means on. */
-    val onSwitch: (ComponentRow, Boolean) -> Unit = { _, _ -> },
-    /** The row was tapped outside selection mode. */
-    val onClick: (ComponentRow) -> Unit = {},
-    val onToggleSelected: (ComponentRow) -> Unit = {},
-    val onStopService: (ComponentRow) -> Unit = {},
-    val onLaunchActivity: (ComponentRow) -> Unit = {},
-    val onCopyName: (ComponentRow) -> Unit = {},
-    val onCopyFullName: (ComponentRow) -> Unit = {},
-)
+import com.merxury.blocker.core.ui.component.ComponentRowActions
+import com.merxury.blocker.core.ui.component.SwitchRequest
 
 /**
- * One component: its names and description and a switch that shows whether it can run. While its
- * change is in flight the switch ignores taps; it moves once the system shows the change.
+ * One component of the app, a segment of its list: its names, the catalog's notes and a switch
+ * that shows whether it can run, see [ComponentListItem].
+ *
+ * @param request the switch the user turned, which shows its target until the cache catches up
+ * @param inBatch whether a batch changes the component
  */
 @Composable
 internal fun ComponentRowItem(
     row: ComponentRow,
-    inFlight: Boolean,
+    shapes: ListItemShapes,
+    request: SwitchRequest?,
+    inBatch: Boolean,
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
 ) {
     ComponentListItem(
-        simpleName = row.id.simpleName,
-        name = row.id.className,
-        description = row.description,
-        enabled = row.enabled,
-        type = row.type,
-        isServiceRunning = row.isRunning,
+        row = row,
+        shapes = shapes,
+        actions = actions,
         modifier = modifier.testTag("component:${row.id.className}"),
-        inFlight = inFlight,
-        onClick = { actions.onClick(row) },
-        onStopServiceClick = { actions.onStopService(row) },
-        onLaunchActivityClick = { actions.onLaunchActivity(row) },
-        onCopyNameClick = { actions.onCopyName(row) },
-        onCopyFullNameClick = { actions.onCopyFullName(row) },
-        onSwitchClick = { actions.onSwitch(row, it) },
+        request = request,
+        inBatch = inBatch,
+        isSelectionMode = isSelectionMode,
         isSelected = isSelected,
-        isSelectedMode = isSelectionMode,
-        onSelectionToggle = { actions.onToggleSelected(row) },
     )
 }

@@ -159,7 +159,7 @@ fun ComponentDetailPanel(
         OutlinedTextField(
             value = componentDetailInfo.disableEffect ?: "",
             label = {
-                Text(text = stringResource(id = string.feature_appdetail_api_blocking_effect))
+                Text(text = stringResource(id = UiString.core_ui_blocking_effect))
             },
             onValueChange = {
                 onInfoChange { copy(disableEffect = it) }

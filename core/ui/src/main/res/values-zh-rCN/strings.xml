@@ -34,6 +34,8 @@
     <string name="core_ui_no_components">无组件</string>
     <string name="core_ui_matched">%1$d 匹配，%2$d 阻止，%3$d 启用。</string>
     <string name="core_ui_description">描述</string>
+    <string name="core_ui_edit_description">编辑描述</string>
+    <string name="core_ui_blocking_effect">阻止效果</string>
     <string name="core_ui_applicable_application">适用应用程序</string>
     <string name="core_ui_loading">正在加载</string>
     <string name="core_ui_error">错误</string>

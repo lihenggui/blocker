@@ -19,8 +19,10 @@ package com.merxury.blocker.feature.ruledetail.impl
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.merxury.blocker.core.data.device.ComponentActions
+import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.DEFAULT
@@ -43,6 +45,8 @@ import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.ui.ProcessingProgress
 import com.merxury.blocker.core.ui.TabState
+import com.merxury.blocker.core.ui.component.SwitchRequest
+import com.merxury.blocker.core.ui.component.SwitchRequests
 import com.merxury.blocker.core.ui.control.ControlMessage
 import com.merxury.blocker.core.ui.control.QueuedControlMessage
 import com.merxury.blocker.core.ui.control.batchSummary
@@ -65,6 +69,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -76,6 +82,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -85,7 +92,8 @@ import java.io.File
 /**
  * The detail of one general rule and the apps of the selected user with components it matches,
  * from the component cache, see [GeneralRuleMatcher]. Every row shows what the cache holds: after
- * a change the repository's flow updates the rows, never a copy kept here.
+ * a change the repository's flow updates the rows, never a copy kept here. Only a switch the user
+ * turned shows its target until the cache shows the state read back, see [SwitchRequests].
  *
  * Turning one switch on enables the component through every layer; turning it off blocks it
  * through the layers of the controller type. The block and enable actions of an app or of the
@@ -97,6 +105,8 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val selectedUsers: SelectedUserRepository,
     ruleRepository: GeneralRuleRepository,
     private val ruleMatcher: GeneralRuleMatcher,
+    private val componentStatuses: ComponentStatusRepository,
+    private val componentDetails: ComponentDetailRepository,
     private val installedApps: InstalledAppRepository,
     private val componentIndex: ComponentIndex,
     private val batches: ComponentBatchRunner,
@@ -112,15 +122,14 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val id = ruleId.toInt()
     private val tabState = MutableStateFlow(TabState(items = listOf(Applicable, Description), selectedItem = RuleDetailTabs.fromName(tab)))
     private val sortType = MutableStateFlow(RuleDetailSortType.NAME)
-    private val singles = MutableStateFlow<Set<ComponentKey>>(emptySet())
+    private val switches = SwitchRequests<ComponentKey>(viewModelScope)
     private val messages = MutableStateFlow<List<QueuedControlMessage>>(emptyList())
     private val actionFailure = MutableStateFlow<ActivityLaunchFailed?>(null)
     private var nextMessageId = 0L
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val matched: Flow<MatchedAppsUiState> = selectedUsers.selectedUser.flatMapLatest { user ->
-        // Only this rule is matched, which is quicker than matching every rule the first time.
-        combine(ruleMatcher.matches(user, id), installedApps.apps(user), ::matchedApps)
+        matchedAppsOf(user)
             .combine(sortType, ::Pair)
             .runningFold(SortedApps.NONE) { sorted, (apps, sort) -> sorted.next(apps, sort) }
             .drop(1)
@@ -154,9 +163,15 @@ class RuleDetailViewModel @AssistedInject constructor(
         true
     }
 
-    // The selected user's components a change of any screen has not ended for.
-    private val inFlight: Flow<Set<ComponentId>> = combine(selectedUsers.selectedUser, batches.inFlight, singles) { user, keys, singles ->
-        (keys + singles).filter { it.userId == user }.mapTo(mutableSetOf()) { it.id }
+    // The selected user's components a batch of any screen changes. Rows look them up with the user
+    // of their own app, so a row never shows the state of another user's component.
+    private val inBatch: Flow<Set<ComponentKey>> = combine(selectedUsers.selectedUser, batches.inFlight) { user, keys ->
+        keys.filterTo(mutableSetOf()) { it.userId == user }
+    }.distinctUntilChanged()
+
+    // The switches the user turned, of the selected user's components.
+    private val turned: Flow<Map<ComponentKey, SwitchRequest>> = combine(selectedUsers.selectedUser, switches.requests) { user, requests ->
+        requests.filterKeys { it.userId == user }
     }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -167,7 +182,7 @@ class RuleDetailViewModel @AssistedInject constructor(
         }
     }
 
-    private val controls = combine(inFlight, batch, messages, actionFailure, ::Controls)
+    private val controls = combine(inBatch, turned, batch, messages, actionFailure, ::Controls)
 
     val uiState: StateFlow<RuleDetailUiState> = combine(ruleInfo, tabState, sortType, controls) { ruleInfo, tabs, sort, controls ->
         RuleDetailUiState(
@@ -175,7 +190,8 @@ class RuleDetailViewModel @AssistedInject constructor(
             ruleInfo = ruleInfo,
             tabState = tabs,
             sortType = sort,
-            inFlight = controls.inFlight,
+            inBatch = controls.inBatch,
+            switches = controls.switches,
             batch = controls.batch,
             messages = controls.messages,
             actionFailure = controls.actionFailure,
@@ -213,15 +229,13 @@ class RuleDetailViewModel @AssistedInject constructor(
     fun setEnabled(component: ComponentKey, enabled: Boolean) {
         if (isInFlight(component)) return
         val goal = if (enabled) ControlGoal.ENABLE else ControlGoal.BLOCK
-        singles.update { it + component }
-        viewModelScope.launch {
-            try {
-                controlComponent(component, goal, OperationSource.RULE_DETAIL, id.toString()).toMessage(component.id, goal)?.let { tell(it, component.id) }
-            } finally {
-                singles.update { it - component }
-            }
+        switches.turn(component, enabled, componentStatuses.component(component).map { it?.isSwitchOn }) {
+            controlComponent(component, goal, OperationSource.RULE_DETAIL, id.toString()).toMessage(component.id, goal)?.let { tell(it, component.id) }
         }
     }
+
+    /** The row of [component] no longer needs [request], see [SwitchRequests.settle]. */
+    fun onSwitchSettled(component: ComponentKey, request: SwitchRequest) = switches.settle(component, request)
 
     /** Blocks or enables every component the rule matches in [app], in one batch. */
     fun controlAllComponents(app: MatchedApp, enable: Boolean) {
@@ -310,14 +324,38 @@ class RuleDetailViewModel @AssistedInject constructor(
 
     private suspend fun currentMatches(user: UserId): List<ComponentDeclaration> = ruleMatcher.matches(user, id).first().map { it.declaration }
 
-    private fun isInFlight(component: ComponentKey): Boolean = component in singles.value || batches.isInFlight(component)
+    private fun isInFlight(component: ComponentKey): Boolean = switches.isRunning(component) || batches.isInFlight(component)
 
     private fun tell(message: ControlMessage, component: ComponentId? = null) {
         messages.update { it.enqueue(QueuedControlMessage(nextMessageId++, message, component)) }
     }
 
+    /**
+     * The apps of [user] with components the rule matches, the rows carrying the catalog's notes.
+     * Only this rule is matched, which is quicker than matching every rule the first time. The rows
+     * come with the matches; the notes follow once read, are read again only when other components
+     * match, and are left out when they cannot be read.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun matchedAppsOf(user: UserId): Flow<List<MatchedApp>> = channelFlow {
+        val matches = ruleMatcher.matches(user, id).shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
+        val details = matches
+            .map { list -> list.mapTo(mutableSetOf()) { it.declaration.id.className } }
+            .distinctUntilChanged()
+            .flatMapLatest { names ->
+                // Each lookup fails on its own, so the next set of matches can still read its notes.
+                componentDetails.getLocalComponentDetails(names).catch { failure ->
+                    Timber.w(failure, "Cannot read the catalog notes of the components rule $ruleId matches")
+                    emit(emptyMap())
+                }
+            }
+            .onStart { emit(emptyMap()) }
+        combine(matches, installedApps.apps(user), details, ::matchedApps).collect { send(it) }
+    }
+
     private data class Controls(
-        val inFlight: Set<ComponentId>,
+        val inBatch: Set<ComponentKey>,
+        val switches: Map<ComponentKey, SwitchRequest>,
         val batch: ProcessingProgress?,
         val messages: List<QueuedControlMessage>,
         val actionFailure: ActivityLaunchFailed?,

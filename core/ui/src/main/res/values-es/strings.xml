@@ -34,6 +34,8 @@
     <string name="core_ui_no_components">Sin componentes</string>
     <string name="core_ui_matched">%1$d coinciden, %2$d bloqueados, %3$d habilitados.</string>
     <string name="core_ui_description">Descripción</string>
+    <string name="core_ui_edit_description">Editar descripción</string>
+    <string name="core_ui_blocking_effect">Efecto de bloqueo</string>
     <string name="core_ui_applicable_application">Aplicación aplicable</string>
     <string name="core_ui_loading">Cargando</string>
     <string name="core_ui_error">error</string>

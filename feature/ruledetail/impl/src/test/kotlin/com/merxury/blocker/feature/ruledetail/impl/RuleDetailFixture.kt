@@ -47,6 +47,7 @@ import com.merxury.blocker.core.model.system.UserKind
 import com.merxury.blocker.core.testing.controller.FakeAppControl
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.controller.FakeServiceControl
+import com.merxury.blocker.core.testing.repository.TestComponentDetailRepository
 import com.merxury.blocker.core.testing.repository.TestGeneralRuleRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
@@ -139,6 +140,7 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
     val rules = TestGeneralRuleRepository().apply { sendRuleList(listOf(TRACKER)) }
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     val appControl = FakeAppControl()
+    val componentDetails = TestComponentDetailRepository().apply { sendComponentDetail(emptyList()) }
 
     /** The application's scope, which batches, indexing and matching run in. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -152,6 +154,8 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
         selectedUsers = selectedUsers,
         ruleRepository = rules,
         ruleMatcher = matcher,
+        componentStatuses = components,
+        componentDetails = componentDetails,
         installedApps = installedApps,
         componentIndex = index,
         batches = batches,

@@ -28,9 +28,12 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +53,7 @@ import androidx.compose.ui.util.fastSumBy
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
+import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.ComponentType.ACTIVITY
@@ -57,6 +61,7 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.R.string
 import com.merxury.blocker.core.ui.component.ComponentListItem
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 
 /**
  * One group of a [CollapsibleList]: a header with [title], [icon] and the counts of its [items],
@@ -91,8 +96,10 @@ fun collapsibleGroup(key: String, title: String, icon: Any?, rows: List<Componen
  * Groups, each a header that expands to its items, with a scrollbar.
  *
  * @param itemKey tells an item apart within its group
- * @param itemContent one item, which is given the modifier that animates it
+ * @param itemContent one item, a segment of its group's list: it is given its segment shapes and
+ * the modifier that places and animates it
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> CollapsibleList(
     groups: List<CollapsibleGroup<T>>,
@@ -102,7 +109,7 @@ fun <T> CollapsibleList(
     navigateToDetail: (CollapsibleGroup<T>) -> Unit = {},
     onBlockAllClick: (CollapsibleGroup<T>) -> Unit = {},
     onEnableAllClick: (CollapsibleGroup<T>) -> Unit = {},
-    itemContent: @Composable LazyItemScope.(item: T, modifier: Modifier) -> Unit,
+    itemContent: @Composable LazyItemScope.(item: T, shapes: ListItemShapes, modifier: Modifier) -> Unit,
 ) {
     val listState = rememberLazyListState()
     var expandedKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -132,15 +139,13 @@ fun <T> CollapsibleList(
                     HorizontalDivider()
                 }
                 if (expanded) {
-                    items(
+                    val count = group.items.size
+                    itemsIndexed(
                         items = group.items,
-                        key = { item -> group.key + "/" + itemKey(item) },
-                    ) { item ->
-                        itemContent(item, Modifier.animateExpressiveItem(this))
-                        // Add horizontal divider after last item
-                        if (group.items.last() == item) {
-                            HorizontalDivider()
-                        }
+                        key = { _, item -> group.key + "/" + itemKey(item) },
+                    ) { index, item ->
+                        val shapes = ListItemDefaults.segmentedShapes(index, count)
+                        itemContent(item, shapes, Modifier.animateExpressiveItem(this).segmentPadding(index, count))
                     }
                 }
             }
@@ -193,15 +198,8 @@ private fun RuleMatchedAppListPreview() {
                     collapsibleGroup(key = "com.merxury.blocker.test2", title = "Test long long long long long name", icon = null, rows = emptyList()),
                 ),
                 itemKey = { it.id.className },
-            ) { item, itemModifier ->
-                ComponentListItem(
-                    simpleName = item.id.simpleName,
-                    name = item.id.className,
-                    enabled = item.enabled,
-                    type = item.type,
-                    isServiceRunning = item.isRunning,
-                    modifier = itemModifier,
-                )
+            ) { item, shapes, itemModifier ->
+                ComponentListItem(row = item, shapes = shapes, actions = ComponentRowActions(), modifier = itemModifier)
             }
         }
     }

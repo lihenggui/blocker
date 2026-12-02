@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -30,11 +29,9 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -44,9 +41,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
+import com.merxury.blocker.core.designsystem.component.AnimatedCorner
+import com.merxury.blocker.core.designsystem.component.BlockerListItemDefaults
 import com.merxury.blocker.core.designsystem.icon.BlockerActionIcon
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
@@ -73,7 +70,7 @@ internal fun LazyListScope.wakeAppGroup(
         SegmentedListItem(
             onClick = { onAppClick(app.packageName) },
             shapes = animatedSegmentedShapes(index, apps.size),
-            colors = wakeSegmentedColors(),
+            colors = BlockerListItemDefaults.segmentedColors(),
             modifier = Modifier.animateExpressiveItem(this)
                 .padding(top = if (index == 0) 0.dp else ListItemDefaults.SegmentedGap),
             leadingContent = { AppIcon(app.icon, Modifier.size(WakeListAvatarSize)) },
@@ -179,7 +176,7 @@ internal fun WakeOverviewSearchResults(results: List<WakeSearchRow>, onAppClick:
             SegmentedListItem(
                 onClick = { onAppClick(app.packageName) },
                 shapes = animatedSegmentedShapes(index, results.size),
-                colors = wakeSegmentedColors(),
+                colors = BlockerListItemDefaults.segmentedColors(),
                 leadingContent = { AppIcon(app.icon, Modifier.size(WakeListAvatarSize)) },
                 supportingContent = { Text(app.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 trailingContent = { WakeSearchBadge(group) },
@@ -233,7 +230,7 @@ private fun LazyListScope.overviewAppItems(key: String, apps: List<WakeAppIdenti
         SegmentedListItem(
             onClick = { onAppClick(app.packageName) },
             shapes = ListItemDefaults.segmentedShapes(index, apps.size),
-            colors = wakeSegmentedColors(),
+            colors = BlockerListItemDefaults.segmentedColors(),
             modifier = Modifier.padding(top = ListItemDefaults.SegmentedGap),
             leadingContent = { AppIcon(app.icon, Modifier.size(WakeListAvatarSize)) },
             content = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -279,7 +276,7 @@ private fun WakeInformationalRow(
 ) {
     SegmentedListItem(
         shapes = shapes,
-        colors = wakeSegmentedColors(),
+        colors = BlockerListItemDefaults.segmentedColors(),
         modifier = modifier,
         leadingContent = {
             BlockerActionIcon(icon, contentDescription = null, tint = LocalContentColor.current)
@@ -310,20 +307,3 @@ private fun animatedSegmentedShapes(index: Int, count: Int): ListItemShapes {
         )
     }
 }
-
-internal class AnimatedCorner(
-    private val inner: CornerSize,
-    private val outer: CornerSize,
-    private val fraction: State<Float>,
-) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float = lerp(
-        inner.toPx(shapeSize, density),
-        outer.toPx(shapeSize, density),
-        fraction.value,
-    ).coerceAtLeast(0f)
-}
-
-// The screen background is `surface`, so the segments take `surfaceContainer` to stay visible as a group.
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun wakeSegmentedColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)

@@ -465,7 +465,7 @@ private class WakeFacts(
             add(WakeFact(coreString.core_ui_description, WakeText.Literal(it)))
         }
         detail?.disableEffect?.takeIf(String::isNotBlank)?.let {
-            add(WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal(it)))
+            add(WakeFact(coreString.core_ui_blocking_effect, WakeText.Literal(it)))
         }
     }
 }

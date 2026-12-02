@@ -55,10 +55,11 @@ import com.merxury.blocker.core.designsystem.component.BlockerTabRow
 import com.merxury.blocker.core.designsystem.component.rememberCollapsingHeaderState
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.model.component.AppKey
-import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
 import com.merxury.blocker.core.ui.TabState
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
@@ -107,7 +108,8 @@ fun RuleDetailScreen(
             appBarUiState = uiState.appBarUiState,
             sortType = uiState.sortType,
             onSortTypeChange = viewModel::updateSortType,
-            inFlight = uiState.inFlight,
+            inBatch = uiState.inBatch,
+            switches = uiState.switches,
             actions = actions,
             onBlockAllInPageClick = { viewModel.controlAllComponentsInPage(false) },
             onEnableAllInPageClick = { viewModel.controlAllComponentsInPage(true) },
@@ -161,6 +163,7 @@ private fun rememberMatchedAppActions(
         }
         MatchedAppActions(
             onSwitch = viewModel::setEnabled,
+            onSwitchSettled = viewModel::onSwitchSettled,
             onLaunchActivity = viewModel::launchActivity,
             onCopyName = ::copy,
             onCopyFullName = ::copy,
@@ -182,7 +185,8 @@ fun RuleDetailScreen(
     onSortTypeChange: (RuleDetailSortType) -> Unit = {},
     onBackClick: () -> Unit = {},
     switchTab: (RuleDetailTabs) -> Unit = { _ -> },
-    inFlight: Set<ComponentId> = emptySet(),
+    inBatch: Set<ComponentKey> = emptySet(),
+    switches: Map<ComponentKey, SwitchRequest> = emptyMap(),
     actions: MatchedAppActions = MatchedAppActions(),
     onBlockAllInPageClick: () -> Unit = { },
     onEnableAllInPageClick: () -> Unit = { },
@@ -203,7 +207,8 @@ fun RuleDetailScreen(
                 onSortTypeChange = onSortTypeChange,
                 tabState = tabState,
                 switchTab = switchTab,
-                inFlight = inFlight,
+                inBatch = inBatch,
+                switches = switches,
                 actions = actions,
                 onBlockAllInPageClick = onBlockAllInPageClick,
                 onEnableAllInPageClick = onEnableAllInPageClick,
@@ -227,7 +232,8 @@ fun RuleDetailContent(
     appBarUiState: AppBarUiState = AppBarUiState(),
     sortType: RuleDetailSortType = RuleDetailSortType.NAME,
     onSortTypeChange: (RuleDetailSortType) -> Unit = {},
-    inFlight: Set<ComponentId> = emptySet(),
+    inBatch: Set<ComponentKey> = emptySet(),
+    switches: Map<ComponentKey, SwitchRequest> = emptyMap(),
     actions: MatchedAppActions = MatchedAppActions(),
     onBlockAllInPageClick: () -> Unit = { },
     onEnableAllInPageClick: () -> Unit = { },
@@ -301,7 +307,8 @@ fun RuleDetailContent(
                 when (it) {
                     0 -> RuleMatchedAppList(
                         ruleMatchedAppListUiState = ruleInfoUiState.matchedAppsUiState,
-                        inFlight = inFlight,
+                        inBatch = inBatch,
+                        switches = switches,
                         actions = actions,
                     )
 

@@ -47,17 +47,25 @@ private fun previewRow(
     enabled: Boolean,
     isRunning: Boolean = false,
     description: String? = null,
+    disableEffect: String? = null,
 ) = ComponentRow(
     id = ComponentId(PREVIEW_PACKAGE, "$PREVIEW_PACKAGE.$name"),
     type = type,
     enabled = enabled,
     isRunning = isRunning,
     description = description,
+    disableEffect = disableEffect,
 )
 
 /** Activities on and off, as their switches show them. */
 internal val previewActivityRows = listOf(
-    previewRow("MainActivity", ComponentType.ACTIVITY, enabled = true, description = "The screen the launcher opens"),
+    previewRow(
+        "MainActivity",
+        ComponentType.ACTIVITY,
+        enabled = true,
+        description = "The screen the launcher opens",
+        disableEffect = "The app can no longer be opened from the launcher.",
+    ),
     previewRow("AdActivity", ComponentType.ACTIVITY, enabled = false),
     previewRow("TrackerActivity", ComponentType.ACTIVITY, enabled = false),
     previewRow("SurveyActivity", ComponentType.ACTIVITY, enabled = false),
@@ -68,7 +76,14 @@ internal val previewActivityRows = listOf(
 
 internal val previewServiceRows = listOf(
     previewRow("SyncService", ComponentType.SERVICE, enabled = true, isRunning = true),
-    previewRow("PushService", ComponentType.SERVICE, enabled = false),
+    previewRow(
+        "PushService",
+        ComponentType.SERVICE,
+        enabled = false,
+        description = "Starts when a push message or a push registration update arrives. It shows notification messages, " +
+            "passes data messages to the app and handles other delivery events.",
+        disableEffect = "The app stops receiving push messages; its other features remain available.",
+    ),
 )
 
 internal val previewComponents = AppComponents(activities = previewActivityRows, services = previewServiceRows)

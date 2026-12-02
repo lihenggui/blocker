@@ -27,7 +27,9 @@ fun previewComponentRows(): List<ComponentRow> = listOf(
         type = ACTIVITY,
         enabled = false,
         isRunning = true,
-        description = "An example activity",
+        description = "An example activity that lists the components of an app. It lets the user turn each of them " +
+            "on or off and shows what each one does.",
+        disableEffect = "The list of components can no longer be opened.",
     ),
     ComponentRow(
         id = ComponentId("com.merxury.blocker", "ComponentActivity"),

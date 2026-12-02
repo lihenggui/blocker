@@ -32,6 +32,7 @@ import com.merxury.blocker.core.testing.util.captureMultiTheme
 import com.merxury.blocker.core.ui.collapseList.CollapsibleList
 import com.merxury.blocker.core.ui.collapseList.collapsibleGroup
 import com.merxury.blocker.core.ui.component.ComponentListItem
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.previewparameter.previewComponentRows
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Rule
@@ -94,15 +95,8 @@ class CollapseListScreenshotTests {
                         collapsibleGroup(key = "com.test", title = "Blocker Test test long long long long name", icon = null, rows = emptyList()),
                     ),
                     itemKey = { it.id.className },
-                ) { row, modifier ->
-                    ComponentListItem(
-                        simpleName = row.id.simpleName,
-                        name = row.id.className,
-                        enabled = row.enabled,
-                        type = row.type,
-                        isServiceRunning = row.isRunning,
-                        modifier = modifier,
-                    )
+                ) { row, shapes, modifier ->
+                    ComponentListItem(row = row, shapes = shapes, actions = ComponentRowActions(), modifier = modifier)
                 }
             }
         }

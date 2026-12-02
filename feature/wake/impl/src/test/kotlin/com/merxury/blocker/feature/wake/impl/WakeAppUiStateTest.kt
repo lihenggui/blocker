@@ -266,7 +266,7 @@ class WakeAppUiStateTest {
                 actions[index]?.let { add(WakeFact(string.feature_wake_api_fact_action, WakeText.Literal(it))) }
                 if (index == 1) {
                     add(WakeFact(appString.feature_appdetail_api_belonging_sdk, WakeText.Literal("Push SDK")))
-                    add(WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal("Stops push delivery")))
+                    add(WakeFact(coreString.core_ui_blocking_effect, WakeText.Literal("Stops push delivery")))
                 }
             }
             assertThat(row.facts).containsExactlyElementsIn(facts).inOrder()
@@ -305,7 +305,7 @@ class WakeAppUiStateTest {
             WakeFact(string.feature_wake_api_fact_action, WakeText.Literal("USER_PRESENT")),
             WakeFact(appString.feature_appdetail_api_belonging_sdk, WakeText.Literal("Catalog SDK")),
             WakeFact(coreString.core_ui_description, WakeText.Literal("Handles background sync")),
-            WakeFact(appString.feature_appdetail_api_blocking_effect, WakeText.Literal("Stops syncing")),
+            WakeFact(coreString.core_ui_blocking_effect, WakeText.Literal("Stops syncing")),
         ).inOrder()
     }
 

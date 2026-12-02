@@ -19,12 +19,15 @@ package com.merxury.blocker.core.ui.component
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentStatus
+import com.merxury.blocker.core.model.data.ComponentDetail
 
 /**
  * One component as the cache holds it, for a row with one switch, see [ComponentListItem].
  *
  * @property enabled whether its switch shows on, see [ComponentStatus.isSwitchOn]
  * @property isRunning whether the service runs; false when that cannot be read
+ * @property description what the component does, from the component catalog
+ * @property disableEffect what stops working once it is blocked, from the component catalog
  */
 data class ComponentRow(
     val id: ComponentId,
@@ -32,17 +35,20 @@ data class ComponentRow(
     val enabled: Boolean,
     val isRunning: Boolean = false,
     val description: String? = null,
+    val disableEffect: String? = null,
 )
 
 /**
  * The row for [this] component, from what the repository holds and nothing else.
  *
+ * @param detail the catalog's detail of the component, whose blank notes are left out
  * @param running the running services of the app, or null when they cannot be read
  */
-fun ComponentStatus.toRow(description: String? = null, running: Set<ComponentId>? = null): ComponentRow = ComponentRow(
+fun ComponentStatus.toRow(detail: ComponentDetail? = null, running: Set<ComponentId>? = null): ComponentRow = ComponentRow(
     id = declaration.id,
     type = declaration.type,
     enabled = isSwitchOn,
     isRunning = running?.contains(declaration.id) == true,
-    description = description,
+    description = detail?.description?.takeIf(String::isNotBlank),
+    disableEffect = detail?.disableEffect?.takeIf(String::isNotBlank),
 )

@@ -14,7 +14,6 @@
     <string name="feature_appdetail_api_data_dir">Direktori Data</string>
     <string name="feature_appdetail_api_block_all_of_this_page">Blokir semua di laman ini</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">Aktifkan semua di laman ini</string>
-    <string name="feature_appdetail_api_blocking_effect">Efek pemblokiran</string>
     <string name="feature_appdetail_api_recommended_blocking">Blokir terekomendasi</string>
     <string name="feature_appdetail_api_belonging_sdk">Versi SDK</string>
     <string name="feature_appdetail_api_save">Simpan</string>

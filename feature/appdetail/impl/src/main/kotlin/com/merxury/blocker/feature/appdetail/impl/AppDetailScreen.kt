@@ -51,13 +51,13 @@ import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.rule.entity.resultMessage
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.control.text
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.bottomsheet.ComponentSortBottomSheetRoute
 import com.merxury.blocker.feature.appdetail.impl.componentdetail.ComponentDetailDialog
-import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowActions
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.needsAccess
 import com.merxury.blocker.feature.appdetail.impl.ui.text
@@ -211,7 +211,9 @@ internal fun rememberRowActions(
     return remember(listViewModel, controlViewModel) {
         ComponentRowActions(
             onSwitch = { row, enabled -> controlViewModel.setEnabled(row.id, enabled) },
+            onSwitchSettled = { row, request -> controlViewModel.onSwitchSettled(row.id, request) },
             onClick = { currentShowDetail(it) },
+            onEditDescription = { currentShowDetail(it) },
             onToggleSelected = { listViewModel.toggleSelected(it.id) },
             onStopService = { listViewModel.stopService(it.id) },
             onLaunchActivity = { listViewModel.launchActivity(it.id) },

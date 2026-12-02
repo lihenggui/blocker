@@ -17,21 +17,29 @@
 package com.merxury.blocker.core.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.model.ComponentType.ACTIVITY
-import com.merxury.blocker.core.model.ComponentType.RECEIVER
 import com.merxury.blocker.core.testing.util.DefaultRoborazziOptions
 import com.merxury.blocker.core.testing.util.captureMultiTheme
 import com.merxury.blocker.core.ui.component.ComponentListItem
+import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.ComponentRowActions
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.previewparameter.previewComponentRows
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Rule
@@ -52,35 +60,37 @@ class ComponentListItemScreenshotTests {
 
     private val components = previewComponentRows()
 
+    // A row with notes and a running service, a row whose switch was turned on and moved at once,
+    // and a row a batch changes.
     @Test
     fun componentListItem_multipleThemes() {
         composeTestRule.captureMultiTheme("ComponentListItem") {
-            BlockerTheme {
-                Surface {
-                    ComponentListItemExample()
-                }
+            Surface {
+                ComponentListExample(
+                    requests = mapOf(components[1] to SwitchRequest(target = true)),
+                    inBatch = setOf(components[2]),
+                )
             }
         }
     }
 
     @Test
-    fun appListItem_selected_multipleThemes() {
+    fun componentListItem_selected_multipleThemes() {
         composeTestRule.captureMultiTheme("ComponentListItem", "ComponentListItemSelected") {
-            BlockerTheme {
-                Surface {
-                    ComponentListItem(
-                        simpleName = components[1].id.simpleName,
-                        name = components[1].id.className,
-                        description = components[1].description,
-                        enabled = false,
-                        type = RECEIVER,
-                        isServiceRunning = true,
-                        isSelectedMode = true,
-                        isSelected = true,
-                    )
-                }
+            Surface {
+                ComponentListExample(isSelectionMode = true, selected = setOf(components[1]))
             }
         }
+    }
+
+    @Test
+    fun givenRowWithNotes_whenTapped_thenShowsTheNotesInFull() {
+        captureOpen(darkTheme = false, fileName = "ComponentListItemOpen_light")
+    }
+
+    @Test
+    fun givenRowWithNotesInDarkTheme_whenTapped_thenShowsTheNotesInFull() {
+        captureOpen(darkTheme = true, fileName = "ComponentListItemOpen_dark")
     }
 
     @Test
@@ -92,7 +102,11 @@ class ComponentListItemScreenshotTests {
                 DeviceConfigurationOverride(
                     DeviceConfigurationOverride.FontScale(2f),
                 ) {
-                    ComponentListItemExample()
+                    BlockerTheme {
+                        Surface {
+                            ComponentListExample()
+                        }
+                    }
                 }
             }
         }
@@ -104,19 +118,50 @@ class ComponentListItemScreenshotTests {
             )
     }
 
+    // The notes of the first row opened by a tap: its whole description and its blocking effect.
+    private fun captureOpen(darkTheme: Boolean, fileName: String) {
+        composeTestRule.setContent {
+            BlockerTheme(darkTheme = darkTheme) {
+                Surface {
+                    ComponentListExample()
+                }
+            }
+        }
+        composeTestRule.onNodeWithText(components[0].id.simpleName).performClick()
+        composeTestRule.mainClock.advanceTimeBy(OPEN_ANIMATION_MILLIS)
+        composeTestRule.onRoot()
+            .captureRoboImage(
+                "src/test/screenshots/ComponentListItem/$fileName.png",
+                roborazziOptions = DefaultRoborazziOptions,
+            )
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
-    private fun ComponentListItemExample() {
-        BlockerTheme {
-            Surface {
+    private fun ComponentListExample(
+        requests: Map<ComponentRow, SwitchRequest> = emptyMap(),
+        inBatch: Set<ComponentRow> = emptySet(),
+        isSelectionMode: Boolean = false,
+        selected: Set<ComponentRow> = emptySet(),
+    ) {
+        Column {
+            components.forEachIndexed { index, row ->
                 ComponentListItem(
-                    simpleName = components[0].id.simpleName,
-                    name = components[0].id.className,
-                    description = components[0].description,
-                    enabled = true,
-                    type = ACTIVITY,
-                    isServiceRunning = true,
+                    row = row,
+                    shapes = ListItemDefaults.segmentedShapes(index, components.size),
+                    actions = ComponentRowActions(),
+                    modifier = Modifier.segmentPadding(index, components.size),
+                    request = requests[row],
+                    inBatch = row in inBatch,
+                    isSelectionMode = isSelectionMode,
+                    isSelected = row in selected,
                 )
             }
         }
+    }
+
+    private companion object {
+        // Long enough for the spatial and effects springs of the expressive motion scheme to settle.
+        const val OPEN_ANIMATION_MILLIS = 2_000L
     }
 }

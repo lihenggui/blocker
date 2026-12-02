@@ -20,10 +20,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
@@ -34,9 +37,10 @@ import com.merxury.blocker.core.testing.util.captureForDevice
 import com.merxury.blocker.core.testing.util.captureMultiDevice
 import com.merxury.blocker.core.testing.util.viewportEdgeClippedScrollItemSuppression
 import com.merxury.blocker.core.ui.TabState
+import com.merxury.blocker.core.ui.component.ComponentRowActions
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.profile.ProfileLabel
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
-import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowActions
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowItem
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Before
@@ -98,12 +102,16 @@ class AppDetailScreenScreenshotTests {
     @Test
     fun componentTab() = capture("AppDetailScreenComponentTab", header, list(AppDetailTabs.Activity))
 
+    // The first switch was turned off and moved at once; a batch changes the second.
     @Test
     fun componentInFlight() = capture(
         "AppDetailScreenComponentInFlight",
         header,
         list(AppDetailTabs.Activity),
-        ControlUiState(inFlight = setOf(previewActivityRows[0].id, previewActivityRows[1].id)),
+        ControlUiState(
+            inBatch = setOf(previewActivityRows[1].id),
+            switches = mapOf(previewActivityRows[0].id to SwitchRequest(target = false)),
+        ),
     )
 
     @Test
@@ -111,7 +119,7 @@ class AppDetailScreenScreenshotTests {
         "AppDetailScreenBatchProgress",
         header,
         list(AppDetailTabs.Service),
-        ControlUiState(inFlight = previewServiceRows.map { it.id }.toSet(), batch = BatchProgress(ControlGoal.BLOCK, done = 10, total = 25)),
+        ControlUiState(inBatch = previewServiceRows.map { it.id }.toSet(), batch = BatchProgress(ControlGoal.BLOCK, done = 10, total = 25)),
     )
 
     @Test
@@ -155,16 +163,24 @@ class AppDetailScreenScreenshotTests {
         list(AppDetailTabs.Info, components = ComponentsUiState.Loaded(AppComponents())).copy(refreshFailure = ReadFailure.PackageNotFound(AppKey(previewHeaderApp.packageName, UserId(0)))),
     )
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Test
     fun rowStates() {
-        // Rows on and off, a running service, and the last one with its change in flight.
-        val rows = previewActivityRows.drop(1) + previewServiceRows.first() + previewActivityRows.first()
+        // Rows on and off, a running service, a long description, and the last one with its change in flight.
+        val rows = previewActivityRows.drop(1) + previewServiceRows + previewActivityRows.first()
         val content = @Composable {
             BlockerTheme {
                 Surface {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         rows.forEachIndexed { index, row ->
-                            ComponentRowItem(row = row, inFlight = index == rows.lastIndex, actions = ComponentRowActions())
+                            ComponentRowItem(
+                                row = row,
+                                shapes = ListItemDefaults.segmentedShapes(index, rows.size),
+                                request = null,
+                                inBatch = index == rows.lastIndex,
+                                actions = ComponentRowActions(),
+                                modifier = Modifier.segmentPadding(index, rows.size),
+                            )
                         }
                     }
                 }
