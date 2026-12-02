@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    api(projects.core.analytics)
     api(projects.core.designsystem)
     api(projects.core.model)
 

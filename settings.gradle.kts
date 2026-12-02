@@ -54,7 +54,6 @@ dependencyResolutionManagement {
 rootProject.name = "Blocker"
 include(":app-compose")
 include(":benchmarks")
-include(":core:analytics")
 include(":core:common")
 include(":core:component-controller")
 include(":core:data")

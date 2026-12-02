@@ -52,7 +52,6 @@ import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.AppAction
 import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.applist.AppActionConfirmDialog
 import com.merxury.blocker.core.ui.applist.AppRow
 import com.merxury.blocker.core.ui.applist.PendingConfirmation
@@ -247,5 +246,4 @@ fun SearchScreen(
             onDismissRequest = { confirming = null },
         )
     }
-    TrackScreenViewEvent(screenName = "SearchScreen")
 }

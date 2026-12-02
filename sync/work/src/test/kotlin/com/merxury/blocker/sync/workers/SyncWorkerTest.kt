@@ -36,7 +36,6 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider.GITLAB
 import com.merxury.blocker.core.testing.repository.TestCatalogRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import com.merxury.blocker.core.utils.AppDebugChecker
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -57,7 +56,6 @@ class SyncWorkerTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val userData = TestUserDataRepository()
     private val catalog = TestCatalogRepository()
-    private val analytics = TestAnalyticsHelper()
     private val now = Instant.parse("2026-11-27T12:00:00Z")
     private val staleTime = now.toEpochMilliseconds() - DAY_MILLIS - 1
     private val store = InMemoryDataStore<AppProperties>(
@@ -81,9 +79,6 @@ class SyncWorkerTest {
         assertThat(catalog.updateRequests).containsExactly(GITHUB)
         assertThat(lastSyncedTime()).isEqualTo(now.toEpochMilliseconds())
         assertThat(store.data.value.lastCatalogSyncedProvider).isEqualTo(GITHUB.name)
-        assertThat(analytics.loggedEvents.map { it.type })
-            .containsExactly("network_sync_started", "network_sync_successful")
-            .inOrder()
     }
 
     @Test
@@ -100,9 +95,6 @@ class SyncWorkerTest {
 
         assertThat(worker(StandardTestDispatcher(testScheduler)).doWork()).isEqualTo(Result.retry())
         assertThat(lastSyncedTime()).isEqualTo(staleTime)
-        assertThat(analytics.loggedEvents.map { it.type })
-            .containsExactly("network_sync_started", "network_sync_failed")
-            .inOrder()
     }
 
     @Test
@@ -121,7 +113,6 @@ class SyncWorkerTest {
         assertThat(worker(StandardTestDispatcher(testScheduler)).doWork()).isEqualTo(Result.success())
         assertThat(catalog.updateRequests).isEmpty()
         assertThat(lastSyncedTime()).isEqualTo(recent)
-        assertThat(analytics.loggedEvents).isEmpty()
     }
 
     @Test
@@ -210,7 +201,6 @@ class SyncWorkerTest {
                     userDataRepository = userData,
                     catalogRepository = catalog,
                     ioDispatcher = dispatcher,
-                    analyticsHelper = analytics,
                     appProperties = propertiesDataStore,
                     clock =
                     object : Clock {

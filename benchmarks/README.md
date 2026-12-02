@@ -65,7 +65,6 @@ graph TB
   end
   subgraph :core
     direction TB
-    :core:analytics[analytics]:::android-library
     :core:common[common]:::android-library
     :core:component-controller[component-controller]:::android-library
     :core:data[data]:::android-library
@@ -88,7 +87,6 @@ graph TB
   :app-compose[app-compose]:::android-application
 
   :app-compose -.->|baselineProfile| :benchmarks
-  :app-compose -.-> :core:analytics
   :app-compose -.-> :core:common
   :app-compose -.-> :core:data
   :app-compose -.-> :core:designsystem
@@ -125,7 +123,6 @@ graph TB
   :core:component-controller -.-> :core:model
   :core:component-controller -.-> :core:system
   :core:component-controller -.-> :core:wake
-  :core:data -.-> :core:analytics
   :core:data --> :core:common
   :core:data -.-> :core:component-controller
   :core:data -.-> :core:database
@@ -148,7 +145,6 @@ graph TB
   :core:ifw-api -.-> :core:common
   :core:ifw-api -.-> :core:model
   :core:network --> :core:common
-  :core:provider -.-> :core:analytics
   :core:provider -.-> :core:common
   :core:provider -.-> :core:component-controller
   :core:provider -.-> :core:data
@@ -160,7 +156,6 @@ graph TB
   :core:rule -.-> :core:ifw-api
   :core:system -.-> :core:common
   :core:system --> :core:model
-  :core:ui --> :core:analytics
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
   :core:wake -.-> :core:ifw-api
@@ -239,7 +234,6 @@ graph TB
   :feature:wake:impl -.-> :core:ui
   :feature:wake:impl -.-> :feature:appdetail:api
   :feature:wake:impl -.-> :feature:wake:api
-  :sync:work -.-> :core:analytics
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore
   :sync:work -.-> :core:domain

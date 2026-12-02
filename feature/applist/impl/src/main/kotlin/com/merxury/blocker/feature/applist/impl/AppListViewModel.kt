@@ -18,7 +18,6 @@ package com.merxury.blocker.feature.applist.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -77,7 +76,6 @@ class AppListViewModel @Inject internal constructor(
     private val countAppServices: CountServicesUseCase,
     private val channel: PrivilegedChannel,
     userDataRepository: UserDataRepository,
-    private val analyticsHelper: AnalyticsHelper,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     @AppPackageName appPackageName: String,
 ) : ViewModel() {
@@ -224,7 +222,6 @@ class AppListViewModel @Inject internal constructor(
     private fun perform(action: AppAction, app: AppKey) = viewModelScope.launch {
         val label = installedApps.app(app).first()?.label ?: app.packageName
         val failure = performAppAction(app, action)
-        analyticsHelper.logAction(action)
         if (failure != null) message.value = AppActionFailed(action, label, failure)
         // Counted again when the row is next shown, as the action may have stopped services.
         serviceCounts.update { it - app }

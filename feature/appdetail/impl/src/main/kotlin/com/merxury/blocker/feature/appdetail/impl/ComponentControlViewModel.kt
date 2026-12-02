@@ -18,7 +18,6 @@ package com.merxury.blocker.feature.appdetail.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.domain.control.BatchKey
@@ -77,7 +76,6 @@ class ComponentControlViewModel @AssistedInject constructor(
     private val batches: ComponentBatchRunner,
     private val controlComponent: ControlComponentUseCase,
     private val layersFor: GetControlLayersUseCase,
-    private val analyticsHelper: AnalyticsHelper,
     @Assisted packageName: String,
     @Assisted userId: Int?,
 ) : ViewModel() {
@@ -123,7 +121,6 @@ class ComponentControlViewModel @AssistedInject constructor(
         singles.update { it + component }
         viewModelScope.launch {
             try {
-                analyticsHelper.logSwitchComponentClicked(newState = goal != ControlGoal.BLOCK)
                 controlComponent(ComponentKey(component, app.userId), goal, OperationSource.APP_DETAIL, app.packageName).toMessage(component, goal)?.let { tell(it, component) }
             } finally {
                 singles.update { it - component }
@@ -132,10 +129,10 @@ class ComponentControlViewModel @AssistedInject constructor(
     }
 
     /** Blocks [components] through the layers of the controller type and ends with one summary. */
-    fun blockAll(components: List<ComponentId>, fromMatchedRule: Boolean = false) = startBatch(components, ControlGoal.BLOCK, fromMatchedRule)
+    fun blockAll(components: List<ComponentId>) = startBatch(components, ControlGoal.BLOCK)
 
     /** Enables [components] through every layer and ends with one summary. */
-    fun enableAll(components: List<ComponentId>, fromMatchedRule: Boolean = false) = startBatch(components, ControlGoal.ENABLE, fromMatchedRule)
+    fun enableAll(components: List<ComponentId>) = startBatch(components, ControlGoal.ENABLE)
 
     fun onMessageShown(id: Long) {
         messages.update { queued -> queued.filterNot { it.id == id } }
@@ -147,12 +144,10 @@ class ComponentControlViewModel @AssistedInject constructor(
      * settings are read. Components in flight are left out, and nothing starts while another
      * batch of the app runs.
      */
-    private fun startBatch(components: List<ComponentId>, goal: ControlGoal, fromMatchedRule: Boolean) {
+    private fun startBatch(components: List<ComponentId>, goal: ControlGoal) {
         val ids = components.distinct().filterNot(::isInFlight)
         if (ids.isEmpty()) return
         val run = batches.reserve(batchKey, goal, ids) ?: return
-        val enable = goal != ControlGoal.BLOCK
-        if (fromMatchedRule) analyticsHelper.logControlAllComponentsInSdkClicked(enable) else analyticsHelper.logBatchOperationPerformed(enable)
         viewModelScope.launch {
             var started = false
             try {

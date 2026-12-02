@@ -53,7 +53,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import com.merxury.blocker.feature.generalrule.impl.GeneralRulesViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -137,7 +136,6 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
-    val analytics = TestAnalyticsHelper()
 
     /** The application's scope, which batches, indexing and matching run in. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -155,7 +153,6 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
         batches = batches,
         layersFor = GetControlLayersUseCase(userData),
         channel = channel,
-        analyticsHelper = analytics,
         savedStateHandle = SavedStateHandle(),
         cpuDispatcher = dispatcher,
         initialRuleId = "",

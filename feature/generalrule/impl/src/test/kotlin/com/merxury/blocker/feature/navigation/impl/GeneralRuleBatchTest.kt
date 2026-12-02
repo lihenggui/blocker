@@ -19,8 +19,6 @@ package com.merxury.blocker.feature.navigation.impl
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.AnalyticsEvent
-import com.merxury.blocker.core.analytics.AnalyticsEvent.Param
 import com.merxury.blocker.core.data.device.RefreshProgress
 import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.model.component.ComponentId
@@ -129,7 +127,6 @@ class GeneralRuleBatchTest {
         assertThat(request.components.map { it.id }).containsExactly(trackerA, adsA, trackerB)
         assertThat(summary()).isEqualTo(ControlMessage.BatchDone(notChanged = 0))
         assertThat(viewModel.uiState.value.batch).isNull()
-        assertThat(fixture.analytics.hasLogged(AnalyticsEvent("general_rule_control_all_sdks_clicked", listOf(Param("new_state", "false"))))).isTrue()
     }
 
     @Test

@@ -56,7 +56,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -113,7 +112,6 @@ internal class DebloaterFixture(appScope: CoroutineScope, dispatcher: CoroutineD
         permissionMonitor = object : PermissionMonitor {
             override val permissionStatus = permission.filterNotNull()
         },
-        analyticsHelper = TestAnalyticsHelper(),
         cpuDispatcher = dispatcher,
         savedStateHandle = savedStateHandle,
     )

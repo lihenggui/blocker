@@ -13,13 +13,11 @@ config:
 graph TB
   subgraph :core
     direction TB
-    :core:analytics[analytics]:::android-library
     :core:designsystem[designsystem]:::android-library
     :core:model[model]:::android-library
     :core:ui[ui]:::android-library
   end
 
-  :core:ui --> :core:analytics
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
 

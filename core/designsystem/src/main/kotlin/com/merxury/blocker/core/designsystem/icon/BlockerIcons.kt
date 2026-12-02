@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bedtime
@@ -138,7 +137,6 @@ object BlockerIcons {
     val CheckSmall = Icons.Outlined.Check
     val Language = Icons.Default.Language
     val Translate = Icons.Default.Translate
-    val Analytics = Icons.Outlined.Analytics
     val Shield = Icons.Outlined.Shield
     val Info = Icons.Outlined.Info
 

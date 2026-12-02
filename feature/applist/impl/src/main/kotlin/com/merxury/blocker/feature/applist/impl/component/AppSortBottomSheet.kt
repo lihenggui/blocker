@@ -46,7 +46,6 @@ import com.merxury.blocker.core.model.preference.SortingOrder.ASCENDING
 import com.merxury.blocker.core.model.preference.SortingOrder.DESCENDING
 import com.merxury.blocker.core.model.preference.TopAppType
 import com.merxury.blocker.core.ui.ItemHeader
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.applist.api.R.string
 import com.merxury.blocker.feature.applist.impl.AppSortInfoUiState
@@ -152,7 +151,6 @@ fun AppSortOptionsContent(
         )
         Spacer(modifier = Modifier.height(16.dp))
     }
-    TrackScreenViewEvent(screenName = "AppListSortBottomSheet")
 }
 
 @Composable

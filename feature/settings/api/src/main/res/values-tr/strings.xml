@@ -54,8 +54,6 @@
     <string name="feature_settings_api_provide_additional_details">Lütfen karşılaştığınız sorun hakkında ek ayrıntılar sağlayın: \n</string>
     <string name="feature_settings_api_no_sharable_app_found">Paylaşılabilir uygulama bulunamadı.</string>
     <string name="feature_settings_api_others">Diğer</string>
-    <string name="feature_settings_api_anonymous_statistics">Anonim İstatistikler</string>
-    <string name="feature_settings_api_anonymous_statistics_summary">Blocker işlevselliğini geliştirmek için en sık kullanılan işlevler ve kullanıcı davranışları hakkında veri toplamak ve analiz etmek için Firebase Analytics\'i kullanıyoruz.</string>
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">PM değişikliklerini geri al</string>
     <string name="feature_settings_api_operation_history">İşlem geçmişi</string>

@@ -26,7 +26,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkerParameters
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
 import com.merxury.blocker.core.data.repository.catalog.CatalogUpdateResult
 import com.merxury.blocker.core.data.repository.catalog.CatalogUpdateResult.Reason
@@ -65,7 +64,6 @@ internal class SyncWorker @AssistedInject constructor(
     private val userDataRepository: UserDataRepository,
     private val catalogRepository: CatalogRepository,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
-    private val analyticsHelper: AnalyticsHelper,
     private val appProperties: BlockerAppPropertiesDataStore,
     private val clock: Clock,
     private val appDebugChecker: AppDebugChecker,
@@ -89,10 +87,8 @@ internal class SyncWorker @AssistedInject constructor(
     }
 
     private suspend fun syncCatalog(provider: RuleServerProvider): Result = traceAsync("Sync", 0) {
-        analyticsHelper.logSyncStarted()
         val result = catalogRepository.update(provider)
         currentCoroutineContext().ensureActive()
-        analyticsHelper.logSyncFinished(result !is CatalogUpdateResult.Failed)
 
         when (result) {
             is CatalogUpdateResult.Updated, CatalogUpdateResult.UpToDate -> {

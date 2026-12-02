@@ -19,8 +19,6 @@
     <string name="feature_settings_api_application_list">Liste d\'application</string>
     <string name="feature_settings_api_export_rules">Règles d\'exportation</string>
     <string name="feature_settings_api_others">Autres</string>
-    <string name="feature_settings_api_anonymous_statistics">Statistiques anonymes</string>
-    <string name="feature_settings_api_anonymous_statistics_summary">Nous utilisons Firebase Analytics pour recueillir et analyser des données sur les fonctions les plus fréquemment utilisées et le comportement des utilisateurs afin d\'améliorer la fonctionnalité de Blocker.</string>
     <string name="feature_settings_api_backup_system_apps">Sauvegarde des applications système</string>
     <string name="feature_settings_api_restore_system_apps">Restaurer les applications système</string>
     <string name="feature_settings_api_blocker_rules">Règles de blocage</string>

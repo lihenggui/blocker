@@ -30,8 +30,8 @@ option java_package = "com.merxury.blocker.core.datastore";
 option java_multiple_files = true;
 
 message UserPreferences {
-    reserved 17;
-    reserved "rule_commit_id";
+    reserved 17, 20;
+    reserved "rule_commit_id", "disable_statistics";
     DarkThemeConfigProto dark_theme_config = 1;
     ControllerTypeProto controller_type = 2;
     RuleServerProviderProto rule_server_provider = 3;
@@ -50,5 +50,4 @@ message UserPreferences {
     bool is_first_time_initialization_completed = 16;
     string app_display_language = 18;
     string lib_display_language = 19;
-    bool disable_statistics = 20;
 }

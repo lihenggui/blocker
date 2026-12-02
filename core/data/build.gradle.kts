@@ -33,7 +33,6 @@ dependencies {
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.network)
-    implementation(projects.core.analytics)
     implementation(projects.core.componentController)
     implementation(projects.core.ifwApi)
     implementation(projects.core.system)

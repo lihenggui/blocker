@@ -40,9 +40,7 @@ internal fun createUserPreferencesDataStore(
     serializer = serializer,
     corruptionHandler = replaceCorruptFileWithDefault(
         storeName = "user preferences",
-        // Unlike the first-install default, the user's analytics choice is unknown after
-        // corruption, so keep statistics off rather than silently re-enabling them.
-        replacement = serializer.defaultValue.copy { disableStatistics = true },
+        replacement = serializer.defaultValue,
     ),
     scope = scope,
     produceFile = produceFile,

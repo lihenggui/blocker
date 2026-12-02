@@ -19,7 +19,6 @@ package com.merxury.blocker.feature.debloater.impl
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.util.PermissionMonitor
@@ -97,7 +96,6 @@ class DebloaterViewModel @Inject constructor(
     private val layersFor: GetControlLayersUseCase,
     private val channel: PrivilegedChannel,
     permissionMonitor: PermissionMonitor,
-    private val analyticsHelper: AnalyticsHelper,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -197,12 +195,10 @@ class DebloaterViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         typedQuery.value = query
-        if (query.isNotBlank()) analyticsHelper.logSearchQueryUpdated()
     }
 
     fun updateComponentTypeFilter(kinds: Set<ComponentClassification>) {
         this.kinds.value = kinds
-        analyticsHelper.logComponentTypeFilterChanged(kinds.size)
     }
 
     fun setEnabled(item: DebloatableComponentUiItem, enabled: Boolean) {
@@ -212,12 +208,6 @@ class DebloaterViewModel @Inject constructor(
         singles.update { it + key }
         viewModelScope.launch {
             try {
-                analyticsHelper.logComponentControlled(
-                    enabled = enabled,
-                    isShareable = ComponentClassification.SHAREABLE in item.kinds,
-                    isLauncherEntry = ComponentClassification.LAUNCHER in item.kinds,
-                    isDeeplinkEntry = ComponentClassification.DEEPLINK in item.kinds,
-                )
                 controlComponent(key, goal, OperationSource.DEBLOATER, key.id.packageName).toMessage(key.id, goal)?.let { tell(it, key) }
             } catch (e: CancellationException) {
                 throw e
@@ -244,13 +234,6 @@ class DebloaterViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                analyticsHelper.logBatchComponentsControlled(
-                    enabled = enabled,
-                    componentCount = targets.size,
-                    shareableCount = targets.count { ComponentClassification.SHAREABLE in it.kinds },
-                    launcherEntryCount = targets.count { ComponentClassification.LAUNCHER in it.kinds },
-                    deeplinkEntryCount = targets.count { ComponentClassification.DEEPLINK in it.kinds },
-                )
                 val outcomes = run.outcomes.await()
                 val reported = outcomes.mapTo(mutableSetOf()) { it.key.id }
                 val missing = (ids - reported).map { ComponentKey(it, app.userId) }
@@ -277,10 +260,6 @@ class DebloaterViewModel @Inject constructor(
 
     fun dismissError() {
         updateFeedback(selectedUsers.selectedUser.value) { it.copy(alert = null) }
-    }
-
-    fun onTestShare() {
-        analyticsHelper.logTestShareTriggered()
     }
 
     private fun isInFlight(key: ComponentKey): Boolean = key in singles.value || batches.isInFlight(key)

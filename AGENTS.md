@@ -31,8 +31,7 @@ Edit this file to update either agent entry point. `CLAUDE.md` links here.
 - [`core/database`](core/database), [`core/datastore`](core/datastore), and
   [`core/datastore-proto`](core/datastore-proto) own Room and Proto DataStore.
   [`core/network`](core/network) provides OkHttp clients, `Call.Factory`, and JSON serialization.
-- [`core/analytics`](core/analytics) handles analytics and
-  [`core/provider`](core/provider) handles content providers.
+- [`core/provider`](core/provider) handles content providers.
   General rule matching lives in [`core/domain`](core/domain).
 - [`core/rule`](core/rule) owns Blocker backups, Intent Firewall XML import and export, My Android
   Tools import, PackageManager reset, and the workers for rule operations.
@@ -49,18 +48,19 @@ Edit this file to update either agent entry point. `CLAUDE.md` links here.
 
 ## Everyday commands
 
-Use the Gradle wrapper and prefer `fossDebug` for local development.
+Use the Gradle wrapper and prefer `debug` for local development.
 
 | Task | Command |
 | --- | --- |
-| Build a debug APK | `./gradlew :app-compose:assembleFossDebug` |
-| Run FOSS debug unit tests and detector tests | `./gradlew testFossDebugUnitTest :lint:test` |
-| Run one module's unit tests | `./gradlew :feature:applist:impl:testFossDebugUnitTest` |
-| Verify screenshots on Linux | `./gradlew verifyRoborazziFossDebug` |
-| Record intentional screenshot changes on Linux | `./gradlew recordRoborazziFossDebug` |
+| Build a debug APK | `./gradlew :app-compose:assembleDebug` |
+| Run debug unit tests and detector tests | `./gradlew testDebugUnitTest :lint:test` |
+| Run one module's unit tests | `./gradlew :feature:applist:impl:testDebugUnitTest` |
+| Verify screenshots on Linux | `./gradlew verifyRoborazziDebug` |
+| Record intentional screenshot changes on Linux | `./gradlew recordRoborazziDebug` |
 | Check formatting | `./gradlew spotlessCheck --no-configuration-cache` |
 | Apply formatting | `./gradlew spotlessApply` |
-| Run lint | `./gradlew :app-compose:lintMarketRelease :lint:lint` |
+| Run lint | `./gradlew :app-compose:lintRelease :lint:lint` |
+| Check open-source licenses | `./gradlew :app-compose:licenseeAndroidRelease` |
 | Check dependency baselines | `./gradlew dependencyGuard` |
 | Update dependency baselines after intentional changes | `./gradlew dependencyGuardBaseline` |
 

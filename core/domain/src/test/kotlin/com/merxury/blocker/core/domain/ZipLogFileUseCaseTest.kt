@@ -19,6 +19,8 @@ package com.merxury.blocker.core.domain
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.logging.LOG_DIR
 import com.merxury.blocker.core.logging.LogFileLock
+import com.merxury.blocker.core.logging.ProcessExitDiagnostics
+import com.merxury.blocker.core.logging.ProcessExitReasonProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +31,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.nio.file.Files
 import java.util.zip.ZipFile
 import kotlin.time.Duration.Companion.hours
 
@@ -64,6 +68,7 @@ class ZipLogFileUseCaseTest {
         assertThat(stale.exists()).isFalse()
         assertThat(recent.readText()).isEqualTo("shared")
         assertThat(ruleZip.exists()).isTrue()
+        assertThat(cacheDir.listFiles().orEmpty().filter { it.isDirectory }).isEmpty()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,5 +115,112 @@ class ZipLogFileUseCaseTest {
         assertThat(useCase()).isNull()
     }
 
-    private fun TestScope.createUseCase() = ZipLogFileUseCase(cacheDir, filesDir, StandardTestDispatcher(testScheduler))
+    @Test
+    fun givenCrashLogsTempFilesAndExitDiagnostics_whenExported_thenSkipsTempFilesAndIncludesTombstones() = runTest {
+        logs.mkdirs()
+        logs.resolve("2025-05-08.log").writeText("active")
+        logs.resolve("crash-2025-05-08-120000.log").writeText("fatal stack")
+        logs.resolve("crash-in-progress.tmp").writeText("half-written")
+        val tombstoneBytes = byteArrayOf(0x0A, 0x02, 0x80.toByte(), 0xFF.toByte())
+        val useCase = createUseCase(
+            diagnostics = ProcessExitDiagnostics(
+                summary = "Reason: CRASH_NATIVE",
+                binaryTraces = mapOf("tombstone-77-1000.pb" to tombstoneBytes),
+            ),
+        )
+
+        val result = checkNotNull(useCase())
+
+        ZipFile(result).use { archive ->
+            val entries = archive.entries().toList().associate { entry ->
+                entry.name to archive.getInputStream(entry).use { it.readBytes() }
+            }
+            assertThat(entries.keys).containsExactly(
+                "2025-05-08.log",
+                "crash-2025-05-08-120000.log",
+                "exit-reasons.txt",
+                "tombstone-77-1000.pb",
+            )
+            assertThat(entries.getValue("2025-05-08.log").decodeToString()).isEqualTo("active")
+            assertThat(entries.getValue("crash-2025-05-08-120000.log").decodeToString()).isEqualTo("fatal stack")
+            assertThat(entries.getValue("exit-reasons.txt").decodeToString()).isEqualTo("Reason: CRASH_NATIVE")
+            assertThat(entries.getValue("tombstone-77-1000.pb")).isEqualTo(tombstoneBytes)
+        }
+        assertThat(logs.resolve("exit-reasons.txt").exists()).isFalse()
+    }
+
+    @Test
+    fun givenRegularFileAtLogDirectoryPathWithExitDiagnostics_whenExported_thenArchivesExitDiagnosticsWithoutCrashing() = runTest {
+        filesDir.mkdirs()
+        logs.writeText("not a directory")
+        val useCase = createUseCase(
+            diagnostics = ProcessExitDiagnostics(summary = "Reason: CRASH_NATIVE"),
+        )
+
+        val result = checkNotNull(useCase())
+
+        ZipFile(result).use { archive ->
+            assertThat(archive.entries().toList().map { it.name }).containsExactly("exit-reasons.txt")
+        }
+        assertThat(logs.isFile).isTrue()
+    }
+
+    @Test
+    fun givenExitReasonsNonEmptyDirectoryCollisionInsideLogs_whenExported_thenSkipsConflictingChildrenAndExportsCleanArchive() = runTest {
+        logs.mkdirs()
+        logs.resolve("2025-05-08.log").writeText("active")
+        val collidingDir = logs.resolve("exit-reasons.txt").apply { mkdir() }
+        collidingDir.resolve("child.log").writeText("conflicting child")
+        val useCase = createUseCase(
+            diagnostics = ProcessExitDiagnostics(summary = "Reason: ANR"),
+        )
+
+        val result = checkNotNull(useCase())
+
+        ZipFile(result).use { archive ->
+            assertThat(archive.entries().toList().map { it.name })
+                .containsExactly("2025-05-08.log", "exit-reasons.txt")
+        }
+    }
+
+    @Test
+    fun givenSymlinkOutsideLogs_whenExported_thenSkipsSymlinkAndArchivesOnlyContainedLogs() = runTest {
+        logs.mkdirs()
+        logs.resolve("2025-05-08.log").writeText("active")
+        val secret = folder.root.resolve("secret.txt").apply { writeText("do not export") }
+        Files.createSymbolicLink(logs.resolve("leak.log").toPath(), secret.toPath())
+        val useCase = createUseCase()
+
+        val result = checkNotNull(useCase())
+
+        ZipFile(result).use { archive ->
+            assertThat(archive.entries().toList().map { it.name })
+                .containsExactly("2025-05-08.log")
+        }
+    }
+
+    @Test
+    fun givenFailingExitReasonProvider_whenExported_thenStillExportsAvailableLogs() = runTest {
+        logs.mkdirs()
+        logs.resolve("2025-05-08.log").writeText("active")
+        val useCase = ZipLogFileUseCase(
+            cacheDir = cacheDir,
+            filesDir = filesDir,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            processExitReasonProvider = ProcessExitReasonProvider { throw IOException("am unavailable") },
+        )
+
+        val result = checkNotNull(useCase())
+
+        ZipFile(result).use { archive ->
+            assertThat(archive.entries().toList().map { it.name }).containsExactly("2025-05-08.log")
+        }
+    }
+
+    private fun TestScope.createUseCase(diagnostics: ProcessExitDiagnostics? = null) = ZipLogFileUseCase(
+        cacheDir = cacheDir,
+        filesDir = filesDir,
+        ioDispatcher = StandardTestDispatcher(testScheduler),
+        processExitReasonProvider = ProcessExitReasonProvider { diagnostics },
+    )
 }

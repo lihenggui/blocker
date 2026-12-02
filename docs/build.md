@@ -8,13 +8,10 @@ See [the agent guide](../AGENTS.md) for everyday commands and test rules.
 - The [Gradle wrapper](../gradle/wrapper/gradle-wrapper.properties) pins Gradle 9.9.0.
   The [version catalog](../gradle/libs.versions.toml) pins Kotlin 2.4.21 and ktlint
   1.8.0. Spotless uses the templates in [`spotless/`](../spotless).
-- `foss` omits Firebase and Google Mobile Services and is distributed through
-  F-Droid and GitHub Releases. `market` includes Firebase Analytics and Crashlytics
-  and is the Google Play flavor.
-- Use `implementation` for shared dependencies and `fossImplementation` or
-  `marketImplementation` for flavor-specific ones. App build types include
-  `debug`, `release`, `benchmarkRelease`, and `nonMinifiedRelease`. The
-  Baseline Profile plugin creates the latter two build types.
+- Blocker is purely open-source with no Firebase, Google Mobile Services, or
+  product flavors. App build types include `debug`, `release`, `benchmarkRelease`,
+  and `nonMinifiedRelease`. The Baseline Profile plugin creates the latter two
+  build types.
 - A standard checkout includes the bundled catalog seed under
   [`core/data/src/main/assets/catalog`](../core/data/src/main/assets/catalog).
   The app checks the selected GitHub or GitLab mirror for catalog releases at runtime.
@@ -34,7 +31,6 @@ and applied through `libs.plugins.blocker.*` from the version catalog.
 | `blocker.android.feature.api`, `blocker.android.feature.impl` | Feature API and implementation dependencies, including Hilt for implementations |
 | `blocker.android.application.compose`, `blocker.android.library.compose` | Compose configuration |
 | `blocker.android.hilt`, `blocker.android.room` | Hilt and Room setup |
-| `blocker.android.application.flavors`, `blocker.android.application.firebase` | Product flavors and market-only Firebase integration |
 | `blocker.android.lint` | Lint configuration and custom checks |
 
 ## Additional Gradle tasks
@@ -44,24 +40,25 @@ Run these from the repository root.
 | Task | Command |
 | --- | --- |
 | Build all app variants | `./gradlew :app-compose:assemble` |
-| Build a Market release APK | `./gradlew :app-compose:assembleMarketRelease` |
-| Build a Play Store bundle | `./gradlew :app-compose:bundleMarketRelease` |
-| Run all unit test variants | `./gradlew test` |
-| Run all unit test variants for the data module | `./gradlew :core:data:test` |
+| Build a release APK | `./gradlew :app-compose:assembleRelease` |
+| Build a Play Store bundle | `./gradlew :app-compose:bundleRelease` |
+| Verify open-source licenses | `./gradlew :app-compose:licenseeAndroidRelease` |
+| Run all unit tests | `./gradlew test` |
+| Run all unit tests for the data module | `./gradlew :core:data:test` |
 | Run project checks | `./gradlew check` |
 | Clear local Gradle build outputs | `./gradlew clean` |
-| Compare screenshots against baselines on Linux | `./gradlew compareRoborazziFossDebug` |
-| Report FOSS debug coverage | `./gradlew createFossDebugCombinedCoverageReport` |
+| Compare screenshots against baselines on Linux | `./gradlew compareRoborazziDebug` |
+| Report debug coverage | `./gradlew createDebugCombinedCoverageReport` |
 | Update Mermaid graphs in module READMEs | `./gradlew graphUpdate` |
 
-Roborazzi runs on Robolectric. Module screenshot tests use `src/testFoss` or
-`src/test`. [`gradle.properties`](../gradle.properties) enables verification by
+Roborazzi runs on Robolectric. Module screenshot tests live in `src/test`.
+[`gradle.properties`](../gradle.properties) enables verification by
 default with `roborazzi.test.verify=true`. Use Linux for baseline recording.
 
 JaCoCo reports combine existing JVM and instrumented coverage per Android module
-and variant. Generate the execution data before running the report task.
-Dependency Guard checks the app's Market release runtime classpath against
-[`marketReleaseRuntimeClasspath.txt`](../app-compose/dependencies/marketReleaseRuntimeClasspath.txt).
+and build type. Generate the execution data before running the report task.
+Dependency Guard checks the app's release runtime classpath against
+[`releaseRuntimeClasspath.txt`](../app-compose/dependencies/releaseRuntimeClasspath.txt).
 Graph generation is a separate check.
 
 Release builds use R8 by default. Validate affected release variants when
@@ -74,10 +71,10 @@ Run device tasks only when the work calls for a connected device or emulator.
 
 | Task | Command |
 | --- | --- |
-| Install the FOSS debug APK | `./gradlew :app-compose:installFossDebug` |
-| Run FOSS debug instrumentation | `./gradlew connectedFossDebugAndroidTest` |
-| Run one module's instrumentation | `./gradlew :core:component-controller:connectedFossDebugAndroidTest` |
-| Generate a Market release baseline profile using a managed device | `./gradlew :app-compose:generateMarketReleaseBaselineProfile` |
+| Install the debug APK | `./gradlew :app-compose:installDebug` |
+| Run debug instrumentation | `./gradlew connectedDebugAndroidTest` |
+| Run one module's instrumentation | `./gradlew :core:component-controller:connectedDebugAndroidTest` |
+| Generate a release baseline profile using a managed device | `./gradlew :app-compose:generateReleaseBaselineProfile` |
 
 Instrumented tests live in `src/androidTest` in modules with those tests.
 The [benchmark module](../benchmarks) uses a managed Pixel 6 at API 33 for
@@ -88,10 +85,11 @@ provides explicit profile generation tasks.
 
 - [Build](../.github/workflows/Build.yaml) runs on Linux for applicable pushes
   to main and pull requests. It covers formatting, dependency baselines, graphs,
-  screenshots, JVM tests, APKs, lint, and release badging. Its device test matrix
-  runs Market debug instrumentation on API 26 and 35.
-- [Release](../.github/workflows/Release.yml) builds from release tags and publishes
-  APKs to GitHub Releases and the Market bundle to the Play Store beta track.
+  screenshots, JVM tests, open-source license verification, APKs, lint, and
+  release badging. Its device test matrix runs debug instrumentation on API 26 and 35.
+- [Release](../.github/workflows/Release.yml) builds from release tags, generates
+  categorized release notes, and publishes the release APK to GitHub Releases
+  and the release bundle to the Play Store beta track.
 - [NightlyBaselineProfiles](../.github/workflows/NightlyBaselineProfiles.yaml)
   defines scheduled profile work. Consult the checked-in workflows for the
   current CI commands and device configuration.

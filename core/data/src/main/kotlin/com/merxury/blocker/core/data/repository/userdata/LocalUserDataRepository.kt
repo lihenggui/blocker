@@ -16,24 +16,6 @@
 
 package com.merxury.blocker.core.data.repository.userdata
 
-import com.merxury.blocker.core.analytics.AnalyticsHelper
-import com.merxury.blocker.core.data.repository.logAppDisplayLanguageChanged
-import com.merxury.blocker.core.data.repository.logAppSortingChanged
-import com.merxury.blocker.core.data.repository.logAppSortingOrderChanged
-import com.merxury.blocker.core.data.repository.logBackupSystemAppPreferenceChanged
-import com.merxury.blocker.core.data.repository.logComponentShowPriorityPreferenceChanged
-import com.merxury.blocker.core.data.repository.logComponentSortingOrderPreferenceChanged
-import com.merxury.blocker.core.data.repository.logComponentSortingPreferenceChanged
-import com.merxury.blocker.core.data.repository.logControllerTypeChanged
-import com.merxury.blocker.core.data.repository.logDarkThemeConfigChanged
-import com.merxury.blocker.core.data.repository.logDynamicColorPreferenceChanged
-import com.merxury.blocker.core.data.repository.logFirstTimeInitializationCompleted
-import com.merxury.blocker.core.data.repository.logLibDisplayLanguageChanged
-import com.merxury.blocker.core.data.repository.logRestoreSystemAppPreferenceChanged
-import com.merxury.blocker.core.data.repository.logRuleServerProviderChanged
-import com.merxury.blocker.core.data.repository.logShowServiceInfoPreferenceChanged
-import com.merxury.blocker.core.data.repository.logShowSystemAppPreferenceChanged
-import com.merxury.blocker.core.data.repository.logTopAppTypeChanged
 import com.merxury.blocker.core.datastore.BlockerPreferencesDataSource
 import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.preference.AppSorting
@@ -56,105 +38,47 @@ val LIB_SUPPORTED_LANGUAGE = listOf(
 
 class LocalUserDataRepository @Inject constructor(
     private val blockerPreferenceDataSource: BlockerPreferencesDataSource,
-    private val analyticsHelper: AnalyticsHelper,
 ) : UserDataRepository {
     override val userData: Flow<UserPreferenceData>
         get() = blockerPreferenceDataSource.userData
 
-    override suspend fun setDarkThemeConfig(darkThemeConfig: DarkThemeConfig) {
-        blockerPreferenceDataSource.setDarkThemeConfig(darkThemeConfig)
-        analyticsHelper.logDarkThemeConfigChanged(darkThemeConfig.name)
-    }
+    override suspend fun setDarkThemeConfig(darkThemeConfig: DarkThemeConfig) = blockerPreferenceDataSource.setDarkThemeConfig(darkThemeConfig)
 
-    override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) {
-        blockerPreferenceDataSource.setDynamicColorPreference(useDynamicColor)
-        analyticsHelper.logDynamicColorPreferenceChanged(useDynamicColor)
-    }
+    override suspend fun setDynamicColorPreference(useDynamicColor: Boolean) = blockerPreferenceDataSource.setDynamicColorPreference(useDynamicColor)
 
-    override suspend fun setControllerType(controllerType: ControllerType) {
-        blockerPreferenceDataSource.setControllerType(controllerType)
-        analyticsHelper.logControllerTypeChanged(controllerType.name)
-    }
+    override suspend fun setControllerType(controllerType: ControllerType) = blockerPreferenceDataSource.setControllerType(controllerType)
 
-    override suspend fun setRuleServerProvider(serverProvider: RuleServerProvider) {
-        blockerPreferenceDataSource.setRuleServerProvider(serverProvider)
-        analyticsHelper.logRuleServerProviderChanged(serverProvider.name)
-    }
+    override suspend fun setRuleServerProvider(serverProvider: RuleServerProvider) = blockerPreferenceDataSource.setRuleServerProvider(serverProvider)
 
     override suspend fun setRuleBackupFolder(folder: String) = blockerPreferenceDataSource.setRuleBackupFolder(folder)
 
-    override suspend fun setBackupSystemApp(shouldBackup: Boolean) {
-        blockerPreferenceDataSource.setBackupSystemApp(shouldBackup)
-        analyticsHelper.logBackupSystemAppPreferenceChanged(shouldBackup)
-    }
+    override suspend fun setBackupSystemApp(shouldBackup: Boolean) = blockerPreferenceDataSource.setBackupSystemApp(shouldBackup)
 
-    override suspend fun setRestoreSystemApp(shouldRestore: Boolean) {
-        blockerPreferenceDataSource.setRestoreSystemApp(shouldRestore)
-        analyticsHelper.logRestoreSystemAppPreferenceChanged(shouldRestore)
-    }
+    override suspend fun setRestoreSystemApp(shouldRestore: Boolean) = blockerPreferenceDataSource.setRestoreSystemApp(shouldRestore)
 
-    override suspend fun setShowSystemApps(shouldShowSystemApps: Boolean) {
-        blockerPreferenceDataSource.setShowSystemApps(shouldShowSystemApps)
-        analyticsHelper.logShowSystemAppPreferenceChanged(shouldShowSystemApps)
-    }
+    override suspend fun setShowSystemApps(shouldShowSystemApps: Boolean) = blockerPreferenceDataSource.setShowSystemApps(shouldShowSystemApps)
 
-    override suspend fun setShowServiceInfo(shouldShowServiceInfo: Boolean) {
-        blockerPreferenceDataSource.setShowServiceInfo(shouldShowServiceInfo)
-        analyticsHelper.logShowServiceInfoPreferenceChanged(shouldShowServiceInfo)
-    }
+    override suspend fun setShowServiceInfo(shouldShowServiceInfo: Boolean) = blockerPreferenceDataSource.setShowServiceInfo(shouldShowServiceInfo)
 
-    override suspend fun setAppSorting(sorting: AppSorting) {
-        blockerPreferenceDataSource.setAppSorting(sorting)
-        analyticsHelper.logAppSortingChanged(sorting.name)
-    }
+    override suspend fun setAppSorting(sorting: AppSorting) = blockerPreferenceDataSource.setAppSorting(sorting)
 
-    override suspend fun setAppSortingOrder(order: SortingOrder) {
-        blockerPreferenceDataSource.setAppSortingOrder(order)
-        analyticsHelper.logAppSortingOrderChanged(order.name)
-    }
+    override suspend fun setAppSortingOrder(order: SortingOrder) = blockerPreferenceDataSource.setAppSortingOrder(order)
 
-    override suspend fun setComponentShowPriority(priority: ComponentShowPriority) {
-        blockerPreferenceDataSource.setComponentShowPriority(priority)
-        analyticsHelper.logComponentShowPriorityPreferenceChanged(priority.name)
-    }
+    override suspend fun setComponentShowPriority(priority: ComponentShowPriority) = blockerPreferenceDataSource.setComponentShowPriority(priority)
 
-    override suspend fun setComponentSorting(sorting: ComponentSorting) {
-        blockerPreferenceDataSource.setComponentSorting(sorting)
-        analyticsHelper.logComponentSortingPreferenceChanged(sorting.name)
-    }
+    override suspend fun setComponentSorting(sorting: ComponentSorting) = blockerPreferenceDataSource.setComponentSorting(sorting)
 
-    override suspend fun setComponentSortingOrder(order: SortingOrder) {
-        blockerPreferenceDataSource.setComponentSortingOrder(order)
-        analyticsHelper.logComponentSortingOrderPreferenceChanged(order.name)
-    }
+    override suspend fun setComponentSortingOrder(order: SortingOrder) = blockerPreferenceDataSource.setComponentSortingOrder(order)
 
-    override suspend fun setTopAppType(topAppType: TopAppType) {
-        blockerPreferenceDataSource.setTopAppType(topAppType)
-        analyticsHelper.logTopAppTypeChanged(topAppType.name)
-    }
+    override suspend fun setTopAppType(topAppType: TopAppType) = blockerPreferenceDataSource.setTopAppType(topAppType)
 
-    override suspend fun setIsFirstTimeInitializationCompleted(completed: Boolean) {
-        blockerPreferenceDataSource.setIsFirstTimeInitializationCompleted(completed)
-        if (completed) {
-            analyticsHelper.logFirstTimeInitializationCompleted()
-        }
-    }
+    override suspend fun setIsFirstTimeInitializationCompleted(completed: Boolean) = blockerPreferenceDataSource.setIsFirstTimeInitializationCompleted(completed)
 
-    override suspend fun setAppDisplayLanguage(language: String) {
-        blockerPreferenceDataSource.setAppDisplayLanguage(language)
-        analyticsHelper.logAppDisplayLanguageChanged(language)
-    }
+    override suspend fun setAppDisplayLanguage(language: String) = blockerPreferenceDataSource.setAppDisplayLanguage(language)
 
-    override suspend fun setLibDisplayLanguage(language: String) {
-        blockerPreferenceDataSource.setLibDisplayLanguage(language)
-        analyticsHelper.logLibDisplayLanguageChanged(language)
-    }
+    override suspend fun setLibDisplayLanguage(language: String) = blockerPreferenceDataSource.setLibDisplayLanguage(language)
 
     override suspend fun getLibDisplayLanguage(): String = resolveLibDisplayLanguage(userData.first().libDisplayLanguage)
-
-    override suspend fun setEnableStatistics(allow: Boolean) {
-        blockerPreferenceDataSource.setEnableStatistics(allow)
-    }
 }
 
 internal fun resolveLibDisplayLanguage(setting: String): String {

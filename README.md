@@ -81,8 +81,8 @@ AOSP: [frameworks/base/services/core/java/com/android/server/pm/PackageManagerSe
 ## Screenshot tests
 
 **Blocker** uses [Roborazzi](https://github.com/takahirom/roborazzi) to do screenshot tests
-of certain screens and components. To run these tests, run the `verifyRoborazziFossDebug` or
-`recordRoborazziFossDebug` tasks. Note that screenshots are recorded on CI, using Linux, and other
+of certain screens and components. To run these tests, run the `verifyRoborazziDebug` or
+`recordRoborazziDebug` tasks. Note that screenshots are recorded on CI, using Linux, and other
 platforms might generate slightly different images, making the tests fail.
 
 ## Architecture
@@ -121,6 +121,10 @@ Alternatively, you can use [Weblate](https://weblate.sanmer.app/projects/blocker
   Regular apps require root-backed Shizuku. When Android refuses a component change
   under ADB permissions, Blocker asks you to start Shizuku with root and try again.
 
-2. What's the difference between the `foss` version and the `market` version?
+2. Does Blocker include analytics or closed-source dependencies?
 
-* You can view the detailed changes in [#619 Build & Check F-Droid version](https://github.com/lihenggui/blocker/pull/619/files). The `foss` version eliminates closed-source libraries such as Firebase and GMS. Conversely, the `market` version integrates Firebase Crashlytics and Firebase Analytics services, enabling the developer to receive crash reports and usage data. This feedback makes it easier for developers to address issues or adjust features based on their usage. The version available on Google Play is the market version. If you prefer not to use analytics services, you can download the `foss` version from the [GitHub release page](https://github.com/lihenggui/blocker/releases) or [F-Droid](https://f-droid.org/packages/com.merxury.blocker/).
+* No. Blocker is completely open-source and contains no Firebase, Google Mobile Services,
+  or telemetry SDKs across all distribution channels ([GitHub Releases](https://github.com/lihenggui/blocker/releases),
+  [F-Droid](https://f-droid.org/packages/com.merxury.blocker/), and Google Play).
+  Local runtime and crash logs stay on your device and are only exported when you
+  choose **Export error log** in Support & Feedback.

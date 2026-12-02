@@ -57,7 +57,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -134,7 +133,6 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
-    val analytics = TestAnalyticsHelper()
 
     /** The application's scope, which batches and indexing run in; it outlives every view model. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -156,7 +154,6 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
         countAppServices = CountServicesUseCase(components, LocalComponentActions(appControl, serviceControl), channel),
         channel = channel,
         userDataRepository = userData,
-        analyticsHelper = analytics,
         cpuDispatcher = dispatcher,
         appPackageName = SELF_PACKAGE,
     )

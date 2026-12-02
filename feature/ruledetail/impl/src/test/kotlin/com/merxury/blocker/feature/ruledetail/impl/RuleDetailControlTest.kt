@@ -18,8 +18,6 @@ package com.merxury.blocker.feature.ruledetail.impl
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.analytics.AnalyticsEvent
-import com.merxury.blocker.core.analytics.AnalyticsEvent.Param
 import com.merxury.blocker.core.data.device.RefreshProgress
 import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.model.component.ComponentId
@@ -119,7 +117,6 @@ class RuleDetailControlTest {
         assertThat(enabledOf(openA)).isFalse()
         // Nothing is told when it worked.
         assertThat(viewModel.uiState.value.messages).isEmpty()
-        assertThat(fixture.analytics.hasLogged(AnalyticsEvent("rule_detail_switch_component_state_clicked", listOf(Param("new_state", "false"))))).isTrue()
     }
 
     @Test
@@ -205,7 +202,6 @@ class RuleDetailControlTest {
         assertThat(request.layers).containsExactly(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL)
         assertThat(request.components.map { it.id }).containsExactly(openA, pmA)
         assertThat(viewModel.uiState.value.messages.single().message).isEqualTo(ControlMessage.BatchDone(notChanged = 0))
-        assertThat(fixture.analytics.hasLogged(AnalyticsEvent("rule_detail_control_all_components_clicked", listOf(Param("new_state", "false"))))).isTrue()
     }
 
     @Test

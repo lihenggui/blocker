@@ -54,7 +54,6 @@ import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserReposito
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
-import com.merxury.blocker.core.testing.util.TestAnalyticsHelper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -127,7 +126,6 @@ internal class AppDetailFixture(
     val details = TestComponentDetailRepository().apply { if (descriptionsRead) sendComponentDetail(emptyList()) }
     val rules = TestGeneralRuleRepository().apply { if (rulesRead) sendRuleList(emptyList()) }
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
-    val analytics = TestAnalyticsHelper()
     val workManager = mock<WorkManager>()
     val user: UserId = userId?.let(::UserId) ?: OWNER
 
@@ -151,7 +149,6 @@ internal class AppDetailFixture(
             componentDetails = details,
             generalRules = rules,
             userDataRepository = userData,
-            analyticsHelper = analytics,
             cpuDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             packageName = PACKAGE,
@@ -169,7 +166,6 @@ internal class AppDetailFixture(
             batches = batches,
             controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder()),
             layersFor = GetControlLayersUseCase(userData),
-            analyticsHelper = analytics,
             packageName = PACKAGE,
             userId = userId,
         )

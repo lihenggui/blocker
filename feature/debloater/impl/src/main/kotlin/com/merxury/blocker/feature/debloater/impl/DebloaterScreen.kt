@@ -95,7 +95,6 @@ fun DebloaterScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            viewModel.onTestShare()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 putExtra(Intent.EXTRA_TEXT, "Test share message from Blocker")
                                 type = "*/*"

@@ -18,7 +18,6 @@ package com.merxury.blocker.feature.ruledetail.impl
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.merxury.blocker.core.analytics.AnalyticsHelper
 import com.merxury.blocker.core.data.device.ComponentActions
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
@@ -106,7 +105,6 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val componentActions: ComponentActions,
     private val channel: PrivilegedChannel,
     userDataRepository: UserDataRepository,
-    private val analyticsHelper: AnalyticsHelper,
     @Dispatcher(DEFAULT) cpuDispatcher: CoroutineDispatcher,
     @Assisted("ruleId") val ruleId: String,
     @Assisted("tab") val tab: String = Applicable.routeName,
@@ -218,7 +216,6 @@ class RuleDetailViewModel @AssistedInject constructor(
         singles.update { it + component }
         viewModelScope.launch {
             try {
-                analyticsHelper.logSwitchComponentStateClicked(newState = enabled)
                 controlComponent(component, goal, OperationSource.RULE_DETAIL, id.toString()).toMessage(component.id, goal)?.let { tell(it, component.id) }
             } finally {
                 singles.update { it - component }
@@ -228,7 +225,6 @@ class RuleDetailViewModel @AssistedInject constructor(
 
     /** Blocks or enables every component the rule matches in [app], in one batch. */
     fun controlAllComponents(app: MatchedApp, enable: Boolean) {
-        analyticsHelper.logControlAllComponentsClicked(newState = enable)
         startBatch(app.app.userId, app.rows.map { it.id }, enable)
     }
 
@@ -239,7 +235,6 @@ class RuleDetailViewModel @AssistedInject constructor(
             tell(ControlMessage.NoComponents)
             return
         }
-        analyticsHelper.logControlAllInPageClicked(newState = enable)
         val user = apps.first().app.userId
         val shown = apps.flatMap { it.declarations }
         startBatch(user, shown.map { it.id }, enable) {
@@ -249,7 +244,6 @@ class RuleDetailViewModel @AssistedInject constructor(
 
     /** Starts [activity], for the user of its row; a blocked one stays blocked, as its switch shows. */
     fun launchActivity(activity: ComponentKey) = viewModelScope.launch {
-        analyticsHelper.logLaunchActivityClicked()
         val result = componentActions.startActivity(activity)
         if (result is CallResult.Failure) {
             Timber.w("Cannot launch $activity: ${result.reason}")

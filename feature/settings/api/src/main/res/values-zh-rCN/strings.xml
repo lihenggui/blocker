@@ -69,8 +69,6 @@
     <string name="feature_settings_api_provide_additional_details">请提供您遇到的问题的详细信息：\n</string>
     <string name="feature_settings_api_no_sharable_app_found">未找到可共享的应用程序。</string>
     <string name="feature_settings_api_others">其他</string>
-    <string name="feature_settings_api_anonymous_statistics">匿名统计</string>
-    <string name="feature_settings_api_anonymous_statistics_summary">我们使用 Firebase Analytics 收集和分析关于用户行为和最常用功能的数据，以改进 Blocker 的功能。</string>
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">恢复 PM 修改</string>
     <string name="feature_settings_api_operation_history">操作历史</string>

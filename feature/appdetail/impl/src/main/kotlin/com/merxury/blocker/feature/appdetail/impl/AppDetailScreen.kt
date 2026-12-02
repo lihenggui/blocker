@@ -49,7 +49,6 @@ import coil3.toBitmap
 import com.materialkolor.ktx.themeColorOrNull
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.rule.entity.resultMessage
-import com.merxury.blocker.core.ui.TrackScreenViewEvent
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
@@ -139,7 +138,6 @@ fun AppDetailScreen(
     if (showSortSheet) {
         ComponentSortBottomSheetRoute(dismissHandler = { showSortSheet = false })
     }
-    TrackScreenViewEvent(screenName = "AppDetailScreen")
 }
 
 /**
@@ -248,8 +246,8 @@ private fun rememberAppDetailActions(
             onImportIfw = headerViewModel::importIfwRules,
             onResetIfw = headerViewModel::resetIfw,
             navigateToRuleDetail = { currentRuleDetail(it) },
-            onBlockAllInRule = { rule -> controlViewModel.blockAll(rule.rows.map { it.id }, fromMatchedRule = true) },
-            onEnableAllInRule = { rule -> controlViewModel.enableAll(rule.rows.map { it.id }, fromMatchedRule = true) },
+            onBlockAllInRule = { rule -> controlViewModel.blockAll(rule.rows.map { it.id }) },
+            onEnableAllInRule = { rule -> controlViewModel.enableAll(rule.rows.map { it.id }) },
         )
     }
 }

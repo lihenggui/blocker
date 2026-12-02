@@ -57,7 +57,7 @@ class UpdateBadgingTaskTest {
             }
             tasks.register('updateBadging', UpdateBadgingTask) {
                 generatedBadging.set(layout.projectDirectory.file('generated-badging.txt'))
-                goldenBadging.set(layout.projectDirectory.file('marketRelease-badging.txt'))
+                goldenBadging.set(layout.projectDirectory.file('release-badging.txt'))
             }
             """.trimIndent(),
         )
@@ -67,7 +67,7 @@ class UpdateBadgingTaskTest {
         generatedBadging = projectDirectory.resolve("generated-badging.txt").apply {
             writeText("minSdkVersion:'24'")
         }
-        goldenBadging = projectDirectory.resolve("marketRelease-badging.txt").apply {
+        goldenBadging = projectDirectory.resolve("release-badging.txt").apply {
             writeText("minSdkVersion:'23'")
         }
         runner = GradleRunner.create()
