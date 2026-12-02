@@ -36,14 +36,12 @@ androidx.compose.material3:material3-android:1.5.0-rc01
 androidx.compose.material3:material3-ripple-android:1.5.0-rc01
 androidx.compose.material3:material3-ripple:1.5.0-rc01
 androidx.compose.material3:material3:1.5.0-rc01
-androidx.compose.material:material-android:1.12.1
 androidx.compose.material:material-icons-core-android:1.7.8
 androidx.compose.material:material-icons-core:1.7.8
 androidx.compose.material:material-icons-extended-android:1.7.8
 androidx.compose.material:material-icons-extended:1.7.8
 androidx.compose.material:material-ripple-android:1.12.1
 androidx.compose.material:material-ripple:1.12.1
-androidx.compose.material:material:1.12.1
 androidx.compose.runtime:runtime-android:1.12.1
 androidx.compose.runtime:runtime-annotation-android:1.12.1
 androidx.compose.runtime:runtime-annotation:1.12.1

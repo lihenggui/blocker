@@ -28,15 +28,12 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
@@ -49,7 +46,6 @@ import com.merxury.blocker.core.ui.component.NoComponentScreen
  * The rows of one component tab. Pulling down refreshes the app; the rows shown meanwhile are the
  * cached ones.
  */
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 internal fun ComponentTabContent(
     rows: List<ComponentRow>,
@@ -61,8 +57,11 @@ internal fun ComponentTabContent(
     selected: Set<ComponentId> = emptySet(),
     onRefresh: () -> Unit = {},
 ) {
-    val refreshState = rememberPullRefreshState(refreshing = isRefreshing, onRefresh = onRefresh)
-    Box(modifier = modifier.fillMaxSize().pullRefresh(refreshState)) {
+    BlockerPullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
+    ) {
         if (rows.isEmpty()) {
             NoComponentScreen()
         } else {
@@ -74,12 +73,6 @@ internal fun ComponentTabContent(
                 selected = selected,
             )
         }
-        PullRefreshIndicator(
-            refreshing = isRefreshing,
-            state = refreshState,
-            modifier = Modifier.align(Alignment.TopCenter),
-            scale = true,
-        )
     }
 }
 

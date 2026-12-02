@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerCollapsingTopAppBar
 import com.merxury.blocker.core.designsystem.component.BlockerSearchTextField
+import com.merxury.blocker.core.designsystem.theme.appIconSharedElementKey
+import com.merxury.blocker.core.designsystem.theme.sharedElementIfAvailable
 import com.merxury.blocker.core.ui.state.toolbar.ToolbarState
 import com.merxury.blocker.core.ui.topbar.SelectedAppTopBar
 import com.merxury.blocker.feature.appdetail.api.R.plurals
@@ -120,6 +122,14 @@ internal fun AppDetailTopBar(
         subtitle = app?.packageName.orEmpty(),
         summary = summary,
         iconSource = app?.icon,
+        iconModifier = if (app != null) {
+            Modifier.sharedElementIfAvailable(
+                key = appIconSharedElementKey(app.packageName),
+                enabled = toolbarState.progress > 0.25f,
+            )
+        } else {
+            Modifier
+        },
         // An app that cannot be opened from here offers no launch action at all.
         onIconClick = actions.onLaunchApp.takeIf { header.launch != LaunchMode.NONE },
         modifier = modifier

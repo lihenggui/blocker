@@ -31,10 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.analytics.LocalAnalyticsHelper
+import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.BlockerTab
 import com.merxury.blocker.core.designsystem.component.BlockerTabRow
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
@@ -177,13 +174,15 @@ private fun AppResults(results: SearchResults.Loaded, actions: SearchActions, on
  * The apps with components found. A thin bar shows while the components of every app are still
  * being read; the apps found so far show meanwhile. Pulling down reads every app again.
  */
-@OptIn(ExperimentalMaterialApi::class)
 @Composable
 private fun ComponentResults(uiState: SearchUiState, groups: List<ComponentGroup>, actions: SearchActions) {
-    val refreshState = rememberPullRefreshState(refreshing = false, onRefresh = actions.onRefreshComponents)
     Column(modifier = Modifier.fillMaxSize()) {
         uiState.indexing?.let { IndexingBar(it) }
-        Box(modifier = Modifier.fillMaxSize().pullRefresh(refreshState)) {
+        BlockerPullToRefreshBox(
+            isRefreshing = false,
+            onRefresh = actions.onRefreshComponents,
+            modifier = Modifier.fillMaxSize(),
+        ) {
             val error = uiState.indexError
             if (error != null) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -197,7 +196,6 @@ private fun ComponentResults(uiState: SearchUiState, groups: List<ComponentGroup
             } else {
                 ComponentGroupList(groups, uiState, actions)
             }
-            PullRefreshIndicator(refreshing = false, state = refreshState, modifier = Modifier.align(Alignment.TopCenter), scale = true)
         }
     }
 }
