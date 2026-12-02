@@ -17,7 +17,6 @@
 package com.merxury.blocker.feature.appdetail.impl
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
@@ -190,7 +189,7 @@ class AppHeaderViewModel @AssistedInject constructor(
         val taskName = "$name:${app.packageName}:${app.userId.value}"
         Timber.d("Start $type for $app")
         workManager.enqueueUniqueWork(taskName, policy, request(userDataRepository.userData.first()))
-        workManager.getWorkInfosForUniqueWorkLiveData(taskName).asFlow().collect { infos ->
+        workManager.getWorkInfosForUniqueWorkFlow(taskName).collect { infos ->
             // Nothing is reported while the work runs or is blocked.
             infos.firstOrNull()?.let { ruleWorkEventOf(type, it) }?.let { ruleWork.value = it }
         }

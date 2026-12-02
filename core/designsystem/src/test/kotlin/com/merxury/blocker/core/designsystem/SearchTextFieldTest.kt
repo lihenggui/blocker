@@ -18,7 +18,9 @@ package com.merxury.blocker.core.designsystem
 
 import android.content.Context
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -41,7 +43,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SearchTextFieldTest {
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createComposeRule(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
 
     private val submissions = mutableListOf<String>()
     private val queryChanges = mutableListOf<String>()

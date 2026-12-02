@@ -16,7 +16,6 @@
 
 package com.merxury.blocker.feature.appdetail.impl
 
-import androidx.lifecycle.MutableLiveData
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
@@ -41,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -101,8 +101,8 @@ class AppHeaderViewModelTest {
     }
 
     private fun workEnds(name: String, vararg output: Pair<String, Any>) {
-        whenever(fixture.workManager.getWorkInfosForUniqueWorkLiveData(name)) doReturn
-            MutableLiveData(listOf(WorkInfo(UUID.randomUUID(), WorkInfo.State.SUCCEEDED, emptySet(), workDataOf(*output))))
+        whenever(fixture.workManager.getWorkInfosForUniqueWorkFlow(name)) doReturn
+            flowOf(listOf(WorkInfo(UUID.randomUUID(), WorkInfo.State.SUCCEEDED, emptySet(), workDataOf(*output))))
     }
 
     @Test

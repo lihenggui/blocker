@@ -32,7 +32,6 @@ import androidx.core.os.LocaleListCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
@@ -429,8 +428,7 @@ class SettingsViewModel @Inject constructor(
                 ExistingWorkPolicy.KEEP,
                 ExportIfwRulesWorker.exportWork(userData.ruleBackupFolder),
             )
-            getWorkInfosForUniqueWorkLiveData(taskName)
-                .asFlow()
+            getWorkInfosForUniqueWorkFlow(taskName)
                 .collect { workInfoList ->
                     if (workInfoList.isEmpty()) return@collect
                     val workInfo = workInfoList.first()
@@ -451,8 +449,7 @@ class SettingsViewModel @Inject constructor(
                     restoreSystemApps = userData.restoreSystemApp,
                 ),
             )
-            getWorkInfosForUniqueWorkLiveData(taskName)
-                .asFlow()
+            getWorkInfosForUniqueWorkFlow(taskName)
                 .collect { workInfoList ->
                     if (workInfoList.isEmpty()) return@collect
                     val workInfo = workInfoList.first()
@@ -469,8 +466,7 @@ class SettingsViewModel @Inject constructor(
                 ExistingWorkPolicy.KEEP,
                 ResetIfwWorker.clearIfwWork(),
             )
-            getWorkInfosForUniqueWorkLiveData(taskName)
-                .asFlow()
+            getWorkInfosForUniqueWorkFlow(taskName)
                 .collect { workInfoList ->
                     if (workInfoList.isEmpty()) return@collect
                     val workInfo = workInfoList.first()
