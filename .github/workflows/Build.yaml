@@ -537,7 +537,9 @@ jobs:
           sed -i -E 's/^hw\.gpu\.enabled[[:space:]]*=.*/hw.gpu.enabled=yes/; s/^hw\.ramSize[[:space:]]*=.*/hw.ramSize=4096M/; s/^vm\.heapSize[[:space:]]*=.*/vm.heapSize=576M/' \
             "$ANDROID_AVD_HOME/ci-api37.avd/config.ini"
 
+      # Usually takes a few minutes; a stuck emulator fails here instead of holding the runner.
       - name: Run rooted privileged device tests on Android 17
+        timeout-minutes: 20
         run: ./scripts/run-rooted-api37-tests.sh ci-api37 "$HOME/.android/ramdisk37-magisk.img"
 
       - name: Upload test reports

@@ -63,13 +63,32 @@ wait_for_emulator_state() {
       cat "$EMU_LOG" >&2
       return 1
     fi
-    if [ "$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null | tr -d '\r')" = "device" ]; then
+    if [ "$(timeout 10 adb -s "$ANDROID_SERIAL" get-state 2>/dev/null | tr -d '\r')" = "device" ]; then
       return 0
     fi
     sleep 2
     elapsed=$((elapsed + 2))
   done
   echo "Timed out waiting for $ANDROID_SERIAL to enter device state" >&2
+  return 1
+}
+
+# Restarts adbd with `adb root` or `adb unroot` until it runs as the expected uid. adbd restarts
+# while it answers, so the command can report a closed connection, or never return, whether or
+# not the switch went through. The uid adbd runs as afterwards is what counts.
+switch_adbd() {
+  local command="$1" expected_uid="$2" attempt uid=""
+  for attempt in 1 2 3; do
+    timeout 30 adb -s "$ANDROID_SERIAL" "$command" ||
+      echo "adb $command (attempt $attempt) did not answer cleanly, checking the uid" >&2
+    sleep 2
+    wait_for_emulator_state 60
+    uid="$(timeout 10 adb -s "$ANDROID_SERIAL" shell id -u 2>/dev/null | tr -d '\r' || true)"
+    if [ "$uid" = "$expected_uid" ]; then
+      return 0
+    fi
+  done
+  echo "adbd runs as uid '$uid' after adb $command, expected $expected_uid" >&2
   return 1
 }
 
@@ -135,9 +154,7 @@ if [ "$BOOTED" -ne 1 ]; then
 fi
 
 # Briefly elevate adbd to verify Magisk, create the secondary profile, and seed Magisk policy.
-adb -s "$ANDROID_SERIAL" root
-sleep 2
-wait_for_emulator_state 60
+switch_adbd root 0
 
 echo "Magisk version: $(adb -s "$ANDROID_SERIAL" shell /debug_ramdisk/magisk -v | tr -d '\r')"
 adb -s "$ANDROID_SERIAL" shell settings put global window_animation_scale 0
@@ -159,9 +176,7 @@ echo "Granting Magisk root policy to $TEST_PKG (uid=$TEST_UID), otherUser=$OTHER
 adb -s "$ANDROID_SERIAL" shell "/debug_ramdisk/magisk --sqlite \"REPLACE INTO policies (uid, policy, until, logging, notification) VALUES ($TEST_UID, 2, 0, 1, 0);\""
 
 # Drop adbd back to shell (uid 2000) so UiAutomation shell assertions match real devices.
-adb -s "$ANDROID_SERIAL" unroot
-sleep 2
-wait_for_emulator_state 60
+switch_adbd unroot 2000
 
 TEST_CLASSES="com.merxury.blocker.core.privileged.PrivilegedChannelDeviceTest"
 TEST_CLASSES+=",com.merxury.blocker.core.privileged.IfwStoreDeviceTest"
