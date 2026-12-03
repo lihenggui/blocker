@@ -215,7 +215,7 @@ jobs:
       - name: Download SARIF artifact
         id: download_sarif
         continue-on-error: true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: lint-sarif-reports
           path: sarif
