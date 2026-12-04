@@ -1,7 +1,8 @@
 name: PR Auto Labeler
 
+# GitHub blocks pull_request_target in public repositories by default.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited]
 
 permissions:
@@ -9,6 +10,8 @@ permissions:
 
 jobs:
   label:
+    # Pull requests from forks get a read-only token and cannot be labeled from here.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Apply label from branch prefix
