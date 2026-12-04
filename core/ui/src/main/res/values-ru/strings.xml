@@ -38,6 +38,8 @@
     <string name="core_ui_enable_selected">Включить выбранное</string>
     <string name="core_ui_matched">%1$d совпадает, %2$d заблокировано, %3$d включено.</string>
     <string name="core_ui_description">Описание</string>
+    <string name="core_ui_edit_description">Изменить описание</string>
+    <string name="core_ui_blocking_effect">Последствия отключения</string>
     <string name="core_ui_applicable_application">Обнаружено в приложениях</string>
     <string name="core_ui_loading">Загрузка</string>
     <string name="core_ui_error">Ошибка</string>

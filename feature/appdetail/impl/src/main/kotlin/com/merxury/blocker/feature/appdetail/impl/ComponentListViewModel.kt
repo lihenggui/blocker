@@ -32,6 +32,7 @@ import com.merxury.blocker.core.extension.debouncedSearchQuery
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ComponentStatus
+import com.merxury.blocker.core.model.data.ComponentDetail
 import com.merxury.blocker.core.model.preference.UserPreferenceData
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
@@ -116,24 +117,23 @@ class ComponentListViewModel @AssistedInject constructor(
     private var lastAccess: Access? = null
     private var refreshedOnce = false
 
-    // Shared, as the rows, the descriptions and keepFresh all follow it: one query of the cache.
+    // Shared, as the rows, the catalog details and keepFresh all follow it: one query of the cache.
     private val statuses: Flow<List<ComponentStatus>> = componentStatuses.components(app)
         .flowOn(ioDispatcher)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val descriptions: Flow<Map<String, String>> = statuses
+    private val details: Flow<Map<String, ComponentDetail>> = statuses
         .map { list -> list.mapTo(mutableSetOf()) { it.declaration.id.className } }
         .distinctUntilChanged()
         .flatMapLatest(componentDetails::getLocalComponentDetails)
-        .map { details -> details.mapNotNull { (name, detail) -> detail.description?.takeIf(String::isNotBlank)?.let { name to it } }.toMap() }
         .onStart { emit(emptyMap()) }
         .flowOn(ioDispatcher)
 
-    // In the repository's order, by class name, as soon as the cache has them: descriptions and
+    // In the repository's order, by class name, as soon as the cache has them: catalog details and
     // running services fill in later. Shared, so every list below is made from one copy.
-    private val rows: Flow<List<ComponentRow>> = combine(statuses, descriptions, running) { statuses, descriptions, running ->
-        statuses.map { it.toRow(descriptions[it.declaration.id.className], running) }
+    private val rows: Flow<List<ComponentRow>> = combine(statuses, details, running) { statuses, details, running ->
+        statuses.map { it.toRow(details[it.declaration.id.className], running) }
     }
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)

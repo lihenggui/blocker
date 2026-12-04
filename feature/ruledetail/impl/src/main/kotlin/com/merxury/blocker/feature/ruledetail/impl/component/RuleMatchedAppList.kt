@@ -19,9 +19,11 @@ package com.merxury.blocker.feature.ruledetail.impl.component
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -39,6 +41,9 @@ import com.merxury.blocker.core.ui.collapseList.CollapsibleList
 import com.merxury.blocker.core.ui.collapseList.collapsibleGroup
 import com.merxury.blocker.core.ui.component.ComponentListItem
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.ComponentRowActions
+import com.merxury.blocker.core.ui.component.SwitchRequest
+import com.merxury.blocker.core.ui.component.SwitchRequests
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.ruledetail.impl.MatchedApp
 import com.merxury.blocker.feature.ruledetail.impl.MatchedAppsUiState
@@ -50,6 +55,8 @@ import com.merxury.blocker.feature.ruledetail.impl.MatchedAppsUiState
 class MatchedAppActions(
     /** A component's switch was turned; true means on. */
     val onSwitch: (ComponentKey, Boolean) -> Unit = { _, _ -> },
+    /** A row no longer needs its ended switch request, see [SwitchRequests.settle]. */
+    val onSwitchSettled: (ComponentKey, SwitchRequest) -> Unit = { _, _ -> },
     val onLaunchActivity: (ComponentKey) -> Unit = {},
     val onCopyName: (String) -> Unit = {},
     val onCopyFullName: (String) -> Unit = {},
@@ -60,14 +67,18 @@ class MatchedAppActions(
 
 /**
  * The apps with components the rule matches, each expandable to those components. A switch
- * shows whether its component can run and ignores taps while a change of it is in flight; it
- * moves once the system shows the change.
+ * shows whether its component can run. It moves as soon as it is turned and ignores taps until
+ * that change ends; a change of a batch disables it.
+ *
+ * @param inBatch the components a batch changes, with the user of their app
+ * @param switches the switches the user turned, by component and the user of its app
  */
 @Composable
 fun RuleMatchedAppList(
     ruleMatchedAppListUiState: MatchedAppsUiState,
     modifier: Modifier = Modifier,
-    inFlight: Set<ComponentId> = emptySet(),
+    inBatch: Set<ComponentKey> = emptySet(),
+    switches: Map<ComponentKey, SwitchRequest> = emptyMap(),
     actions: MatchedAppActions = MatchedAppActions(),
 ) {
     when (ruleMatchedAppListUiState) {
@@ -78,44 +89,64 @@ fun RuleMatchedAppList(
                 NoApplicableAppScreen()
                 return
             }
-            val apps = ruleMatchedAppListUiState.apps.associateBy { it.app.packageName }
+            // A group is told apart by its app and user, so another user's app never takes its place.
+            val apps = ruleMatchedAppListUiState.apps.associateBy { it.app.groupKey() }
+            val users = ruleMatchedAppListUiState.apps.associate { it.app.packageName to it.app.userId }
             CollapsibleList(
                 modifier = modifier.testTag("rule:matchedAppList"),
-                groups = ruleMatchedAppListUiState.apps.map { collapsibleGroup(key = it.app.packageName, title = it.label, icon = it.icon, rows = it.rows) },
+                groups = ruleMatchedAppListUiState.apps.map { collapsibleGroup(key = it.app.groupKey(), title = it.label, icon = it.icon, rows = it.rows) },
                 itemKey = { it.id.className },
                 navigationMenuItemDesc = string.core_ui_open_app_detail,
                 navigateToDetail = { group -> apps[group.key]?.let { actions.onOpenApp(it.app) } },
                 onBlockAllClick = { group -> apps[group.key]?.let(actions.onBlockAll) },
                 onEnableAllClick = { group -> apps[group.key]?.let(actions.onEnableAll) },
-            ) { row, itemModifier ->
-                val user = apps[row.id.packageName]?.app?.userId ?: return@CollapsibleList
-                MatchedComponentItem(row = row, key = ComponentKey(row.id, user), inFlight = row.id in inFlight, actions = actions, modifier = itemModifier)
+            ) { row, shapes, itemModifier ->
+                val user = users[row.id.packageName] ?: return@CollapsibleList
+                val key = ComponentKey(row.id, user)
+                MatchedComponentItem(
+                    row = row,
+                    key = key,
+                    shapes = shapes,
+                    request = switches[key],
+                    inBatch = key in inBatch,
+                    actions = actions,
+                    modifier = itemModifier,
+                )
             }
         }
     }
 }
 
+/** Tells apart the group of [this] app among the groups of the list, with the user it belongs to. */
+private fun AppKey.groupKey(): String = "${userId.value}/$packageName"
+
 @Composable
 private fun MatchedComponentItem(
     row: ComponentRow,
     key: ComponentKey,
-    inFlight: Boolean,
+    shapes: ListItemShapes,
+    request: SwitchRequest?,
+    inBatch: Boolean,
     actions: MatchedAppActions,
     modifier: Modifier = Modifier,
 ) {
+    // The rows act on the user of the app they are in, which the row itself does not hold.
+    val rowActions = remember(key, actions) {
+        ComponentRowActions(
+            onSwitch = { _, enabled -> actions.onSwitch(key, enabled) },
+            onSwitchSettled = { _, request -> actions.onSwitchSettled(key, request) },
+            onLaunchActivity = { actions.onLaunchActivity(key) },
+            onCopyName = { actions.onCopyName(it.id.simpleName) },
+            onCopyFullName = { actions.onCopyFullName(it.id.className) },
+        )
+    }
     ComponentListItem(
+        row = row,
+        shapes = shapes,
+        actions = rowActions,
         modifier = modifier,
-        simpleName = row.id.simpleName,
-        name = row.id.className,
-        description = row.description,
-        enabled = row.enabled,
-        type = row.type,
-        isServiceRunning = row.isRunning,
-        inFlight = inFlight,
-        onLaunchActivityClick = { actions.onLaunchActivity(key) },
-        onCopyNameClick = { actions.onCopyName(row.id.simpleName) },
-        onCopyFullNameClick = { actions.onCopyFullName(row.id.className) },
-        onSwitchClick = { enabled -> actions.onSwitch(key, enabled) },
+        request = request,
+        inBatch = inBatch,
     )
 }
 

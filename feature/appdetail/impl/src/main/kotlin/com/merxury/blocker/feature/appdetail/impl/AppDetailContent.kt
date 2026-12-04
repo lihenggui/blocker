@@ -47,6 +47,7 @@ import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.ui.ProcessingProgress
 import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
 import com.merxury.blocker.core.ui.TabState
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
@@ -56,7 +57,6 @@ import com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent
 import com.merxury.blocker.feature.appdetail.impl.summary.SummaryContent
 import com.merxury.blocker.feature.appdetail.impl.ui.AppDetailHeaderHero
 import com.merxury.blocker.feature.appdetail.impl.ui.AppDetailPinnedTopBar
-import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowActions
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentTabContent
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.text
@@ -262,7 +262,8 @@ private fun AppDetailTabPage(
 
         AppDetailTabs.Sdk -> SdkContent(
             data = list.matchedRules,
-            inFlight = control.inFlight,
+            inBatch = control.inBatch,
+            switches = control.switches,
             batchRunning = !control.batchActionsEnabled,
             actions = rowActions,
             navigateToRuleDetail = actions.navigateToRuleDetail,
@@ -275,7 +276,8 @@ private fun AppDetailTabPage(
 
             is ComponentsUiState.Loaded -> ComponentTabContent(
                 rows = components.components.of(tab),
-                inFlight = control.inFlight,
+                inBatch = control.inBatch,
+                switches = control.switches,
                 isRefreshing = list.isRefreshing,
                 actions = rowActions,
                 isSelectionMode = list.isSelectionMode,

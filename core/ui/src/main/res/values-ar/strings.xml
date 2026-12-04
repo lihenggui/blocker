@@ -15,6 +15,8 @@
     <string name="core_ui_copy_full_name">نسخ الاسم بالكامل</string>
     <string name="core_ui_launch_activity">تشغيل النشاط</string>
     <string name="core_ui_description">الوصف</string>
+    <string name="core_ui_edit_description">تعديل الوصف</string>
+    <string name="core_ui_blocking_effect">تأثير الحظر</string>
     <string name="core_ui_loading">جار التحميل</string>
     <string name="core_ui_error">خطأ</string>
     <string name="core_ui_app_info">معلومات التطبيق</string>

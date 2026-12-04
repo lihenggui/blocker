@@ -31,7 +31,6 @@
     <string name="feature_appdetail_api_data_dir">Data dir</string>
     <string name="feature_appdetail_api_block_all_of_this_page">Block all of this page</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">Enable all of this page</string>
-    <string name="feature_appdetail_api_blocking_effect">Blocking effect</string>
     <string name="feature_appdetail_api_recommended_blocking">Recommended blocking</string>
     <string name="feature_appdetail_api_belonging_sdk">Belonging SDK</string>
     <string name="feature_appdetail_api_save">Save</string>

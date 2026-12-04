@@ -32,6 +32,8 @@ import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.history.OperationSource
+import com.merxury.blocker.core.ui.component.SwitchRequest
+import com.merxury.blocker.core.ui.component.SwitchRequests
 import com.merxury.blocker.core.ui.control.ControlMessage
 import com.merxury.blocker.core.ui.control.QueuedControlMessage
 import com.merxury.blocker.core.ui.control.batchSummary
@@ -60,9 +62,9 @@ import timber.log.Timber
 /**
  * Blocks and enables components of one app for one user through the component repository.
  *
- * Nothing here changes what a row shows: the repository stores the state read back after each
- * change and its flow updates the rows. This only tracks which components are in flight and turns
- * the outcomes into messages. A block uses the layers of the controller type chosen in the
+ * The repository stores the state read back after each change and its flow updates the rows. This
+ * tracks which components are in flight and turns the outcomes into messages. Only a switch the
+ * user turned shows its target until the cache shows the state read back, see [SwitchRequests]. A block uses the layers of the controller type chosen in the
  * settings. Turning a switch on and enabling a batch both enable components through every layer,
  * including components disabled in the manifest.
  *
@@ -81,7 +83,7 @@ class ComponentControlViewModel @AssistedInject constructor(
 ) : ViewModel() {
     private val app = selectedUsers.appKeyOf(packageName, userId)
     private val batchKey = BatchKey.App(app)
-    private val singles = MutableStateFlow<Set<ComponentId>>(emptySet())
+    private val switches = SwitchRequests<ComponentId>(viewModelScope)
     private val messages = MutableStateFlow<List<QueuedControlMessage>>(emptyList())
     private var nextMessageId = 0L
 
@@ -95,10 +97,11 @@ class ComponentControlViewModel @AssistedInject constructor(
         keys.filter { it.userId == app.userId && it.id.packageName == app.packageName }.mapTo(mutableSetOf()) { it.id }
     }.distinctUntilChanged()
 
-    val uiState: StateFlow<ControlUiState> = combine(singles, batch, inBatches, messages) { singles, batch, inBatches, messages ->
+    val uiState: StateFlow<ControlUiState> = combine(switches.requests, batch, inBatches, messages) { requests, batch, inBatches, messages ->
         val ownPending = batch?.second?.pending.orEmpty()
         ControlUiState(
-            inFlight = singles + inBatches,
+            inBatch = inBatches,
+            switches = requests,
             batch = batch?.let { (run, step) -> BatchProgress(run.goal, done = step.done.takeIf { step.total > BATCH_LIMIT }, total = step.total) },
             batchElsewhere = (inBatches - ownPending).isNotEmpty(),
             messages = messages,
@@ -110,23 +113,21 @@ class ComponentControlViewModel @AssistedInject constructor(
             initialValue = ControlUiState(),
         )
 
-    /** Turns one component's switch: on enables it through every layer, off blocks it. */
+    /**
+     * Turns one component's switch: on enables it through every layer, off blocks it. Ignored
+     * while a change of the component is in flight.
+     */
     fun setEnabled(component: ComponentId, enabled: Boolean) {
-        control(component, if (enabled) ControlGoal.ENABLE else ControlGoal.BLOCK)
-    }
-
-    /** Changes one component towards [goal]; ignored while a change of it is in flight. */
-    private fun control(component: ComponentId, goal: ControlGoal) {
         if (isInFlight(component)) return
-        singles.update { it + component }
-        viewModelScope.launch {
-            try {
-                controlComponent(ComponentKey(component, app.userId), goal, OperationSource.APP_DETAIL, app.packageName).toMessage(component, goal)?.let { tell(it, component) }
-            } finally {
-                singles.update { it - component }
-            }
+        val goal = if (enabled) ControlGoal.ENABLE else ControlGoal.BLOCK
+        val key = ComponentKey(component, app.userId)
+        switches.turn(component, enabled, componentStatuses.component(key).map { it?.isSwitchOn }) {
+            controlComponent(key, goal, OperationSource.APP_DETAIL, app.packageName).toMessage(component, goal)?.let { tell(it, component) }
         }
     }
+
+    /** The row of [component] no longer needs [request], see [SwitchRequests.settle]. */
+    fun onSwitchSettled(component: ComponentId, request: SwitchRequest) = switches.settle(component, request)
 
     /** Blocks [components] through the layers of the controller type and ends with one summary. */
     fun blockAll(components: List<ComponentId>) = startBatch(components, ControlGoal.BLOCK)
@@ -162,7 +163,7 @@ class ComponentControlViewModel @AssistedInject constructor(
         }
     }
 
-    private fun isInFlight(component: ComponentId): Boolean = component in singles.value || batches.isInFlight(ComponentKey(component, app.userId))
+    private fun isInFlight(component: ComponentId): Boolean = switches.isRunning(component) || batches.isInFlight(ComponentKey(component, app.userId))
 
     private suspend fun cachedStatuses(ids: List<ComponentId>): List<ComponentStatus> {
         val cached = componentStatuses.components(app).first().associateBy { it.declaration.id }

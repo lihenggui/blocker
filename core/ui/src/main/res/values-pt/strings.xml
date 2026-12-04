@@ -20,6 +20,8 @@
     <string name="core_ui_no_components">Sem componentes</string>
     <string name="core_ui_matched">%1$d correspondentes, %2$d bloqueados, %3$d ativos.</string>
     <string name="core_ui_description">Descrição</string>
+    <string name="core_ui_edit_description">Editar descrição</string>
+    <string name="core_ui_blocking_effect">Efeito do bloqueio</string>
     <string name="core_ui_applicable_application">App aplicável</string>
     <string name="core_ui_loading">A carregar</string>
     <string name="core_ui_error">Erro</string>

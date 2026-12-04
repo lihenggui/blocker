@@ -17,10 +17,16 @@
 package com.merxury.blocker.feature.ruledetail.impl
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -36,6 +42,7 @@ import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.feature.ruledetail.impl.component.MatchedAppActions
 import com.merxury.blocker.feature.ruledetail.impl.component.RuleMatchedAppList
 import dagger.hilt.android.testing.HiltTestApplication
@@ -63,16 +70,25 @@ class RuleMatchedAppListTest {
         icon = null,
         rows = listOf(ComponentRow(component, ComponentType.RECEIVER, enabled = true)),
     )
+    private val settled = mutableListOf<Pair<ComponentKey, SwitchRequest>>()
     private val actions = MatchedAppActions(
         onSwitch = { id, enabled -> switched += id to enabled },
+        onSwitchSettled = { id, request -> settled += id to request },
         onBlockAll = { blocked += it.app },
         onOpenApp = { opened += it },
     )
 
-    private fun show(inFlight: Set<ComponentId> = emptySet()) {
+    private val key = ComponentKey(component, WORK)
+
+    private fun show(inBatch: Set<ComponentKey> = emptySet(), switches: Map<ComponentKey, SwitchRequest> = emptyMap()) {
         composeTestRule.setContent {
             BlockerTheme {
-                RuleMatchedAppList(ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(workApp)), inFlight = inFlight, actions = actions)
+                RuleMatchedAppList(
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(workApp)),
+                    inBatch = inBatch,
+                    switches = switches,
+                    actions = actions,
+                )
             }
         }
     }
@@ -113,8 +129,66 @@ class RuleMatchedAppListTest {
     }
 
     @Test
-    fun givenChangeInFlight_whenTheSwitchIsTapped_thenTheTapIsIgnored() {
-        show(inFlight = setOf(component))
+    fun givenSwitchTurned_whenItsChangeRuns_thenTheSwitchShowsTheTargetAndIgnoresTaps() {
+        show(switches = mapOf(key to SwitchRequest(target = false)))
+        composeTestRule.onAllNodesWithContentDescription(text(uiString.core_ui_expand_list))[0].performClick()
+
+        composeTestRule.onNode(isToggleable()).assertIsOff().assertIsEnabled().assert(hasClickAction().not()).performClick()
+
+        assertThat(switched).isEmpty()
+    }
+
+    @Test
+    fun givenRowWithNotes_whenTappedAndPressedLong_thenTheNotesOpenAndNoEditorIsOffered() {
+        val row = ComponentRow(component, ComponentType.RECEIVER, enabled = true, description = "Receives pushes", disableEffect = "Pushes stop")
+        composeTestRule.setContent {
+            BlockerTheme {
+                RuleMatchedAppList(ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(workApp.copy(rows = listOf(row)))), actions = actions)
+            }
+        }
+        composeTestRule.onNodeWithText("Work app").performClick()
+
+        composeTestRule.onNodeWithText(component.simpleName).performClick()
+        composeTestRule.onNodeWithText("Pushes stop").assertIsDisplayed()
+        composeTestRule.onNodeWithText(component.simpleName).performTouchInput { longClick() }
+
+        composeTestRule.onNodeWithText(text(uiString.core_ui_copy_name)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_edit_description)).assertDoesNotExist()
+    }
+
+    @Test
+    fun givenRequestOfAnotherUser_whenShown_thenTheRowShowsItsOwnCachedState() {
+        show(inBatch = setOf(ComponentKey(component, OWNER)), switches = mapOf(ComponentKey(component, OWNER) to SwitchRequest(target = false)))
+        composeTestRule.onAllNodesWithContentDescription(text(uiString.core_ui_expand_list))[0].performClick()
+
+        composeTestRule.onNode(isToggleable()).assertIsOn().assertIsEnabled()
+    }
+
+    @Test
+    fun givenEndedRequest_whenTheCacheReachesTheReadBack_thenItSettlesForTheWorkProfile() {
+        val ended = SwitchRequest(target = false, ended = true)
+        var rows by mutableStateOf(workApp.rows)
+        composeTestRule.setContent {
+            BlockerTheme {
+                RuleMatchedAppList(
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(workApp.copy(rows = rows))),
+                    switches = mapOf(key to ended),
+                    actions = actions,
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithContentDescription(text(uiString.core_ui_expand_list))[0].performClick()
+        composeTestRule.onNode(isToggleable()).assertIsOff()
+        composeTestRule.runOnIdle { assertThat(settled).isEmpty() }
+
+        rows = rows.map { it.copy(enabled = false) }
+
+        composeTestRule.runOnIdle { assertThat(settled).containsExactly(key to ended) }
+    }
+
+    @Test
+    fun givenBatchChangeInFlight_whenTheSwitchIsTapped_thenTheSwitchIsDisabled() {
+        show(inBatch = setOf(key))
         composeTestRule.onAllNodesWithContentDescription(text(uiString.core_ui_expand_list))[0].performClick()
 
         composeTestRule.onNode(isToggleable()).assertIsOn().assertIsNotEnabled().performClick()

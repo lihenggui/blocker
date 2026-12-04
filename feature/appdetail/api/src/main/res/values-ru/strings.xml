@@ -30,7 +30,6 @@
     <string name="feature_appdetail_api_data_dir">Каталог данных</string>
     <string name="feature_appdetail_api_block_all_of_this_page">Отключить все на странице</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">Включить все на странице</string>
-    <string name="feature_appdetail_api_blocking_effect">Последствия отключения</string>
     <string name="feature_appdetail_api_recommended_blocking">Рекомендуемая блокировка</string>
     <string name="feature_appdetail_api_belonging_sdk">Принадлежащий SDK</string>
     <string name="feature_appdetail_api_save">Сохранить</string>

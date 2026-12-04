@@ -32,10 +32,12 @@ import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
+import com.merxury.blocker.core.model.data.ComponentDetail
 import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.ControlMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -134,20 +136,62 @@ class RuleDetailControlTest {
     }
 
     @Test
-    fun givenChangeInFlight_whenShown_thenItsSwitchWaitsAndTapsAreIgnored() = runTest {
+    fun givenChangeInFlight_whenShown_thenItsSwitchShowsTheTargetAndTapsAreIgnored() = runTest {
         fixture.control.gate = CompletableDeferred()
         show()
 
         viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = false)
         settle()
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(openA)
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
+        assertThat(viewModel.uiState.value.switches).containsExactly(ComponentKey(openA, OWNER), SwitchRequest(target = false))
         assertThat(enabledOf(openA)).isTrue()
-        viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = false)
+        viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = true)
 
         fixture.control.gate.complete(Unit)
         settle()
         assertThat(fixture.components.requests).hasSize(1)
-        assertThat(viewModel.uiState.value.inFlight).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
+        // The state read back stays on screen until the row shows it from the cache.
+        assertThat(viewModel.uiState.value.switches).containsExactly(ComponentKey(openA, OWNER), SwitchRequest(target = false, ended = true))
+    }
+
+    @Test
+    fun givenEndedChange_whenTheRowShowsTheStateReadBack_thenTheRequestGoes() = runTest {
+        show()
+        viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = false)
+        settle()
+
+        viewModel.onSwitchSettled(ComponentKey(openA, OWNER), SwitchRequest(target = true, ended = true))
+        assertThat(viewModel.uiState.value.switches).isNotEmpty()
+        viewModel.onSwitchSettled(ComponentKey(openA, OWNER), SwitchRequest(target = false, ended = true))
+        settle()
+
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+    }
+
+    @Test
+    fun givenRefusedChange_whenItEnds_thenTheSwitchShowsTheCacheAtOnce() = runTest {
+        fixture.components.controlEvents = failingWith(ControlFailure.NotPermitted("shell"))
+        show()
+
+        viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = false)
+        settle()
+
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+        assertThat(enabledOf(openA)).isTrue()
+    }
+
+    @Test
+    fun givenCatalogNotes_whenShown_thenTheMatchedRowsCarryThem() = runTest {
+        fixture.componentDetails.sendComponentDetail(
+            listOf(ComponentDetail(name = openA.className, description = "Opens the app", disableEffect = "The app no longer opens")),
+        )
+        show()
+
+        val row = fixture.apps().flatMap { it.rows }.single { it.id == openA }
+        assertThat(row.description).isEqualTo("Opens the app")
+        assertThat(row.disableEffect).isEqualTo("The app no longer opens")
+        assertThat(fixture.apps().flatMap { it.rows }.single { it.id == pmA }.description).isNull()
     }
 
     @Test
@@ -298,7 +342,7 @@ class RuleDetailControlTest {
         val progress = viewModel.uiState.value.batch!!
         assertThat(progress.isEnabling).isFalse()
         assertThat(progress.total).isEqualTo(2)
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(openA, pmA)
+        assertThat(viewModel.uiState.value.inBatch).containsExactly(ComponentKey(openA, OWNER), ComponentKey(pmA, OWNER))
         viewModel.controlAllComponentsInPage(enable = true)
         viewModel.setEnabled(ComponentKey(openA, OWNER), enabled = true)
 
@@ -315,7 +359,7 @@ class RuleDetailControlTest {
         val run = fixture.batches.reserve(BatchKey.Search(OWNER), ControlGoal.BLOCK, listOf(openB))!!
         settle()
 
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(openB)
+        assertThat(viewModel.uiState.value.inBatch).containsExactly(ComponentKey(openB, OWNER))
         assertThat(viewModel.uiState.value.batch).isNull()
         fixture.batches.release(run)
     }

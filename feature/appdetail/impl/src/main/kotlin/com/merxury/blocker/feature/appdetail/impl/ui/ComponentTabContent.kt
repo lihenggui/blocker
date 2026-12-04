@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,19 +39,26 @@ import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
+import com.merxury.blocker.core.designsystem.component.segmentPadding
+import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.TrackScrollJank
 import com.merxury.blocker.core.ui.component.ComponentRow
+import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.NoComponentScreen
+import com.merxury.blocker.core.ui.component.SwitchRequest
 
 /**
- * The rows of one component tab. Pulling down refreshes the app; the rows shown meanwhile are the
- * cached ones.
+ * The rows of one component tab, as one segmented list. Pulling down refreshes the app; the rows
+ * shown meanwhile are the cached ones.
+ *
+ * @param switches the switches the user turned, see [ComponentRowItem]
  */
 @Composable
 internal fun ComponentTabContent(
     rows: List<ComponentRow>,
-    inFlight: Set<ComponentId>,
+    inBatch: Set<ComponentId>,
+    switches: Map<ComponentId, SwitchRequest>,
     isRefreshing: Boolean,
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
@@ -67,7 +76,8 @@ internal fun ComponentTabContent(
         } else {
             ComponentRows(
                 rows = rows,
-                inFlight = inFlight,
+                inBatch = inBatch,
+                switches = switches,
                 actions = actions,
                 isSelectionMode = isSelectionMode,
                 selected = selected,
@@ -76,10 +86,12 @@ internal fun ComponentTabContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ComponentRows(
     rows: List<ComponentRow>,
-    inFlight: Set<ComponentId>,
+    inBatch: Set<ComponentId>,
+    switches: Map<ComponentId, SwitchRequest>,
     actions: ComponentRowActions,
     isSelectionMode: Boolean,
     selected: Set<ComponentId>,
@@ -90,11 +102,14 @@ private fun ComponentRows(
     TrackScrollJank(scrollableState = listState, stateName = "component:list")
     Box(Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.testTag("component:list"), state = listState) {
-            items(items = rows, key = { it.id.className }) { row ->
+            itemsIndexed(items = rows, key = { _, row -> row.id.className }) { index, row ->
                 ComponentRowItem(
                     row = row,
-                    inFlight = row.id in inFlight,
+                    shapes = ListItemDefaults.segmentedShapes(index, itemCount),
+                    request = switches[row.id],
+                    inBatch = row.id in inBatch,
                     actions = actions,
+                    modifier = Modifier.animateExpressiveItem(this).segmentPadding(index, itemCount),
                     isSelectionMode = isSelectionMode,
                     isSelected = row.id in selected,
                 )

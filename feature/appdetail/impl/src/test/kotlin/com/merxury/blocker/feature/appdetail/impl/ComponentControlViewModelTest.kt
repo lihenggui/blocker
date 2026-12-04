@@ -44,6 +44,7 @@ import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.ControlMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -117,7 +118,8 @@ class ComponentControlViewModelTest {
         assertThat(request.layers).containsExactly(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL)
         assertThat(request.user).isEqualTo(OWNER)
         assertThat(request.components.map { it.id }).containsExactly(id("Main"))
-        assertThat(viewModel.uiState.value).isEqualTo(ControlUiState())
+        // Nothing runs or is told; the switch shows the state read back until its row shows it too.
+        assertThat(viewModel.uiState.value).isEqualTo(ControlUiState(switches = mapOf(id("Main") to SwitchRequest(target = true, ended = true))))
     }
 
     @Test
@@ -147,13 +149,76 @@ class ComponentControlViewModelTest {
         collectState()
 
         viewModel.setEnabled(id("Main"), enabled = false)
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(id("Main"))
+        assertThat(viewModel.uiState.value.switches).containsExactly(id("Main"), SwitchRequest(target = false))
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
         viewModel.setEnabled(id("Main"), enabled = true)
 
         gated.releaseAll()
 
         assertThat(fixture.components.requests.map { it.goal }).containsExactly(ControlGoal.BLOCK)
-        assertThat(viewModel.uiState.value.inFlight).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
+    }
+
+    @Test
+    fun givenSwitchTurned_whenItsChangeRuns_thenTheSwitchShowsTheTargetAtOnce() = runTest {
+        val gated = gate()
+        fixture.sendComponents(component("Main"))
+        collectState()
+
+        viewModel.setEnabled(id("Main"), enabled = false)
+
+        assertThat(viewModel.uiState.value.switches).containsExactly(id("Main"), SwitchRequest(target = false))
+        gated.releaseAll()
+        // The state read back stays on screen until the row shows it from the cache.
+        assertThat(viewModel.uiState.value.switches).containsExactly(id("Main"), SwitchRequest(target = false, ended = true))
+    }
+
+    @Test
+    fun givenRefusedChange_whenItEnds_thenTheSwitchShowsTheCacheAtOnce() = runTest {
+        fixture.sendComponents(component("Main"))
+        answerWith(outcome("Main", ControlResult.FAILED, ControlLayer.PACKAGE_MANAGER to ControlFailure.ChannelUnavailable))
+        collectState()
+
+        viewModel.setEnabled(id("Main"), enabled = false)
+
+        // Nothing changed, so there is nothing to bridge: the switch moves back with the cache.
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+    }
+
+    @Test
+    fun givenEndedRequest_whenTheRowShowsTheStateReadBack_thenTheRequestGoes() = runTest {
+        fixture.sendComponents(component("Main"))
+        collectState()
+        viewModel.setEnabled(id("Main"), enabled = false)
+
+        viewModel.onSwitchSettled(id("Main"), SwitchRequest(target = true, ended = true))
+        assertThat(viewModel.uiState.value.switches).isNotEmpty()
+        viewModel.onSwitchSettled(id("Main"), SwitchRequest(target = false, ended = true))
+
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+    }
+
+    @Test
+    fun givenEndedRequest_whenTheCacheShowsANewerState_thenTheRequestGoesWithoutTheRow() = runTest {
+        fixture.sendComponents(component("Main"))
+        collectState()
+        viewModel.setEnabled(id("Main"), enabled = false)
+        assertThat(viewModel.uiState.value.switches).containsExactly(id("Main"), SwitchRequest(target = false, ended = true))
+
+        // Another screen enables it again before the row has shown the block.
+        fixture.sendComponents(component("Main"))
+
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+    }
+
+    @Test
+    fun givenComponentVanished_whenSwitched_thenTheRowShowsTheCacheAgain() = runTest {
+        collectState()
+
+        viewModel.setEnabled(id("Gone"), enabled = false)
+
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
     }
 
     @Test
@@ -276,13 +341,13 @@ class ComponentControlViewModelTest {
 
         viewModel.blockAll(names.map(::id))
         assertThat(viewModel.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.BLOCK, done = null, total = 200))
-        assertThat(viewModel.uiState.value.inFlight).hasSize(200)
+        assertThat(viewModel.uiState.value.inBatch).hasSize(200)
 
         gated.permits.send(Unit)
         runCurrent()
         assertThat(fixture.components.requests.map { it.components.size }).containsExactly(200)
         assertThat(viewModel.uiState.value.batch).isNull()
-        assertThat(viewModel.uiState.value.inFlight).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
         assertThat(messages()).containsExactly(ControlMessage.BatchDone(notChanged = 0))
     }
 
@@ -299,7 +364,7 @@ class ComponentControlViewModelTest {
         gated.permits.send(Unit)
         runCurrent()
         assertThat(viewModel.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.ENABLE, done = 200, total = 450))
-        assertThat(viewModel.uiState.value.inFlight).hasSize(250)
+        assertThat(viewModel.uiState.value.inBatch).hasSize(250)
         assertThat(viewModel.uiState.value.messages).isEmpty()
 
         gated.permits.send(Unit)
@@ -498,7 +563,7 @@ class ComponentControlViewModelTest {
 
         viewModel.blockAll(listOf(id("A"), id("B")))
         assertThat(viewModel.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.BLOCK, done = null, total = 2))
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(id("A"), id("B"))
+        assertThat(viewModel.uiState.value.inBatch).containsExactly(id("A"), id("B"))
         viewModel.setEnabled(id("A"), enabled = false)
         viewModel.enableAll(listOf(id("A"), id("B")))
 
@@ -566,7 +631,7 @@ class ComponentControlViewModelTest {
         collectState(shownAgain)
 
         assertThat(shownAgain.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.BLOCK, done = 200, total = 450))
-        assertThat(shownAgain.uiState.value.inFlight).hasSize(250)
+        assertThat(shownAgain.uiState.value.inBatch).hasSize(250)
         gated.releaseAll()
         runCurrent()
         assertThat(shownAgain.uiState.value.batch).isNull()
@@ -637,11 +702,11 @@ class ComponentControlViewModelTest {
         val run = fixture.batches.reserve(BatchKey.Search(OWNER), ControlGoal.BLOCK, listOf(id("A")))!!
         viewModel.setEnabled(id("A"), enabled = false)
 
-        assertThat(viewModel.uiState.value.inFlight).containsExactly(id("A"))
+        assertThat(viewModel.uiState.value.inBatch).containsExactly(id("A"))
         assertThat(viewModel.uiState.value.batchActionsEnabled).isFalse()
         assertThat(fixture.components.requests).isEmpty()
         fixture.batches.release(run)
-        assertThat(viewModel.uiState.value.inFlight).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
         assertThat(viewModel.uiState.value.batchActionsEnabled).isTrue()
     }
 
@@ -652,7 +717,7 @@ class ComponentControlViewModelTest {
 
         fixture.batches.reserve(BatchKey.Search(WORK), ControlGoal.BLOCK, listOf(id("A")))
 
-        assertThat(viewModel.uiState.value.inFlight).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
         assertThat(viewModel.uiState.value.batchActionsEnabled).isTrue()
     }
 

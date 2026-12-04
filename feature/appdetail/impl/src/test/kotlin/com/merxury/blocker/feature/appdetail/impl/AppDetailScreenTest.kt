@@ -17,22 +17,36 @@
 package com.merxury.blocker.feature.appdetail.impl
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.component.COLLAPSING_TOP_APP_BAR_ICON_TAG
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
@@ -42,11 +56,12 @@ import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.ui.TabState
+import com.merxury.blocker.core.ui.component.ComponentRowActions
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.ControlMessage
 import com.merxury.blocker.core.ui.control.text
 import com.merxury.blocker.core.ui.profile.ProfileLabel
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
-import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowActions
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowItem
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.text
@@ -69,11 +84,15 @@ class AppDetailScreenTest {
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     private val switched = mutableListOf<Pair<String, Boolean>>()
+    private val settled = mutableListOf<Pair<String, SwitchRequest>>()
     private val opened = mutableListOf<String>()
+    private val edited = mutableListOf<String>()
     private val toggled = mutableListOf<String>()
     private val actions = ComponentRowActions(
         onSwitch = { row, enabled -> switched += row.id.simpleName to enabled },
+        onSwitchSettled = { row, request -> settled += row.id.simpleName to request },
         onClick = { opened += it.id.simpleName },
+        onEditDescription = { edited += it.id.simpleName },
         onToggleSelected = { toggled += it.id.simpleName },
     )
 
@@ -81,10 +100,38 @@ class AppDetailScreenTest {
 
     private fun row(name: String) = (previewActivityRows + previewServiceRows).single { it.id.simpleName == name }
 
-    private fun show(name: String, inFlight: Boolean = false, isSelectionMode: Boolean = false) {
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    private fun show(
+        name: String,
+        inBatch: Boolean = false,
+        request: SwitchRequest? = null,
+        isSelectionMode: Boolean = false,
+    ) {
         composeTestRule.setContent {
             BlockerTheme {
-                ComponentRowItem(row = row(name), inFlight = inFlight, actions = actions, isSelectionMode = isSelectionMode)
+                ComponentRowItem(
+                    row = row(name),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    request = request,
+                    inBatch = inBatch,
+                    actions = actions,
+                    isSelectionMode = isSelectionMode,
+                )
+            }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    private fun showChanging(cached: () -> Boolean, request: () -> SwitchRequest) {
+        composeTestRule.setContent {
+            BlockerTheme {
+                ComponentRowItem(
+                    row = row("MainActivity").copy(enabled = cached()),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    request = request(),
+                    inBatch = false,
+                    actions = actions,
+                )
             }
         }
     }
@@ -108,8 +155,8 @@ class AppDetailScreenTest {
     }
 
     @Test
-    fun givenChangeInFlight_whenSwitchTapped_thenTheTapIsIgnored() {
-        show("MainActivity", inFlight = true)
+    fun givenBatchChangeInFlight_whenSwitchTapped_thenTheSwitchIsDisabled() {
+        show("MainActivity", inBatch = true)
 
         composeTestRule.onNode(isToggleable()).assertIsOn().assertIsNotEnabled().performClick()
 
@@ -117,12 +164,135 @@ class AppDetailScreenTest {
     }
 
     @Test
-    fun givenComponent_whenTapped_thenItsDetailOpens() {
+    fun givenSwitchTurned_whenItsChangeRuns_thenTheSwitchShowsTheTargetAndIgnoresTaps() {
+        show("MainActivity", request = SwitchRequest(target = false))
+
+        composeTestRule.onNode(isToggleable()).assertIsOff().assertIsEnabled().assert(hasClickAction().not()).performClick()
+
+        assertThat(switched).isEmpty()
+        // The tap does not reach the row behind the switch either.
+        composeTestRule.onNodeWithText(text(uiString.core_ui_blocking_effect)).assertDoesNotExist()
+    }
+
+    @Test
+    fun givenRequestEndingOnScreen_whenTheCacheLagsBehind_thenTheSwitchShowsTheReadBackUntilTheCacheShowsIt() {
+        var cached by mutableStateOf(true)
+        var request by mutableStateOf(SwitchRequest(target = false))
+        showChanging({ cached }, { request })
+
+        request = SwitchRequest(target = false, ended = true)
+        composeTestRule.onNode(isToggleable()).assertIsOff()
+        composeTestRule.runOnIdle { assertThat(settled).isEmpty() }
+
+        cached = false
+        composeTestRule.runOnIdle { assertThat(settled).containsExactly("MainActivity" to SwitchRequest(target = false, ended = true)) }
+    }
+
+    @Test
+    fun givenEndedRequest_whenTheRowAppearsBeforeTheCacheCatchesUp_thenTheSwitchShowsTheReadBack() {
+        show("MainActivity", request = SwitchRequest(target = false, ended = true))
+
+        composeTestRule.onNode(isToggleable()).assertIsOff()
+
+        composeTestRule.runOnIdle { assertThat(settled).isEmpty() }
+    }
+
+    @Test
+    fun givenRowBehindAnEarlierChange_whenANewRequestEndsOnTheSameState_thenItWaitsForTheCacheToMove() {
+        // The row still shows on from before an earlier block; the new request reads back on.
+        var cached by mutableStateOf(true)
+        var request by mutableStateOf(SwitchRequest(target = true))
+        val ended = SwitchRequest(target = true, ended = true)
+        showChanging({ cached }, { request })
+        request = ended
+        composeTestRule.runOnIdle { assertThat(settled).isEmpty() }
+
+        cached = false
+        composeTestRule.onNode(isToggleable()).assertIsOn()
+        composeTestRule.runOnIdle { assertThat(settled).isEmpty() }
+
+        cached = true
+        composeTestRule.runOnIdle { assertThat(settled).containsExactly("MainActivity" to ended) }
+    }
+
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    @Test
+    fun givenNormalRow_whenSelectionStartsMidFade_thenTheOldSwitchTakesNoTapsAndKeepsItsPlace() {
+        var selecting by mutableStateOf(false)
+        composeTestRule.setContent {
+            BlockerTheme {
+                ComponentRowItem(
+                    row = row("MainActivity"),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    request = null,
+                    inBatch = false,
+                    actions = actions,
+                    isSelectionMode = selecting,
+                )
+            }
+        }
+        val switchBounds = composeTestRule.onNode(isToggleable()).getBoundsInRoot()
+        val rowBounds = composeTestRule.onNodeWithText("MainActivity").getBoundsInRoot()
+
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.runOnUiThread {
+            selecting = true
+            Snapshot.sendApplyNotifications()
+        }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.onAllNodes(isToggleable(), useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onRoot().performTouchInput {
+            click(Offset((switchBounds.left + switchBounds.right).toPx() / 2, (switchBounds.top + switchBounds.bottom).toPx() / 2))
+        }
+        composeTestRule.mainClock.autoAdvance = true
+
+        assertThat(switched).isEmpty()
+        assertThat(toggled).containsExactly("MainActivity")
+        assertThat(composeTestRule.onNodeWithText("MainActivity").getBoundsInRoot()).isEqualTo(rowBounds)
+    }
+
+    @Test
+    fun givenSelectionMode_whenShown_thenOnlyTheRowSelectsAndTheSwitchIsHidden() {
+        show("MainActivity", isSelectionMode = true)
+
+        composeTestRule.onAllNodes(isToggleable()).assertCountEquals(0)
+        composeTestRule.onNodeWithText("MainActivity").performClick()
+
+        assertThat(toggled).containsExactly("MainActivity")
+        assertThat(switched).isEmpty()
+    }
+
+    @Test
+    fun givenComponentWithNotes_whenTapped_thenTheNotesOpenInPlace() {
         show("MainActivity")
+        composeTestRule.onNodeWithText(text(uiString.core_ui_blocking_effect)).assertDoesNotExist()
 
         composeTestRule.onNodeWithText("MainActivity").performClick()
 
-        assertThat(opened).containsExactly("MainActivity")
+        composeTestRule.onNodeWithText(text(uiString.core_ui_blocking_effect)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("The app can no longer be opened from the launcher.").assertIsDisplayed()
+        assertThat(opened).isEmpty()
+    }
+
+    @Test
+    fun givenComponentWithoutNotes_whenTapped_thenItsEditorOpens() {
+        show("AdActivity")
+
+        composeTestRule.onNodeWithText("AdActivity").performClick()
+
+        assertThat(opened).containsExactly("AdActivity")
+    }
+
+    @Test
+    fun givenComponent_whenEditDescriptionChosen_thenItsEditorOpens() {
+        show("MainActivity")
+
+        composeTestRule.onNodeWithText("MainActivity").performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(text(uiString.core_ui_edit_description)).performClick()
+
+        assertThat(edited).containsExactly("MainActivity")
+        assertThat(opened).isEmpty()
     }
 
     @Test

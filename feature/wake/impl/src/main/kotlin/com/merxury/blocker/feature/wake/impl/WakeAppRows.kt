@@ -17,12 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -31,7 +29,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,13 +36,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
+import com.merxury.blocker.core.designsystem.component.BlockerListItemDefaults
 import com.merxury.blocker.core.designsystem.component.BlockerSwitch
+import com.merxury.blocker.core.designsystem.component.animatedOpenShapes
+import com.merxury.blocker.core.designsystem.component.expandable
 import com.merxury.blocker.core.designsystem.icon.BlockerActionIcon
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.model.system.BackgroundUsage
@@ -101,8 +99,8 @@ private fun WakeDetailItem(
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val shapes = wakeDetailShapes(ListItemDefaults.segmentedShapes(index, count), expanded)
-    val defaultColors = wakeSegmentedColors()
+    val shapes = animatedOpenShapes(ListItemDefaults.segmentedShapes(index, count), expanded)
+    val defaultColors = BlockerListItemDefaults.segmentedColors()
     val container by animateColorAsState(
         if (expanded) colors.surfaceContainerHigh else defaultColors.containerColor,
         motion.defaultEffectsSpec(),
@@ -138,28 +136,6 @@ private fun WakeDetailItem(
             },
         ) { Text(title) }
         WakeExpanded(expanded) { WakeRowFacts(row, onPeerClick) }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun wakeDetailShapes(shapes: ListItemShapes, expanded: Boolean): ListItemShapes {
-    val base = shapes.shape as? CornerBasedShape ?: return shapes
-    val open = MaterialTheme.shapes.large
-    val progress = animateFloatAsState(
-        if (expanded) 1f else 0f,
-        MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "Wake row corners",
-    )
-    return remember(shapes, base, open, progress) {
-        shapes.copy(
-            shape = base.copy(
-                topStart = AnimatedCorner(base.topStart, open.topStart, progress),
-                topEnd = AnimatedCorner(base.topEnd, open.topEnd, progress),
-                bottomEnd = AnimatedCorner(base.bottomEnd, open.bottomEnd, progress),
-                bottomStart = AnimatedCorner(base.bottomStart, open.bottomStart, progress),
-            ),
-        )
     }
 }
 
@@ -289,7 +265,7 @@ internal fun WakeDisclosure(
         label = "Wake disclosure",
     )
     val shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1)
-    val colors = wakeSegmentedColors()
+    val colors = BlockerListItemDefaults.segmentedColors()
     Column(modifier.clip(shapes.shape).background(colors.containerColor)) {
         SegmentedListItem(
             onClick = onExpand,
@@ -312,7 +288,7 @@ internal fun WakeBackgroundCard(usage: BackgroundUsage, onToggle: (Boolean) -> U
     val label = stringResource(string.feature_wake_api_allow_background)
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = wakeSegmentedColors(),
+        colors = BlockerListItemDefaults.segmentedColors(),
         trailingContent = { WakeAllowedSwitch(usage.allowed, usage.changeable && !busy, label, onToggle) },
     ) { Text(label) }
 }
@@ -328,7 +304,7 @@ internal fun WakeDeepRestrictionCard(
     val label = stringResource(string.feature_wake_api_deep_restriction)
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = wakeSegmentedColors(),
+        colors = BlockerListItemDefaults.segmentedColors(),
         modifier = modifier,
         supportingContent = { Text(stringResource(string.feature_wake_api_deep_restriction_desc)) },
         trailingContent = {
@@ -358,7 +334,7 @@ internal fun WakeEnvironmentCard(environment: WakeAppEnvironment, modifier: Modi
     SegmentedListItem(
         onClick = onOpenSettings,
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = wakeSegmentedColors(),
+        colors = BlockerListItemDefaults.segmentedColors(),
         modifier = modifier.semantics {
             onClick(label = manage) {
                 onOpenSettings()
@@ -402,12 +378,4 @@ private fun WakeExpanded(expanded: Boolean, content: @Composable () -> Unit) {
         enter = expandVertically(spec, expandFrom = Alignment.Top),
         exit = shrinkVertically(spec, shrinkTowards = Alignment.Top),
     ) { content() }
-}
-
-private fun Modifier.expandable(expanded: Boolean, onExpand: () -> Unit): Modifier = semantics {
-    val action = {
-        onExpand()
-        true
-    }
-    if (expanded) collapse(action = action) else expand(action = action)
 }

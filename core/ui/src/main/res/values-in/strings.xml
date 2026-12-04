@@ -19,6 +19,8 @@
     <string name="core_ui_stop_service">Stop layanan</string>
     <string name="core_ui_matched">%1$d cocok, %2$d diblokir, %3$d diaktifkan.</string>
     <string name="core_ui_description">Keterangan</string>
+    <string name="core_ui_edit_description">Ubah keterangan</string>
+    <string name="core_ui_blocking_effect">Efek pemblokiran</string>
     <string name="core_ui_applicable_application">Apl berlaku</string>
     <string name="core_ui_loading">Memuat</string>
     <string name="core_ui_error">Galat</string>

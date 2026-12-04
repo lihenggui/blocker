@@ -28,7 +28,6 @@
     <string name="feature_appdetail_api_reset_ifw_dialog_message">Limpar todas as regras do Intent Firewall para este aplicativo. As modificações do PM não são afetadas. Continuar?</string>
     <string name="feature_appdetail_api_last_update_time">Última atualização</string>
     <string name="feature_appdetail_api_data_dir">Diretório de dados</string>
-    <string name="feature_appdetail_api_blocking_effect">Efeito do bloqueio</string>
     <string name="feature_appdetail_api_recommended_blocking">Recomenda-se bloquear</string>
     <string name="feature_appdetail_api_belonging_sdk">SDK pertencente</string>
     <string name="feature_appdetail_api_share_all_rules">Compartilhe todas as regras</string>

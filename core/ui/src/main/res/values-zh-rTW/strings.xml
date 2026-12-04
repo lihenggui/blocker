@@ -39,6 +39,8 @@
     <string name="core_ui_enable_selected">啟用選中</string>
     <string name="core_ui_matched">%1$d 匹配，%2$d 阻擋，%3$d 啟用。</string>
     <string name="core_ui_description">描述</string>
+    <string name="core_ui_edit_description">編輯描述</string>
+    <string name="core_ui_blocking_effect">阻止效果</string>
     <string name="core_ui_applicable_application">適用應用程序</string>
     <string name="core_ui_loading">正在加載</string>
     <string name="core_ui_error">錯誤</string>

@@ -18,20 +18,24 @@ package com.merxury.blocker.feature.appdetail.impl
 
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.control.ControlGoal
+import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.QueuedControlMessage
 
 /**
  * The changes of components in flight and what they ended in.
  *
- * @property inFlight components whose change has not ended, including those a batch of another
- * screen changes; their switches ignore taps
+ * @property inBatch components a batch changes, of this screen or another such as the search;
+ * their switches are disabled until it ends
+ * @property switches the switches the user turned, shown in place of the cached state until the
+ * cache shows what was read back; see [ComponentControlViewModel.onSwitchSettled]
  * @property batch the progress of the batch running for the app, or null
  * @property batchElsewhere whether a batch of another screen, such as the search, changes
  * components of the app
  * @property messages outcomes to tell, oldest first; see [ComponentControlViewModel.onMessageShown]
  */
 data class ControlUiState(
-    val inFlight: Set<ComponentId> = emptySet(),
+    val inBatch: Set<ComponentId> = emptySet(),
+    val switches: Map<ComponentId, SwitchRequest> = emptyMap(),
     val batch: BatchProgress? = null,
     val batchElsewhere: Boolean = false,
     val messages: List<QueuedControlMessage> = emptyList(),
