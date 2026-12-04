@@ -20,14 +20,31 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 
 EMU_PID=""
 EMU_VERIFIED=0
+
+# Returns once process $1 has exited, or fails after $2 seconds.
+wait_for_exit() {
+  local pid="$1" seconds="$2"
+  for _ in $(seq 1 "$seconds"); do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 1
+  done
+  return 1
+}
+
+# Stops the emulator. It can hang while it shuts down, so each step has a time limit and an
+# emulator that is still running at the end is killed outright instead of holding the job.
 cleanup() {
-  if [ "$EMU_VERIFIED" -eq 1 ] && [ -n "${ANDROID_SERIAL:-}" ] && [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
-    adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true
+  if [ -z "$EMU_PID" ] || ! kill -0 "$EMU_PID" 2>/dev/null; then
+    return 0
   fi
-  if [ -n "$EMU_PID" ] && kill -0 "$EMU_PID" 2>/dev/null; then
-    kill "$EMU_PID" >/dev/null 2>&1 || true
-    wait "$EMU_PID" >/dev/null 2>&1 || true
+  if [ "$EMU_VERIFIED" -eq 1 ] && [ -n "${ANDROID_SERIAL:-}" ]; then
+    timeout 10 adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true
+    wait_for_exit "$EMU_PID" 20 && return 0
   fi
+  kill "$EMU_PID" >/dev/null 2>&1 || true
+  wait_for_exit "$EMU_PID" 10 && return 0
+  echo "Emulator $EMU_PID did not stop, killing it" >&2
+  kill -9 "$EMU_PID" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
