@@ -1,7 +1,7 @@
 // Copyright 2026 Blocker
 // SPDX-License-Identifier: Apache-2.0
 
-package com.merxury.blocker.core.data.wake
+package com.merxury.blocker.core.data.device
 
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -10,12 +10,12 @@ import com.merxury.blocker.core.extension.getVersionCode
 import java.security.MessageDigest
 
 @Suppress("DEPRECATION")
-internal val wakeSigningFlags get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+internal val packageSigningFlags get() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
 
-internal val PackageInfo.wakeRevision get() = "${getVersionCode()}/$lastUpdateTime/$firstInstallTime"
+internal val PackageInfo.packageRevision get() = "${getVersionCode()}/$lastUpdateTime/$firstInstallTime"
 
 @Suppress("DEPRECATION")
-internal val PackageInfo.wakeSigners: String
+internal val PackageInfo.packageSigners: String
     get() {
         val certs = if (Build.VERSION.SDK_INT >= 28) signingInfo?.apkContentsSigners else signatures
         return certs.orEmpty().map { it.toByteArray().hexDigest() }.sorted().joinToString(",")

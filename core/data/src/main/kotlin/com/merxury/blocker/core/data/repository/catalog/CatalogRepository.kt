@@ -45,6 +45,7 @@ internal class LocalCatalogRepository @Inject constructor(
     private val icons: CatalogIcons,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     private val downloader: CatalogDownloader,
+    private val sdkCatalog: SdkCatalog,
 ) : CatalogRepository {
     override val catalogState: Flow<CatalogState?> = dao.observeState().map { state ->
         state?.let { CatalogState(it.format, it.sequence, it.sourceCommit, it.publishedAt) }
@@ -52,7 +53,12 @@ internal class LocalCatalogRepository @Inject constructor(
 
     override suspend fun installBundled(): CatalogInstallResult = installer.install(bundled)
 
-    override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = downloader.update(provider)
+    override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
+        val general = downloader.update(provider)
+        // Independent channel. Its failure is logged and exposed as stale/unavailable SDK evidence.
+        sdkCatalog.refresh(provider)
+        general
+    }
 
     override suspend fun iconFile(path: String, sequence: Long?): File? = withContext(ioDispatcher) {
         val installedSequence = sequence ?: dao.readState()?.sequence ?: return@withContext null
