@@ -90,6 +90,7 @@ graph TB
   :app-compose -.-> :core:common
   :app-compose -.-> :core:data
   :app-compose -.-> :core:designsystem
+  :app-compose -.-> :core:domain
   :app-compose -.-> :core:model
   :app-compose -.-> :core:navigation
   :app-compose -.-> :core:network
