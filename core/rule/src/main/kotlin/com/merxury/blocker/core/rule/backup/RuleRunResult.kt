@@ -40,6 +40,9 @@ enum class SkipReason {
     /** Blocker protects its own components. Counts skipped entries, rules or files in an import. */
     PROTECTED_COMPONENT,
 
+    /** Sync services, selectors or whole custom files left out of a firewall import. */
+    SYNC_ADAPTER,
+
     /** A system app while system apps are left out. Counts apps in a backup, files in an Intent Firewall import, components otherwise. */
     SYSTEM_APP,
 

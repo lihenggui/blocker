@@ -17,8 +17,10 @@
 package com.merxury.blocker.core.data.history
 
 import com.merxury.blocker.core.data.device.LocalComponentStatusRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.database.history.OperationHistoryDao
 import com.merxury.blocker.core.database.history.asExternalModel
+import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
 import com.merxury.blocker.core.model.component.ComponentId
@@ -27,6 +29,7 @@ import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.history.OperationEntry
 import com.merxury.blocker.core.model.history.OperationSource
 import com.merxury.blocker.core.model.history.UndoResult
@@ -45,6 +48,7 @@ internal class LocalOperationHistoryRepository @Inject constructor(
     private val history: OperationHistoryDao,
     private val components: LocalComponentStatusRepository,
     private val recorder: OperationRecorder,
+    private val adapters: SyncAdapterRepository,
 ) : OperationHistoryRepository {
     private val undoLock = Mutex()
 
@@ -111,9 +115,17 @@ internal class LocalOperationHistoryRepository @Inject constructor(
         val outcomes = plans.associate { it.key to it.outcome }.toMutableMap()
         val requests = mutableMapOf<UndoRequest, MutableList<ComponentDeclaration>>()
         val changedIfw = mutableMapOf<ComponentId, IfwBlock>()
+        // Undoing an unblock can restore a dangerous rule. Skip both layers of that entry.
+        val sync = if (plans.any { it.ifwTarget == IfwBlock.BLOCKED }) adapters.syncAdapters() else emptySet()
         for (plan in plans) {
+            val declaration = plan.declaration ?: continue
+            val protectedService = declaration.type == ComponentType.SERVICE && (sync == null || plan.key.id in sync)
+            if (protectedService && plan.requests.any { it.layer == ControlLayer.INTENT_FIREWALL && it.goal == ControlGoal.BLOCK }) {
+                outcomes[plan.key] = UndoOutcome.SKIPPED
+                continue
+            }
             for (request in plan.requests) {
-                requests.getOrPut(request) { mutableListOf() }.add(checkNotNull(plan.declaration))
+                requests.getOrPut(request) { mutableListOf() }.add(declaration)
             }
         }
         for ((request, declarations) in requests) {

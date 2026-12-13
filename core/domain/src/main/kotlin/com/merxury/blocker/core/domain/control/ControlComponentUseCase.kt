@@ -53,6 +53,7 @@ class ControlComponentUseCase @Inject constructor(
     private val componentStatuses: ComponentStatusRepository,
     private val layersFor: GetControlLayersUseCase,
     private val operationRecorder: OperationRecorder,
+    private val review: ComponentBlockReview,
 ) {
     /** The outcome for [component], or null when it is no longer cached and nothing was sent. */
     suspend operator fun invoke(
@@ -60,15 +61,19 @@ class ControlComponentUseCase @Inject constructor(
         goal: ControlGoal,
         source: OperationSource,
         ref: String?,
-    ): ComponentOutcome? = operationRecorder.withOperation(source, ref) { operation ->
+    ): ComponentOutcome? {
         val status = componentStatuses.component(component).first() ?: run {
             Timber.w("${component.id} is no longer cached for user ${component.userId.value}, nothing to change")
-            return@withOperation null
+            return null
         }
-        var outcome: ComponentOutcome? = null
-        componentStatuses.control(ControlRequest(component.userId, listOf(status.declaration), goal, layersFor(goal)), operation).collect { event ->
-            if (event is ControlEvent.PackageDone) outcome = event.outcomes.firstOrNull { it.key == component } ?: outcome
+        val request = ControlRequest(component.userId, listOf(status.declaration), goal, layersFor(goal))
+        val approved = review.review(request, batch = false)
+        return operationRecorder.withOperation(source, ref) { operation ->
+            var outcome: ComponentOutcome? = null
+            componentStatuses.control(approved, operation).collect { event ->
+                if (event is ControlEvent.PackageDone) outcome = event.outcomes.firstOrNull { it.key == component } ?: outcome
+            }
+            outcome
         }
-        outcome
     }
 }

@@ -39,6 +39,7 @@ import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.ui.BlockerApp
+import com.merxury.blocker.ui.ComponentBlockDialog
 import com.merxury.blocker.ui.rememberBlockerAppState
 import com.merxury.blocker.util.isSystemInDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -147,6 +148,7 @@ class MainActivity : AppCompatActivity() {
                     appState,
                     updateIconThemingState = viewModel::updateIconThemingState,
                 )
+                ComponentBlockDialog(viewModel.blockReview)
             }
         }
     }

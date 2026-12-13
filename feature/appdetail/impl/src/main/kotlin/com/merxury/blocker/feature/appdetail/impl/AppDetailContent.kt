@@ -201,6 +201,7 @@ internal fun AppDetailContent(
                         total = it.total,
                         isEnabling = it.goal != ControlGoal.BLOCK,
                         isIndeterminate = it.done == null,
+                        awaitingReview = it.awaitingReview,
                     )
                 },
                 onDismiss = {},

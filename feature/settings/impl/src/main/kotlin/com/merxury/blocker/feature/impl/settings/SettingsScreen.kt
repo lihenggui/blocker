@@ -70,6 +70,7 @@ import com.merxury.blocker.core.rule.entity.RuleWorkType.RESET_PM
 import com.merxury.blocker.core.rule.entity.resultMessage
 import com.merxury.blocker.core.ui.BlockerSettingItem
 import com.merxury.blocker.core.ui.ItemHeader
+import com.merxury.blocker.core.ui.component.confirmSystemRuleImport
 import com.merxury.blocker.core.ui.profile.text
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.impl.settings.SettingsUiState.Loading
@@ -327,11 +328,11 @@ fun SettingsContent(
             onChangeRuleBackupFolder = onChangeRuleBackupFolder,
         )
         HorizontalDivider()
-        BlockerRulesSettings(exportRules = exportRules, importRules = importRules)
+        BlockerRulesSettings(exportRules = exportRules, importRules = confirmSystemRuleImport(settings.restoreSystemApp, importRules))
         HorizontalDivider()
         IfwRulesSettings(
             exportIfwRules = exportIfwRules,
-            importIfwRules = importIfwRules,
+            importIfwRules = confirmSystemRuleImport(settings.restoreSystemApp, importIfwRules),
             resetIfwRules = resetIfwRules,
         )
         HorizontalDivider()
@@ -348,7 +349,7 @@ fun SettingsContent(
         )
         BlockerSettingItem(
             title = stringResource(id = string.feature_settings_api_import_mat_rules),
-            onItemClick = importMatRules,
+            onItemClick = confirmSystemRuleImport(settings.restoreSystemApp, importMatRules),
             extraIconPadding = true,
         )
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))

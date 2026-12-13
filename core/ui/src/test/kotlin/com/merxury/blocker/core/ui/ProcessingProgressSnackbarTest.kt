@@ -42,6 +42,20 @@ class ProcessingProgressSnackbarTest {
     val composeTestRule = createAndroidComposeRule<ComponentActivity>(effectContext = StandardTestDispatcher())
 
     @Test
+    fun givenBlockAwaitingReview_whenApproved_thenProgressAppearsOnlyAfterApproval() {
+        val progress = mutableStateOf(ProcessingProgress(0, 2, isEnabling = false, isIndeterminate = true, awaitingReview = true))
+        composeTestRule.setContent {
+            MaterialTheme {
+                ProcessingProgressSnackbar(progress.value, onDismiss = {})
+            }
+        }
+        val message = composeTestRule.activity.getString(R.string.core_ui_disabling_components)
+        composeTestRule.onNodeWithText(message).assertDoesNotExist()
+        composeTestRule.runOnIdle { progress.value = progress.value.copy(awaitingReview = false) }
+        composeTestRule.onNodeWithText(message).assertIsDisplayed()
+    }
+
+    @Test
     fun givenVisibleProgress_whenCountChanges_thenUpdatesWithoutQueuingOldMessages() {
         val progress = mutableStateOf(ProcessingProgress(1, 100, isEnabling = false, isComplete = false))
         composeTestRule.setContent {

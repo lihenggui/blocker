@@ -23,6 +23,7 @@ import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
+import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.model.ComponentType
@@ -119,6 +120,9 @@ internal class AppDetailFixture(
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val deviceUsers = FakeDeviceUserRepository()
     val installedApps = FakeInstalledAppRepository()
+    val syncAdapters = mutableSetOf<ComponentId>()
+    var syncLookupDenied = false
+    val review = ComponentBlockReview({ if (syncLookupDenied) null else syncAdapters }, installedApps)
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()
@@ -138,7 +142,7 @@ internal class AppDetailFixture(
     /** The application's scope, which batches run in; it outlives every view model. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
 
-    val batches by lazy { ComponentBatchRunner(controlStatuses ?: components, applicationScope, PackageControlActivity(), fakeOperationRecorder()) }
+    val batches by lazy { ComponentBatchRunner(controlStatuses ?: components, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review) }
 
     val list by lazy {
         ComponentListViewModel(
@@ -164,7 +168,7 @@ internal class AppDetailFixture(
             selectedUsers = selectedUsers,
             componentStatuses = controlStatuses ?: components,
             batches = batches,
-            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder()),
+            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder(), review),
             layersFor = GetControlLayersUseCase(userData),
             packageName = PACKAGE,
             userId = userId,

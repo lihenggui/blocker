@@ -21,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterBlocks
+import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.di.AppPackageName
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.DEFAULT
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -71,6 +74,7 @@ class AppListViewModel @Inject internal constructor(
     private val selectedUsers: SelectedUserRepository,
     private val deviceUsers: DeviceUserRepository,
     private val installedApps: InstalledAppRepository,
+    private val syncBlocks: SyncBlockRepository,
     private val performAppAction: PerformAppActionUseCase,
     private val readRunningPackages: ReadRunningPackagesUseCase,
     private val countAppServices: CountServicesUseCase,
@@ -86,6 +90,7 @@ class AppListViewModel @Inject internal constructor(
     private val running = MutableStateFlow<Map<UserId, Set<String>>>(emptyMap())
     private val serviceCounts = MutableStateFlow<Map<AppKey, ServiceCounts>>(emptyMap())
     private val message = MutableStateFlow<AppActionFailed?>(null)
+    private val syncAction = MutableStateFlow(SyncAction.IDLE)
     private var refreshJob: Job? = null
     private var refreshedWithAccess: Boolean? = null
 
@@ -124,6 +129,8 @@ class AppListViewModel @Inject internal constructor(
         )
     }
         .flowOn(cpuDispatcher)
+        .combine(syncBlocks.blocked.onStart { emit(emptyMap()) }) { state, blocked -> state.copy(syncBlocks = blocked) }
+        .combine(syncAction) { state, action -> state.copy(syncAction = action) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -147,6 +154,18 @@ class AppListViewModel @Inject internal constructor(
                     startRefresh(restart = true)
                 }
             }
+    }
+
+    fun unblockSyncServices(reviewed: Map<String, SyncAdapterBlocks>) {
+        if (reviewed.isEmpty() || reviewed != uiState.value.syncBlocks) return
+        if (!syncAction.compareAndSet(SyncAction.IDLE, SyncAction.REMOVING)) return
+        viewModelScope.launch {
+            syncAction.value = if (syncBlocks.unblock(reviewed)) SyncAction.IDLE else SyncAction.FAILED
+        }
+    }
+
+    fun dismissSyncError() {
+        syncAction.compareAndSet(SyncAction.FAILED, SyncAction.IDLE)
     }
 
     /** Reads the users, then the selected user's apps, from the system. */

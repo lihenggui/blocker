@@ -18,6 +18,7 @@ package com.merxury.blocker.core.rule.backup
 
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
@@ -48,6 +49,7 @@ class MatRuleImporter @Inject constructor(
     private val channel: PrivilegedChannel,
     private val userData: UserDataRepository,
     private val operationRecorder: OperationRecorder,
+    private val adapters: SyncAdapterRepository,
 ) {
     /**
      * Blocks the components [lines] name in [target]'s apps, third-party apps only unless
@@ -66,6 +68,7 @@ class MatRuleImporter @Inject constructor(
             is ReadResult.Success -> read.value
             is ReadResult.Failure -> return@withOperation RuleRunResult.Failed(read.reason.reason)
         }
+        val sync = if (ControlLayer.INTENT_FIREWALL in layers) adapters.syncAdapters() else emptySet()
         val parsed = parseMatLines(lines)
         val summary = SummaryBuilder()
         summary.skip(SkipReason.MALFORMED_LINE, parsed.malformed)
@@ -76,13 +79,13 @@ class MatRuleImporter @Inject constructor(
             when {
                 app == null -> summary.skip(SkipReason.APP_NOT_INSTALLED, ids.size)
                 app.isSystem && !includeSystemApps -> summary.skip(SkipReason.SYSTEM_APP, ids.size)
-                else -> block(app, ids, layers, summary, operation)
+                else -> block(app, ids, layers, summary, operation, sync)
             }
         }
         RuleRunResult.Completed(summary.build())
     }
 
-    private suspend fun block(app: InstalledApp, ids: List<ComponentId>, layers: Set<ControlLayer>, summary: SummaryBuilder, operation: OperationScope) {
+    private suspend fun block(app: InstalledApp, ids: List<ComponentId>, layers: Set<ControlLayer>, summary: SummaryBuilder, operation: OperationScope, sync: Set<ComponentId>?) {
         val statuses = when (val read = components.freshComponents(app.key)) {
             is ReadResult.Success -> read.value
 
@@ -96,6 +99,7 @@ class MatRuleImporter @Inject constructor(
         summary.skip(SkipReason.NOT_DECLARED, unknown.size)
         if (known.isEmpty()) return
         val request = ControlRequest(app.key.userId, known.map { declared.getValue(it).declaration }, ControlGoal.BLOCK, layers)
+            .skipSyncAdapters(sync, summary) ?: return
         val states = statuses.associate { it.declaration.id to it.state }.toMutableMap()
         if (components.control(request, operation).countControlOutcomes(request.goal, states, summary) > 0) summary.apps++
     }

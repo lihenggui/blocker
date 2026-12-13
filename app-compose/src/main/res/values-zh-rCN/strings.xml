@@ -22,4 +22,16 @@
     <string name="no_permission_hint">无法获取权限，应用可能无法正常工作。</string>
     <string name="shell_permission_hint">已授予 Shell 权限。应用内组件控制功能可能无法正常工作。</string>
     <string name="close">关闭</string>
+
+    <string name="sync_check_failed_title">无法检查账号同步服务</string>
+    <string name="sync_check_failed_message">系统拒绝了查询同步服务的请求。Blocker 未更改所选组件。</string>
+    <string name="block_sync_title">阻止此服务可能导致系统反复重启</string>
+    <string name="block_sync_explanation">解锁时，Android 可能会连接账号同步服务。如果意图防火墙阻止了连接，部分设备可能会反复重启，无法进入桌面。</string>
+    <string name="block_anyway">仍然阻止</string>
+    <string name="skip_sync_title">跳过同步服务</string>
+    <string name="skip_sync_count">已选择 %1$d 个组件，将跳过以下 %2$d 个同步服务。</string>
+    <string name="skip_sync_continue">跳过并继续</string>
+    <string name="block_system_title">阻止系统组件？</string>
+    <string name="block_system_explanation">阻止以下系统应用中的关键组件可能导致 Android 无法正常启动。</string>
+    <string name="block_system_confirm">阻止组件</string>
 </resources>

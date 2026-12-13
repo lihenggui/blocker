@@ -144,7 +144,13 @@ class SearchViewModel @Inject internal constructor(
             run?.step?.map { step ->
                 // A batch of one request reports only once it ends.
                 val done = step.done.takeIf { step.total > BATCH_LIMIT }
-                ProcessingProgress(current = done ?: 0, total = step.total, isEnabling = run.goal != ControlGoal.BLOCK, isIndeterminate = done == null)
+                ProcessingProgress(
+                    current = done ?: 0,
+                    total = step.total,
+                    isEnabling = run.goal != ControlGoal.BLOCK,
+                    isIndeterminate = done == null,
+                    awaitingReview = step.awaitingReview,
+                )
             } ?: flowOf(null)
         }
     }

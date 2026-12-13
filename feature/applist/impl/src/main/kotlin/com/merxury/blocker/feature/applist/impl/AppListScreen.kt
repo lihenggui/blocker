@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.merxury.blocker.core.data.device.SyncAdapterBlocks
 import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
 import com.merxury.blocker.core.designsystem.component.BlockerTopAppBar
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
@@ -83,6 +84,13 @@ fun AppListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(viewModel) { viewModel.refreshOnAccessChanges() }
+    val syncError = stringResource(string.feature_applist_api_sync_unblock_failed)
+    LaunchedEffect(uiState.syncAction) {
+        if (uiState.syncAction == SyncAction.FAILED) {
+            snackbarHostState.showSnackbar(syncError)
+            viewModel.dismissSyncError()
+        }
+    }
     val messageText = uiState.message?.text()
     val needsAccess = uiState.message?.needsAccess == true
     val grantLabel = stringResource(uiString.core_ui_grant_access)
@@ -98,6 +106,7 @@ fun AppListScreen(
         navigateToAppDetail = navigateToAppDetail,
         onSelectUser = viewModel::selectUser,
         onRefresh = viewModel::refresh,
+        onUnblockSync = viewModel::unblockSyncServices,
         onAction = { app, action -> viewModel.perform(action, app) },
         countServices = viewModel::countServices,
         navigateToAppSlimming = navigateToAppSlimming,
@@ -129,6 +138,7 @@ fun AppListScreen(
     navigateToAppDetail: (packageName: String, userId: Int?) -> Unit = { _, _ -> },
     onSelectUser: (UserId) -> Unit = {},
     onRefresh: () -> Unit = {},
+    onUnblockSync: (Map<String, SyncAdapterBlocks>) -> Unit = {},
     onAction: (AppKey, AppAction) -> Unit = { _, _ -> },
     countServices: suspend (AppKey) -> Unit = {},
     navigateToAppSlimming: () -> Unit = {},
@@ -163,6 +173,7 @@ fun AppListScreen(
             navigateToSettings = navigateToSettings,
             navigateToSupportAndFeedback = navigateToSupportAndFeedback,
         )
+        BlockedSyncNotice(uiState.syncBlocks, uiState.syncAction, onUnblockSync)
         if (uiState.showProfileSwitcher) {
             ProfileSwitcher(
                 profiles = uiState.profiles,

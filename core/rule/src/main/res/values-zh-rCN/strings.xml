@@ -44,4 +44,5 @@
     <string name="core_rule_result_firewall_unavailable">\u0020无法读取 Intent Firewall 规则，因此未将其纳入备份。</string>
     <string name="core_rule_error_msg_folder_unreachable">无法访问备份文件夹，请在设置中重新选择。</string>
     <string name="core_rule_error_msg_mat_file_unreadable">无法读取所选文件，请重新选择。</string>
+    <string name="core_rule_result_sync_skipped">其中 %1$d 项可能阻止账号同步并导致系统反复重启。</string>
 </resources>

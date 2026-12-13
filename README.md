@@ -57,6 +57,12 @@ Only system applications can read and write the directory where the configuratio
 
 The firewall cannot stop implicit broadcasts to a single receiver, so Intent Firewall mode disables broadcast receivers through PackageManager. Applications can detect this disabled state.
 
+#### Account sync services
+
+On some devices, blocking an account sync service with Intent Firewall can cause Android to restart repeatedly after you unlock the device. Blocker asks for confirmation when you block an individual sync service. Batch actions and rule imports skip services that Blocker identifies as sync adapters. If a custom XML file must be restored as a whole and contains such a rule, Blocker skips the file.
+
+When Blocker can read the firewall rules, the app list shows a warning for existing unconditional blocks on account sync. You can review and remove those blocks there. This affects all users and work profiles and leaves PackageManager settings unchanged.
+
 #### Differences between Intent Firewall and Package Manager
 Intent Firewall, indeed it is a firewall, it has no impact on component status. The application detects the component is on, but it just cannot start the component.
 

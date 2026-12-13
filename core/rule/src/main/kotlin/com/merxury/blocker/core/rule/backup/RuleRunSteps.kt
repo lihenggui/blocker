@@ -18,6 +18,7 @@ package com.merxury.blocker.core.rule.backup
 
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.syncAdapterBlocks
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentStatus
@@ -25,6 +26,7 @@ import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlGoal
+import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
@@ -108,4 +110,17 @@ internal suspend fun Flow<ControlEvent>.countControlOutcomes(
         }
     }
     return applied
+}
+
+/** Imports run without a foreground decision. Skip the complete entry even for combined control. */
+internal fun ControlRequest.skipSyncAdapters(adapters: Set<ComponentId>?, summary: SummaryBuilder): ControlRequest? {
+    val skipped = syncAdapterBlocks(adapters)
+    if (skipped.isEmpty()) return this
+    val remaining = components.filterNot { it.id in skipped }
+    if (adapters == null) {
+        summary.fail(FailureReason.SYSTEM_ERROR, skipped.size)
+    } else {
+        summary.skip(SkipReason.SYNC_ADAPTER, skipped.size)
+    }
+    return if (remaining.isEmpty()) null else copy(components = remaining)
 }

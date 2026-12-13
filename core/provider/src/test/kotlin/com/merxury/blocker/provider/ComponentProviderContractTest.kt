@@ -12,6 +12,7 @@ import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.FirewallRead
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.data.test.repository.FakeUserDataRepository
 import com.merxury.blocker.core.datastore.BlockerPreferencesDataSource
@@ -120,6 +121,7 @@ class ComponentProviderContractTest {
     }
 
     private val repository = FakeComponentStatusRepository()
+    private val syncServices = mutableSetOf<ComponentId>()
     private val channel = FakePrivilegedChannel()
     private val selectedUsers = FakeSelectedUserRepository(OWN_USER)
     private val userData = FakeUserDataRepository(
@@ -143,6 +145,7 @@ class ComponentProviderContractTest {
                 }
             }
 
+            override fun syncAdapters() = SyncAdapterRepository { syncServices }
             override fun selectedUsers(): SelectedUserRepository = selectedUsers
             override fun controlLayers() = GetControlLayersUseCase(userData)
             override fun operationRecorder() = fakeOperationRecorder()
@@ -334,6 +337,20 @@ class ComponentProviderContractTest {
 
         assertComponents(TRACKER_JSON)
         assertThat(repository.refreshedApps).containsExactly(APP)
+    }
+
+    @Test
+    fun givenSyncAdapterAndOtherService_whenBlockingThroughProvider_thenOnlyOtherServiceChanges() = runTest {
+        val sync = status("Backup")
+        val other = status("Other")
+        seed(sync, other)
+        syncServices.add(sync.declaration.id)
+        userData.setControllerType(ControllerType.IFW_PLUS_PM)
+        val input = input("Backup" to true, "Other" to true)
+
+        assertThat(call("blocks", PACKAGE_NAME, input)).isSameInstanceAs(input)
+        assertThat(repository.requests.single().components).containsExactly(other.declaration)
+        assertQuietConnect()
     }
 
     @Test

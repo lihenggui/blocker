@@ -102,7 +102,9 @@ class ComponentControlViewModel @AssistedInject constructor(
         ControlUiState(
             inBatch = inBatches,
             switches = requests,
-            batch = batch?.let { (run, step) -> BatchProgress(run.goal, done = step.done.takeIf { step.total > BATCH_LIMIT }, total = step.total) },
+            batch = batch?.let { (run, step) ->
+                BatchProgress(run.goal, done = step.done.takeIf { step.total > BATCH_LIMIT }, total = step.total, awaitingReview = step.awaitingReview)
+            },
             batchElsewhere = (inBatches - ownPending).isNotEmpty(),
             messages = messages,
         )

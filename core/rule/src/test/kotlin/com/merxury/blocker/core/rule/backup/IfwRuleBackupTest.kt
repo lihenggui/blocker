@@ -70,9 +70,52 @@ class IfwRuleBackupTest {
     private val installedApps = FakeInstalledAppRepository()
     private val channel = FakePrivilegedChannel()
     private val exporter = IfwRuleExporter(store, channel)
-    private val importer = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer())
+    private val importer = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer(), { emptySet() })
 
     private fun rulesOn(name: String) = fileSystem.fileContent(name)?.let { IfwXmlDeserializer().deserialize(it) }
+
+    @Test
+    fun givenSyncLookupDenied_whenRestoringFirewall_thenNoUnverifiedFileIsWritten() = runTest {
+        val guarded = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer()) { null }
+        storage.putFile("ifw/custom.xml", """<rules><service block="true"><component-filter name="$APP/.SyncService"/></service></rules>""")
+        assertThat(guarded.import(storage)).isEqualTo(RuleRunResult.Failed(FailureReason.STATE_UNREADABLE))
+        assertThat(fileSystem.fileContent("custom")).isNull()
+    }
+
+    @Test
+    fun givenMixedServiceRule_whenImporting_thenOnlyUnconditionalSyncSelectorsAreRemoved() = runTest {
+        installedApps.sendApps(listOf(installedApp()))
+        val guarded = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer()) { setOf(SYNC.id) }
+        val conditional = """<service block="true"><component-filter name="$APP/.SyncService"/><sender type="userId"/></service>"""
+        storage.putFile(
+            "ifw/$APP.xml",
+            """<rules><service block="true">
+                <component-filter name="$APP/.SyncService"/>
+                <component-filter name="$APP/.Other"/>
+                <intent-filter><action name="android.content.SyncAdapter"/><action name="other"/></intent-filter>
+                </service>$conditional</rules>""",
+        )
+        val result = guarded.import(storage)
+        assertThat(result.summary.skipped).containsExactly(SkipReason.SYNC_ADAPTER, 2)
+        val restored = checkNotNull(rulesOn(APP)).rules
+        assertThat(restored.single { it.isUnconditional }.componentFilters).containsExactly("$APP/.Other")
+        assertThat(restored.single { it.isUnconditional }.intentFilters.single().actions).containsExactly("other")
+        assertThat(restored.single { !it.isUnconditional }.names(SYNC.id)).isTrue()
+    }
+
+    @Test
+    fun givenRawCustomFiles_whenRestoring_thenSyncBlocksAreSkippedWithoutRewritingOtherFiles() = runTest {
+        val guarded = IfwRuleImporter(store, deviceUsers, installedApps, channel, IfwXmlDeserializer()) { setOf(SYNC.id) }
+        val safe = """<rules><service block="false"><component-filter name="$APP/.SyncService"/></service></rules>"""
+        storage.putFile("ifw/safe.xml", safe)
+        storage.putFile("ifw/sync.xml", """<rules><service block="true"><component-filter name="$APP/.SyncService"/></service></rules>""")
+        storage.putFile("ifw/action.xml", """<rules><service block="true"><intent-filter><action name="android.content.SyncAdapter"/></intent-filter></service></rules>""")
+        val result = guarded.import(storage)
+        assertThat(result.summary.skipped).containsExactly(SkipReason.SYNC_ADAPTER, 2)
+        assertThat(fileSystem.fileContent("sync")).isNull()
+        assertThat(fileSystem.fileContent("action")).isNull()
+        assertThat(fileSystem.fileContent("safe")).isEqualTo(safe)
+    }
 
     @Test
     fun givenCustomFilenameWithProtectedComponent_whenRestoring_thenFileIsSkipped() = runTest {
@@ -265,7 +308,7 @@ class IfwRuleBackupTest {
         installedApps.sendApps(listOf(installedApp(user = WORK)))
         storage.putFile("ifw/$APP.xml", BLOCKER_RULE)
 
-        val result = IfwRuleImporter(store, users, installedApps, channel, IfwXmlDeserializer()).import(storage)
+        val result = IfwRuleImporter(store, users, installedApps, channel, IfwXmlDeserializer(), { emptySet() }).import(storage)
 
         assertThat(channel.connectCount).isEqualTo(1)
         assertThat(result.summary.apps).isEqualTo(1)
@@ -331,7 +374,7 @@ class IfwRuleBackupTest {
         val apps = object : InstalledAppRepository by installedApps {
             override suspend fun refresh(user: UserId): ReadResult<Unit> = if (user == WORK) ReadResult.Failure(ReadFailure.UserNotReachable(WORK)) else installedApps.refresh(user)
         }
-        return IfwRuleImporter(store, deviceUsers, apps, channel, IfwXmlDeserializer())
+        return IfwRuleImporter(store, deviceUsers, apps, channel, IfwXmlDeserializer(), { emptySet() })
     }
 
     @Test

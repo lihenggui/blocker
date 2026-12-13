@@ -37,6 +37,7 @@ data class RuleWorkEvent(
     val skipped: Int = 0,
     val failed: Int = 0,
     val firewallUnavailable: Boolean = false,
+    val syncSkipped: Int = 0,
 )
 
 /**
@@ -56,6 +57,7 @@ fun ruleWorkEventOf(type: RuleWorkType, workInfo: WorkInfo): RuleWorkEvent? {
             result = RuleWorkResult.FINISHED,
             changed = output.getInt(RuleWorkResult.PARAM_CHANGED_COUNT, 0),
             skipped = output.getInt(RuleWorkResult.PARAM_SKIPPED_COUNT, 0),
+            syncSkipped = output.getInt(RuleWorkResult.PARAM_SYNC_SKIPPED, 0),
             failed = output.getInt(RuleWorkResult.PARAM_FAILED_COUNT, 0),
             firewallUnavailable = output.getBoolean(RuleWorkResult.PARAM_FIREWALL_UNAVAILABLE, false),
         )
@@ -80,6 +82,7 @@ fun RuleWorkEvent.resultMessage(resources: Resources): String? = when (result) {
     RuleWorkResult.FINISHED -> buildString {
         append(resources.getQuantityString(R.plurals.core_rule_result_changed, changed, changed))
         if (skipped > 0) append(resources.getQuantityString(R.plurals.core_rule_result_skipped, skipped, skipped))
+        if (syncSkipped > 0) append(resources.getString(R.string.core_rule_result_sync_skipped, syncSkipped))
         if (failed > 0) append(resources.getQuantityString(R.plurals.core_rule_result_failed, failed, failed))
         if (firewallUnavailable) append(resources.getString(R.string.core_rule_result_firewall_unavailable))
     }

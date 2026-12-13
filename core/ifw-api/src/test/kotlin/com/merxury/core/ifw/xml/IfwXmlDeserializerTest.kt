@@ -627,7 +627,7 @@ class IfwXmlDeserializerTest {
             </rules>
         """.trimIndent()
 
-        requireIfwRulesDocument(xml)
+        readServiceBlocks(xml)
         val result = deserializer.deserialize(xml)
 
         assertEquals(1, result.rules.size)

@@ -25,6 +25,7 @@ import com.merxury.blocker.core.domain.applist.CountServicesUseCase
 import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
 import com.merxury.blocker.core.domain.applist.ReadRunningPackagesUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
+import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.search.ComponentIndex
@@ -127,6 +128,7 @@ internal class GatedControl(private val delegate: FakeComponentStatusRepository)
 internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val installedApps = FakeInstalledAppRepository()
+    private val review = ComponentBlockReview({ emptySet() }, installedApps)
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()
@@ -137,7 +139,7 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     /** The application's scope, which batches and indexing run in; it outlives every view model. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
     val control = GatedControl(components)
-    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder())
+    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(components, channel, applicationScope)
     val ruleMatcher = GeneralRuleMatcher(components, installedApps, rules, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
 

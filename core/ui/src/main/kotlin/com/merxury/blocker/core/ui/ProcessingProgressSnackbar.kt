@@ -65,6 +65,7 @@ data class ProcessingProgress(
     val isComplete: Boolean = current >= total,
     val failed: Int = 0,
     val isIndeterminate: Boolean = false,
+    val awaitingReview: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -74,6 +75,8 @@ fun ProcessingProgressSnackbar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A reserved batch keeps its controls busy. Announce changes only once they can start.
+    if (progress?.awaitingReview == true) return
     val context = LocalContext.current
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val completedProgress = progress?.takeIf { it.isComplete }

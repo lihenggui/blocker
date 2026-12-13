@@ -34,8 +34,12 @@ import com.merxury.blocker.core.data.device.LocalComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalDebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.LocalDeviceUserRepository
 import com.merxury.blocker.core.data.device.LocalInstalledAppRepository
+import com.merxury.blocker.core.data.device.LocalSyncAdapterRepository
+import com.merxury.blocker.core.data.device.LocalSyncBlockRepository
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
+import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.history.LocalOperationHistoryRepository
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
 import com.merxury.blocker.core.data.licenses.fetcher.AndroidLicensesFetcherImpl
@@ -173,6 +177,12 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindAppManifestReader(reader: LocalAppManifestReader): AppManifestReader
+
+    @Binds
+    internal abstract fun bindSyncAdapterRepository(repository: LocalSyncAdapterRepository): SyncAdapterRepository
+
+    @Binds
+    internal abstract fun bindSyncBlockRepository(repository: LocalSyncBlockRepository): SyncBlockRepository
 
     @Binds
     internal abstract fun bindComponentStatusRepository(repository: LocalComponentStatusRepository): ComponentStatusRepository

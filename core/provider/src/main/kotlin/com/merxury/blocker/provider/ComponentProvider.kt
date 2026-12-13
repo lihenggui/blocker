@@ -28,6 +28,8 @@ import androidx.core.os.bundleOf
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.FirewallRead
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
+import com.merxury.blocker.core.data.device.syncAdapterBlocks
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.di.ApplicationScope
@@ -84,6 +86,7 @@ class ComponentProvider internal constructor(
     @InstallIn(SingletonComponent::class)
     interface ProviderEntryPoint {
         fun componentStatuses(): ComponentStatusRepository
+        fun syncAdapters(): SyncAdapterRepository
         fun selectedUsers(): SelectedUserRepository
         fun controlLayers(): GetControlLayersUseCase
         fun operationRecorder(): OperationRecorder
@@ -249,7 +252,13 @@ class ComponentProvider internal constructor(
 
         return listOf(ControlGoal.BLOCK, ControlGoal.ENABLE).mapNotNull { goal ->
             val components = known.filterValues { it == (goal == ControlGoal.BLOCK) }.keys.map(declarations::getValue)
-            components.takeIf { it.isNotEmpty() }?.let { ControlRequest(app.userId, it, goal, controlLayers()(goal)) }
+            if (components.isEmpty()) return@mapNotNull null
+            val request = ControlRequest(app.userId, components, goal, controlLayers()(goal))
+            // External requests cannot show a confirmation. Treat sync blocks like other protected entries.
+            val skipped = request.syncAdapterBlocks(syncAdapters()) ?: return null
+            if (skipped.isEmpty()) return@mapNotNull request
+            val allowed = components.filterNot { it.id in skipped }
+            allowed.takeIf { it.isNotEmpty() }?.let { request.copy(components = it) }
         }
     }
 

@@ -223,4 +223,5 @@ private fun InstalledApp.toHeaderApp() = HeaderApp(
     minSdk = minSdk,
     lastUpdateTime = lastUpdateTime,
     dataDir = dataDir,
+    isSystem = isSystem,
 )

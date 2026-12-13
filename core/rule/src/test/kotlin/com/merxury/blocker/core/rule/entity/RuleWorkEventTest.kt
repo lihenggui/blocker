@@ -40,6 +40,13 @@ class RuleWorkEventTest {
     )
 
     @Test
+    fun givenSkippedSyncBlock_whenShowingImportResult_thenExplainWhyTheRuleWasSkipped() {
+        val result = finished(changed = 1, skipped = 3).copy(syncSkipped = 2)
+        assertThat(result.resultMessage(resources)).contains("2")
+        assertThat(result.resultMessage(resources)).contains("account sync")
+    }
+
+    @Test
     fun givenSucceededWork_whenMakingTheEvent_thenItCarriesTheCounts() {
         val info = WorkInfo(
             UUID.randomUUID(),

@@ -37,6 +37,7 @@ import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
+import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -55,14 +56,96 @@ import org.junit.Test
 /** Which components the batches of every screen change, as each screen shows them in flight. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ComponentBatchRunnerTest {
+    private val review = ComponentBlockReview({ emptySet() }, FakeInstalledAppRepository())
     private val owner = UserId(0)
     private val work = UserId(10)
     private val receiver = ComponentId("com.a", "com.a.Receiver")
     private val service = ComponentId("com.b", "com.b.Service")
 
     @Test
+    fun givenReservation_whenReleasedBeforeOrAfterStart_thenOnlyTheFirstActionTakesEffect() = runTest {
+        val repository = FakeComponentStatusRepository()
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
+        val key = BatchKey.Search(owner)
+        val declaration = ComponentDeclaration(service, ComponentType.SERVICE, exported = true, enabledInManifest = true)
+        val layers = setOf(ControlLayer.INTENT_FIREWALL)
+        val released = checkNotNull(runner.reserve(key, ControlGoal.BLOCK, listOf(service)))
+        runner.release(released)
+        runner.start(released, listOf(declaration), layers)
+        runCurrent()
+        assertThat(repository.requests).isEmpty()
+
+        val started = checkNotNull(runner.reserve(key, ControlGoal.BLOCK, listOf(service)))
+        val request = ControlRequest(owner, listOf(declaration), ControlGoal.BLOCK, layers)
+        runner.start(started) { request }
+        runner.release(started)
+        runner.start(started, listOf(declaration), layers)
+        assertThat(runner.current(key)).isSameInstanceAs(started)
+        runCurrent()
+        assertThat(repository.requests).containsExactly(request)
+        assertThat(runner.current(key)).isNull()
+    }
+
+    @Test
+    fun givenDuplicateSyncService_whenReviewingBatch_thenNoEmptyBatchCanBeApproved() = runTest {
+        val repository = FakeComponentStatusRepository()
+        val review = ComponentBlockReview({ setOf(service) }, FakeInstalledAppRepository())
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
+        val declaration = ComponentDeclaration(service, ComponentType.SERVICE, exported = true, enabledInManifest = true)
+        val run = checkNotNull(runner.reserve(BatchKey.Search(owner), ControlGoal.BLOCK, listOf(service, service)))
+        runner.start(run, listOf(declaration, declaration), setOf(ControlLayer.INTENT_FIREWALL))
+        runCurrent()
+        val warning = checkNotNull(review.pending.value)
+        assertThat(warning.total).isEqualTo(1)
+        assertThat(warning.canContinue).isFalse()
+        review.answer(warning, true)
+        runCurrent()
+        assertThat(run.outcomes.isCancelled).isTrue()
+        assertThat(repository.requests).isEmpty()
+    }
+
+    @Test
+    fun givenQueuedAndPreparingReviews_whenHostCloses_thenNoOldRequestCanResume() = runTest {
+        val repository = FakeComponentStatusRepository()
+        val review = ComponentBlockReview({ setOf(service) }, FakeInstalledAppRepository())
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
+        val declaration = ComponentDeclaration(service, ComponentType.SERVICE, exported = true, enabledInManifest = true)
+        val layers = setOf(ControlLayer.INTENT_FIREWALL)
+        val previousHost = review.attachHost()
+        val host = review.attachHost()
+        val keys = listOf(BatchKey.Search(owner), BatchKey.GeneralRules(owner), BatchKey.Search(work))
+        val runs = keys.map { checkNotNull(runner.reserve(it, ControlGoal.BLOCK, listOf(service))) }
+        runner.start(runs[0], listOf(declaration), layers)
+        runner.start(runs[1], listOf(declaration), layers)
+        runCurrent()
+        val original = checkNotNull(review.pending.value)
+
+        previousHost.close()
+        runCurrent()
+        assertThat(review.pending.value).isSameInstanceAs(original)
+        host.close()
+        runner.start(runs[2], listOf(declaration), layers)
+        runCurrent()
+
+        assertThat(runs.all { it.outcomes.isCancelled }).isTrue()
+        assertThat(review.pending.value).isNull()
+        assertThat(keys.all { runner.current(it) == null }).isTrue()
+        assertThat(repository.requests).isEmpty()
+
+        val newHost = review.attachHost()
+        val next = checkNotNull(runner.reserve(keys.first(), ControlGoal.BLOCK, listOf(service)))
+        runner.start(next, listOf(declaration), layers)
+        runCurrent()
+        review.answer(original, true)
+        assertThat(review.pending.value).isNotNull()
+        newHost.close()
+        runCurrent()
+        assertThat(next.outcomes.isCancelled).isTrue()
+    }
+
+    @Test
     fun givenBatchesOfTwoScreens_whenRunning_thenEveryComponentOfBothIsInFlightForItsUser() = runTest {
-        val runner = ComponentBatchRunner(FakeComponentStatusRepository(), backgroundScope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(FakeComponentStatusRepository(), backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
 
         runner.inFlight.test {
             assertThat(awaitItem()).isEmpty()
@@ -103,7 +186,7 @@ class ComponentBatchRunnerTest {
                 chunkSizes += request.components.size
             }
         }
-        val runner = ComponentBatchRunner(repository, backgroundScope, activity, fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, backgroundScope, activity, fakeOperationRecorder(), review)
         val run = runner.reserve(BatchKey.Search(owner), ControlGoal.BLOCK, components.map { it.id })!!
         runner.start(run, components, setOf(ControlLayer.PACKAGE_MANAGER))
         run.outcomes.await()
@@ -134,7 +217,7 @@ class ComponentBatchRunnerTest {
                 emit(ControlEvent.Finished(achieved = request.components.size, partial = 0, failed = 0))
             }
         }
-        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
         val run = runner.reserve(BatchKey.GeneralRules(owner), ControlGoal.BLOCK, components.map { it.id })!!
         runner.start(run, components, setOf(ControlLayer.INTENT_FIREWALL))
         run.outcomes.await()
@@ -148,7 +231,7 @@ class ComponentBatchRunnerTest {
     @Test
     fun givenReservedBatch_whenPreparationCompletes_thenSendPreparedComponentsAndReturnTheirOutcomes() = runTest {
         val repository = FakeComponentStatusRepository()
-        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
         val key = BatchKey.Search(owner)
         val run = runner.reserve(key, ControlGoal.BLOCK, listOf(receiver, service))!!
         val prepared = CompletableDeferred<ControlRequest>()
@@ -170,7 +253,7 @@ class ComponentBatchRunnerTest {
     @Test
     fun givenReservedBatch_whenPreparationThrows_thenOutcomesFailAndReservationIsReleased() = runTest {
         val repository = FakeComponentStatusRepository()
-        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
         val key = BatchKey.Search(owner)
         val run = runner.reserve(key, ControlGoal.BLOCK, listOf(receiver))!!
         val failure = IllegalStateException("Cannot prepare batch")
@@ -187,7 +270,7 @@ class ComponentBatchRunnerTest {
     fun givenBatchHasNotStarted_whenItsScopeIsCancelled_thenOutcomesAreCancelledWithoutAnEmptyList() = runTest {
         val job = Job()
         val scope = CoroutineScope(job + StandardTestDispatcher(testScheduler))
-        val runner = ComponentBatchRunner(FakeComponentStatusRepository(), scope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(FakeComponentStatusRepository(), scope, PackageControlActivity(), fakeOperationRecorder(), review)
         val key = BatchKey.Search(owner)
         val run = runner.reserve(key, ControlGoal.BLOCK, listOf(receiver))!!
         val preparing = CompletableDeferred<Unit>()
@@ -209,7 +292,7 @@ class ComponentBatchRunnerTest {
         val job = Job()
         val scope = CoroutineScope(job + StandardTestDispatcher(testScheduler))
         val repository = FakeComponentStatusRepository()
-        val runner = ComponentBatchRunner(repository, scope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, scope, PackageControlActivity(), fakeOperationRecorder(), review)
         val key = BatchKey.Search(owner)
         val run = runner.reserve(key, ControlGoal.BLOCK, listOf(receiver))!!
         val preparing = CompletableDeferred<Unit>()
@@ -246,7 +329,7 @@ class ComponentBatchRunnerTest {
                 awaitCancellation()
             }
         }
-        val runner = ComponentBatchRunner(repository, scope, PackageControlActivity(), fakeOperationRecorder())
+        val runner = ComponentBatchRunner(repository, scope, PackageControlActivity(), fakeOperationRecorder(), review)
         val key = BatchKey.Search(owner)
         val run = runner.reserve(key, ControlGoal.BLOCK, listOf(receiver))!!
         runner.start(run) { request() }

@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -104,6 +105,7 @@ class ComponentBatchRunner @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
     private val controlActivity: PackageControlActivity,
     private val operationRecorder: OperationRecorder,
+    private val review: ComponentBlockReview,
 ) {
     private val runs = MutableStateFlow<Map<BatchKey, BatchRun>>(emptyMap())
 
@@ -144,14 +146,15 @@ class ComponentBatchRunner @Inject constructor(
      */
     fun reserve(key: BatchKey, goal: ControlGoal, components: Collection<ComponentId>): BatchRun? = synchronized(runs) {
         if (key in runs.value) return null
-        val run = BatchRun(key, goal, MutableStateFlow(BatchStep(done = 0, total = components.size, pending = components.toSet())))
+        val initial = BatchStep(done = 0, total = components.size, pending = components.toSet(), awaitingReview = goal == ControlGoal.BLOCK)
+        val run = BatchRun(key, goal, MutableStateFlow(initial), review.sessionId)
         runs.update { it + (key to run) }
         run
     }
 
     /** Ends [run] without sending anything, as when the screen went away before it started. */
     fun release(run: BatchRun) {
-        if (run.result.complete(emptyList())) remove(run)
+        if (run.claim() && run.result.complete(emptyList())) remove(run)
     }
 
     /**
@@ -162,12 +165,14 @@ class ComponentBatchRunner @Inject constructor(
      * not yet done with [ControlFailure.SystemError].
      */
     fun start(run: BatchRun, components: List<ComponentDeclaration>, layers: Set<ControlLayer>) {
+        if (!run.claim()) return
         updatePending(run, components)
         launch(run) { ControlRequest(run.key.user, components, run.goal, layers) }
     }
 
     /** Prepares and sends a reserved batch in the application scope. */
     fun start(run: BatchRun, prepare: suspend () -> ControlRequest) {
+        if (!run.claim()) return
         launch(run) {
             val request = prepare()
             require(request.user == run.key.user && request.goal == run.goal)
@@ -176,17 +181,24 @@ class ComponentBatchRunner @Inject constructor(
         }
     }
 
-    private fun updatePending(run: BatchRun, components: List<ComponentDeclaration>) {
-        run.progress.value = BatchStep(done = 0, total = components.size, pending = components.mapTo(mutableSetOf()) { it.id })
+    private fun updatePending(run: BatchRun, components: List<ComponentDeclaration>, awaitingReview: Boolean = run.goal == ControlGoal.BLOCK) {
+        run.progress.value = BatchStep(
+            done = 0,
+            total = components.size,
+            pending = components.mapTo(mutableSetOf()) { it.id },
+            awaitingReview = awaitingReview,
+        )
     }
 
     private fun launch(run: BatchRun, prepare: suspend () -> ControlRequest) {
         scope.launch {
             val outcomes = mutableListOf<ComponentOutcome>()
             try {
+                val prepared = prepare()
+                val request = review.review(prepared, batch = true, session = run.reviewSession)
+                if (request.goal == ControlGoal.BLOCK) updatePending(run, request.components, awaitingReview = false)
                 val (source, ref) = run.key.historyOrigin()
                 operationRecorder.withOperation(source, ref) { operation ->
-                    val request = prepare()
                     val packages = request.components.mapTo(mutableSetOf()) { it.id.packageName }
                     controlActivity.duringControl(packages) { send(run, request, outcomes, operation) }
                 }
@@ -301,7 +313,13 @@ class BatchRun internal constructor(
     val key: BatchKey,
     val goal: ControlGoal,
     internal val progress: MutableStateFlow<BatchStep>,
+    internal val reviewSession: Long,
 ) {
+    private val claimed = AtomicBoolean()
+
+    /** A reservation can be started or released once, even when callers race. */
+    internal fun claim(): Boolean = claimed.compareAndSet(false, true)
+
     internal val result = CompletableDeferred<List<ComponentOutcome>>()
     val step: StateFlow<BatchStep> = progress.asStateFlow()
     val outcomes: Deferred<List<ComponentOutcome>> get() = result
@@ -311,9 +329,11 @@ class BatchRun internal constructor(
  * @property done components whose request ended
  * @property total components in the batch
  * @property pending components whose request has not ended
+ * @property awaitingReview the selection is reserved, but no block can start until review finishes
  */
 data class BatchStep(
     val done: Int,
     val total: Int,
     val pending: Set<ComponentId>,
+    val awaitingReview: Boolean,
 )

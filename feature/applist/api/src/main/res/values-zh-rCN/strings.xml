@@ -33,4 +33,11 @@
     <string name="feature_applist_api_running_apps">运行中的应用</string>
     <string name="feature_applist_api_disabled_apps">已禁用的应用</string>
     <string name="feature_applist_api_load_failed">无法加载应用列表，请下拉重试。</string>
+
+    <string name="feature_applist_api_sync_blocked">检测到阻止账号同步的规则</string>
+    <string name="feature_applist_api_review_sync_blocks">部分设备可能因此在解锁时反复重启。点按查看规则。</string>
+    <string name="feature_applist_api_sync_block_detail">解除阻止会影响所有用户和工作资料。此操作只修改意图防火墙规则，保留软件包管理器的现有设置。</string>
+    <string name="feature_applist_api_all_sync">所有账号同步服务</string>
+    <string name="feature_applist_api_unblock_sync">解除阻止</string>
+    <string name="feature_applist_api_sync_unblock_failed">部分同步服务仍被阻止。请检查 Root 权限后重试。</string>
 </resources>

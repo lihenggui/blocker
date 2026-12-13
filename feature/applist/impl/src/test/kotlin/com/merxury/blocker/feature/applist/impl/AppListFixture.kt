@@ -46,6 +46,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRep
 import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSyncBlockRepository
 import com.merxury.blocker.core.ui.applist.AppRow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Instant
@@ -106,6 +107,7 @@ internal class AppListFixture(private val dispatcher: CoroutineDispatcher) {
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val deviceUsers = FakeDeviceUserRepository()
     val installedApps = FakeInstalledAppRepository()
+    val syncBlocks = FakeSyncBlockRepository()
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()
@@ -118,6 +120,7 @@ internal class AppListFixture(private val dispatcher: CoroutineDispatcher) {
         selectedUsers = selectedUsers,
         deviceUsers = deviceUsers,
         installedApps = installedApps,
+        syncBlocks = syncBlocks,
         performAppAction = PerformAppActionUseCase(installedApps, appControl, channel),
         readRunningPackages = ReadRunningPackagesUseCase(appControl, channel),
         countAppServices = CountServicesUseCase(components, LocalComponentActions(appControl, serviceControl), channel),

@@ -55,11 +55,45 @@ class BlockerRuleImporterTest {
     private val components = FakeComponentStatusRepository()
     private val storage = FakeBackupStorage()
     private val channel = FakePrivilegedChannel()
-    private val importer = BlockerRuleImporter(installedApps, components, channel, backupJson, fakeOperationRecorder())
+    private val importer = BlockerRuleImporter(installedApps, components, channel, backupJson, fakeOperationRecorder(), { emptySet() })
 
     private val allRunnable = listOf(status(BOOT), status(SYNC), status(MAIN), status(DATA))
 
     private suspend fun stateOf(user: UserId, declaration: ComponentDeclaration): ControlState? = components.component(ComponentKey(declaration.id, user)).first()?.state
+
+    @Test
+    fun givenSyncLookupDenied_whenRestoring_thenServiceBlockFailsButOtherComponentsStillRestore() = runTest {
+        installedApps.sendApps(listOf(installedApp()))
+        components.sendComponents(OWNER, allRunnable)
+        val entries = mutableListOf(
+            ComponentRule(APP, SYNC.id.className, false, SYNC.type, ControllerType.IFW_PLUS_PM),
+            ComponentRule(APP, MAIN.id.className, false, MAIN.type, ControllerType.IFW),
+        )
+        storage.putFile(BackupSet.OWNER.fileOf(APP), backupJson.encodeToString(BlockerRule.serializer(), BlockerRule(APP, components = entries)))
+        val guarded = BlockerRuleImporter(installedApps, components, channel, backupJson, fakeOperationRecorder()) { null }
+
+        val result = guarded.import(storage, BackupSet.OWNER, OWNER)
+
+        assertThat(result.summary.failed).containsExactly(FailureReason.SYSTEM_ERROR, 1)
+        assertThat(components.requests.flatMap { it.components }).containsExactly(MAIN)
+    }
+
+    @Test
+    fun givenCombinedSyncAndOrdinaryEntries_whenRestoring_thenBothLayersOfSyncAreSkipped() = runTest {
+        installedApps.sendApps(listOf(installedApp()))
+        components.sendComponents(OWNER, allRunnable)
+        val entries = mutableListOf(
+            ComponentRule(APP, SYNC.id.className, false, SYNC.type, ControllerType.IFW_PLUS_PM),
+            ComponentRule(APP, MAIN.id.className, false, MAIN.type, ControllerType.IFW),
+        )
+        storage.putFile(BackupSet.OWNER.fileOf(APP), backupJson.encodeToString(BlockerRule.serializer(), BlockerRule(APP, components = entries)))
+        val guarded = BlockerRuleImporter(installedApps, components, channel, backupJson, fakeOperationRecorder()) { setOf(SYNC.id) }
+
+        val result = guarded.import(storage, BackupSet.OWNER, OWNER)
+
+        assertThat(result.summary.skipped).containsExactly(SkipReason.SYNC_ADAPTER, 1)
+        assertThat(components.requests.flatMap { it.components }).containsExactly(MAIN)
+    }
 
     @Test
     fun givenBackupThatBlocksProtectedComponent_whenRestoring_thenItCountsAsSkipped() = runTest {

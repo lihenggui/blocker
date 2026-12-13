@@ -18,6 +18,10 @@ package com.merxury.blocker.core.rule.backup
 
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.SYNC_ADAPTER_ACTION
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
+import com.merxury.blocker.core.data.device.syncAdapterBlocks
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.ifw.IfwResult
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
@@ -26,7 +30,7 @@ import com.merxury.core.ifw.isPackageRuleFileName
 import com.merxury.core.ifw.model.IfwRules
 import com.merxury.core.ifw.xml.IfwXmlDeserializer
 import com.merxury.core.ifw.xml.IfwXmlParseException
-import com.merxury.core.ifw.xml.requireIfwRulesDocument
+import com.merxury.core.ifw.xml.readServiceBlocks
 import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 import javax.inject.Inject
@@ -56,6 +60,7 @@ class IfwRuleImporter @Inject constructor(
     private val installedApps: InstalledAppRepository,
     private val channel: PrivilegedChannel,
     private val deserializer: IfwXmlDeserializer,
+    private val adapters: SyncAdapterRepository,
 ) {
     private val merge = IfwRuleMerge(canExtend = { !ifwStore.blocksOwnComponent(it) })
 
@@ -84,6 +89,7 @@ class IfwRuleImporter @Inject constructor(
             is ReadResult.Success -> read.value
             is ReadResult.Failure -> return RuleRunResult.Failed(read.reason.reason)
         }
+        val sync = adapters.syncAdapters() ?: return RuleRunResult.Failed(FailureReason.STATE_UNREADABLE)
         var unclassified = false
         files.forEachIndexed { index, file ->
             onProgress(file, index, files.size)
@@ -101,18 +107,18 @@ class IfwRuleImporter @Inject constructor(
                     summary.skip(SkipReason.FILE_NOT_RESTORED)
                 }
 
-                isSystem == null -> restoreWholeFile(storage, name, summary)
+                isSystem == null -> restoreWholeFile(storage, name, summary, sync)
 
                 isSystem && !includeSystemApps -> summary.skip(SkipReason.SYSTEM_APP)
 
-                else -> importFile(storage, name, onlyThisApp = packageName != null, summary)
+                else -> importFile(storage, name, onlyThisApp = packageName != null, summary, sync)
             }
         }
         if (unclassified) summary.skip(SkipReason.USER_APPS_UNREADABLE, unreadableUsers)
         return RuleRunResult.Completed(summary.build())
     }
 
-    private suspend fun importFile(storage: BackupStorage, packageName: String, onlyThisApp: Boolean, summary: SummaryBuilder) {
+    private suspend fun importFile(storage: BackupStorage, packageName: String, onlyThisApp: Boolean, summary: SummaryBuilder, sync: Set<ComponentId>) {
         val read = readBackup(storage, packageName) ?: run {
             summary.fail(FailureReason.BACKUP_UNREADABLE)
             return
@@ -124,8 +130,11 @@ class IfwRuleImporter @Inject constructor(
         } else {
             read
         }
-        val safe = IfwRules(backup.rules.filterNot(ifwStore::blocksOwnComponent))
-        summary.skip(SkipReason.PROTECTED_COMPONENT, backup.rules.size - safe.rules.size)
+        val allowed = IfwRules(backup.rules.filterNot(ifwStore::blocksOwnComponent))
+        summary.skip(SkipReason.PROTECTED_COMPONENT, backup.rules.size - allowed.rules.size)
+        val blocked = allowed.syncAdapterBlocks(sync)
+        summary.skip(SkipReason.SYNC_ADAPTER, blocked.components.size + if (blocked.allAdapters) 1 else 0)
+        val safe = blocked.removeFrom(allowed)
         if (safe.isEmpty() && !backup.isEmpty()) return
         var merged: MergedIfwRules? = null
         when (val result = ifwStore.update(packageName) { current -> merge.merge(current, safe).also { merged = it }.rules }) {
@@ -152,7 +161,7 @@ class IfwRuleImporter @Inject constructor(
      * damaged one is never written. Its filters are not checked against Blocker's rule model,
      * since Android accepts some that the model cannot express, such as a matcher-less `<action />`.
      */
-    private suspend fun restoreWholeFile(storage: BackupStorage, name: String, summary: SummaryBuilder) {
+    private suspend fun restoreWholeFile(storage: BackupStorage, name: String, summary: SummaryBuilder, sync: Set<ComponentId>) {
         val text = try {
             storage.read(ifwBackupPathOf(name))
         } catch (e: CancellationException) {
@@ -171,7 +180,11 @@ class IfwRuleImporter @Inject constructor(
         }
         // A damaged file written now would keep a later restore of the app from changing it.
         try {
-            requireIfwRulesDocument(text)
+            val selectors = readServiceBlocks(text)
+            if (selectors.components.any { it in sync } || SYNC_ADAPTER_ACTION in selectors.actions) {
+                summary.skip(SkipReason.SYNC_ADAPTER)
+                return
+            }
         } catch (e: IfwXmlParseException) {
             Timber.e(e, "The IFW backup of $name is not a rule file, leave it out")
             summary.fail(FailureReason.BACKUP_UNREADABLE)

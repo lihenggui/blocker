@@ -98,6 +98,118 @@ class ComponentControlViewModelTest {
     private fun gate(): GatedComponents = GatedComponents(fixture.components).also { fixture.controlStatuses = it }
 
     @Test
+    fun givenSyncLookupDenied_whenBlockingService_thenNoApprovalCanWrite() = runTest {
+        fixture.syncLookupDenied = true
+        fixture.sendComponents(component("Backup", ComponentType.SERVICE))
+        collectState()
+        viewModel.setEnabled(id("Backup"), enabled = false)
+        runCurrent()
+        val warning = checkNotNull(fixture.review.pending.value)
+        assertThat(warning.lookupFailed).isTrue()
+        assertThat(warning.canContinue).isFalse()
+        fixture.review.answer(warning, true)
+        runCurrent()
+        assertThat(fixture.components.requests).isEmpty()
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+    }
+
+    @Test
+    fun givenSyncAdapter_whenCancellingThenConfirming_thenOnlyTheConfirmedRequestIsSent() = runTest {
+        fixture.syncAdapters += id("Sync")
+        fixture.sendComponents(component("Sync", ComponentType.SERVICE))
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.IFW_PLUS_PM))
+        collectState()
+        viewModel.setEnabled(id("Sync"), enabled = false)
+        val first = checkNotNull(fixture.review.pending.value)
+        assertThat(first.batch).isFalse()
+        assertThat(fixture.components.requests).isEmpty()
+
+        fixture.review.answer(first, false)
+        runCurrent()
+        assertThat(fixture.components.requests).isEmpty()
+        assertThat(viewModel.uiState.value.switches).isEmpty()
+        assertThat(messages()).isEmpty()
+
+        viewModel.setEnabled(id("Sync"), enabled = false)
+        fixture.review.answer(first, true)
+        assertThat(fixture.components.requests).isEmpty()
+        fixture.review.answer(checkNotNull(fixture.review.pending.value), true)
+        runCurrent()
+        assertThat(fixture.components.requests.single().layers).containsExactly(ControlLayer.INTENT_FIREWALL, ControlLayer.PACKAGE_MANAGER)
+    }
+
+    @Test
+    fun givenSyncAdapter_whenUsingPmOrReenabling_thenNeitherNeedsConfirmation() = runTest {
+        fixture.syncAdapters += id("Sync")
+        fixture.sendComponents(component("Sync", ComponentType.SERVICE))
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.PM))
+        collectState()
+        viewModel.setEnabled(id("Sync"), enabled = false)
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.IFW))
+        viewModel.setEnabled(id("Sync"), enabled = true)
+        assertThat(fixture.review.pending.value).isNull()
+        assertThat(fixture.components.requests.map { it.goal }).containsExactly(ControlGoal.BLOCK, ControlGoal.ENABLE).inOrder()
+    }
+
+    @Test
+    fun givenSystemAppAndSyncAdapter_whenBatchConfirmed_thenOneReviewPrecedesAllChunksAndSkipsOnlySync() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP).copy(isSystem = true)))
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.IFW_PLUS_PM))
+        val targets = (1..205).map { component("Service$it", ComponentType.SERVICE) }
+        val sync = targets.last().declaration.id
+        fixture.syncAdapters += sync
+        fixture.sendComponents(*targets.toTypedArray())
+        collectState()
+        viewModel.blockAll(targets.map { it.declaration.id })
+        runCurrent()
+        val warning = checkNotNull(fixture.review.pending.value)
+        assertThat(warning.syncAdapters).containsExactly(sync)
+        assertThat(warning.systemPackages).containsExactly(PACKAGE)
+        assertThat(warning.total).isEqualTo(205)
+        assertThat(viewModel.uiState.value.batch?.awaitingReview).isTrue()
+        assertThat(fixture.components.requests).isEmpty()
+        fixture.review.answer(warning, true)
+        runCurrent()
+        assertThat(fixture.review.pending.value).isNull()
+        assertThat(fixture.components.requests.flatMap { it.components }).containsExactlyElementsIn(targets.dropLast(1).map { it.declaration })
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
+    }
+
+    @Test
+    fun givenOnlySyncAdapters_whenBatchReviewed_thenEvenAConfirmCannotWrite() = runTest {
+        fixture.syncAdapters += id("Sync")
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.IFW))
+        fixture.sendComponents(component("Sync", ComponentType.SERVICE))
+        collectState()
+        viewModel.blockAll(listOf(id("Sync")))
+        runCurrent()
+        val warning = checkNotNull(fixture.review.pending.value)
+        assertThat(warning.canContinue).isFalse()
+        fixture.review.answer(warning, true)
+        runCurrent()
+        assertThat(fixture.components.requests).isEmpty()
+        assertThat(viewModel.uiState.value.inBatch).isEmpty()
+        assertThat(messages()).isEmpty()
+    }
+
+    @Test
+    fun givenSystemApp_whenPmBatchCancelled_thenNoComponentsChange() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP).copy(isSystem = true)))
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.PM))
+        fixture.sendComponents(component("Main"))
+        collectState()
+        viewModel.blockAll(listOf(id("Main")))
+        runCurrent()
+        val warning = checkNotNull(fixture.review.pending.value)
+        assertThat(warning.syncAdapters).isEmpty()
+        assertThat(warning.systemPackages).containsExactly(PACKAGE)
+        fixture.review.answer(warning, false)
+        runCurrent()
+        assertThat(fixture.components.requests).isEmpty()
+        assertThat(messages()).isEmpty()
+    }
+
+    @Test
     fun givenNewViewModel_whenNothingCollects_thenNothingIsSent() = runTest {
         fixture.sendComponents(component("Main"))
 
@@ -562,7 +674,7 @@ class ComponentControlViewModelTest {
         collectState()
 
         viewModel.blockAll(listOf(id("A"), id("B")))
-        assertThat(viewModel.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.BLOCK, done = null, total = 2))
+        assertThat(viewModel.uiState.value.batch).isEqualTo(BatchProgress(ControlGoal.BLOCK, done = null, total = 2, awaitingReview = true))
         assertThat(viewModel.uiState.value.inBatch).containsExactly(id("A"), id("B"))
         viewModel.setEnabled(id("A"), enabled = false)
         viewModel.enableAll(listOf(id("A"), id("B")))
@@ -623,7 +735,7 @@ class ComponentControlViewModelTest {
             fixture.selectedUsers,
             gated,
             fixture.batches,
-            ControlComponentUseCase(gated, GetControlLayersUseCase(fixture.userData), fakeOperationRecorder()),
+            ControlComponentUseCase(gated, GetControlLayersUseCase(fixture.userData), fakeOperationRecorder(), fixture.review),
             GetControlLayersUseCase(fixture.userData),
             PACKAGE,
             null,

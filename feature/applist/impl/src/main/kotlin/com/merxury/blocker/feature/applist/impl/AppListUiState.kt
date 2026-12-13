@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.feature.applist.impl
 
+import com.merxury.blocker.core.data.device.SyncAdapterBlocks
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.ui.applist.AppActionFailed
@@ -36,6 +37,8 @@ data class AppListUiState(
     val isRefreshing: Boolean = false,
     val showServiceInfo: Boolean = false,
     val message: AppActionFailed? = null,
+    val syncBlocks: Map<String, SyncAdapterBlocks> = emptyMap(),
+    val syncAction: SyncAction = SyncAction.IDLE,
 ) {
     val showProfileSwitcher: Boolean get() = profiles.size > 1
 
@@ -52,3 +55,5 @@ sealed interface AppsUiState {
     /** The cached apps, filtered and sorted as the user chose. */
     data class Loaded(val apps: List<AppRow>) : AppsUiState
 }
+
+enum class SyncAction { IDLE, REMOVING, FAILED }

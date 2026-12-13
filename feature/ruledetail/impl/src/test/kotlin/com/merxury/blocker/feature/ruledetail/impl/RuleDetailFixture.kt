@@ -21,6 +21,7 @@ import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
+import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
@@ -135,6 +136,7 @@ internal class GatedControl(private val delegate: FakeComponentStatusRepository)
 internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val installedApps = FakeInstalledAppRepository()
+    private val review = ComponentBlockReview({ emptySet() }, installedApps)
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(listOf(TRACKER)) }
@@ -145,7 +147,7 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
     /** The application's scope, which batches, indexing and matching run in. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
     val control = GatedControl(components)
-    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder())
+    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(components, channel, applicationScope)
     private val matcher = GeneralRuleMatcher(components, installedApps, rules, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
     private val layers = GetControlLayersUseCase(userData)
@@ -159,7 +161,7 @@ internal class RuleDetailFixture(dispatcher: CoroutineDispatcher) {
         installedApps = installedApps,
         componentIndex = index,
         batches = batches,
-        controlComponent = ControlComponentUseCase(control, layers, fakeOperationRecorder()),
+        controlComponent = ControlComponentUseCase(control, layers, fakeOperationRecorder(), review),
         layersFor = layers,
         componentActions = LocalComponentActions(appControl, FakeServiceControl()),
         channel = channel,
