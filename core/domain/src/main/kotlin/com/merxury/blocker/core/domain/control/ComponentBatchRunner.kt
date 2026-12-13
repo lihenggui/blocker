@@ -105,7 +105,7 @@ class ComponentBatchRunner @Inject constructor(
     @ApplicationScope private val scope: CoroutineScope,
     private val controlActivity: PackageControlActivity,
     private val operationRecorder: OperationRecorder,
-    private val review: ComponentBlockReview,
+    private val review: ReviewComponentBlockUseCase,
 ) {
     private val runs = MutableStateFlow<Map<BatchKey, BatchRun>>(emptyMap())
 
@@ -147,7 +147,7 @@ class ComponentBatchRunner @Inject constructor(
     fun reserve(key: BatchKey, goal: ControlGoal, components: Collection<ComponentId>): BatchRun? = synchronized(runs) {
         if (key in runs.value) return null
         val initial = BatchStep(done = 0, total = components.size, pending = components.toSet(), awaitingReview = goal == ControlGoal.BLOCK)
-        val run = BatchRun(key, goal, MutableStateFlow(initial), review.sessionId)
+        val run = BatchRun(key, goal, MutableStateFlow(initial), review.confirmationForRequest())
         runs.update { it + (key to run) }
         run
     }
@@ -195,7 +195,7 @@ class ComponentBatchRunner @Inject constructor(
             val outcomes = mutableListOf<ComponentOutcome>()
             try {
                 val prepared = prepare()
-                val request = review.review(prepared, batch = true, session = run.reviewSession)
+                val request = review(prepared, batch = true, confirm = run.confirmBlock)
                 if (request.goal == ControlGoal.BLOCK) updatePending(run, request.components, awaitingReview = false)
                 val (source, ref) = run.key.historyOrigin()
                 operationRecorder.withOperation(source, ref) { operation ->
@@ -313,7 +313,7 @@ class BatchRun internal constructor(
     val key: BatchKey,
     val goal: ControlGoal,
     internal val progress: MutableStateFlow<BatchStep>,
-    internal val reviewSession: Long,
+    internal val confirmBlock: ConfirmBlock,
 ) {
     private val claimed = AtomicBoolean()
 

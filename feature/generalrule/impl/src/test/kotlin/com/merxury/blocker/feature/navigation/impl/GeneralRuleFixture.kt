@@ -22,8 +22,8 @@ import com.merxury.blocker.core.data.device.PackageControlActivity
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.domain.SearchGeneralRuleUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
@@ -133,7 +133,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     val catalog = TestCatalogRepository()
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val installedApps = FakeInstalledAppRepository()
-    private val review = ComponentBlockReview({ emptySet() }, installedApps)
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, installedApps) { { error("Unexpected block confirmation") } }
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }

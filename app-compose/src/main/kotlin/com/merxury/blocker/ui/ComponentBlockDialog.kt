@@ -11,30 +11,25 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.merxury.blocker.BlockDialogState
 import com.merxury.blocker.R
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
-import com.merxury.blocker.core.domain.control.BlockWarning
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
 
 @Composable
-internal fun ComponentBlockDialog(review: ComponentBlockReview) {
-    val pending by review.pending.collectAsStateWithLifecycle()
-    pending?.let { warning ->
-        key(warning) {
-            ComponentBlockDialog(warning) { review.answer(warning, it) }
-        }
+internal fun ComponentBlockDialog(state: BlockDialogState?, onDecision: (BlockDialogState, Boolean) -> Unit) {
+    if (state == null) return
+    key(state) {
+        BlockWarningDialog(state) { onDecision(state, it) }
     }
 }
 
 @Composable
-internal fun ComponentBlockDialog(warning: BlockWarning, answer: (Boolean) -> Unit) {
-    val sync = warning.syncAdapters.isNotEmpty()
+private fun BlockWarningDialog(warning: BlockDialogState, answer: (Boolean) -> Unit) {
+    val sync = warning.services.isNotEmpty()
     val title = when {
         warning.lookupFailed -> R.string.sync_check_failed_title
         !warning.batch -> R.string.block_sync_title
@@ -55,9 +50,9 @@ internal fun ComponentBlockDialog(warning: BlockWarning, answer: (Boolean) -> Un
                 if (sync) {
                     Text(stringResource(R.string.block_sync_explanation))
                     if (warning.batch) {
-                        Text(stringResource(R.string.skip_sync_count, warning.total, warning.syncAdapters.size))
+                        Text(stringResource(R.string.skip_sync_count, warning.total, warning.services.size))
                     }
-                    warning.syncAdapters.forEach { Text(it.flatten(), style = MaterialTheme.typography.bodySmall) }
+                    warning.services.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 if (warning.systemPackages.isNotEmpty()) {
                     Text(stringResource(R.string.block_system_explanation))

@@ -17,50 +17,77 @@
 
 package com.merxury.blocker
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.merxury.blocker.MainActivityUiState.Loading
 import com.merxury.blocker.MainActivityUiState.Success
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
+import com.merxury.blocker.core.domain.control.BlockWarning
 import com.merxury.blocker.core.model.preference.DarkThemeConfig
 import com.merxury.blocker.core.model.preference.UserPreferenceData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import java.util.Collections
 import javax.inject.Inject
 
 @HiltViewModel
-class MainActivityViewModel @Inject constructor(
+class MainActivityViewModel @Inject internal constructor(
     userDataRepository: UserDataRepository,
-    val blockReview: ComponentBlockReview,
-) : ViewModel(blockReview.attachHost()) {
-    val uiState: StateFlow<MainActivityUiState> = userDataRepository.userData.map {
-        Success(it)
+    private val confirmations: BlockConfirmationQueue,
+) : ViewModel(confirmations.attachHost()) {
+    private val iconThemingState = MutableStateFlow(IconThemingState())
+
+    val uiState: StateFlow<MainActivityUiState> = combine(
+        userDataRepository.userData,
+        iconThemingState,
+        confirmations.pending,
+    ) { userData, icons, dialog ->
+        Success(userData, icons, dialog)
     }.stateIn(
         scope = viewModelScope,
         initialValue = Loading,
         started = SharingStarted.WhileSubscribed(5_000),
     )
-    private val _iconThemingState: MutableStateFlow<IconThemingState> = MutableStateFlow(
-        IconThemingState(),
-    )
-    val iconThemingState = _iconThemingState.asStateFlow()
+
+    fun onBlockDecision(dialog: BlockDialogState, proceed: Boolean) {
+        confirmations.answer(dialog, proceed)
+    }
 
     fun updateIconThemingState(state: IconThemingState) {
-        _iconThemingState.value = state
+        iconThemingState.value = state
     }
 }
 
+/** Each prompt has its own identity, even when its text matches the previous prompt. */
+@Immutable
+class BlockDialogState internal constructor(warning: BlockWarning) {
+    val batch = warning.batch
+    val total = warning.total
+    val services: List<String> = Collections.unmodifiableList(warning.syncAdapters.map { it.flatten() })
+    val systemPackages: List<String> = Collections.unmodifiableList(warning.systemPackages.toList())
+    val lookupFailed = warning.lookupFailed
+    val canContinue = warning.canContinue
+}
+
 sealed interface MainActivityUiState {
-    data object Loading : MainActivityUiState
+    val iconThemingState: IconThemingState
+    val blockDialog: BlockDialogState?
+
+    data object Loading : MainActivityUiState {
+        override val iconThemingState = IconThemingState()
+        override val blockDialog = null
+    }
+
     data class Success(
         val userData: UserPreferenceData,
+        override val iconThemingState: IconThemingState,
+        override val blockDialog: BlockDialogState?,
     ) : MainActivityUiState {
         override val shouldUseDynamicTheming = userData.useDynamicColor
 

@@ -56,7 +56,7 @@ import org.junit.Test
 /** Which components the batches of every screen change, as each screen shows them in flight. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ComponentBatchRunnerTest {
-    private val review = ComponentBlockReview({ emptySet() }, FakeInstalledAppRepository())
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, FakeInstalledAppRepository()) { { error("Unexpected block confirmation") } }
     private val owner = UserId(0)
     private val work = UserId(10)
     private val receiver = ComponentId("com.a", "com.a.Receiver")
@@ -89,58 +89,23 @@ class ComponentBatchRunnerTest {
     @Test
     fun givenDuplicateSyncService_whenReviewingBatch_thenNoEmptyBatchCanBeApproved() = runTest {
         val repository = FakeComponentStatusRepository()
-        val review = ComponentBlockReview({ setOf(service) }, FakeInstalledAppRepository())
+        var shown: BlockWarning? = null
+        val review = ReviewComponentBlockUseCase({ setOf(service) }, FakeInstalledAppRepository()) {
+            { warning ->
+                shown = warning
+                true
+            }
+        }
         val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
         val declaration = ComponentDeclaration(service, ComponentType.SERVICE, exported = true, enabledInManifest = true)
         val run = checkNotNull(runner.reserve(BatchKey.Search(owner), ControlGoal.BLOCK, listOf(service, service)))
         runner.start(run, listOf(declaration, declaration), setOf(ControlLayer.INTENT_FIREWALL))
         runCurrent()
-        val warning = checkNotNull(review.pending.value)
+        val warning = checkNotNull(shown)
         assertThat(warning.total).isEqualTo(1)
         assertThat(warning.canContinue).isFalse()
-        review.answer(warning, true)
-        runCurrent()
         assertThat(run.outcomes.isCancelled).isTrue()
         assertThat(repository.requests).isEmpty()
-    }
-
-    @Test
-    fun givenQueuedAndPreparingReviews_whenHostCloses_thenNoOldRequestCanResume() = runTest {
-        val repository = FakeComponentStatusRepository()
-        val review = ComponentBlockReview({ setOf(service) }, FakeInstalledAppRepository())
-        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
-        val declaration = ComponentDeclaration(service, ComponentType.SERVICE, exported = true, enabledInManifest = true)
-        val layers = setOf(ControlLayer.INTENT_FIREWALL)
-        val previousHost = review.attachHost()
-        val host = review.attachHost()
-        val keys = listOf(BatchKey.Search(owner), BatchKey.GeneralRules(owner), BatchKey.Search(work))
-        val runs = keys.map { checkNotNull(runner.reserve(it, ControlGoal.BLOCK, listOf(service))) }
-        runner.start(runs[0], listOf(declaration), layers)
-        runner.start(runs[1], listOf(declaration), layers)
-        runCurrent()
-        val original = checkNotNull(review.pending.value)
-
-        previousHost.close()
-        runCurrent()
-        assertThat(review.pending.value).isSameInstanceAs(original)
-        host.close()
-        runner.start(runs[2], listOf(declaration), layers)
-        runCurrent()
-
-        assertThat(runs.all { it.outcomes.isCancelled }).isTrue()
-        assertThat(review.pending.value).isNull()
-        assertThat(keys.all { runner.current(it) == null }).isTrue()
-        assertThat(repository.requests).isEmpty()
-
-        val newHost = review.attachHost()
-        val next = checkNotNull(runner.reserve(keys.first(), ControlGoal.BLOCK, listOf(service)))
-        runner.start(next, listOf(declaration), layers)
-        runCurrent()
-        review.answer(original, true)
-        assertThat(review.pending.value).isNotNull()
-        newHost.close()
-        runCurrent()
-        assertThat(next.outcomes.isCancelled).isTrue()
     }
 
     @Test

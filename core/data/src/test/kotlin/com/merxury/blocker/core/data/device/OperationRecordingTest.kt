@@ -23,7 +23,7 @@ import com.merxury.blocker.core.database.history.OperationEntity
 import com.merxury.blocker.core.database.history.asExternalModel
 import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
@@ -124,7 +124,7 @@ class OperationRecordingTest : DeviceRepositoryTestBase() {
         val repository = repository()
         system.install(installedApp(PKG), *firstPackage.toTypedArray())
         system.install(installedApp(OTHER_PKG), otherService)
-        val runner = ComponentBatchRunner(repository, backgroundScope, controlActivity, recorder, ComponentBlockReview({ emptySet() }, FakeInstalledAppRepository()))
+        val runner = ComponentBatchRunner(repository, backgroundScope, controlActivity, recorder, ReviewComponentBlockUseCase({ emptySet() }, FakeInstalledAppRepository()) { { error("Unexpected block confirmation") } })
 
         runBatch(runner, BatchKey.Search(OWNER), target, ControlGoal.BLOCK)
 
@@ -139,7 +139,7 @@ class OperationRecordingTest : DeviceRepositoryTestBase() {
     @Test
     fun givenEveryBatchKey_whenBatchesRun_thenOperationsHaveTheirOwnSourcesAndReferences() = runTest {
         val repository = repository()
-        val runner = ComponentBatchRunner(repository, backgroundScope, controlActivity, recorder, ComponentBlockReview({ emptySet() }, FakeInstalledAppRepository()))
+        val runner = ComponentBatchRunner(repository, backgroundScope, controlActivity, recorder, ReviewComponentBlockUseCase({ emptySet() }, FakeInstalledAppRepository()) { { error("Unexpected block confirmation") } })
         val app = AppKey(PKG, OWNER)
         val cases = listOf(
             BatchKey.App(app) to (OperationSource.APP_DETAIL to PKG),

@@ -22,10 +22,11 @@ import com.merxury.blocker.core.appcontrol.ServiceControl
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
+import com.merxury.blocker.core.domain.control.BlockWarning
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
@@ -55,6 +56,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserReposito
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -122,7 +124,27 @@ internal class AppDetailFixture(
     val installedApps = FakeInstalledAppRepository()
     val syncAdapters = mutableSetOf<ComponentId>()
     var syncLookupDenied = false
-    val review = ComponentBlockReview({ if (syncLookupDenied) null else syncAdapters }, installedApps)
+    val review = ReviewComponentBlockUseCase({ if (syncLookupDenied) null else syncAdapters }, installedApps) { ::confirmBlock }
+    var pendingWarning: BlockWarning? = null
+        private set
+    private var response = CompletableDeferred<Boolean>()
+
+    private suspend fun confirmBlock(warning: BlockWarning): Boolean {
+        check(pendingWarning == null)
+        response = CompletableDeferred()
+        pendingWarning = warning
+        return try {
+            response.await()
+        } finally {
+            pendingWarning = null
+        }
+    }
+
+    fun answer(proceed: Boolean) {
+        checkNotNull(pendingWarning)
+        response.complete(proceed)
+    }
+
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()

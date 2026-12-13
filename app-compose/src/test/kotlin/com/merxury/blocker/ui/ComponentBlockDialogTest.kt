@@ -5,21 +5,17 @@ package com.merxury.blocker.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.BlockConfirmationFixture
 import com.merxury.blocker.R
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
-import com.merxury.blocker.core.model.ComponentType
-import com.merxury.blocker.core.model.component.ComponentDeclaration
-import com.merxury.blocker.core.model.component.ComponentId
-import com.merxury.blocker.core.model.component.ControlLayer
+import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.model.component.UserId
-import com.merxury.blocker.core.model.control.ControlGoal
-import com.merxury.blocker.core.model.control.ControlRequest
-import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -35,24 +31,27 @@ class ComponentBlockDialogTest {
 
     @Test
     fun givenSyncService_whenCancellingThenReviewingABatch_thenOnlyOrdinaryServiceProceeds() = runTest {
-        val id = ComponentId("test.app", "test.app.Backup")
-        val sync = ComponentDeclaration(id, ComponentType.SERVICE, exported = true, enabledInManifest = true)
-        val other = sync.copy(id = ComponentId("test.app", "test.app.Other"))
-        val review = ComponentBlockReview({ setOf(id) }, FakeInstalledAppRepository())
-        val request = ControlRequest(UserId.SYSTEM, listOf(sync), ControlGoal.BLOCK, setOf(ControlLayer.INTENT_FIREWALL))
-        compose.setContent { BlockerTheme { ComponentBlockDialog(review) } }
-        val single = async { review.review(request, batch = false) }
+        val fixture = BlockConfirmationFixture(backgroundScope)
+        val viewModel = fixture.viewModel(compose.activity.viewModelStore)
+        compose.setContent {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            BlockerTheme { ComponentBlockDialog(state.blockDialog, viewModel::onBlockDecision) }
+        }
+        val single = async { fixture.blockOne() }
         testScheduler.runCurrent()
-        compose.onNodeWithText(id.flatten()).assertExists()
+        compose.onNodeWithText(fixture.sync.id.flatten()).assertExists()
         compose.onNodeWithText(compose.activity.getString(R.string.block_anyway)).assertExists()
         compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
         testScheduler.runCurrent()
         assertThat(single.isCancelled).isTrue()
+        assertThat(fixture.components.requests).isEmpty()
 
-        val batch = async { review.review(request.copy(components = listOf(sync, other)), batch = true) }
+        val batch = fixture.reserve(BatchKey.Search(UserId.SYSTEM))
+        fixture.runner.start(batch, listOf(fixture.sync, fixture.other), fixture.layers)
         testScheduler.runCurrent()
         compose.onNodeWithText(compose.activity.getString(R.string.block_anyway)).assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.skip_sync_continue)).performClick()
-        assertThat(batch.await().components).containsExactly(other)
+        batch.outcomes.await()
+        assertThat(fixture.components.requests.single().components).containsExactly(fixture.other)
     }
 }

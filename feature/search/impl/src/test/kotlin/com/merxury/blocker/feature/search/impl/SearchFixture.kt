@@ -25,8 +25,8 @@ import com.merxury.blocker.core.domain.applist.CountServicesUseCase
 import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
 import com.merxury.blocker.core.domain.applist.ReadRunningPackagesUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
@@ -128,7 +128,7 @@ internal class GatedControl(private val delegate: FakeComponentStatusRepository)
 internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val installedApps = FakeInstalledAppRepository()
-    private val review = ComponentBlockReview({ emptySet() }, installedApps)
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, installedApps) { { error("Unexpected block confirmation") } }
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()

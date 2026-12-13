@@ -25,9 +25,9 @@ import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.data.util.PermissionStatus
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
-import com.merxury.blocker.core.domain.control.ComponentBlockReview
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -76,7 +76,7 @@ internal const val APP = "example.app"
 internal class DebloaterFixture(appScope: CoroutineScope, dispatcher: CoroutineDispatcher, savedStateHandle: SavedStateHandle = SavedStateHandle()) {
     val users = FakeSelectedUserRepository(owner).apply { sendUsers(listOf(ownerUser, workUser)) }
     val apps = FakeInstalledAppRepository()
-    private val review = ComponentBlockReview({ emptySet() }, apps)
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, apps) { { error("Unexpected block confirmation") } }
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel()
     val preferences = TestUserDataRepository().apply { sendUserData(defaultUserData.copy(controllerType = ControllerType.PM)) }
