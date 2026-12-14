@@ -10,7 +10,6 @@ import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.extension.getVersionCode
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
-import com.merxury.blocker.core.model.system.getOrNull
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.SystemPackageReader
 import com.merxury.blocker.core.system.UserNotReachableException
@@ -52,10 +51,9 @@ internal class LocalSdkCodeRepository @Inject constructor(
             val snapshot = catalog.current() ?: return@withContext SdkCodeResult.Unavailable
             val apks = packages.sdkApks(app)
             val evidence = scanSdkFacts(apks.files, snapshot.index)
-            if (snapshot.index.needsManifest && evidence.present.isNotEmpty()) {
-                recordDeclarations(app, snapshot.index, evidence)
-            }
-            val matches = snapshot.index.match(app.key, evidence, apks.revision, snapshot.recognitionRevision)
+            val identities = SdkCodeMatches(snapshot.index, evidence)
+            val manifest = identities.manifestTargets.read(app.key, apks.enabled, reader, packages)
+            val matches = identities.resolve(app.key, manifest, apks.revision, snapshot.recognitionRevision)
             currentCoroutineContext().ensureActive()
             if (apks != packages.sdkApks(app)) throw IOException("APK set changed during scan")
             if (catalog.current() !== snapshot) throw IOException("SDK catalog changed during scan")
@@ -74,30 +72,6 @@ internal class LocalSdkCodeRepository @Inject constructor(
         }
     }
 
-    /** Merge the platform's resolved view for the selected user with declarations across all DEX files. */
-    internal suspend fun recordDeclarations(app: InstalledApp, index: SdkRuleIndex, evidence: SdkFacts) {
-        val declarations = reader.declarations(app.key).getOrNull() ?: throw IOException("Unavailable component declarations")
-        for (item in declarations) {
-            if (item.id.packageName != app.key.packageName) throw IOException("Mismatched component package")
-            val fact = "component:${item.type.name.lowercase()}:${item.id.className}"
-            if (fact in index.facts) evidence.present.add(fact)
-        }
-        val initializers = index.facts.filter { it.startsWith("initializer:") }
-        if (initializers.isEmpty()) return
-        val flags = PackageManager.GET_PROVIDERS or PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS or
-            PackageManager.MATCH_DIRECT_BOOT_AWARE or PackageManager.MATCH_DIRECT_BOOT_UNAWARE
-        val info = packages.packageInfo(app.key.packageName, flags, app.key.userId)
-        if (info.packageName != app.key.packageName) throw IOException("Mismatched provider package")
-        for (provider in info.providers.orEmpty()) {
-            if (!provider.enabled || provider.name != "androidx.startup.InitializationProvider") continue
-            if (provider.packageName != app.key.packageName) throw IOException("Mismatched startup provider")
-            val metadata = provider.metaData ?: continue
-            for (fact in initializers) {
-                if (metadata.getString(fact.substringAfter(':')) == "androidx.startup") evidence.present.add(fact)
-            }
-        }
-    }
-
     private fun unavailable(app: InstalledApp, error: Exception): SdkCodeResult {
         Timber.w(error, "Cannot scan SDKs for %s", app.key)
         return SdkCodeResult.Unavailable
@@ -105,7 +79,7 @@ internal class LocalSdkCodeRepository @Inject constructor(
 }
 
 /** Metadata for rejecting stale scans. A control adapter must independently verify the actual bytes. */
-internal data class SdkApks(val files: List<File>, val revision: String?, val metadata: List<String>)
+internal data class SdkApks(val files: List<File>, val revision: String?, val metadata: List<String>, val enabled: Boolean)
 
 /** Re-read in the selected profile before and after scanning, including unchanged version codes. */
 internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
@@ -132,5 +106,5 @@ internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
         app.versionCode.toString(),
     ) + files.flatMap { listOf(it.name, it.length().toString(), it.lastModified().toString()) }
     val revision = if (signers.isNotBlank()) Json.encodeToString(metadata).encodeToByteArray().hexDigest() else null
-    return SdkApks(files, revision, metadata)
+    return SdkApks(files, revision, metadata, installed.enabled)
 }

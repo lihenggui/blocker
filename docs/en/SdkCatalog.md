@@ -19,6 +19,20 @@ Each catalog update checks the selected provider's `sdk-v1` branch even if v2 ha
 
 The reader enforces byte limits, validates the entire snapshot and replaces the private file atomically. It rejects lower sequences and changed content at the same sequence. Republishing a previous payload requires a higher sequence. A failed refresh leaves the last usable inventory marked stale. Cancellation propagates. The normal v2 update result remains independent. No available SDK catalog produces `Unavailable`. A successfully scanned empty catalog returns no matches.
 
+## Identity and initialization
+
+Each variant identifies the SDK through `allOf`, a nonempty list of stable, exact class or public static method declarations. At least one code declaration must distinguish the module. A manifest entry never decides membership. Each optional `initialization` item pairs a route with a single entry point. The producer verifies all declared paths in the original library. A host may retain any subset.
+
+Blocker indexes both kinds of evidence in one DEX pass, then reads manifest information only for matching variants. It associates every observed path with its own variant. A match with no observed path still identifies the SDK.
+
+| Entry point | Required observations in this installation |
+| --- | --- |
+| Dedicated provider | Implementation class and declared provider enabled for this user |
+| AndroidX Startup initializer | Implementation class and matching metadata on the enabled shared provider |
+| Explicit or deferred static method | Exact public static declaration and at least one direct static call from outside the declaring package tree |
+
+A disabled provider remains in the component list when it is owned by the SDK. A missing metadata entry differs from a failed read. If optional data cannot be read, affected matches retain their code identity with `metadataReadable = false`. A missing package, inaccessible profile or damaged APK invalidates the scan. The route label comes from the reviewed analysis. Neither a call site nor a manifest entry proves execution.
+
 ## Interpretation
 
 - Scan the base APK and installed splits off the main thread for the selected user. Check package metadata, signing identity and the catalog snapshot again after the scan. Discard a result if either changed.

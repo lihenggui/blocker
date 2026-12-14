@@ -68,8 +68,7 @@ internal suspend fun scanSdkFacts(
 }
 
 private class DexScanner(private val index: SdkRuleIndex, private val facts: SdkFacts) {
-    private val classes = index.facts.filter { it.startsWith("class:") }
-        .associateBy { "L" + it.substringAfter(':').replace('.', '/') + ";" }
+    private val classes = index.classFacts
     private val owners = index.methods.mapTo(mutableSetOf()) { it.substringBefore("->") }
     private val seen = mutableSetOf<String>()
     private val counts = mutableMapOf<String, Int>()
@@ -103,9 +102,9 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
         for (method in cls.methods) {
             context.ensureActive()
             val body = method.implementation ?: continue
-            var count = 0
+            var instructions = 0
             for (instruction in body.instructions) {
-                if (++count % 256 == 0) context.ensureActive()
+                if (++instructions % 256 == 0) context.ensureActive()
                 if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) continue
                 val target = (instruction as ReferenceInstruction).reference as MethodReference
                 if (target.definingClass !in owners) continue

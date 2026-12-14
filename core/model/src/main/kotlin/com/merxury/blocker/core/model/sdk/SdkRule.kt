@@ -23,8 +23,14 @@ data class SdkRule(
 @Serializable
 data class SdkVariant(
     val allOf: List<String>,
-    val entryPoints: List<String> = emptyList(),
-    val startup: List<SdkStartup> = emptyList(),
+    val initialization: List<SdkInitSpec> = emptyList(),
+)
+
+/** A route reviewed in the source library. A host may omit it. */
+@Serializable
+data class SdkInitSpec(
+    val route: SdkStartup,
+    val entryPoint: String,
 )
 
 @Serializable
@@ -43,7 +49,10 @@ enum class SdkStartup {
 data class SdkMatch(
     val app: AppKey,
     val rule: SdkRule,
-    val variants: Set<String>,
+    /** One key per matching variant. Values contain only statically observed routes in this installation. */
+    val initialization: Map<String, List<SdkInitialization>>,
+    /** False when some component or startup information could not be read. */
+    val metadataReadable: Boolean,
     val callers: List<SdkCaller>,
     val callersTruncated: Boolean,
     /** Missing revisions allow display only. Both must match a fresh support check. */
@@ -53,25 +62,11 @@ data class SdkMatch(
 ) {
     val sdkId: String get() = rule.id
 
-    /** Keep each observed variant's own routes. Overlapping variants are never collapsed to a single action. */
-    val initialization: Map<String, SdkInitialization>
-        get() = variants.associateWith { key ->
-            val variant = rule.variants.getValue(key)
-            SdkInitialization(
-                variant.startup.toSet(),
-                variant.entryPoints.map { fact ->
-                    when {
-                        fact.startsWith("method:") -> SdkEntryPoint.StaticMethod(fact.substringAfter(':'))
-                        fact.startsWith("initializer:") -> SdkEntryPoint.Initializer(fact.substringAfter(':'))
-                        fact.startsWith("component:provider:") -> SdkEntryPoint.Provider(fact.substringAfterLast(':'))
-                        else -> error("Unsupported verified declaration")
-                    }
-                },
-            )
-        }
+    val variants: Set<String> get() = initialization.keys
 }
 
-data class SdkInitialization(val routes: Set<SdkStartup>, val entries: List<SdkEntryPoint>)
+/** An enabled manifest path or an observed static call site. Neither proves execution. */
+data class SdkInitialization(val route: SdkStartup, val entryPoint: SdkEntryPoint)
 
 sealed interface SdkEntryPoint {
     data class StaticMethod(val descriptor: String) : SdkEntryPoint

@@ -8,13 +8,17 @@
       "variants": {
         "standard": {
           "allOf": [
-            "method:Lexample/sdk/Init;->start()V"
+            "class:example.sdk.Init"
           ],
-          "startup": [
-            "explicit"
-          ],
-          "entryPoints": [
-            "method:Lexample/sdk/Init;->start()V"
+          "initialization": [
+            {
+              "route": "automatic",
+              "entryPoint": "initializer:example.sdk.Auto"
+            },
+            {
+              "route": "explicit",
+              "entryPoint": "method:Lexample/sdk/Init;->start()V"
+            }
           ]
         }
       },

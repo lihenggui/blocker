@@ -22,9 +22,8 @@ private data class Payload(val rules: List<SdkRule>)
 
 /** Immutable index of one verified SDK distribution. No artifact registry ships with the app. */
 internal class SdkRuleIndex(val rules: List<SdkRule>) {
-    val facts: Set<String>
+    val classFacts: Map<String, String>
     val methods: Set<String>
-    val needsManifest: Boolean
 
     init {
         require(rules.size <= 4096 && rules.distinctBy { it.id }.size == rules.size)
@@ -32,20 +31,18 @@ internal class SdkRuleIndex(val rules: List<SdkRule>) {
         val classes = mutableMapOf<String, MutableSet<String>>()
         val components = mutableSetOf<String>()
         for (rule in rules) {
-            require(rule.id.validId() && rule.category.validId() && rule.name.isNotBlank() && rule.name.length <= 256)
+            require(rule.id.validId() && rule.category.validId() && rule.name.length in 1..256 && rule.name == rule.name.trim())
             require(rule.variants.size in 1..32 && (rule.v2RuleId ?: 1) > 0)
             require(rule.components.size <= 1024)
             for (component in rule.components) {
-                require(component.startsWith("component:") && component.length <= 512 && signalPattern.matches(component))
-                require(component.ownerClass().isSdkClass())
+                require(component.startsWith("component:") && component.validSignal())
                 require(components.add(component.substringAfterLast(':')))
                 owners.getOrPut(component, ::mutableSetOf).add(rule.id)
                 classes.getOrPut(component.ownerClass(), ::mutableSetOf).add(rule.id)
             }
             for ((key, variant) in rule.variants) {
                 require(key.validId())
-                validateVariant(variant)
-                for (fact in variant.allOf) {
+                for (fact in declarations(variant)) {
                     owners.getOrPut(fact, ::mutableSetOf).add(rule.id)
                     classes.getOrPut(fact.ownerClass(), ::mutableSetOf).add(rule.id)
                 }
@@ -53,29 +50,37 @@ internal class SdkRuleIndex(val rules: List<SdkRule>) {
         }
         for (rule in rules) {
             for (variant in rule.variants.values) {
-                require(variant.allOf.any { (it.startsWith("class:") || it.startsWith("method:")) && owners[it]?.size == 1 })
-                require(variant.entryPoints.all { owners[it]?.size == 1 && classes[it.ownerClass()]?.size == 1 })
+                require(variant.allOf.any { owners.getValue(it).size == 1 })
+                require(variant.initialization.all { classes.getValue(it.entryPoint.ownerClass()).size == 1 })
             }
         }
         require(components.all { classes.getValue(it).size == 1 })
-        facts = owners.keys.toSet()
-        methods = facts.filter { it.startsWith("method:") }.mapTo(mutableSetOf()) { it.substringAfter(':') }
-        needsManifest = facts.any { it.startsWith("initializer:") || it.startsWith("component:") }
+        classFacts = owners.keys.filter { it.startsWith("class:") }
+            .associateBy { "L" + it.substringAfter(':').replace('.', '/') + ";" }
+        methods = owners.keys.filter { it.startsWith("method:") }.mapTo(mutableSetOf()) { it.substringAfter(':') }
     }
 
-    private fun validateVariant(variant: SdkVariant) {
-        require(variant.allOf.size in 1..64 && variant.allOf.unique() && variant.startup.unique() && variant.entryPoints.unique())
-        require(variant.allOf.all { it.length <= 512 && signalPattern.matches(it) && it.ownerClass().isSdkClass() })
-        require(variant.entryPoints.isEmpty() == variant.startup.isEmpty())
-        if (variant.entryPoints.isEmpty()) return
-        require(variant.entryPoints.all { it in variant.allOf })
-        val routes = variant.startup
-        require((SdkStartup.AUTOMATIC in routes) == variant.entryPoints.any { it.startsWith("initializer:") || it.startsWith("component:provider:") })
-        require(routes.any { it != SdkStartup.AUTOMATIC } == variant.entryPoints.any { it.startsWith("method:") })
-        for (target in variant.entryPoints) {
-            if (target.startsWith("method:")) continue
-            require(target.startsWith("initializer:") || target.startsWith("component:provider:"))
-            require("class:" + target.ownerClass() in variant.allOf)
+    /** Index both identity and potential startup evidence for the same DEX pass. */
+    private fun declarations(variant: SdkVariant): Set<String> = buildSet {
+        require(variant.allOf.size in 1..64 && variant.allOf.unique())
+        for (fact in variant.allOf) {
+            require(fact.startsWith("class:") || fact.startsWith("method:"))
+            require(fact.validSignal())
+            add(fact)
+        }
+        val entries = variant.initialization
+        require(entries.size <= 64 && entries.map { it.entryPoint }.unique())
+        for ((route, target) in entries) {
+            require(target.validSignal())
+            when (route) {
+                SdkStartup.AUTOMATIC -> {
+                    require(target.startsWith("initializer:") || target.startsWith("component:provider:"))
+                    add("class:" + target.ownerClass())
+                }
+
+                SdkStartup.EXPLICIT, SdkStartup.DEFERRED -> require(target.startsWith("method:"))
+            }
+            add(target)
         }
     }
 
@@ -92,6 +97,8 @@ private fun String.ownerClass() = if (startsWith("method:")) {
 } else {
     substringAfterLast(':')
 }
+
+private fun String.validSignal() = length <= 512 && signalPattern.matches(this) && ownerClass().isSdkClass()
 
 private fun String.isSdkClass() = !startsWith("android.") && !startsWith("androidx.") && !startsWith("java.") && !startsWith("kotlin.")
 
