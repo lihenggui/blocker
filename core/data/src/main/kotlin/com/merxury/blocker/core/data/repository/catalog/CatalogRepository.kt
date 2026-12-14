@@ -55,7 +55,7 @@ internal class LocalCatalogRepository @Inject constructor(
 
     override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
         val general = downloader.update(provider)
-        // Independent channel. Its failure is logged and exposed as stale/unavailable SDK evidence.
+        // SDK rules can change even when the general catalog is up to date.
         sdkCatalog.refresh(provider)
         general
     }

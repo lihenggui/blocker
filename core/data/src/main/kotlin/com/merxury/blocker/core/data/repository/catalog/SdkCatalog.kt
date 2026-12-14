@@ -67,7 +67,7 @@ internal fun interface SdkSnapshotSource {
     fun current(): SdkSnapshot?
 }
 
-/** Called on IO. The lock for local snapshots never spans a network call. */
+/** Runs on the IO dispatcher. Network requests leave the local snapshot available to readers. */
 @Singleton
 internal class SdkCatalog @Inject constructor(
     @FilesDir filesDir: File,
@@ -95,7 +95,7 @@ internal class SdkCatalog @Inject constructor(
         }
     }
 
-    /** Recheck even when v2 is unchanged. A failed update retains inventory marked stale. */
+    /** If the refresh fails, readers can still use the last valid snapshot, marked stale. */
     suspend fun refresh(provider: RuleServerProvider): CatalogUpdateResult.Failed? = refreshLock.withLock {
         val root = when (provider) {
             RuleServerProvider.GITHUB -> "https://raw.githubusercontent.com/lihenggui/blocker-catalog/sdk-v1"

@@ -33,7 +33,7 @@ private val signalPattern = Regex(
 @Serializable
 private data class Payload(val rules: List<SdkRule>)
 
-/** Immutable index of one verified SDK distribution. No artifact registry ships with the app. */
+/** Indexes the classes and methods to look up during a single DEX scan. */
 internal class SdkRuleIndex(val rules: List<SdkRule>) {
     val classFacts: Map<String, String>
     val methods: Set<String>
@@ -73,7 +73,6 @@ internal class SdkRuleIndex(val rules: List<SdkRule>) {
         methods = owners.keys.filter { it.startsWith("method:") }.mapTo(mutableSetOf()) { it.substringAfter(':') }
     }
 
-    /** Index both identity and potential startup evidence for the same DEX pass. */
     private fun declarations(variant: SdkVariant): Set<String> = buildSet {
         require(variant.allOf.size in 1..64 && variant.allOf.unique())
         for (fact in variant.allOf) {

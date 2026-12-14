@@ -22,7 +22,7 @@ import com.merxury.blocker.core.model.component.ComponentKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Reviewed inventory data. No rule field can authorize a change to an installed app. */
+/** Catalog declarations used to identify an SDK in an installed app. */
 @Serializable
 data class SdkRule(
     val id: String,
@@ -39,7 +39,7 @@ data class SdkVariant(
     val initialization: List<SdkInitSpec> = emptyList(),
 )
 
-/** A route reviewed in the source library. A host may omit it. */
+/** A startup path declared by the library. The host app may omit it. */
 @Serializable
 data class SdkInitSpec(
     val route: SdkStartup,
@@ -58,18 +58,19 @@ enum class SdkStartup {
     DEFERRED,
 }
 
-/** Evidence for one module. Compatible variants are not a claim about a precise SDK release. */
+/** An SDK identified in an app. Several versions can match the same declarations. */
 data class SdkMatch(
     val app: AppKey,
     val rule: SdkRule,
-    /** One key per matching variant. Values contain only statically observed routes in this installation. */
+    /** Startup paths by matching variant. An empty list means the scan found no path for that variant. */
     val initialization: Map<String, List<SdkInitialization>>,
     /** False when some component or startup information could not be read. */
     val metadataReadable: Boolean,
     val callers: List<SdkCaller>,
     val callersTruncated: Boolean,
-    /** Missing revisions allow display only. Both must match a fresh support check. */
+    /** Identifies the installed APK set. Null if the signing information was unavailable. */
     val apkSetRevision: String?,
+    /** Identifies the scanner and catalog used for this match. Null for a stale catalog. */
     val recognitionRevision: String?,
     val components: List<SdkComponent> = emptyList(),
 ) {
@@ -87,7 +88,7 @@ sealed interface SdkEntryPoint {
     data class Provider(val className: String) : SdkEntryPoint
 }
 
-/** Only entries also present in this installation, keyed for the normal component repositories. */
+/** An SDK component declared by the installed app for the selected user. */
 data class SdkComponent(val key: ComponentKey, val type: ComponentType)
 
 data class SdkCaller(

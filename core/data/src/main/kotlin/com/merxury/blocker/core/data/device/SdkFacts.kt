@@ -38,7 +38,7 @@ private const val MAX_CALLERS = 4096
 private const val MAX_CALLER_LENGTH = 2048
 private const val MAX_CALLERS_PER_METHOD = 128
 
-/** Presence and references stay separate across the entire split set. */
+/** A method can be called in one APK and declared in another. */
 internal class SdkFacts {
     val present = mutableSetOf<String>()
     val callers = mutableSetOf<SdkCaller>()

@@ -29,7 +29,7 @@ import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
 
-/** Determine identities before requesting optional profile-specific manifest data. */
+/** Only SDKs that match the app's code need a manifest lookup. */
 internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFacts) {
     private class Identity(val rule: SdkRule, val variants: Map<String, SdkVariant>, evidence: SdkFacts) {
         val entries = variants.values.flatMap { it.initialization }
@@ -86,7 +86,7 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
         } else {
             val descriptor = target.substringAfter(':')
             if (target !in evidence.present) return null
-            // A capped call site still proves that a direct reference was observed.
+            // The scanner records the target even when it drops the caller details.
             if (descriptor !in calls && descriptor !in evidence.truncatedTargets) return null
             SdkEntryPoint.StaticMethod(descriptor)
         }

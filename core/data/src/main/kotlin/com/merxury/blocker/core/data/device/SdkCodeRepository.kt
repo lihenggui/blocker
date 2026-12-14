@@ -91,10 +91,9 @@ internal class LocalSdkCodeRepository @Inject constructor(
     }
 }
 
-/** Metadata for rejecting stale scans. A control adapter must independently verify the actual bytes. */
+/** The scanner compares this metadata before and after the scan to detect app updates. */
 internal data class SdkApks(val files: List<File>, val revision: String?, val metadata: List<String>, val enabled: Boolean)
 
-/** Re-read in the selected profile before and after scanning, including unchanged version codes. */
 internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
     val info = packageInfo(app.key.packageName, packageSigningFlags, app.key.userId)
     val installed = info.applicationInfo ?: throw IOException("Missing APK information")
