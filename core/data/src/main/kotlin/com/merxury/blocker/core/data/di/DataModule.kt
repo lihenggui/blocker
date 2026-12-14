@@ -34,7 +34,9 @@ import com.merxury.blocker.core.data.device.LocalComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalDebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.LocalDeviceUserRepository
 import com.merxury.blocker.core.data.device.LocalInstalledAppRepository
+import com.merxury.blocker.core.data.device.LocalSdkCodeRepository
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
+import com.merxury.blocker.core.data.device.SdkCodeRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.history.LocalOperationHistoryRepository
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
@@ -44,6 +46,8 @@ import com.merxury.blocker.core.data.repository.catalog.CatalogHttpFetcher
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
 import com.merxury.blocker.core.data.repository.catalog.LocalCatalogRepository
 import com.merxury.blocker.core.data.repository.catalog.OkHttpCatalogFetcher
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalog
+import com.merxury.blocker.core.data.repository.catalog.SdkSnapshotSource
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.componentdetail.LocalComponentDetailRepository
 import com.merxury.blocker.core.data.repository.generalrule.CatalogGeneralRuleRepository
@@ -98,6 +102,9 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindCatalogRepository(repository: LocalCatalogRepository): CatalogRepository
+
+    @Binds
+    internal abstract fun bindSdkSnapshotSource(catalog: SdkCatalog): SdkSnapshotSource
 
     @Binds
     internal abstract fun bindBackgroundUsageRepository(repository: LocalBackgroundUsageRepository): BackgroundUsageRepository
@@ -170,6 +177,9 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindInstalledAppRepository(repository: LocalInstalledAppRepository): InstalledAppRepository
+
+    @Binds
+    internal abstract fun bindSdkCodeRepository(repository: LocalSdkCodeRepository): SdkCodeRepository
 
     @Binds
     internal abstract fun bindAppManifestReader(reader: LocalAppManifestReader): AppManifestReader

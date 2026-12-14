@@ -63,6 +63,7 @@ class CatalogInstallerTest {
             CatalogDownloader(temporaryFolder.root, dao, installer, Dispatchers.IO) { _, _ ->
                 error("Unexpected catalog download")
             },
+            SdkCatalog(temporaryFolder.root) { _, _ -> error("Unexpected SDK download") },
         )
     }
 

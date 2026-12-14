@@ -62,6 +62,7 @@ class CatalogReadersTest {
             CatalogDownloader(folder.root, dao, installer, Dispatchers.IO) { _, _ ->
                 error("Unexpected catalog download")
             },
+            SdkCatalog(folder.root) { _, _ -> error("Unexpected SDK download") },
         )
         rules = CatalogGeneralRuleRepository(dao, catalog, userData)
         val userDetails = UserGeneratedComponentDetailDataSource(

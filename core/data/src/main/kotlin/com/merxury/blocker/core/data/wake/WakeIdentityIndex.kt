@@ -6,6 +6,9 @@ package com.merxury.blocker.core.data.wake
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import com.merxury.blocker.core.data.device.packageRevision
+import com.merxury.blocker.core.data.device.packageSigners
+import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.database.wake.WakeHistoryDao
 import com.merxury.blocker.core.extension.getInstalledPackagesCompat
 import com.merxury.blocker.core.extension.getVersionCode
@@ -36,7 +39,7 @@ class WakeIdentityIndex @Inject constructor(
     internal suspend fun refresh(local: List<PackageInfo>, remote: List<WakePackageUid>, now: Long): List<WakeIdentity> {
         val pm = context.packageManager
         val known = dao.identities(now - WAKE_HISTORY_RETENTION_MILLIS).map { it.asModel() }.associateBy { Triple(it.uid, it.packageName, it.revision) }
-        val flags = wakeSigningFlags
+        val flags = packageSigningFlags
         val result = mutableListOf<WakeIdentity>()
         val pending = ArrayList<WakeIdentity>(20)
         suspend fun record(identity: WakeIdentity) {
@@ -51,7 +54,7 @@ class WakeIdentityIndex @Inject constructor(
         for (summary in local) {
             val uid = summary.applicationInfo?.uid ?: continue
             val version = summary.getVersionCode()
-            val revision = summary.wakeRevision
+            val revision = summary.packageRevision
             val previous = known[Triple(uid, summary.packageName, revision)]
             if (previous != null) {
                 record(previous.copy(lastSeen = now))
@@ -68,7 +71,7 @@ class WakeIdentityIndex @Inject constructor(
                     info.packageName,
                     revision,
                     version,
-                    info.wakeSigners,
+                    info.packageSigners,
                     "[]",
                     maxOf(info.firstInstallTime, info.lastUpdateTime).takeIf { it in 1..now } ?: now,
                     now,
@@ -91,7 +94,7 @@ class WakeIdentityIndex @Inject constructor(
                     other.packageName,
                     revision,
                     other.version ?: -1L,
-                    archive?.wakeSigners.orEmpty(),
+                    archive?.packageSigners.orEmpty(),
                     "[]",
                     prior?.firstSeen ?: now,
                     now,

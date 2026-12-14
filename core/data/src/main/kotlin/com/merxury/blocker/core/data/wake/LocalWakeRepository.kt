@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.content.edit
 import androidx.room.withTransaction
+import com.merxury.blocker.core.data.device.hexDigest
 import com.merxury.blocker.core.database.wake.WakeDetectionDao
 import com.merxury.blocker.core.database.wake.WakeHistoryDao
 import com.merxury.blocker.core.database.wake.WakeHistoryDatabase

@@ -88,6 +88,38 @@ class CatalogDownloaderTest {
     }
 
     @Test
+    fun givenUnchangedGeneralRules_whenUpdating_thenSdkRefreshesIndependently() = runTest {
+        installer.install(fixtureCatalog(2))
+        var broken = false
+        val sdk = SdkCatalog(temporaryFolder.root) { url, consume ->
+            val filename = if (url.endsWith("/manifest.json")) "manifest.json" else "rules.json"
+            val bytes = if (broken) {
+                byteArrayOf(0)
+            } else {
+                checkNotNull(javaClass.getResourceAsStream("/sdk/v1/$filename")).use { it.readBytes() }
+            }
+            bytes.inputStream().use { consume(it, bytes.size.toLong()) }
+        }
+        val repository = LocalCatalogRepository(
+            dao,
+            installer,
+            BundledCatalogSource(ApplicationProvider.getApplicationContext()),
+            icons,
+            Dispatchers.IO,
+            downloader(),
+            sdk,
+        )
+
+        assertThat(repository.update(GITHUB)).isEqualTo(CatalogUpdateResult.UpToDate)
+        assertThat(sdk.current()?.index?.rules?.single()?.id).isEqualTo("example.metrics")
+        assertThat(sdk.current()?.fresh).isTrue()
+        broken = true
+        assertThat(repository.update(GITHUB)).isEqualTo(CatalogUpdateResult.UpToDate)
+        assertThat(sdk.current()?.fresh).isFalse()
+        assertThat(sdk.current()?.sequence).isEqualTo(2)
+    }
+
+    @Test
     fun givenANewerRelease_whenDownloaded_thenTheInstallerPublishesIt() = runTest {
         installer.install(fixtureCatalog(1))
 
