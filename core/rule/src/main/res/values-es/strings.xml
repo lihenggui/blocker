@@ -46,4 +46,9 @@
     <string name="core_rule_result_firewall_unavailable">\u0020No se pudieron leer las reglas de Intent Firewall y no se incluyeron.</string>
     <string name="core_rule_error_msg_folder_unreachable">No se puede acceder a la carpeta de copia de seguridad. Vuelve a elegirla en los ajustes.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">No se puede leer el archivo seleccionado. Vuelve a elegirlo.</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="one">\u0020%1$d elemento omitido podría bloquear la sincronización de cuentas y provocar reinicios continuos.</item>
+        <item quantity="many">\u0020%1$d elementos omitidos podrían bloquear la sincronización de cuentas y provocar reinicios continuos.</item>
+        <item quantity="other">\u0020%1$d elementos omitidos podrían bloquear la sincronización de cuentas y provocar reinicios continuos.</item>
+    </plurals>
 </resources>

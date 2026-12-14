@@ -52,4 +52,10 @@
     <string name="core_rule_result_firewall_unavailable">\u0020Не удалось прочитать правила Intent Firewall, поэтому они не включены.</string>
     <string name="core_rule_error_msg_folder_unreachable">Нет доступа к папке резервных копий. Выберите её снова в настройках.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">Не удалось прочитать выбранный файл. Выберите его снова.</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="one">\u0020Из них %1$d элемент может заблокировать синхронизацию аккаунтов и вызвать повторные перезагрузки.</item>
+        <item quantity="few">\u0020Из них %1$d элемента могут заблокировать синхронизацию аккаунтов и вызвать повторные перезагрузки.</item>
+        <item quantity="many">\u0020Из них %1$d элементов могут заблокировать синхронизацию аккаунтов и вызвать повторные перезагрузки.</item>
+        <item quantity="other">\u0020Из них %1$d элемента могут заблокировать синхронизацию аккаунтов и вызвать повторные перезагрузки.</item>
+    </plurals>
 </resources>

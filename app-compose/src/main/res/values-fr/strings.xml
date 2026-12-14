@@ -7,4 +7,19 @@
     <string name="no_permission_hint">Impossible d\'obtenir l\'autorisation, l\'application peut ne pas fonctionner correctement.</string>
     <string name="shell_permission_hint">Autorisation shell accordée. Les composants de contrôle peuvent ne pas fonctionner correctement.</string>
     <string name="search">Recherche</string>
+    <string name="sync_check_failed_title">Impossible de vérifier les services de synchronisation des comptes</string>
+    <string name="sync_check_failed_message">Android a refusé l’accès à la liste des services de synchronisation. Blocker n’a pas modifié les composants sélectionnés.</string>
+    <string name="block_sync_title">Bloquer ce service peut provoquer des redémarrages en boucle</string>
+    <string name="block_sync_explanation">Au déverrouillage, Android peut tenter de se connecter à un service de synchronisation des comptes. Si Intent Firewall bloque la connexion, certains appareils risquent de redémarrer en boucle.</string>
+    <string name="block_anyway">Bloquer quand même</string>
+    <string name="skip_sync_title">Ignorer les services de synchronisation</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">%1$d composant sélectionné. Blocker en ignorera %2$d.</item>
+        <item quantity="many">Blocker ignorera %2$d des %1$d composants sélectionnés.</item>
+        <item quantity="other">Blocker ignorera %2$d des %1$d composants sélectionnés.</item>
+    </plurals>
+    <string name="skip_sync_continue">Ignorer et continuer</string>
+    <string name="block_system_title">Bloquer des composants système ?</string>
+    <string name="block_system_explanation">Android risque de ne pas démarrer si vous bloquez des composants essentiels de ces applications système.</string>
+    <string name="block_system_confirm">Bloquer les composants</string>
 </resources>

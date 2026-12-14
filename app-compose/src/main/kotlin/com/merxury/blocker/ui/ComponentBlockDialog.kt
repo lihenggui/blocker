@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.BlockDialogState
@@ -50,7 +51,7 @@ private fun BlockWarningDialog(warning: BlockDialogState, answer: (Boolean) -> U
                 if (sync) {
                     Text(stringResource(R.string.block_sync_explanation))
                     if (warning.batch) {
-                        Text(stringResource(R.string.skip_sync_count, warning.total, warning.services.size))
+                        Text(pluralStringResource(R.plurals.skip_sync_count, warning.total, warning.total, warning.services.size))
                     }
                     warning.services.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }

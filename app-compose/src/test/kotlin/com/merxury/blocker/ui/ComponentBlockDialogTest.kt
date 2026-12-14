@@ -16,6 +16,7 @@ import com.merxury.blocker.R
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.domain.control.BatchKey
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.control.ControlGoal
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -29,14 +30,42 @@ import org.robolectric.annotation.Config
 class ComponentBlockDialogTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    fun givenSyncService_whenCancellingThenReviewingABatch_thenOnlyOrdinaryServiceProceeds() = runTest {
-        val fixture = BlockConfirmationFixture(backgroundScope)
+    private fun showDialog(fixture: BlockConfirmationFixture) {
         val viewModel = fixture.viewModel(compose.activity.viewModelStore)
         compose.setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             BlockerTheme { ComponentBlockDialog(state.blockDialog, viewModel::onBlockDecision) }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun givenOneSyncService_whenSelectionSizeChanges_thenSummaryUsesTotalForPlural() = runTest {
+        val fixture = BlockConfirmationFixture(backgroundScope)
+        showDialog(fixture)
+        val key = BatchKey.Search(UserId.SYSTEM)
+        val onlySync = checkNotNull(fixture.runner.reserve(key, ControlGoal.BLOCK, listOf(fixture.sync.id)))
+        fixture.runner.start(onlySync, listOf(fixture.sync), fixture.layers)
+        testScheduler.runCurrent()
+        compose.onNodeWithText("Blocker will skip the only selected component.").assertExists()
+        compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).performClick()
+        testScheduler.runCurrent()
+        assertThat(onlySync.outcomes.isCancelled).isTrue()
+
+        val mixed = fixture.reserve(key)
+        fixture.runner.start(mixed, listOf(fixture.sync, fixture.other), fixture.layers)
+        testScheduler.runCurrent()
+        compose.onNodeWithText("Blocker will skip 1 of the 2 selected components.").assertExists()
+        compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+        testScheduler.runCurrent()
+        assertThat(mixed.outcomes.isCancelled).isTrue()
+        assertThat(fixture.components.requests).isEmpty()
+    }
+
+    @Test
+    fun givenSyncService_whenCancellingThenReviewingABatch_thenOnlyOrdinaryServiceProceeds() = runTest {
+        val fixture = BlockConfirmationFixture(backgroundScope)
+        showDialog(fixture)
         val single = async { fixture.blockOne() }
         testScheduler.runCurrent()
         compose.onNodeWithText(fixture.sync.id.flatten()).assertExists()
@@ -49,6 +78,7 @@ class ComponentBlockDialogTest {
         val batch = fixture.reserve(BatchKey.Search(UserId.SYSTEM))
         fixture.runner.start(batch, listOf(fixture.sync, fixture.other), fixture.layers)
         testScheduler.runCurrent()
+        compose.onNodeWithText("已选择 2 个组件，将跳过以下 1 个同步服务。").assertExists()
         compose.onNodeWithText(compose.activity.getString(R.string.block_anyway)).assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.skip_sync_continue)).performClick()
         batch.outcomes.await()

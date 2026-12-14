@@ -41,9 +41,11 @@ class RuleWorkEventTest {
 
     @Test
     fun givenSkippedSyncBlock_whenShowingImportResult_thenExplainWhyTheRuleWasSkipped() {
-        val result = finished(changed = 1, skipped = 3).copy(syncSkipped = 2)
-        assertThat(result.resultMessage(resources)).contains("2")
-        assertThat(result.resultMessage(resources)).contains("account sync")
+        val result = finished(changed = 1, skipped = 3)
+        assertThat(result.copy(syncSkipped = 1).resultMessage(resources))
+            .isEqualTo("Done. 1 item changed. 3 items skipped. 1 skipped item could block account sync and cause repeated restarts.")
+        assertThat(result.copy(syncSkipped = 2).resultMessage(resources))
+            .isEqualTo("Done. 1 item changed. 3 items skipped. 2 skipped items could block account sync and cause repeated restarts.")
     }
 
     @Test

@@ -30,7 +30,10 @@
     <string name="block_sync_explanation">Android may try to connect to an account sync service when you unlock your device. If Intent Firewall blocks the connection, some devices may restart repeatedly.</string>
     <string name="block_anyway">Block anyway</string>
     <string name="skip_sync_title">Skip sync services</string>
-    <string name="skip_sync_count">Blocker will skip %2$d of the %1$d selected components.</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">Blocker will skip the only selected component.</item>
+        <item quantity="other">Blocker will skip %2$d of the %1$d selected components.</item>
+    </plurals>
     <string name="skip_sync_continue">Skip and continue</string>
     <string name="block_system_title">Block system components?</string>
     <string name="block_system_explanation">Android may fail to start if you block essential components in these system apps.</string>

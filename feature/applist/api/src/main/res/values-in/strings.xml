@@ -18,4 +18,10 @@
     <string name="feature_applist_api_name">Nama</string>
     <string name="feature_applist_api_install_date">Waktu Instal</string>
     <string name="feature_applist_api_load_failed">Tidak dapat memuat daftar aplikasi. Tarik ke bawah untuk mencoba lagi.</string>
+    <string name="feature_applist_api_sync_blocked">Aturan yang memblokir sinkronisasi akun</string>
+    <string name="feature_applist_api_review_sync_blocks">Beberapa perangkat dapat terus memulai ulang saat kuncinya dibuka. Ketuk untuk meninjau aturan ini.</string>
+    <string name="feature_applist_api_sync_block_detail">Menghapus pemblokiran ini di Intent Firewall berdampak pada semua pengguna dan profil kerja. Setelan pengelola paket tidak berubah.</string>
+    <string name="feature_applist_api_all_sync">Semua layanan sinkronisasi akun</string>
+    <string name="feature_applist_api_unblock_sync">Hapus pemblokiran</string>
+    <string name="feature_applist_api_sync_unblock_failed">Tidak semua pemblokiran sinkronisasi dapat dihapus. Periksa akses root lalu coba lagi.</string>
 </resources>

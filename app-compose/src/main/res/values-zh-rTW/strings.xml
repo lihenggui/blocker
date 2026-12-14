@@ -22,4 +22,17 @@
     <string name="no_permission_hint">無法獲取權限，應用可能無法正常工作。</string>
     <string name="shell_permission_hint">已授予 Shell 權限。應用內組件控制功能可能無法正常工作。</string>
     <string name="close">關閉</string>
+    <string name="sync_check_failed_title">無法檢查帳戶同步服務</string>
+    <string name="sync_check_failed_message">Android 拒絕了查詢同步服務的要求。Blocker 未變更所選元件。</string>
+    <string name="block_sync_title">封鎖這項服務可能導致裝置反覆重新啟動</string>
+    <string name="block_sync_explanation">解鎖時，Android 可能會連線至帳戶同步服務。如果 Intent Firewall 封鎖這個連線，部分裝置可能會反覆重新啟動。</string>
+    <string name="block_anyway">仍要封鎖</string>
+    <string name="skip_sync_title">略過同步服務</string>
+    <plurals name="skip_sync_count">
+        <item quantity="other">已選取 %1$d 個元件，將略過以下 %2$d 個同步服務。</item>
+    </plurals>
+    <string name="skip_sync_continue">略過並繼續</string>
+    <string name="block_system_title">要封鎖系統元件嗎？</string>
+    <string name="block_system_explanation">封鎖下列系統應用程式的必要元件可能導致 Android 無法啟動。</string>
+    <string name="block_system_confirm">封鎖元件</string>
 </resources>

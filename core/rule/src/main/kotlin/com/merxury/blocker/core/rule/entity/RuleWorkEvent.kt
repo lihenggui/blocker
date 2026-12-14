@@ -82,7 +82,7 @@ fun RuleWorkEvent.resultMessage(resources: Resources): String? = when (result) {
     RuleWorkResult.FINISHED -> buildString {
         append(resources.getQuantityString(R.plurals.core_rule_result_changed, changed, changed))
         if (skipped > 0) append(resources.getQuantityString(R.plurals.core_rule_result_skipped, skipped, skipped))
-        if (syncSkipped > 0) append(resources.getString(R.string.core_rule_result_sync_skipped, syncSkipped))
+        if (syncSkipped > 0) append(resources.getQuantityString(R.plurals.core_rule_result_sync_skipped, syncSkipped, syncSkipped))
         if (failed > 0) append(resources.getQuantityString(R.plurals.core_rule_result_failed, failed, failed))
         if (firewallUnavailable) append(resources.getString(R.string.core_rule_result_firewall_unavailable))
     }

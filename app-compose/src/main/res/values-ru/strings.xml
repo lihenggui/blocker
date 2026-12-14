@@ -21,4 +21,20 @@
     <string name="no_permission_hint">Не удалось получить разрешение, приложение может работать некорректно.</string>
     <string name="shell_permission_hint">Предоставлено разрешение оболочки. Компоненты управления могут работать некорректно.</string>
     <string name="close">Закрыть</string>
+    <string name="sync_check_failed_title">Не удалось проверить службы синхронизации аккаунтов</string>
+    <string name="sync_check_failed_message">Android запретил доступ к списку служб синхронизации. Blocker не изменил выбранные компоненты.</string>
+    <string name="block_sync_title">Блокировка этой службы может вызвать повторные перезагрузки</string>
+    <string name="block_sync_explanation">При разблокировке устройства Android может попытаться подключиться к службе синхронизации аккаунтов. Если Intent Firewall заблокирует соединение, некоторые устройства могут начать постоянно перезагружаться.</string>
+    <string name="block_anyway">Всё равно заблокировать</string>
+    <string name="skip_sync_title">Пропустить службы синхронизации</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">Выбран %1$d компонент. Blocker пропустит %2$d.</item>
+        <item quantity="few">Выбрано %1$d компонента. Blocker пропустит %2$d.</item>
+        <item quantity="many">Выбрано %1$d компонентов. Blocker пропустит %2$d.</item>
+        <item quantity="other">Выбрано %1$d компонента. Blocker пропустит %2$d.</item>
+    </plurals>
+    <string name="skip_sync_continue">Пропустить и продолжить</string>
+    <string name="block_system_title">Заблокировать системные компоненты?</string>
+    <string name="block_system_explanation">Если заблокировать важные компоненты этих системных приложений, Android может не загрузиться.</string>
+    <string name="block_system_confirm">Заблокировать компоненты</string>
 </resources>
