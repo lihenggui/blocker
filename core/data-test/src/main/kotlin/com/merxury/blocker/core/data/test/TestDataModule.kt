@@ -27,6 +27,8 @@ import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
+import com.merxury.blocker.core.data.device.SdkCodeRepository
+import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
@@ -139,6 +141,10 @@ internal interface TestDataModule {
     fun bindsPmBlockRecordSeeder(seeder: FakePmBlockRecordSeeder): PmBlockRecordSeeder
 
     companion object {
+        @Provides
+        @Singleton
+        fun sdkCodeRepository(): SdkCodeRepository = SdkCodeRepository { SdkCodeResult.Unavailable }
+
         @Provides
         @Singleton
         fun appManifestReader(): AppManifestReader = FakeAppManifestReader()

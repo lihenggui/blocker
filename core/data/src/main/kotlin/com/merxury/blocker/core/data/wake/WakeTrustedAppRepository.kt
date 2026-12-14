@@ -6,6 +6,8 @@ package com.merxury.blocker.core.data.wake
 import android.content.Context
 import android.content.pm.PackageManager
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.packageSigners
+import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.database.wake.WakeTrustedAppDao
 import com.merxury.blocker.core.database.wake.WakeTrustedAppEntity
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
@@ -50,7 +52,7 @@ internal class PackageManagerWakeSignerReader @Inject constructor(
 ) : WakePackageSignerReader {
     @Suppress("DEPRECATION")
     override fun signers(packageName: String): String? = try {
-        context.packageManager.getPackageInfo(packageName, wakeSigningFlags).wakeSigners.takeIf { it.isNotEmpty() }
+        context.packageManager.getPackageInfo(packageName, packageSigningFlags).packageSigners.takeIf { it.isNotEmpty() }
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }

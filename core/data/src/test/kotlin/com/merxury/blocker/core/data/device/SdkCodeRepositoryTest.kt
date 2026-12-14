@@ -1,0 +1,346 @@
+/*
+ * Copyright 2026 Blocker
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.merxury.blocker.core.data.device
+
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.ProviderInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
+import android.os.Bundle
+import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.data.repository.catalog.SdkSnapshot
+import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.component.PmSetting
+import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkRule
+import com.merxury.blocker.core.model.sdk.SdkStartup
+import com.merxury.blocker.core.model.sdk.SdkVariant
+import com.merxury.blocker.core.model.system.ReadFailure
+import com.merxury.blocker.core.system.LocalPlatformPackages
+import com.merxury.blocker.core.system.PlatformPackages
+import com.merxury.blocker.core.system.UserNotReachableException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.util.Locale
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE)
+class SdkCodeRepositoryTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val work = UserId(10)
+    private val snapshot = SdkSnapshot(SdkRuleIndex(emptyList()), 1, "test", true, 1)
+
+    private fun packages(read: (UserId) -> PackageInfo): PlatformPackages = object : PlatformPackages by LocalPlatformPackages(context) {
+        override suspend fun packageInfo(packageName: String, flags: Int, user: UserId) = read(user)
+    }
+
+    private fun signer(value: Byte) = SigningInfo().also {
+        shadowOf(it).setSignatures(arrayOf(Signature(byteArrayOf(value))))
+    }
+
+    private fun info(base: String) = PackageInfo().apply {
+        packageName = "sample.app"
+        longVersionCode = 1L
+        signingInfo = signer(1)
+        firstInstallTime = 1_000
+        lastUpdateTime = 2_000
+        applicationInfo = ApplicationInfo().apply {
+            sourceDir = base
+            uid = checkNotNull(installedApp("sample.app", work).uid)
+        }
+    }
+
+    @Test
+    fun givenNoCatalog_whenScanning_thenSkipsPackageLookup() = runTest {
+        val repository = LocalSdkCodeRepository(
+            { null },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { throw AssertionError("No package lookup needed") },
+        )
+
+        assertThat(repository.scan(installedApp("sample.app", work))).isEqualTo(SdkCodeResult.Unavailable)
+    }
+
+    @Test
+    fun givenEmptyCatalog_whenCollectingFacts_thenDoesNotOpenTheApk() = runTest {
+        val facts = scanSdkFacts(listOf(temp.root.resolve("unavailable.apk")), snapshot.index)
+
+        assertThat(facts.present).isEmpty()
+    }
+
+    @Test
+    fun givenSelectedProfile_whenScanning_thenReadsOnlyThatProfileAndRechecks() = runTest {
+        val base = temp.newFile("base.apk")
+        ZipOutputStream(base.outputStream()).close()
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val reads = mutableListOf<UserId>()
+        val repository = LocalSdkCodeRepository(
+            { snapshot },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { user ->
+                reads.add(user)
+                info(base.path)
+            },
+        )
+
+        val result = repository.scan(app)
+
+        assertThat(result).isInstanceOf(SdkCodeResult.Scanned::class.java)
+        assertThat((result as SdkCodeResult.Scanned).matches).isEmpty()
+        assertThat(result.fresh).isTrue()
+        assertThat(reads).containsExactly(work, work)
+    }
+
+    @Test
+    fun givenSameVersionAndPaths_whenReinstalledOrModified_thenInvalidatesTheScan() = runTest {
+        val base = temp.newFile("base.apk")
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val state = info(base.path)
+        val platform = packages { state }
+        val before = platform.sdkApks(app)
+        assertThat(platform.sdkApks(app)).isEqualTo(before)
+        assertThat(before.revision).isNotNull()
+        state.signingInfo = signer(2)
+        val changedSigner = platform.sdkApks(app)
+        assertThat(changedSigner.revision).isNotEqualTo(before.revision)
+        state.firstInstallTime += 1
+        val reinstalled = app.copy(firstInstallTime = kotlin.time.Instant.fromEpochMilliseconds(state.firstInstallTime))
+        val after = platform.sdkApks(reinstalled)
+        assertThat(after.revision).isNotEqualTo(changedSigner.revision)
+        base.appendBytes(byteArrayOf(1))
+        assertThat(platform.sdkApks(reinstalled).revision).isNotEqualTo(after.revision)
+    }
+
+    @Test
+    fun givenChangedSplitsDuringScan_whenCompleting_thenDiscardsTheResult() = runTest {
+        val base = temp.newFile("base.apk")
+        ZipOutputStream(base.outputStream()).close()
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        var reads = 0
+        val repository = LocalSdkCodeRepository(
+            { snapshot },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages {
+                info(base.path).apply {
+                    if (++reads == 2) applicationInfo?.splitSourceDirs = arrayOf("added.apk")
+                }
+            },
+        )
+
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(reads).isEqualTo(2)
+    }
+
+    @Test
+    fun givenChangedCatalogDuringScan_whenCompleting_thenRejectsOldEvidence() = runTest {
+        val base = temp.newFile("base.apk")
+        ZipOutputStream(base.outputStream()).close()
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        var current = snapshot
+        var reads = 0
+        val repository = LocalSdkCodeRepository(
+            { current },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages {
+                if (++reads == 2) current = snapshot.copy(sequence = 2)
+                info(base.path)
+            },
+        )
+
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+    }
+
+    @Test
+    fun givenProfileSpecificComponents_whenResolving_thenKeepsOnlyVerifiedStartupMetadata() = runTest {
+        val app = installedApp("sample.app", work)
+        val startup = declaration("Startup", ComponentType.PROVIDER, "sample.app").copy(
+            id = ComponentId("sample.app", "androidx.startup.InitializationProvider"),
+        )
+        val system = FakeSystem().apply { install(app, declaration("Events", ComponentType.SERVICE, "sample.app"), startup) }
+        val target = "initializer:sample.app.Init"
+        val service = "component:service:sample.app.Events"
+        val request = SdkManifestRequest(setOf(service), setOf(target))
+        val provider = ProviderInfo().apply {
+            packageName = app.key.packageName
+            name = startup.id.className
+            enabled = true
+            metaData = Bundle().apply { putString("sample.app.Init", "androidx.startup") }
+        }
+        val platform = packages { user ->
+            assertThat(user).isEqualTo(work)
+            info("base.apk").apply { providers = arrayOf(provider) }
+        }
+        suspend fun read() = request.read(app.key, true, system, platform)
+
+        assertThat(read().automatic).containsExactly(target)
+        provider.metaData = null
+        assertThat(read().automatic).isEmpty()
+        provider.metaData = Bundle().apply { putString("sample.app.Init", "androidx.startup") }
+        system.put(work, startup, PmSetting.DISABLED)
+        assertThat(read()).isEqualTo(SdkManifest(components = setOf(service)))
+        system.put(work, startup, PmSetting.UNKNOWN)
+        assertThat(read().unreadable).containsExactly(target)
+        system.put(work, startup, PmSetting.DEFAULT)
+        val broken = packages { throw SecurityException("metadata unavailable") }
+        val partial = request.read(app.key, true, system, broken)
+        assertThat(partial.components).containsExactly(service)
+        assertThat(partial.unreadable).containsExactly(target)
+        val cancelled = packages { throw CancellationException("cancelled metadata") }
+        val result = runCatching { request.read(app.key, true, system, cancelled) }
+        assertThat(result.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    @Config(qualifiers = "tr-rTR")
+    fun givenDisabledProvider_whenResolving_thenPreservesOwnershipAndRespectsPerUserOverrides() = runTest {
+        assertThat(Locale.getDefault().language).isEqualTo("tr")
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"), sdkDefinition(type = "Lsample/app/Init;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val provider = declaration("Init", ComponentType.PROVIDER, "sample.app").copy(enabledInManifest = false)
+        val system = FakeSystem().apply { install(app, provider) }
+        val target = "component:provider:sample.app.Init"
+        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, target)))
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(target))
+        val installed = info(base.path)
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            system,
+            StandardTestDispatcher(testScheduler),
+            packages { user ->
+                assertThat(user).isEqualTo(work)
+                installed
+            },
+        )
+        suspend fun read() = (repository.scan(app) as SdkCodeResult.Scanned).matches.single()
+
+        assertThat(read().components.single().key.userId).isEqualTo(work)
+        assertThat(read().initialization.getValue("v1")).isEmpty()
+        system.put(work, provider, PmSetting.ENABLED)
+        assertThat(read().initialization.getValue("v1")).hasSize(1)
+        installed.applicationInfo?.enabled = false
+        assertThat(read().initialization.getValue("v1")).isEmpty()
+        installed.applicationInfo?.enabled = true
+        system.put(work, provider, PmSetting.DISABLED)
+        assertThat(read().initialization.getValue("v1")).isEmpty()
+        assertThat(read().components).hasSize(1)
+        system.pmFailures["sample.app"] = ReadFailure.ChannelUnavailable
+        val missingSetting = read()
+        assertThat(missingSetting.components).hasSize(1)
+        assertThat(missingSetting.metadataReadable).isFalse()
+        system.pmFailures["sample.app"] = ReadFailure.UserNotReachable(work)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        system.declarationFailures["sample.app"] = ReadFailure.ManifestUnreadable("sample.app")
+        val partial = read()
+        assertThat(partial.sdkId).isEqualTo("example")
+        assertThat(partial.metadataReadable).isFalse()
+        assertThat(partial.initialization.getValue("v1")).isEmpty()
+        system.declarationFailures["sample.app"] = ReadFailure.PackageNotFound(app.key)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+    }
+
+    @Test
+    fun givenLossOfAccessDuringMetadataRead_whenScanning_thenInvalidatesTheEntireResult() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"), sdkDefinition(type = "Lsample/app/Init;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val startup = declaration("Startup", ComponentType.PROVIDER, "sample.app").copy(
+            id = ComponentId("sample.app", "androidx.startup.InitializationProvider"),
+        )
+        val system = FakeSystem().apply { install(app, startup) }
+        val target = SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.app.Init")
+        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        val platform = object : PlatformPackages by LocalPlatformPackages(context) {
+            override suspend fun packageInfo(packageName: String, flags: Int, user: UserId): PackageInfo {
+                if (flags and android.content.pm.PackageManager.GET_META_DATA != 0) throw UserNotReachableException(user)
+                return info(base.path)
+            }
+        }
+        val repository = LocalSdkCodeRepository({ catalog }, system, StandardTestDispatcher(testScheduler), platform)
+
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(system.reads("pm ")).isEqualTo(1)
+    }
+
+    @Test
+    fun givenMissingStartupClass_whenScanning_thenSkipsManifestReadsForThatPath() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val system = FakeSystem()
+        val target = SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.app.Missing")
+        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        val repository = LocalSdkCodeRepository({ catalog }, system, StandardTestDispatcher(testScheduler), packages { info(base.path) })
+
+        val match = (repository.scan(app) as SdkCodeResult.Scanned).matches.single()
+
+        assertThat(match.metadataReadable).isTrue()
+        assertThat(match.initialization.getValue("v1")).isEmpty()
+        assertThat(system.reads("declarations ")).isEqualTo(0)
+    }
+
+    @Test
+    fun givenUnreadableProfile_whenScanning_thenDoesNotFallBackToOwner() = runTest {
+        val app = installedApp("sample.app", work)
+        val repository = LocalSdkCodeRepository(
+            { snapshot },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { user ->
+                assertThat(user).isEqualTo(work)
+                throw UserNotReachableException(user)
+            },
+        )
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+    }
+
+    @Test
+    fun givenCancelledLookup_whenScanning_thenPropagatesCancellation() = runTest {
+        val repository = LocalSdkCodeRepository(
+            { snapshot },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages {
+                throw CancellationException("cancelled")
+            },
+        )
+        val result = runCatching { repository.scan(installedApp("sample.app", work)) }
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+    }
+}

@@ -7,6 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.edit
+import com.merxury.blocker.core.data.device.packageRevision
+import com.merxury.blocker.core.data.device.packageSigners
+import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.model.component.userOfUid
 import com.merxury.blocker.core.model.wake.WakeIdentity
 import com.merxury.blocker.core.model.wake.WakeProtection
@@ -196,7 +199,7 @@ class ReviewedWakePaths @Inject constructor(@param:ApplicationContext private va
             } catch (_: PackageManager.NameNotFoundException) {
                 return null
             }
-            return info.wakeRevision
+            return info.packageRevision
         }
         return revision(path.target) == path.targetRevision && (path.caller == path.target || revision(path.caller) == path.callerRevision)
     }
@@ -204,14 +207,14 @@ class ReviewedWakePaths @Inject constructor(@param:ApplicationContext private va
     @Suppress("DEPRECATION")
     fun sameInstallation(path: WakeProtection): Boolean {
         val pm = context.packageManager
-        val flag = wakeSigningFlags
+        val flag = packageSigningFlags
         val info = try {
             pm.getPackageInfo(path.target, flag)
         } catch (_: PackageManager.NameNotFoundException) {
             return false
         }
         if (path.targetRevision.substringAfterLast('/').toLongOrNull() != info.firstInstallTime) return false
-        return info.wakeSigners == path.targetSigners
+        return info.packageSigners == path.targetSigners
     }
 
     @Suppress("DEPRECATION")

@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "id": "example.metrics",
+      "name": "Example",
+      "category": "analytics",
+      "v2RuleId": 10,
+      "variants": {
+        "standard": {
+          "allOf": [
+            "class:example.sdk.Init"
+          ],
+          "initialization": [
+            {
+              "route": "automatic",
+              "entryPoint": "initializer:example.sdk.Auto"
+            },
+            {
+              "route": "explicit",
+              "entryPoint": "method:Lexample/sdk/Init;->start()V"
+            }
+          ]
+        }
+      },
+      "components": [
+        "component:service:example.sdk.Events"
+      ]
+    }
+  ]
+}
