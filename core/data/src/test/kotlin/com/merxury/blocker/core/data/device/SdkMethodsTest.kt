@@ -173,7 +173,7 @@ class SdkMethodsTest {
     @Test
     fun givenBothRoutesInCatalog_whenHostRemovesStartupMetadata_thenOnlyTheStaticCallRemains() = runTest {
         val app = installedApp("host.app").key
-        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v1/rules.json")).use { SdkRuleIndex.decode(it.readBytes()) }
+        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v1/rules.json")).use { SdkRuleIndex.decode(it) }
         val base = temp.sdkApk(caller("Lapp/Main;"), sdkDefinition(type = "Lexample/sdk/Auto;"))
         val split = temp.sdkApk(sdkDefinition())
         val matches = SdkCodeMatches(rules, scanSdkFacts(listOf(base, split), rules))

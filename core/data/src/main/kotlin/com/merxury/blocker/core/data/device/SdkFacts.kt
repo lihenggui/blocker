@@ -81,20 +81,19 @@ internal suspend fun scanSdkFacts(
 }
 
 private class DexScanner(private val index: SdkRuleIndex, private val facts: SdkFacts) {
-    private val classes = index.classFacts
-    private val owners = index.methods.mapTo(mutableSetOf()) { it.substringBefore("->") }
+    private val owners = index.methodOwners
     private val seen = mutableSetOf<String>()
     private val counts = mutableMapOf<String, Int>()
 
     suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
         val context = currentCoroutineContext()
-        if (dex.typeSection.none { it in owners || it in classes }) return
-        val referencesSdk = dex.methodSection.any { it.definingClass in owners && it.descriptor() in index.methods }
+        if (dex.typeSection.none { it in owners || it in index }) return
+        val referencesSdk = dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
         for (cls in dex.classes) {
             context.ensureActive()
-            if (cls.type in owners || cls.type in classes) {
+            if (cls.type in owners || cls.type in index) {
                 if (!seen.add(cls.type)) throw IOException("Ambiguous SDK class")
-                classes[cls.type]?.let(facts.present::add)
+                if (cls.type in index) facts.present.add("class:" + cls.type.removeSurrounding("L", ";").replace('/', '.'))
                 if (cls.type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectMethods(cls)
             }
             if (referencesSdk) findCalls(cls, apk, name)
@@ -106,7 +105,7 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
             if (method.definingClass != cls.type) continue
             if (!AccessFlags.PUBLIC.isSet(method.accessFlags) || !AccessFlags.STATIC.isSet(method.accessFlags)) continue
             val descriptor = method.descriptor()
-            if (descriptor in index.methods) facts.present.add("method:$descriptor")
+            if (descriptor in index) facts.present.add("method:$descriptor")
         }
     }
 
@@ -122,7 +121,7 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
                 val target = (instruction as ReferenceInstruction).reference as MethodReference
                 if (target.definingClass !in owners) continue
                 val descriptor = target.descriptor()
-                if (descriptor !in index.methods) continue
+                if (descriptor !in index) continue
                 val prefix = target.definingClass.substringBeforeLast('/', "") + "/"
                 if (cls.type.startsWith(prefix)) continue
                 val caller = method.descriptor()

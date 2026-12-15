@@ -20,10 +20,14 @@ import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.preference.RuleServerProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 import java.security.MessageDigest
+import kotlin.coroutines.EmptyCoroutineContext
 
 class SdkCatalogTest {
     @get:Rule
@@ -35,19 +39,133 @@ class SdkCatalogTest {
     private var format = 1
     private var cancel = false
     private var oversize = false
+    private var streamBody: ((ByteArray) -> InputStream)? = null
 
     private fun digest() = MessageDigest.getInstance("SHA-256").digest(payload).toHexString()
 
-    private fun catalog() = SdkCatalog(temporary.root) { url, consume ->
+    private fun catalog(heapBytes: Long = Runtime.getRuntime().maxMemory()) = SdkCatalog(temporary.root, { heapBytes }) { url, consume ->
         if (cancel) throw CancellationException("Cancelled")
         requests.add(url)
         val body = if (url.endsWith("manifest.json")) {
             """{"format":$format,"sequence":$sequence,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
         } else {
             assertThat(url).endsWith("/sdk-v1/rules/${digest()}.json")
+            streamBody?.let { stream ->
+                stream(payload).use { consume(it, -1L) }
+                return@SdkCatalog
+            }
             payload
         }
         consume(body.inputStream(), if (oversize) Long.MAX_VALUE else body.size.toLong())
+    }
+
+    @Test
+    fun givenLargeChunkedCatalog_whenUpdatedAndReopened_thenMatchesTheLastRule() = runTest {
+        payload = buildString {
+            append("""{"rules":[""")
+            repeat(5_000) { i ->
+                if (i > 0) append(',')
+                append("""{"id":"sdk$i","name":"SDK","category":"sample","variants":{"v":{"allOf":["class:sdk.C$i"]}}}""")
+            }
+            append("]}")
+            append(" ".repeat(4 * 1024 * 1024))
+        }.encodeToByteArray()
+        streamBody = { it.inputStream() }
+        val store = catalog()
+        assertThat(store.refresh(provider)).isNull()
+        val reopened = checkNotNull(catalog().current())
+        assertThat(reopened.size).isEqualTo(payload.size.toLong())
+        assertThat(reopened.index.candidates(setOf("class:sdk.C4999")).single().id).isEqualTo("sdk4999")
+        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+    }
+
+    @Test
+    fun givenBadChunkedBody_whenInstalling_thenRetainsVerifiedFileAndRemovesStage() = runTest {
+        val store = catalog()
+        assertThat(store.refresh(provider)).isNull()
+        val previous = checkNotNull(store.current())
+        sequence++
+        val badBodies = listOf(payload.copyOf(payload.size - 1), payload + 32.toByte(), payload.reversedArray())
+        for (body in badBodies) {
+            streamBody = { body.inputStream() }
+            assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+            assertThat(store.current()).isEqualTo(previous.copy(fresh = false))
+            assertThat(catalog().current()?.sequence).isEqualTo(previous.sequence)
+            assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+        }
+    }
+
+    @Test
+    fun givenMalformedUtf8InsideName_whenDigestMatches_thenRejectsReplacementCharacters() = runTest {
+        val raw = """{"rules":[{"id":"x","name":"!","category":"c","variants":{"v":{"allOf":["class:x.X"]}}}]}"""
+        payload = raw.encodeToByteArray().apply { this[raw.indexOf('!')] = -1 }
+        assertThat(catalog().refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+        assertThat(temporary.root.list()?.asList()).isEmpty()
+    }
+
+    @Test
+    fun givenCancellationWhileWriting_whenUpdating_thenDeletesStageAndKeepsSnapshotFresh() = runTest {
+        val store = catalog()
+        assertThat(store.refresh(provider)).isNull()
+        val previous = store.current()
+        sequence++
+        streamBody = {
+            object : ByteArrayInputStream(it) {
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    if (pos > 0) throw CancellationException("Cancelled")
+                    return super.read(buffer, offset, 1)
+                }
+            }
+        }
+        assertThat(runCatching { store.refresh(provider) }.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+        assertThat(store.current()).isSameInstanceAs(previous)
+        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+    }
+
+    @Test
+    fun givenRoomForOnlyOneIndex_whenRefreshing_thenKeepsOldRulesUntilAColdUpdate() = runTest {
+        val heap = 2_200L
+        val store = catalog(heap)
+        val name = "A".repeat(128)
+        payload = """{"rules":[{"id":"x","name":"$name","category":"c","variants":{"v":{"allOf":["class:x.X"]}}}]}""".encodeToByteArray()
+        assertThat(store.refresh(provider)).isNull()
+        val previous = checkNotNull(store.current())
+        sequence++
+        payload = payload.decodeToString().replace("class:x.X", "class:x.Y").encodeToByteArray()
+        assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INSUFFICIENT_MEMORY)
+        assertThat(store.current()).isEqualTo(previous.copy(fresh = false))
+        assertThat(catalog(heap).current()?.digest).isEqualTo(previous.digest)
+        val cold = catalog(heap)
+        assertThat(cold.refresh(provider)).isNull()
+        assertThat(cold.current()?.digest).isEqualTo(digest())
+    }
+
+    @Test
+    fun givenInsufficientMemoryForCachedIndex_whenRefreshingSameVersion_thenSkipsBodyDownload() = runTest {
+        assertThat(catalog().refresh(provider)).isNull()
+        requests.clear()
+        val limited = catalog(heapBytes = payload.size.toLong())
+        assertThat(limited.current()).isNull()
+        assertThat(limited.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INSUFFICIENT_MEMORY)
+        assertThat(requests.single()).endsWith("/manifest.json")
+        assertThat(catalog().current()?.digest).isEqualTo(digest())
+    }
+
+    @Test
+    fun givenEscapedCharacters_whenEstimatingTokenStorage_thenCountsDecodedCharacters() {
+        val text = "\"" + "\\\"".repeat(100) + "\""
+        assertThrows(InsufficientIndexMemory::class.java) {
+            checkSdkIndexCapacity(text.byteInputStream(), EmptyCoroutineContext, available = 1_000)
+        }
+    }
+
+    @Test
+    fun givenLimitedHeadroom_whenCheckingDenseInput_thenRejectsBeforeIndexConstruction() {
+        val data = """["a","b","c"]"""
+        assertThrows(InsufficientIndexMemory::class.java) {
+            checkSdkIndexCapacity(data.byteInputStream(), EmptyCoroutineContext, available = 100)
+        }
+        checkSdkIndexCapacity(data.byteInputStream(), EmptyCoroutineContext, available = 100_000)
     }
 
     @Test
