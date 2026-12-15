@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.data.repository.catalog
 
+import android.annotation.SuppressLint
 import com.merxury.blocker.core.data.device.SdkRuleIndex
 import com.merxury.blocker.core.di.FilesDir
 import com.merxury.blocker.core.model.preference.RuleServerProvider
@@ -33,23 +34,20 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 private const val HEADER_LIMIT = 4096
-private const val BODY_LIMIT = 4 * 1024 * 1024
 
 @Serializable
-private data class SdkHeader(val format: Int, val sequence: Long, val size: Int, val sha256: String) {
+private data class SdkHeader(val format: Int, val sequence: Long, val size: Long, val sha256: String) {
     init {
-        require(format == 1 && sequence > 0 && size in 1..BODY_LIMIT && sha256.matches(Regex("[0-9a-f]{64}")))
-    }
-
-    fun verify(body: ByteArray) {
-        require(body.size == size && MessageDigest.getInstance("SHA-256").digest(body).toHexString() == sha256)
+        require(format == 1 && sequence > 0 && size > 0 && sha256.matches(Regex("[0-9a-f]{64}")))
     }
 }
 
@@ -58,7 +56,7 @@ internal data class SdkSnapshot(
     val sequence: Long,
     val digest: String,
     val fresh: Boolean,
-    val size: Int,
+    val size: Long,
 ) {
     val recognitionRevision: String? get() = if (fresh) "sdk-scanner/1:$sequence:$digest" else null
 }
@@ -69,28 +67,51 @@ internal fun interface SdkSnapshotSource {
 
 /** Runs on the IO dispatcher. Network requests leave the local snapshot available to readers. */
 @Singleton
-internal class SdkCatalog @Inject constructor(
-    @FilesDir filesDir: File,
+internal class SdkCatalog(
+    filesDir: File,
+    private val availableHeap: () -> Long,
     private val fetcher: CatalogHttpFetcher,
 ) : SdkSnapshotSource {
+    @Inject
+    constructor(@FilesDir filesDir: File, fetcher: CatalogHttpFetcher) : this(filesDir, ::availableHeapBytes, fetcher)
+
     private val file = filesDir.resolve("sdk-catalog-v1")
     private val refreshLock = Mutex()
     private val localLock = Any()
-    private var installed: SdkSnapshot? = null
-    private var storedHeader: SdkHeader? = null
 
-    override fun current(): SdkSnapshot? = synchronized(localLock) {
-        installed ?: if (file.exists()) {
-            try {
-                readStored().also { installed = it }
-            } catch (e: IOException) {
-                Timber.w(e, "Unreadable SDK catalog, waiting for refresh")
-                null
-            } catch (e: IllegalArgumentException) {
-                Timber.w("Invalid stored SDK catalog, waiting for refresh")
-                null
+    @Volatile private var installed: SdkSnapshot? = null
+    private var storedHeader: SdkHeader? = null
+    private var initialBudget: Long? = null
+
+    override fun current(): SdkSnapshot? = try {
+        loadCurrent(EmptyCoroutineContext)
+    } catch (e: InsufficientIndexMemory) {
+        Timber.w(e, "Insufficient memory to open the SDK catalog")
+        null
+    }
+
+    private fun loadCurrent(context: CoroutineContext): SdkSnapshot? = installed ?: synchronized(localLock) {
+        installed ?: readLocal { stream, header ->
+            readSnapshot(stream, header, fresh = false, context).also { installed = it }
+        }
+    }
+
+    private fun <T> readLocal(read: (FileInputStream, SdkHeader) -> T): T? {
+        if (!file.exists()) return null
+        return try {
+            FileInputStream(file).use { stream ->
+                val input = DataInputStream(stream)
+                val size = input.readInt()
+                require(size in 1..HEADER_LIMIT)
+                val header = decodeHeader(ByteArray(size).also(input::readFully))
+                storedHeader = header
+                read(stream, header)
             }
-        } else {
+        } catch (e: IOException) {
+            Timber.w(e, "Unreadable SDK catalog, waiting for refresh")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w("Invalid stored SDK catalog, waiting for refresh")
             null
         }
     }
@@ -102,21 +123,18 @@ internal class SdkCatalog @Inject constructor(
             RuleServerProvider.GITLAB -> "https://gitlab.com/mercuryli/blocker-catalog/-/raw/sdk-v1"
         }
         try {
-            val raw = download("$root/manifest.json", HEADER_LIMIT)
+            val raw = downloadHeader("$root/manifest.json")
             val header = decodeHeader(raw)
-            val previous = current()
-            val floor = synchronized(localLock) { storedHeader }
+            // A cold update needs the rollback floor, not a second copy of the old index.
+            val floor = synchronized(localLock) { storedHeader ?: readLocal { _, stored -> stored } }
             require(floor == null || header.sequence > floor.sequence || header == floor)
-            if (previous != null && header.sequence == previous.sequence) {
-                require(header.sha256 == previous.digest && header.size == previous.size)
+            val previous = if (header == floor) loadCurrent(currentCoroutineContext()) else null
+            if (previous != null) {
+                require(header.sequence == previous.sequence && header.sha256 == previous.digest && header.size == previous.size)
                 currentCoroutineContext().ensureActive()
                 synchronized(localLock) { if (!previous.fresh) installed = previous.copy(fresh = true) }
             } else {
-                val body = download("$root/rules/${header.sha256}.json", header.size)
-                header.verify(body)
-                val snapshot = SdkSnapshot(SdkRuleIndex.decode(body), header.sequence, header.sha256, true, header.size)
-                currentCoroutineContext().ensureActive()
-                commit(raw, body, snapshot)
+                install(root, raw, header)
             }
             null
         } catch (e: CancellationException) {
@@ -125,6 +143,7 @@ internal class SdkCatalog @Inject constructor(
             currentCoroutineContext().ensureActive()
             invalidate()
             val reason = when (e) {
+                is InsufficientIndexMemory -> CatalogUpdateResult.Reason.INSUFFICIENT_MEMORY
                 is CatalogNetworkException -> CatalogUpdateResult.Reason.NETWORK
                 is InvalidCatalog, is IllegalArgumentException, is CharacterCodingException -> CatalogUpdateResult.Reason.INVALID_DATA
                 is IOException, is SecurityException -> CatalogUpdateResult.Reason.LOCAL_STORAGE
@@ -139,45 +158,79 @@ internal class SdkCatalog @Inject constructor(
         installed = installed?.copy(fresh = false)
     }
 
-    private suspend fun download(url: String, limit: Int): ByteArray {
+    private suspend fun downloadHeader(url: String): ByteArray {
         val context = currentCoroutineContext()
         val output = ByteArrayOutputStream()
         fetcher.fetch(url) { input, length ->
             output.reset()
-            verifyCatalog(length <= limit) { "Oversized SDK catalog" }
-            input.copyCatalogBytes(output, limit.toLong(), "SDK catalog", context)
+            verifyCatalog(length <= HEADER_LIMIT) { "Oversized SDK catalog" }
+            input.copyCatalogBytes(output, HEADER_LIMIT.toLong(), "SDK catalog", context)
         }
         return output.toByteArray()
     }
 
     private fun decodeHeader(raw: ByteArray) = Json.decodeFromString<SdkHeader>(raw.decodeToString(throwOnInvalidSequence = true))
 
-    private fun readStored(): SdkSnapshot = DataInputStream(FileInputStream(file).buffered()).use { input ->
-        val size = input.readInt()
-        require(size in 1..HEADER_LIMIT)
-        val header = decodeHeader(ByteArray(size).also(input::readFully))
-        storedHeader = header
-        val body = ByteArray(header.size).also(input::readFully)
-        require(input.read() == -1)
-        header.verify(body)
-        SdkSnapshot(SdkRuleIndex.decode(body), header.sequence, header.sha256, false, header.size)
+    private fun readSnapshot(
+        stream: FileInputStream,
+        header: SdkHeader,
+        fresh: Boolean,
+        context: CoroutineContext,
+    ): SdkSnapshot {
+        val start = stream.channel.position()
+        verifyCatalog(stream.channel.size() - start == header.size) { "SDK catalog size mismatch" }
+        val metadata = CatalogFile("sdk/rules.json", header.size, header.sha256)
+        val verified = VerifiedCatalogFile(stream, metadata)
+        // Sample the host's heap use before building the first index. Later readings
+        // can include temporary objects from the last decode awaiting collection.
+        val budget = initialBudget ?: availableHeap()
+        val retained = installed?.index?.estimatedRetainedBytes ?: 0L
+        checkSdkIndexCapacity(verified, context, budget - retained)
+        verified.verify()
+        stream.channel.position(start)
+        val index = SdkRuleIndex.decode(object : FilterInputStream(stream) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                context.ensureActive()
+                return super.read(buffer, offset, length)
+            }
+
+            override fun read(): Int {
+                context.ensureActive()
+                return super.read()
+            }
+        })
+        context.ensureActive()
+        initialBudget = budget
+        return SdkSnapshot(index, header.sequence, header.sha256, fresh, header.size)
     }
 
-    private suspend fun commit(header: ByteArray, body: ByteArray, snapshot: SdkSnapshot) {
+    // An optional catalog refresh should not evict cached files to make space.
+    @SuppressLint("UsableSpace")
+    private suspend fun install(root: String, raw: ByteArray, header: SdkHeader) {
+        val context = currentCoroutineContext()
         val stage = File.createTempFile("sdk-", ".tmp", file.parentFile)
         try {
-            FileOutputStream(stage).use { stream ->
-                val output = DataOutputStream(stream)
-                output.writeInt(header.size)
-                output.write(header)
-                output.write(body)
-                stream.fd.sync()
+            if (header.size > synchronized(localLock) { initialBudget ?: availableHeap() }) throw InsufficientIndexMemory()
+            val prefixSize = Int.SIZE_BYTES + raw.size.toLong()
+            if (header.size > stage.usableSpace - prefixSize) throw IOException("Insufficient space for SDK catalog")
+            fetcher.fetch("$root/rules/${header.sha256}.json") { input, length ->
+                verifyCatalog(length == -1L || length == header.size) { "SDK catalog size mismatch" }
+                FileOutputStream(stage).use { stream ->
+                    val output = DataOutputStream(stream)
+                    output.writeInt(raw.size)
+                    output.write(raw)
+                    input.copyCatalogBytes(output, header.size, "SDK catalog", context)
+                    stream.fd.sync()
+                }
             }
-            val context = currentCoroutineContext()
             synchronized(localLock) {
+                val snapshot = FileInputStream(stage).use { stream ->
+                    stream.channel.position(prefixSize)
+                    readSnapshot(stream, header, fresh = true, context)
+                }
                 context.ensureActive()
                 if (!stage.renameTo(file)) throw IOException("Cannot install SDK catalog")
-                storedHeader = SdkHeader(1, snapshot.sequence, snapshot.size, snapshot.digest)
+                storedHeader = header
                 installed = snapshot
             }
         } finally {

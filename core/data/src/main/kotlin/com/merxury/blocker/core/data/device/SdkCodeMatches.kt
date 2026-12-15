@@ -36,7 +36,7 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
         val automatic = entries.filter { it.hasAutomaticClass(evidence) }.map { it.entryPoint }
     }
 
-    private val identities = index.rules.mapNotNull { rule ->
+    private val identities = index.candidates(evidence.present).mapNotNull { rule ->
         val variants = rule.variants.filterValues { evidence.present.containsAll(it.allOf) }
         if (variants.isEmpty()) null else Identity(rule, variants, evidence)
     }

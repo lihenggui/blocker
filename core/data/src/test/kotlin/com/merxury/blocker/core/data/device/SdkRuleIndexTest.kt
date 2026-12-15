@@ -48,6 +48,36 @@ class SdkRuleIndexTest {
     }
 
     @Test
+    fun givenLargeRule_whenMatching_thenPreservesAllVariantsAndStartupPaths() {
+        val classes = List(65) { "class:sample.sdk.C$it" } + ("class:sample.sdk." + "A".repeat(513))
+        val targets = List(65) { SdkInitSpec(SdkStartup.EXPLICIT, "method:Lsample/sdk/Api;->init$it()V") }
+        val variants = (0..32).associate { "v$it" to SdkVariant(classes, targets) }
+        val large = rule.copy(
+            id = "sample." + "a".repeat(100),
+            name = "A".repeat(257),
+            variants = variants,
+            components = List(1025) { "component:service:sample.sdk.Service$it" },
+        )
+        val index = SdkRuleIndex(listOf(large))
+        val facts = SdkFacts().apply { present.addAll(classes) }
+        val match = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
+        assertThat(match.rule).isEqualTo(large)
+        assertThat(match.variants).containsExactlyElementsIn(variants.keys)
+    }
+
+    @Test
+    fun givenSharedFacts_whenMatching_thenChecksEveryConditionAndKeepsCatalogOrder() {
+        val one = rule.copy(variants = mapOf("main" to SdkVariant(listOf(primary, "class:sample.sdk.One"))))
+        val two = rule.copy(id = "sample.other", variants = mapOf("main" to SdkVariant(listOf(primary, "class:sample.sdk.Two"))))
+        val index = SdkRuleIndex(listOf(one, two))
+        val facts = SdkFacts().apply { present.addAll(listOf("class:sample.sdk.Two", "class:sample.sdk.One")) }
+        assertThat(SdkCodeMatches(index, facts).resolve(app, SdkManifest())).isEmpty()
+        facts.present.add(primary)
+        assertThat(SdkCodeMatches(index, facts).resolve(app, SdkManifest()).map { it.rule })
+            .containsExactly(one, two).inOrder()
+    }
+
+    @Test
     fun givenDuplicateIdsWithDifferentClasses_whenIndexCreated_thenRejectsTheCatalog() {
         val other = rule.copy(variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
@@ -62,7 +92,7 @@ class SdkRuleIndexTest {
               ]}
             }}]}
         """.trimIndent()
-        val index = SdkRuleIndex.decode(raw.encodeToByteArray())
+        val index = SdkRuleIndex.decode(raw.byteInputStream())
         val evidence = SdkFacts().apply { present.addAll(listOf(primary, "class:sample.sdk.Init")) }
 
         val match = SdkCodeMatches(index, evidence).resolve(app, SdkManifest()).single()

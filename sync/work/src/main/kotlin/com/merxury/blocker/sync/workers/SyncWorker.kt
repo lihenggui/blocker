@@ -98,7 +98,7 @@ internal class SyncWorker @AssistedInject constructor(
 
             is CatalogUpdateResult.Failed -> when (result.reason) {
                 Reason.NETWORK -> retryOrFail()
-                Reason.INVALID_DATA, Reason.LOCAL_STORAGE -> Result.failure()
+                Reason.INVALID_DATA, Reason.LOCAL_STORAGE, Reason.INSUFFICIENT_MEMORY -> Result.failure()
             }
         }
     }

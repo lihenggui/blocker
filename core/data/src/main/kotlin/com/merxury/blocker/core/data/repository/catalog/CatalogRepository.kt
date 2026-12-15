@@ -35,7 +35,7 @@ sealed interface CatalogUpdateResult {
     data object UpToDate : CatalogUpdateResult
     data class Failed(val reason: Reason, val detail: String) : CatalogUpdateResult
 
-    enum class Reason { NETWORK, INVALID_DATA, LOCAL_STORAGE }
+    enum class Reason { NETWORK, INVALID_DATA, LOCAL_STORAGE, INSUFFICIENT_MEMORY }
 }
 
 internal class LocalCatalogRepository @Inject constructor(

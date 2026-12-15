@@ -19,102 +19,188 @@ package com.merxury.blocker.core.data.device
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
-import kotlinx.serialization.Serializable
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.CompositeDecoder
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.decodeStructure
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
-private val idPattern = Regex("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*")
+private val idPattern = Regex("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*+")
 private const val NAME = "[A-Za-z_$][A-Za-z0-9_$]*"
-private const val TYPE = "\\[{0,255}(?:[BCDFIJSZ]|L$NAME(?:/$NAME)*;)"
+private const val TYPE = "\\[{0,255}(?:[BCDFIJSZ]|L$NAME(?:/$NAME)*+;)"
 private val signalPattern = Regex(
-    "(?:class:|initializer:|component:(?:activity|service|receiver|provider):)$NAME(?:\\.$NAME)+" +
-        "|method:L$NAME(?:/$NAME)+;->$NAME\\((?:$TYPE)*+\\)(?:V|$TYPE)",
+    "(?:class:|initializer:|component:(?:activity|service|receiver|provider):)$NAME(?:\\.$NAME)++" +
+        "|method:L$NAME(?:/$NAME)++;->$NAME\\((?:$TYPE)*+\\)(?:V|$TYPE)",
 )
 
-@Serializable
-private data class Payload(val rules: List<SdkRule>)
+/** Keeps the DEX lookup keys in memory and decodes only rules that could match the app. */
+@OptIn(ExperimentalSerializationApi::class)
+internal class SdkRuleIndex private constructor(
+    records: List<ByteArray>,
+    private val declarations: Map<String, Int>,
+    val methodOwners: Set<String>,
+) {
+    val rules: List<SdkRule> = EncodedRules(records)
 
-/** Indexes the classes and methods to look up during a single DEX scan. */
-internal class SdkRuleIndex(val rules: List<SdkRule>) {
-    val classFacts: Map<String, String>
-    val methods: Set<String>
+    // Account for the packed rules, UTF-16 descriptor text and the string/table
+    // entries that stay reachable while the next snapshot is being built.
+    val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
+        declarations.keys.estimatedKeyBytes() + methodOwners.estimatedKeyBytes()
 
-    init {
-        val ruleIds = mutableSetOf<String>()
-        val owners = mutableMapOf<String, MutableSet<String>>()
-        val classes = mutableMapOf<String, MutableSet<String>>()
-        val components = mutableSetOf<String>()
-        for (rule in rules) {
-            require(ruleIds.add(rule.id))
-            require(rule.id.validId() && rule.category.validId() && rule.name.length in 1..256 && rule.name == rule.name.trim())
-            require(rule.variants.size in 1..32 && (rule.v2RuleId ?: 1) > 0)
-            require(rule.components.size <= 1024)
-            for (component in rule.components) {
-                require(component.startsWith("component:") && component.validSignal())
-                require(components.add(component.substringAfterLast(':')))
-                owners.getOrPut(component, ::mutableSetOf).add(rule.id)
-                classes.getOrPut(component.ownerClass(), ::mutableSetOf).add(rule.id)
-            }
-            for ((key, variant) in rule.variants) {
-                require(key.validId())
-                for (fact in declarations(variant)) {
-                    owners.getOrPut(fact, ::mutableSetOf).add(rule.id)
-                    classes.getOrPut(fact.ownerClass(), ::mutableSetOf).add(rule.id)
-                }
-            }
-        }
-        for (rule in rules) {
-            for (variant in rule.variants.values) {
-                require(variant.allOf.any { owners.getValue(it).size == 1 })
-                require(variant.initialization.all { classes.getValue(it.entryPoint.ownerClass()).size == 1 })
-            }
-        }
-        require(components.all { classes.getValue(it).size == 1 })
-        classFacts = owners.keys.filter { it.startsWith("class:") }
-            .associateBy { "L" + it.substringAfter(':').replace('.', '/') + ";" }
-        methods = owners.keys.filter { it.startsWith("method:") }.mapTo(mutableSetOf()) { it.substringAfter(':') }
-    }
+    operator fun contains(descriptor: String): Boolean = descriptor in declarations
 
-    private fun declarations(variant: SdkVariant): Set<String> = buildSet {
-        require(variant.allOf.size in 1..64 && variant.allOf.unique())
-        for (fact in variant.allOf) {
-            require(fact.startsWith("class:") || fact.startsWith("method:"))
-            require(fact.validSignal())
-            add(fact)
-        }
-        val entries = variant.initialization
-        require(entries.size <= 64 && entries.map { it.entryPoint }.unique())
-        for ((route, target) in entries) {
-            require(target.validSignal())
-            when (route) {
-                SdkStartup.AUTOMATIC -> {
-                    require(target.startsWith("initializer:") || target.startsWith("component:provider:"))
-                    add("class:" + target.ownerClass())
-                }
-
-                SdkStartup.EXPLICIT, SdkStartup.DEFERRED -> require(target.startsWith("method:"))
-            }
-            add(target)
-        }
-    }
+    fun candidates(present: Set<String>): List<SdkRule> = present.mapNotNull { declarations[it.dexDescriptor()] }
+        .filter { it != SHARED }
+        .distinct()
+        .sorted()
+        .map(rules::get)
 
     companion object {
-        fun decode(raw: ByteArray): SdkRuleIndex {
-            val payload = Json.decodeFromString<Payload>(raw.decodeToString(throwOnInvalidSequence = true))
-            return SdkRuleIndex(payload.rules)
+        fun decode(input: InputStream): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder, input)
+
+        operator fun invoke(rules: List<SdkRule>): SdkRuleIndex = Builder().apply {
+            rules.forEach(::add)
+        }.build()
+    }
+
+    private class Builder {
+        private val ids = hashSetOf<String>()
+        private val declarations = HashMap<String, Int>()
+        private val exclusiveClasses = HashMap<String, Int>()
+        private val identities = mutableListOf<List<String>>()
+        private val records = mutableListOf<ByteArray>()
+        private val buffer = ByteArrayOutputStream()
+
+        fun add(rule: SdkRule) {
+            require(idPattern.matches(rule.id) && ids.add(rule.id) && idPattern.matches(rule.category))
+            require(rule.name.isNotEmpty() && rule.name == rule.name.trim())
+            require(rule.variants.isNotEmpty() && (rule.v2RuleId ?: 1) > 0)
+            for (component in rule.components) {
+                require(component.startsWith("component:") && component.validSignal())
+                require(exclusiveClasses.put(component.ownerDescriptor(), records.size) == null)
+            }
+            for ((key, variant) in rule.variants) {
+                require(idPattern.matches(key))
+                addVariant(variant)
+            }
+            buffer.reset()
+            Json.encodeToStream(rule, buffer)
+            records.add(buffer.toByteArray())
+        }
+
+        private fun addVariant(variant: SdkVariant) {
+            require(variant.allOf.isNotEmpty() && variant.allOf.toSet().size == variant.allOf.size)
+            identities.add(
+                variant.allOf.map { fact ->
+                    require(fact.startsWith("class:") || fact.startsWith("method:"))
+                    require(fact.validSignal())
+                    fact.dexDescriptor().also(::claim)
+                },
+            )
+            val targets = hashSetOf<String>()
+            for ((route, target) in variant.initialization) {
+                require(target.validSignal() && targets.add(target))
+                val owner = target.ownerDescriptor()
+                val previous = exclusiveClasses.put(owner, records.size)
+                require(previous == null || previous == records.size)
+                when (route) {
+                    SdkStartup.AUTOMATIC -> {
+                        require(target.startsWith("initializer:") || target.startsWith("component:provider:"))
+                        claim(owner)
+                    }
+
+                    SdkStartup.EXPLICIT, SdkStartup.DEFERRED -> {
+                        require(target.startsWith("method:"))
+                        claim(target.dexDescriptor())
+                    }
+                }
+            }
+        }
+
+        // A descriptor belongs to one rule or is shared. Keep a single lookup for DEX
+        // scanning and matching, including declarations reused across variants.
+        private fun claim(descriptor: String) {
+            val position = records.size
+            val previous = declarations[descriptor]
+            if (previous == null) {
+                declarations[descriptor] = position
+            } else if (previous != position) {
+                declarations[descriptor] = SHARED
+            }
+        }
+
+        fun build(): SdkRuleIndex {
+            // Every matching variant has a unique declaration. The scanner rechecks
+            // its complete allOf list after selecting the corresponding rules.
+            require(identities.all { required -> required.any { declarations.getValue(it) != SHARED } })
+            val methodOwners = hashSetOf<String>()
+            for ((descriptor, position) in declarations) {
+                val owner = descriptor.substringBefore("->")
+                if (owner != descriptor) methodOwners.add(owner)
+                exclusiveClasses[owner]?.let { require(it == position) }
+            }
+            return SdkRuleIndex(records, declarations, methodOwners)
+        }
+    }
+
+    private object RulesDecoder : DeserializationStrategy<SdkRuleIndex> {
+        override val descriptor = ListSerializer(SdkRule.serializer()).descriptor
+
+        override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
+            val builder = Builder()
+            while (true) {
+                val position = decodeElementIndex(descriptor)
+                if (position == CompositeDecoder.DECODE_DONE) break
+                builder.add(decodeSerializableElement(descriptor, position, SdkRule.serializer()))
+            }
+            builder.build()
+        }
+    }
+
+    private object PayloadDecoder : DeserializationStrategy<SdkRuleIndex> {
+        override val descriptor = buildClassSerialDescriptor("SdkCatalog") {
+            element("rules", RulesDecoder.descriptor)
+        }
+
+        override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
+            require(decodeElementIndex(descriptor) == 0)
+            val index = decodeSerializableElement(descriptor, 0, RulesDecoder)
+            require(decodeElementIndex(descriptor) == CompositeDecoder.DECODE_DONE)
+            index
         }
     }
 }
 
-private fun String.ownerClass() = if (startsWith("method:")) {
-    removePrefix("method:L").substringBefore(";->").replace('/', '.')
-} else {
-    substringAfterLast(':')
+private const val SHARED = -1
+private const val KEY_OVERHEAD_BYTES = 64L
+
+private fun Set<String>.estimatedKeyBytes(): Long = sumOf { KEY_OVERHEAD_BYTES + it.length.toLong() * Char.SIZE_BYTES }
+
+@OptIn(ExperimentalSerializationApi::class)
+private class EncodedRules(private val records: List<ByteArray>) : AbstractList<SdkRule>() {
+    override val size get() = records.size
+
+    override fun get(index: Int): SdkRule = Json.decodeFromStream(records[index].inputStream())
 }
 
-private fun String.validSignal() = length <= 512 && signalPattern.matches(this) && ownerClass().isSdkClass()
+private fun String.dexDescriptor() = if (startsWith("method:")) substringAfter(':') else ownerDescriptor()
 
-private fun String.isSdkClass() = !startsWith("android.") && !startsWith("androidx.") && !startsWith("java.") && !startsWith("kotlin.")
+private fun String.ownerDescriptor() = if (startsWith("method:")) {
+    substringAfter(':').substringBefore("->")
+} else {
+    "L" + substringAfterLast(':').replace('.', '/') + ";"
+}
 
-private fun String.validId() = length <= 96 && idPattern.matches(this)
-
-private fun List<*>.unique() = toSet().size == size
+private fun String.validSignal(): Boolean {
+    if (!signalPattern.matches(this)) return false
+    val owner = ownerDescriptor()
+    return !owner.startsWith("Landroid/") && !owner.startsWith("Landroidx/") &&
+        !owner.startsWith("Ljava/") && !owner.startsWith("Lkotlin/")
+}
