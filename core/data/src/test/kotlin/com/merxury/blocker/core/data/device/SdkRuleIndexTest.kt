@@ -117,6 +117,7 @@ class SdkRuleIndexTest {
         val decoys = listOf(
             variant.copy(allOf = listOf(provider)),
             variant.copy(allOf = listOf(primary, "component:provider:sample.sdk.Init")),
+            variant.copy(allOf = listOf("instance:Lsample/sdk/Api;->start()V")),
             variant.copy(allOf = listOf(primary, "initializer:sample.sdk.Init")),
             variant.copy(initialization = listOf(target.copy(entryPoint = provider))),
             variant.copy(initialization = listOf(target.copy(entryPoint = "method:Lsample/sdk/Init;->start()V"))),

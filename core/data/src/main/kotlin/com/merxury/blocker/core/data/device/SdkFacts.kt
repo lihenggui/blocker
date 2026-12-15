@@ -132,8 +132,20 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
                 if (++instructions % 256 == 0) context.ensureActive()
                 val dispatch = when (instruction.opcode) {
                     Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE -> SdkDispatch.STATIC
+
                     Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE -> SdkDispatch.VIRTUAL
+
                     Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE -> SdkDispatch.INTERFACE
+
+                    Opcode.INVOKE_SUPER, Opcode.INVOKE_SUPER_RANGE -> {
+                        val owner = ((instruction as ReferenceInstruction).reference as MethodReference).definingClass
+                        when (owner) {
+                            cls.superclass -> SdkDispatch.VIRTUAL
+                            in cls.interfaces -> SdkDispatch.INTERFACE
+                            else -> continue
+                        }
+                    }
+
                     else -> continue
                 }
                 val target = (instruction as ReferenceInstruction).reference as MethodReference

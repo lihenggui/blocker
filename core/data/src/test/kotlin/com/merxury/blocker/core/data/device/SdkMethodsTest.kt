@@ -243,8 +243,8 @@ class SdkMethodsTest {
         val abstractClass = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x401)
         val contract = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x601)
         val static = temp.sdkApk(sdkDefinition())
-        suspend fun observed(definition: File, opcode: Opcode, range: Boolean = false, callerType: String = "Lapp/Main;"): List<SdkEntryPoint> {
-            val host = temp.sdkApk(caller(callerType, range, opcode))
+        suspend fun observed(definition: File, opcode: Opcode, range: Boolean = false, callerType: String = "Lapp/Main;", parent: String = "Ljava/lang/Object;"): List<SdkEntryPoint> {
+            val host = temp.sdkApk(caller(callerType, range, opcode), superclass = parent)
             val facts = scanSdkFacts(listOf(host, definition), rules)
             val match = SdkCodeMatches(rules, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
             return match.initialization.getValue("main").map { it.entryPoint }
@@ -252,6 +252,10 @@ class SdkMethodsTest {
 
         val expected = SdkEntryPoint.InstanceMethod(descriptor)
         assertThat(observed(virtual, Opcode.INVOKE_VIRTUAL)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER, parent = SDK_OWNER)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER_RANGE, true, parent = SDK_OWNER)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER)).isEmpty()
+        assertThat(observed(static, Opcode.INVOKE_SUPER, parent = SDK_OWNER)).isEmpty()
         assertThat(observed(abstractClass, Opcode.INVOKE_VIRTUAL_RANGE, true)).containsExactly(expected)
         assertThat(observed(contract, Opcode.INVOKE_INTERFACE)).containsExactly(expected)
         assertThat(observed(contract, Opcode.INVOKE_INTERFACE_RANGE, true)).containsExactly(expected)
