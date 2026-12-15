@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
+import java.io.DataOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.coroutines.EmptyCoroutineContext
@@ -36,7 +37,7 @@ class SdkCatalogTest {
     private val provider = RuleServerProvider.GITHUB
     private var payload = """{"rules":[]}""".encodeToByteArray()
     private var sequence = 4
-    private var format = 1
+    private var format = 2
     private var cancel = false
     private var oversize = false
     private var streamBody: ((ByteArray) -> InputStream)? = null
@@ -49,7 +50,7 @@ class SdkCatalogTest {
         val body = if (url.endsWith("manifest.json")) {
             """{"format":$format,"sequence":$sequence,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
         } else {
-            assertThat(url).endsWith("/sdk-v1/rules/${digest()}.json")
+            assertThat(url).endsWith("/sdk-v2/rules/${digest()}.json")
             streamBody?.let { stream ->
                 stream(payload).use { consume(it, -1L) }
                 return@SdkCatalog
@@ -57,6 +58,26 @@ class SdkCatalogTest {
             payload
         }
         consume(body.inputStream(), if (oversize) Long.MAX_VALUE else body.size.toLong())
+    }
+
+    @Test
+    fun givenOfflineLegacyCache_whenUpdating_thenUsesIndependentSequenceAndRejectsOlderFormats() = runTest {
+        val header = """{"format":1,"sequence":52,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
+        DataOutputStream(temporary.root.resolve("sdk-catalog-v1").outputStream()).use {
+            it.writeInt(header.size)
+            it.write(header)
+            it.write(payload)
+        }
+        val store = catalog()
+        val offline = checkNotNull(store.current())
+        assertThat(offline.sequence).isEqualTo(52L)
+        assertThat(offline.recognitionRevision).isNull()
+        assertThat(store.refresh(provider)).isNull()
+        assertThat(store.current()?.sequence).isEqualTo(sequence.toLong())
+        format = 1
+        sequence = 53
+        assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+        assertThat(catalog().current()?.sequence).isEqualTo(4L)
     }
 
     @Test
@@ -76,7 +97,7 @@ class SdkCatalogTest {
         val reopened = checkNotNull(catalog().current())
         assertThat(reopened.size).isEqualTo(payload.size.toLong())
         assertThat(reopened.index.candidates(setOf("class:sdk.C4999")).single().id).isEqualTo("sdk4999")
-        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v2")
     }
 
     @Test
@@ -91,7 +112,7 @@ class SdkCatalogTest {
             assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
             assertThat(store.current()).isEqualTo(previous.copy(fresh = false))
             assertThat(catalog().current()?.sequence).isEqualTo(previous.sequence)
-            assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+            assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v2")
         }
     }
 
@@ -119,7 +140,7 @@ class SdkCatalogTest {
         }
         assertThat(runCatching { store.refresh(provider) }.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
         assertThat(store.current()).isSameInstanceAs(previous)
-        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v1")
+        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v2")
     }
 
     @Test
@@ -177,7 +198,7 @@ class SdkCatalogTest {
         requests.clear()
         assertThat(store.refresh(provider)).isNull()
         assertThat(requests).hasSize(1)
-        assertThat(requests.single()).startsWith("https://raw.githubusercontent.com/lihenggui/blocker-catalog/sdk-v1/")
+        assertThat(requests.single()).startsWith("https://raw.githubusercontent.com/lihenggui/blocker-catalog/sdk-v2/")
         sequence--
         assertThat(store.refresh(RuleServerProvider.GITLAB)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
         assertThat(store.current()).isEqualTo(before.copy(fresh = false))
@@ -209,7 +230,7 @@ class SdkCatalogTest {
     @Test
     fun givenBrokenLocalPayload_whenRefreshing_thenEnforcesKnownSequenceAndRepairsFromVerifiedBytes() = runTest {
         assertThat(catalog().refresh(provider)).isNull()
-        temporary.root.resolve("sdk-catalog-v1").appendBytes(byteArrayOf(1))
+        temporary.root.resolve("sdk-catalog-v2").appendBytes(byteArrayOf(1))
         val restarted = catalog()
         assertThat(restarted.current()).isNull()
         sequence--

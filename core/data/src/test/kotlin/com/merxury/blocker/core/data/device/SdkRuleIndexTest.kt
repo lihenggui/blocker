@@ -221,4 +221,23 @@ class SdkRuleIndexTest {
         )
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
     }
+
+    @Test
+    fun givenSharedComponent_whenBuildingIndex_thenRejectsUnconfirmedOrConflictingClaims() {
+        val shared = "component:provider:sample.sdk.Common"
+        val first = rule.copy(sharedComponents = listOf(shared))
+        val second = first.copy(id = "other", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
+        val startup = variant.copy(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, shared)))
+        val invalid = listOf(
+            listOf(first),
+            listOf(first.copy(sharedComponents = listOf(shared, shared))),
+            listOf(first, second.copy(sharedComponents = listOf(shared.replace("provider", "service")))),
+            listOf(first, second.copy(components = listOf(shared))),
+            listOf(first, second, rule.copy(id = "third", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Common"))))),
+            listOf(first.copy(variants = mapOf("main" to startup)), second),
+        )
+        for (rules in invalid) {
+            assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules) }
+        }
+    }
 }

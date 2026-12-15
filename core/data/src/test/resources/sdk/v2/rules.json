@@ -17,6 +17,10 @@
             },
             {
               "route": "explicit",
+              "entryPoint": "instance:Lexample/sdk/Init;->start()V"
+            },
+            {
+              "route": "explicit",
               "entryPoint": "method:Lexample/sdk/Init;->start()V"
             }
           ]

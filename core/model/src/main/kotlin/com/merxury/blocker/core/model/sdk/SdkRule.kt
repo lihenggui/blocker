@@ -31,6 +31,7 @@ data class SdkRule(
     val v2RuleId: Int? = null,
     val variants: Map<String, SdkVariant>,
     val components: List<String> = emptyList(),
+    val sharedComponents: List<String> = emptyList(),
 )
 
 @Serializable
@@ -73,17 +74,20 @@ data class SdkMatch(
     /** Identifies the scanner and catalog used for this match. Null for a stale catalog. */
     val recognitionRevision: String?,
     val components: List<SdkComponent> = emptyList(),
+    /** Manifest components that multiple SDKs can supply. Their presence cannot establish ownership. */
+    val sharedComponents: List<SdkComponent> = emptyList(),
 ) {
     val sdkId: String get() = rule.id
 
     val variants: Set<String> get() = initialization.keys
 }
 
-/** An enabled manifest path or an observed static call site. Neither proves execution. */
+/** An enabled manifest path or an observed call site. Neither proves execution. */
 data class SdkInitialization(val route: SdkStartup, val entryPoint: SdkEntryPoint)
 
 sealed interface SdkEntryPoint {
     data class StaticMethod(val descriptor: String) : SdkEntryPoint
+    data class InstanceMethod(val descriptor: String) : SdkEntryPoint
     data class Initializer(val className: String) : SdkEntryPoint
     data class Provider(val className: String) : SdkEntryPoint
 }
