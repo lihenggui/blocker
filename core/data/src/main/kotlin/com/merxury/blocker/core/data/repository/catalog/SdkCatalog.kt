@@ -42,7 +42,7 @@ import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
-private const val SDK_FORMAT = 3
+private const val SDK_FORMAT = 2
 private const val HEADER_LIMIT = 4096
 
 @Serializable
@@ -76,8 +76,8 @@ internal class SdkCatalog(
     @Inject
     constructor(@FilesDir filesDir: File, fetcher: CatalogHttpFetcher) : this(filesDir, ::availableHeapBytes, fetcher)
 
-    private val files = (SDK_FORMAT downTo 1).map { it to filesDir.resolve("sdk-catalog-v$it") }
-    private val file = files.first().second
+    private val file = filesDir.resolve("sdk-catalog-v$SDK_FORMAT")
+    private val legacyFile = filesDir.resolve("sdk-catalog-v1")
     private val refreshLock = Mutex()
     private val localLock = Any()
 
@@ -99,7 +99,11 @@ internal class SdkCatalog(
     }
 
     private fun <T> readLocal(read: (FileInputStream, SdkHeader) -> T): T? {
-        val (expectedFormat, source) = files.firstOrNull { (_, candidate) -> candidate.exists() } ?: return null
+        val (expectedFormat, source) = when {
+            file.exists() -> SDK_FORMAT to file
+            legacyFile.exists() -> 1 to legacyFile
+            else -> return null
+        }
         return try {
             FileInputStream(source).use { stream ->
                 val input = DataInputStream(stream)
@@ -131,7 +135,7 @@ internal class SdkCatalog(
             require(header.format == SDK_FORMAT)
             // A cold update needs the rollback floor, not a second copy of the old index.
             val floor = synchronized(localLock) { storedHeader ?: readLocal { _, stored -> stored } }
-            // Each format has its own sequence. Verified older caches stay usable offline until the first v3 install.
+            // Each format has its own sequence. A verified v1 cache stays usable offline until the first v2 install.
             require(floor == null || floor.format < header.format || header.sequence > floor.sequence || header == floor)
             val previous = if (header == floor) loadCurrent(currentCoroutineContext()) else null
             if (previous != null) {

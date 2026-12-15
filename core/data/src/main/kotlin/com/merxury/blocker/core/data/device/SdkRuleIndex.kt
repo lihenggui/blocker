@@ -68,9 +68,9 @@ internal class SdkRuleIndex private constructor(
         .map(rules::get)
 
     companion object {
-        fun decode(input: InputStream, format: Int = 3): SdkRuleIndex {
-            require(format in 1..3)
-            val rule = if (format >= 3) SdkRule.serializer() else LegacyRuleDecoder
+        fun decode(input: InputStream, format: Int = 2): SdkRuleIndex {
+            require(format in 1..2)
+            val rule = if (format == 2) SdkRule.serializer() else LegacyRuleDecoder
             return Json.decodeFromStream(PayloadDecoder(RulesDecoder(rule)), input)
         }
 

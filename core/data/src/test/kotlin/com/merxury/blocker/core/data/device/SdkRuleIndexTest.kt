@@ -352,29 +352,27 @@ class SdkRuleIndexTest {
         )
         for (capabilities in invalidJson) {
             assertThrows(IllegalArgumentException::class.java) {
-                SdkRuleIndex.decode(rawCatalog(capabilities).byteInputStream(), format = 3)
+                SdkRuleIndex.decode(rawCatalog(capabilities).byteInputStream(), format = 2)
             }
         }
     }
 
     @Test
-    fun givenCapabilitiesInOlderFormats_whenDecoding_thenRejectsInjection() {
+    fun givenCapabilitiesInV1Format_whenDecoding_thenRejectsInjection() {
         val without = rawCatalog()
         val empty = rawCatalog("[]")
         val populated = rawCatalog("""[{"kind":"ads","allOf":["class:sample.sdk.Ad"]}]""")
 
-        for (legacy in listOf(1, 2)) {
-            assertThat(SdkRuleIndex.decode(without.byteInputStream(), legacy).rules).hasSize(1)
-            for (injected in listOf(empty, populated)) {
-                assertThrows(IllegalArgumentException::class.java) {
-                    SdkRuleIndex.decode(injected.byteInputStream(), legacy)
-                }
+        assertThat(SdkRuleIndex.decode(without.byteInputStream(), 1).rules).hasSize(1)
+        for (injected in listOf(empty, populated)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SdkRuleIndex.decode(injected.byteInputStream(), 1)
             }
         }
-        assertThat(SdkRuleIndex.decode(without.byteInputStream(), 3).rules.single().capabilities).isEmpty()
-        assertThat(SdkRuleIndex.decode(empty.byteInputStream(), 3).rules.single().capabilities).isEmpty()
-        assertThat(SdkRuleIndex.decode(populated.byteInputStream(), 3).rules.single().capabilities).hasSize(1)
-        for (unsupported in listOf(0, 4)) {
+        assertThat(SdkRuleIndex.decode(without.byteInputStream(), 2).rules.single().capabilities).isEmpty()
+        assertThat(SdkRuleIndex.decode(empty.byteInputStream(), 2).rules.single().capabilities).isEmpty()
+        assertThat(SdkRuleIndex.decode(populated.byteInputStream(), 2).rules.single().capabilities).hasSize(1)
+        for (unsupported in listOf(0, 3)) {
             assertThrows(IllegalArgumentException::class.java) {
                 SdkRuleIndex.decode(without.byteInputStream(), unsupported)
             }

@@ -216,8 +216,8 @@ class SdkMethodsTest {
 
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         assertThat(scan(catalog)).isEmpty()
-        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/rules.json")).use { it.readBytes() }
-        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/manifest.json")).use { it.readBytes() }
+        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { it.readBytes() }
+        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/manifest.json")).use { it.readBytes() }
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         val newSdk = scan(catalog).single()
         assertThat(newSdk.sdkId).isEqualTo("example.metrics")
@@ -241,7 +241,23 @@ class SdkMethodsTest {
     @Test
     fun givenCapabilityClassesAcrossSplits_whenScanned_thenJoinsDexEvidenceWithoutAlteringOtherFields() = runTest {
         val app = installedApp("host.app").key
-        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/rules.json")).use { SdkRuleIndex.decode(it, format = 3) }
+        val baseRule = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json"))
+            .use { SdkRuleIndex.decode(it) }
+            .rules
+            .single()
+        val rules = SdkRuleIndex(
+            listOf(
+                baseRule.copy(
+                    capabilities = listOf(
+                        SdkCapabilityCondition(SdkCapabilityKind.ADS, listOf("class:example.sdk.AdBanner")),
+                        SdkCapabilityCondition(
+                            SdkCapabilityKind.TRACKING,
+                            listOf("class:example.sdk.Tracker", "class:example.sdk.Session"),
+                        ),
+                    ),
+                ),
+            ),
+        )
         val adBanner = sdkDefinition(type = "Lexample/sdk/AdBanner;", access = 1)
         val tracker = sdkDefinition(type = "Lexample/sdk/Tracker;", access = 1)
         val session = sdkDefinition(type = "Lexample/sdk/Session;", access = 1)
@@ -350,7 +366,7 @@ class SdkMethodsTest {
 
     private fun manifest(sequence: Int, body: ByteArray): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
-        return """{"format":3,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
+        return """{"format":2,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
     }
 
     private fun caller(
