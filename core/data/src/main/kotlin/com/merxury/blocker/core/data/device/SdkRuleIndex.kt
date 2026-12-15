@@ -39,11 +39,12 @@ internal class SdkRuleIndex(val rules: List<SdkRule>) {
     val methods: Set<String>
 
     init {
-        require(rules.size <= 4096 && rules.distinctBy { it.id }.size == rules.size)
+        val ruleIds = mutableSetOf<String>()
         val owners = mutableMapOf<String, MutableSet<String>>()
         val classes = mutableMapOf<String, MutableSet<String>>()
         val components = mutableSetOf<String>()
         for (rule in rules) {
+            require(ruleIds.add(rule.id))
             require(rule.id.validId() && rule.category.validId() && rule.name.length in 1..256 && rule.name == rule.name.trim())
             require(rule.variants.size in 1..32 && (rule.v2RuleId ?: 1) > 0)
             require(rule.components.size <= 1024)

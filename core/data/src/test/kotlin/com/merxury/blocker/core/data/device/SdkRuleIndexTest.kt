@@ -34,6 +34,26 @@ class SdkRuleIndexTest {
     private val rule = SdkRule("sample.metrics", "Metrics", "analytics", variants = mapOf("main" to variant))
 
     @Test
+    fun givenLargeCatalog_whenIndexCreated_thenMatchesTheLastRule() {
+        val rules = List(5_000) { index ->
+            val identity = SdkVariant(listOf("class:sample.sdk.Client$index"))
+            rule.copy(id = "sample.sdk$index", variants = mapOf("main" to identity))
+        }
+        val index = SdkRuleIndex(rules)
+        val facts = SdkFacts().apply { present.add("class:sample.sdk.Client4999") }
+
+        val match = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
+
+        assertThat(match.sdkId).isEqualTo(rules.last().id)
+    }
+
+    @Test
+    fun givenDuplicateIdsWithDifferentClasses_whenIndexCreated_thenRejectsTheCatalog() {
+        val other = rule.copy(variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
+        assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
+    }
+
+    @Test
     fun givenRemovedStartupMetadata_whenMatching_thenRetainsCodeIdentityWithoutInitialization() {
         val raw = """
             {"rules":[{"id":"sample.metrics","name":"Metrics","category":"analytics","variants":{
