@@ -32,7 +32,24 @@ data class SdkRule(
     val variants: Map<String, SdkVariant>,
     val components: List<String> = emptyList(),
     val sharedComponents: List<String> = emptyList(),
+    val capabilities: List<SdkCapabilityCondition> = emptyList(),
 )
+
+/** Static class evidence for an SDK-level capability. Presence does not prove execution or authorize control. */
+@Serializable
+data class SdkCapabilityCondition(
+    val kind: SdkCapabilityKind,
+    val allOf: List<String>,
+)
+
+@Serializable
+enum class SdkCapabilityKind {
+    @SerialName("ads")
+    ADS,
+
+    @SerialName("tracking")
+    TRACKING,
+}
 
 @Serializable
 data class SdkVariant(
@@ -76,6 +93,8 @@ data class SdkMatch(
     val components: List<SdkComponent> = emptyList(),
     /** Manifest components that multiple SDKs can supply. Their presence cannot establish ownership. */
     val sharedComponents: List<SdkComponent> = emptyList(),
+    /** SDK-level static capabilities whose class markers are present in the installed APKs. Does not prove execution or authorize control. */
+    val capabilities: Set<SdkCapabilityKind> = emptySet(),
 ) {
     val sdkId: String get() = rule.id
 

@@ -18,6 +18,8 @@ package com.merxury.blocker.core.data.device
 
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.sdk.SdkCapabilityCondition
+import com.merxury.blocker.core.model.sdk.SdkCapabilityKind
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkInitialization
@@ -240,5 +242,232 @@ class SdkRuleIndexTest {
         for (rules in invalid) {
             assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules) }
         }
+    }
+
+    @Test
+    fun givenCapabilityConditions_whenMatching_thenAppliesAndWithinConditionAndOrPerKindAndRequiresIdentity() {
+        val adA = "class:sample.sdk.Ads\$Banner"
+        val adB = "class:sample.sdk.AdsLoader"
+        val adAlt = "class:sample.sdk.Interstitial"
+        val track = "class:sample.sdk.Tracker"
+        val configured = rule.copy(
+            capabilities = listOf(
+                capability(SdkCapabilityKind.ADS, adA, adB),
+                capability(SdkCapabilityKind.ADS, adAlt),
+                capability(SdkCapabilityKind.TRACKING, track),
+            ),
+        )
+        val index = SdkRuleIndex(listOf(configured))
+
+        val capabilityOnly = SdkFacts().apply { present.addAll(listOf(adA, adB, adAlt, track)) }
+        assertThat(index.candidates(capabilityOnly.present)).isEmpty()
+        assertThat(SdkCodeMatches(index, capabilityOnly).resolve(app, SdkManifest())).isEmpty()
+
+        val facts = SdkFacts().apply { present.add(primary) }
+        fun resolved() = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
+        assertThat(resolved().capabilities).isEmpty()
+        assertThat(resolved().components).isEmpty()
+        assertThat(resolved().initialization.getValue("main")).isEmpty()
+        assertThat(resolved().metadataReadable).isTrue()
+
+        facts.present.add(adA)
+        assertThat(resolved().capabilities).isEmpty()
+        facts.present.add(adB)
+        assertThat(resolved().capabilities).containsExactly(SdkCapabilityKind.ADS)
+        facts.present.remove(adB)
+        facts.present.add(adAlt)
+        assertThat(resolved().capabilities).containsExactly(SdkCapabilityKind.ADS)
+        facts.present.add(track)
+
+        val both = resolved()
+        assertThat(both.capabilities).containsExactly(SdkCapabilityKind.ADS, SdkCapabilityKind.TRACKING)
+        assertThat(both.variants).containsExactly("main")
+        assertThat(both.components).isEmpty()
+        assertThat(both.sharedComponents).isEmpty()
+        assertThat(both.callers).isEmpty()
+    }
+
+    @Test
+    fun givenMalformedOrDuplicateCapabilities_whenIndexCreated_thenRejectsTheCatalog() {
+        val adA = "class:sample.sdk.AdA"
+        val adB = "class:sample.sdk.AdB"
+        val reservedMarkers = listOf(
+            "class:android.app.Activity",
+            "class:androidx.startup.Init",
+            "class:java.lang.String",
+            "class:javax.crypto.Cipher",
+            "class:kotlin.Unit",
+            "class:kotlinx.coroutines.Job",
+        )
+        val badMarkers = listOf(
+            "method:Lsample/sdk/AdA;->show()V",
+            "instance:Lsample/sdk/AdA;->show()V",
+            "component:service:sample.sdk.AdA",
+            "initializer:sample.sdk.AdA",
+            "prefix:sample.sdk",
+            "class:AdA",
+            "class:sample..AdA",
+            "class:sample/sdk/AdA",
+        ) + reservedMarkers
+        val invalidCapabilities = badMarkers.map { listOf(capability(SdkCapabilityKind.ADS, it)) } + listOf(
+            listOf(capability(SdkCapabilityKind.ADS)),
+            listOf(capability(SdkCapabilityKind.ADS, adA, adA)),
+            listOf(capability(SdkCapabilityKind.ADS, adA), capability(SdkCapabilityKind.ADS, adA)),
+            listOf(capability(SdkCapabilityKind.ADS, adA, adB), capability(SdkCapabilityKind.ADS, adB, adA)),
+        )
+        for (capabilities in invalidCapabilities) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SdkRuleIndex(listOf(rule.copy(capabilities = capabilities)))
+            }
+        }
+        val reservedSignals = reservedMarkers + listOf(
+            "method:Ljavax/crypto/Cipher;->getInstance()V",
+            "method:Lkotlinx/coroutines/Job;->cancel()V",
+        )
+        for (signal in reservedSignals) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SdkRuleIndex(listOf(sdkRule(rule.id, listOf(signal))))
+            }
+        }
+
+        val dual = SdkRuleIndex(
+            listOf(
+                rule.copy(
+                    capabilities = listOf(
+                        capability(SdkCapabilityKind.ADS, adA),
+                        capability(SdkCapabilityKind.TRACKING, adA),
+                    ),
+                ),
+            ),
+        )
+        val facts = SdkFacts().apply { present.addAll(listOf(primary, adA)) }
+        assertThat(SdkCodeMatches(dual, facts).resolve(app, SdkManifest()).single().capabilities)
+            .containsExactly(SdkCapabilityKind.ADS, SdkCapabilityKind.TRACKING)
+
+        val invalidJson = listOf(
+            """[{"kind":"analytics","allOf":["$adA"]}]""",
+            """[{"kind":"ADS","allOf":["$adA"]}]""",
+            "null",
+            """[{"kind":"ads","allOf":["$adA"],"extra":true}]""",
+        )
+        for (capabilities in invalidJson) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SdkRuleIndex.decode(rawCatalog(capabilities).byteInputStream(), format = 3)
+            }
+        }
+    }
+
+    @Test
+    fun givenCapabilitiesInOlderFormats_whenDecoding_thenRejectsInjection() {
+        val without = rawCatalog()
+        val empty = rawCatalog("[]")
+        val populated = rawCatalog("""[{"kind":"ads","allOf":["class:sample.sdk.Ad"]}]""")
+
+        for (legacy in listOf(1, 2)) {
+            assertThat(SdkRuleIndex.decode(without.byteInputStream(), legacy).rules).hasSize(1)
+            for (injected in listOf(empty, populated)) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    SdkRuleIndex.decode(injected.byteInputStream(), legacy)
+                }
+            }
+        }
+        assertThat(SdkRuleIndex.decode(without.byteInputStream(), 3).rules.single().capabilities).isEmpty()
+        assertThat(SdkRuleIndex.decode(empty.byteInputStream(), 3).rules.single().capabilities).isEmpty()
+        assertThat(SdkRuleIndex.decode(populated.byteInputStream(), 3).rules.single().capabilities).hasSize(1)
+        for (unsupported in listOf(0, 4)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SdkRuleIndex.decode(without.byteInputStream(), unsupported)
+            }
+        }
+    }
+
+    @Test
+    fun givenCapabilityMarkerOwnedByAnotherSdk_whenIndexCreated_thenRejectsBothRuleOrders() {
+        val marker = "class:sample.shared.Marker"
+        val otherCore = "class:sample.other.Core"
+        val sharedProvider = "component:provider:sample.shared.Marker"
+        val owner = rule.copy(capabilities = listOf(capability(SdkCapabilityKind.ADS, marker)))
+        fun other(
+            allOf: List<String> = listOf(otherCore),
+            initialization: List<SdkInitSpec> = emptyList(),
+            components: List<String> = emptyList(),
+            sharedComponents: List<String> = emptyList(),
+            capabilities: List<SdkCapabilityCondition> = emptyList(),
+        ) = sdkRule("sample.other", allOf, initialization, components, sharedComponents, capabilities)
+
+        val conflicts = listOf(
+            listOf(owner, other(capabilities = listOf(capability(SdkCapabilityKind.TRACKING, marker)))),
+            listOf(owner, other(allOf = listOf(marker))),
+            listOf(owner, other(allOf = listOf("method:Lsample/shared/Marker;->run()V"))),
+            listOf(
+                owner.copy(variants = mapOf("main" to SdkVariant(listOf(primary, marker)))),
+                other(allOf = listOf(otherCore, marker)),
+            ),
+            listOf(
+                owner.copy(variants = mapOf("main" to SdkVariant(listOf(primary, "method:Lsample/shared/Marker;->a()V")))),
+                other(allOf = listOf(otherCore, "method:Lsample/shared/Marker;->b()V")),
+            ),
+            listOf(owner, other(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.shared.Marker")))),
+            listOf(owner, other(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, sharedProvider)))),
+            listOf(owner, other(initialization = listOf(SdkInitSpec(SdkStartup.EXPLICIT, "method:Lsample/shared/Marker;->init()V")))),
+            listOf(owner, other(initialization = listOf(SdkInitSpec(SdkStartup.DEFERRED, "instance:Lsample/shared/Marker;->init()V")))),
+            listOf(owner, other(components = listOf("component:service:sample.shared.Marker"))),
+            listOf(owner.copy(sharedComponents = listOf(sharedProvider)), other(sharedComponents = listOf(sharedProvider))),
+            listOf(
+                owner,
+                other(sharedComponents = listOf(sharedProvider)),
+                sdkRule("sample.third", listOf("class:sample.third.Core"), sharedComponents = listOf(sharedProvider)),
+            ),
+        )
+
+        for (rules in conflicts) {
+            assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules) }
+            assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules.reversed()) }
+        }
+    }
+
+    @Test
+    fun givenSameSdkOwnsClassAcrossSections_whenIndexCreated_thenAllowsSelfReuseAndIndexesCapabilityClasses() {
+        val methodOwner = "class:sample.sdk.Api"
+        val componentClass = "class:sample.sdk.AdService"
+        val standalone = "class:sample.sdk.AdBanner"
+        val selfRule = sdkRule(
+            id = rule.id,
+            allOf = listOf("method:Lsample/sdk/Api;->start()V"),
+            initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.sdk.Init")),
+            components = listOf("component:service:sample.sdk.AdService"),
+            capabilities = listOf(
+                capability(SdkCapabilityKind.ADS, methodOwner, componentClass, standalone),
+                capability(SdkCapabilityKind.TRACKING, "class:sample.sdk.Init"),
+            ),
+        )
+        val index = SdkRuleIndex(listOf(selfRule))
+
+        for (descriptor in listOf("Lsample/sdk/Api;", "Lsample/sdk/AdService;", "Lsample/sdk/AdBanner;", "Lsample/sdk/Init;")) {
+            assertThat(descriptor in index).isTrue()
+        }
+        assertThat(index.candidates(setOf(standalone, componentClass, methodOwner))).isEmpty()
+    }
+
+    private fun capability(kind: SdkCapabilityKind, vararg markers: String) = SdkCapabilityCondition(kind, markers.toList())
+
+    private fun sdkRule(
+        id: String,
+        allOf: List<String>,
+        initialization: List<SdkInitSpec> = emptyList(),
+        components: List<String> = emptyList(),
+        sharedComponents: List<String> = emptyList(),
+        capabilities: List<SdkCapabilityCondition> = emptyList(),
+    ) = rule.copy(
+        id = id,
+        variants = mapOf("main" to SdkVariant(allOf, initialization)),
+        components = components,
+        sharedComponents = sharedComponents,
+        capabilities = capabilities,
+    )
+
+    private fun rawCatalog(capabilities: String? = null): String {
+        val tail = capabilities?.let { ""","capabilities":$it""" }.orEmpty()
+        return """{"rules":[{"id":"sample.metrics","name":"Metrics","category":"analytics","variants":{"main":{"allOf":["$primary"]}}$tail}]}"""
     }
 }

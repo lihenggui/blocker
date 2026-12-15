@@ -19,6 +19,8 @@ package com.merxury.blocker.core.data.device
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.SdkCatalog
 import com.merxury.blocker.core.model.preference.RuleServerProvider
+import com.merxury.blocker.core.model.sdk.SdkCapabilityCondition
+import com.merxury.blocker.core.model.sdk.SdkCapabilityKind
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkRule
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import org.jf.dexlib2.Opcode
 import org.jf.dexlib2.immutable.ImmutableMethod
 import org.jf.dexlib2.immutable.ImmutableMethodImplementation
+import org.jf.dexlib2.immutable.ImmutableMethodParameter
 import org.jf.dexlib2.immutable.instruction.ImmutableInstruction10x
 import org.jf.dexlib2.immutable.instruction.ImmutableInstruction35c
 import org.jf.dexlib2.immutable.instruction.ImmutableInstruction3rc
@@ -213,14 +216,15 @@ class SdkMethodsTest {
 
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         assertThat(scan(catalog)).isEmpty()
-        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { it.readBytes() }
-        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/manifest.json")).use { it.readBytes() }
+        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/rules.json")).use { it.readBytes() }
+        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/manifest.json")).use { it.readBytes() }
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         val newSdk = scan(catalog).single()
         assertThat(newSdk.sdkId).isEqualTo("example.metrics")
         assertThat(newSdk.components.single().key.id.flatten()).isEqualTo("host.app/example.sdk.Events")
         assertThat(newSdk.recognitionRevision).isNotNull()
         assertThat(newSdk.initialization.getValue("standard").single().entryPoint).isEqualTo(SdkEntryPoint.StaticMethod(descriptor))
+        assertThat(newSdk.capabilities).isEmpty()
         assertThat(scan(store()).single().recognitionRevision).isNull()
 
         header = manifest(3, empty)
@@ -232,6 +236,82 @@ class SdkMethodsTest {
         assertThat(scan(catalog)).isEmpty()
         assertThat(scan(store())).isEmpty()
         assertThat(requests.last()).startsWith("https://gitlab.com/")
+    }
+
+    @Test
+    fun givenCapabilityClassesAcrossSplits_whenScanned_thenJoinsDexEvidenceWithoutAlteringOtherFields() = runTest {
+        val app = installedApp("host.app").key
+        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v3/rules.json")).use { SdkRuleIndex.decode(it, format = 3) }
+        val adBanner = sdkDefinition(type = "Lexample/sdk/AdBanner;", access = 1)
+        val tracker = sdkDefinition(type = "Lexample/sdk/Tracker;", access = 1)
+        val session = sdkDefinition(type = "Lexample/sdk/Session;", access = 1)
+
+        // Capability classes without SDK identity never match.
+        val capsOnly = temp.sdkApk(adBanner, tracker, session)
+        assertThat(SdkCodeMatches(rules, scanSdkFacts(listOf(capsOnly), rules)).resolve(app, SdkManifest())).isEmpty()
+
+        // Identity in base APK, capability classes split across base/split/classes2.dex.
+        val base = temp.sdkApk(sdkDefinition(), caller("Lapp/Main;"))
+        val splitAds = temp.sdkApk(adBanner, entry = "classes2.dex")
+        val splitTracker = temp.sdkApk(tracker)
+        val splitSession = temp.sdkApk(session, entry = "classes3.dex")
+
+        val manifest = SdkManifest(components = setOf("component:service:example.sdk.Events"))
+        suspend fun scan(vararg apks: File) = SdkCodeMatches(rules, scanSdkFacts(apks.asList(), rules)).resolve(app, manifest).single()
+
+        val identityOnly = scan(base)
+        assertThat(identityOnly.capabilities).isEmpty()
+
+        val withAds = scan(base, splitAds)
+        assertThat(withAds.capabilities).containsExactly(SdkCapabilityKind.ADS)
+        assertThat(withAds.initialization).isEqualTo(identityOnly.initialization)
+        assertThat(withAds.callers).isEqualTo(identityOnly.callers)
+        assertThat(withAds.components).isEqualTo(identityOnly.components)
+        assertThat(withAds.metadataReadable).isEqualTo(identityOnly.metadataReadable)
+
+        // Partial tracking condition (Tracker without Session) does not match TRACKING.
+        val partialTracking = scan(base, splitAds, splitTracker)
+        assertThat(partialTracking.capabilities).containsExactly(SdkCapabilityKind.ADS)
+
+        // Complete tracking condition across splits matches both ADS and TRACKING.
+        val both = scan(base, splitAds, splitTracker, splitSession)
+        assertThat(both.capabilities).containsExactly(SdkCapabilityKind.ADS, SdkCapabilityKind.TRACKING)
+
+        // Duplicate capability class across splits is rejected as ambiguous.
+        val ambiguous = runCatching { scanSdkFacts(listOf(base, splitAds, splitAds), rules) }
+        assertThat(ambiguous.exceptionOrNull()).isInstanceOf(IOException::class.java)
+    }
+
+    @Test
+    fun givenReferenceWithoutCapabilityClassDefinition_whenScanned_thenDoesNotMatchCapability() = runTest {
+        val app = installedApp("host.app").key
+        val rule = SdkRule(
+            id = "example",
+            name = "Example",
+            category = "analytics",
+            variants = mapOf("main" to SdkVariant(listOf("method:$descriptor"))),
+            capabilities = listOf(
+                SdkCapabilityCondition(SdkCapabilityKind.ADS, listOf("class:example.sdk.AdBanner")),
+                SdkCapabilityCondition(SdkCapabilityKind.TRACKING, listOf("class:example.sdk.Init")),
+            ),
+        )
+        val rules = SdkRuleIndex(listOf(rule))
+        val refToAdBanner = ImmutableMethod(
+            "Lapp/Main;",
+            "check",
+            listOf(ImmutableMethodParameter("Lexample/sdk/AdBanner;", null, null)),
+            "V",
+            1,
+            null,
+            null,
+            null,
+        )
+        val apk = temp.sdkApk(sdkDefinition(), refToAdBanner)
+
+        val match = SdkCodeMatches(rules, scanSdkFacts(listOf(apk), rules)).resolve(app, SdkManifest()).single()
+
+        // Lexample/sdk/AdBanner; was only referenced, not defined; Lexample/sdk/Init; was defined as method owner & capability.
+        assertThat(match.capabilities).containsExactly(SdkCapabilityKind.TRACKING)
     }
 
     @Test
@@ -270,7 +350,7 @@ class SdkMethodsTest {
 
     private fun manifest(sequence: Int, body: ByteArray): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
-        return """{"format":2,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
+        return """{"format":3,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
     }
 
     private fun caller(

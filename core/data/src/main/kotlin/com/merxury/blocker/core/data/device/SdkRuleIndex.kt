@@ -16,12 +16,14 @@
 
 package com.merxury.blocker.core.data.device
 
+import com.merxury.blocker.core.model.sdk.SdkCapabilityKind
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
@@ -46,15 +48,18 @@ internal class SdkRuleIndex private constructor(
     records: List<ByteArray>,
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
+    private val capabilityClasses: Set<String>,
 ) {
     val rules: List<SdkRule> = EncodedRules(records)
 
     // Account for the packed rules, UTF-16 descriptor text and the string/table
     // entries that stay reachable while the next snapshot is being built.
     val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
-        declarations.keys.estimatedKeyBytes() + methodOwners.estimatedKeyBytes()
+        declarations.keys.estimatedKeyBytes() +
+        methodOwners.estimatedKeyBytes() +
+        capabilityClasses.estimatedKeyBytes()
 
-    operator fun contains(descriptor: String): Boolean = descriptor in declarations
+    operator fun contains(descriptor: String): Boolean = descriptor in declarations || descriptor in capabilityClasses
 
     fun candidates(present: Set<String>): List<SdkRule> = present.mapNotNull { declarations[it.dexDescriptor()] }
         .filter { it != SHARED }
@@ -63,7 +68,11 @@ internal class SdkRuleIndex private constructor(
         .map(rules::get)
 
     companion object {
-        fun decode(input: InputStream): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder, input)
+        fun decode(input: InputStream, format: Int = 3): SdkRuleIndex {
+            require(format in 1..3)
+            val rule = if (format >= 3) SdkRule.serializer() else LegacyRuleDecoder
+            return Json.decodeFromStream(PayloadDecoder(RulesDecoder(rule)), input)
+        }
 
         operator fun invoke(rules: List<SdkRule>): SdkRuleIndex = Builder().apply {
             rules.forEach(::add)
@@ -74,6 +83,7 @@ internal class SdkRuleIndex private constructor(
         private val ids = hashSetOf<String>()
         private val declarations = HashMap<String, Int>()
         private val exclusiveClasses = HashMap<String, Int>()
+        private val capabilityClasses = hashSetOf<String>()
         private val sharedComponents = HashMap<String, String>()
         private val unconfirmed = hashSetOf<String>()
         private val identities = mutableListOf<List<String>>()
@@ -81,12 +91,13 @@ internal class SdkRuleIndex private constructor(
         private val buffer = ByteArrayOutputStream()
 
         fun add(rule: SdkRule) {
+            val position = records.size
             require(idPattern.matches(rule.id) && ids.add(rule.id) && idPattern.matches(rule.category))
             require(rule.name.isNotEmpty() && rule.name == rule.name.trim())
             require(rule.variants.isNotEmpty() && (rule.v2RuleId ?: 1) > 0)
             for (component in rule.components) {
                 require(component.startsWith("component:") && component.validSignal())
-                require(exclusiveClasses.put(component.ownerDescriptor(), records.size) == null)
+                require(exclusiveClasses.put(component.ownerDescriptor(), position) == null)
             }
             require(rule.sharedComponents.distinct().size == rule.sharedComponents.size)
             for (component in rule.sharedComponents) {
@@ -100,9 +111,27 @@ internal class SdkRuleIndex private constructor(
                 require(idPattern.matches(key))
                 addVariant(variant)
             }
+            addCapabilities(rule, position)
             buffer.reset()
             Json.encodeToStream(rule, buffer)
             records.add(buffer.toByteArray())
+        }
+
+        private fun addCapabilities(rule: SdkRule, position: Int) {
+            if (rule.capabilities.isEmpty()) return
+            val conditions = hashSetOf<Pair<SdkCapabilityKind, Set<String>>>()
+            for (condition in rule.capabilities) {
+                val markers = condition.allOf.toSet()
+                require(markers.isNotEmpty() && markers.size == condition.allOf.size)
+                require(conditions.add(condition.kind to markers))
+                for (marker in condition.allOf) {
+                    require(marker.startsWith("class:") && marker.validSignal())
+                    val owner = marker.ownerDescriptor()
+                    val previous = exclusiveClasses.put(owner, position)
+                    require(previous == null || previous == position)
+                    capabilityClasses.add(owner)
+                }
+            }
         }
 
         private fun addVariant(variant: SdkVariant) {
@@ -158,36 +187,60 @@ internal class SdkRuleIndex private constructor(
                 if (owner != descriptor) methodOwners.add(owner)
                 exclusiveClasses[owner]?.let { require(it == position) }
             }
-            return SdkRuleIndex(records, declarations, methodOwners)
+            capabilityClasses.removeAll(declarations.keys)
+            return SdkRuleIndex(records, declarations, methodOwners, capabilityClasses)
         }
     }
 
-    private object RulesDecoder : DeserializationStrategy<SdkRuleIndex> {
-        override val descriptor = ListSerializer(SdkRule.serializer()).descriptor
+    private object LegacyRuleDecoder : DeserializationStrategy<SdkRule> {
+        private val delegate = SdkRule.serializer()
+        private val capabilitiesIndex = delegate.descriptor.getElementIndex("capabilities").also {
+            check(it != CompositeDecoder.UNKNOWN_NAME)
+        }
+        override val descriptor = delegate.descriptor
+
+        override fun deserialize(decoder: Decoder): SdkRule = delegate.deserialize(
+            object : Decoder by decoder {
+                override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder {
+                    val structure = decoder.beginStructure(descriptor)
+                    if (descriptor != this@LegacyRuleDecoder.descriptor) return structure
+                    return object : CompositeDecoder by structure {
+                        override fun decodeElementIndex(descriptor: SerialDescriptor): Int = structure.decodeElementIndex(descriptor).also { require(it != capabilitiesIndex) }
+                    }
+                }
+            },
+        )
+    }
+
+    private class RulesDecoder(private val rule: DeserializationStrategy<SdkRule>) : DeserializationStrategy<SdkRuleIndex> {
+        override val descriptor = rulesListDescriptor
 
         override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
             val builder = Builder()
             while (true) {
                 val position = decodeElementIndex(descriptor)
                 if (position == CompositeDecoder.DECODE_DONE) break
-                builder.add(decodeSerializableElement(descriptor, position, SdkRule.serializer()))
+                builder.add(decodeSerializableElement(descriptor, position, rule))
             }
             builder.build()
         }
     }
 
-    private object PayloadDecoder : DeserializationStrategy<SdkRuleIndex> {
-        override val descriptor = buildClassSerialDescriptor("SdkCatalog") {
-            element("rules", RulesDecoder.descriptor)
-        }
+    private class PayloadDecoder(private val rules: RulesDecoder) : DeserializationStrategy<SdkRuleIndex> {
+        override val descriptor = payloadDescriptor
 
         override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
             require(decodeElementIndex(descriptor) == 0)
-            val index = decodeSerializableElement(descriptor, 0, RulesDecoder)
+            val index = decodeSerializableElement(descriptor, 0, rules)
             require(decodeElementIndex(descriptor) == CompositeDecoder.DECODE_DONE)
             index
         }
     }
+}
+
+private val rulesListDescriptor = ListSerializer(SdkRule.serializer()).descriptor
+private val payloadDescriptor = buildClassSerialDescriptor("SdkCatalog") {
+    element("rules", rulesListDescriptor)
 }
 
 private const val SHARED = -1
@@ -216,5 +269,6 @@ private fun String.validSignal(): Boolean {
     if (!signalPattern.matches(this)) return false
     val owner = ownerDescriptor()
     return !owner.startsWith("Landroid/") && !owner.startsWith("Landroidx/") &&
-        !owner.startsWith("Ljava/") && !owner.startsWith("Lkotlin/")
+        !owner.startsWith("Ljava/") && !owner.startsWith("Ljavax/") &&
+        !owner.startsWith("Lkotlin/") && !owner.startsWith("Lkotlinx/")
 }

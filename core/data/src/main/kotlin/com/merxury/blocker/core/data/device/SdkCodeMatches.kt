@@ -71,6 +71,10 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
             recognitionRevision = recognitionRevision,
             components = identity.rule.components.declaredIn(app, manifest),
             sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest),
+            capabilities = identity.rule.capabilities.asSequence()
+                .filter { condition -> condition.allOf.all(evidence.present::contains) }
+                .map { it.kind }
+                .toSet(),
         )
     }
 

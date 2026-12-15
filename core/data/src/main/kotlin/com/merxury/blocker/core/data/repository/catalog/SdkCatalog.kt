@@ -42,7 +42,7 @@ import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
-private const val SDK_FORMAT = 2
+private const val SDK_FORMAT = 3
 private const val HEADER_LIMIT = 4096
 
 @Serializable
@@ -59,7 +59,7 @@ internal data class SdkSnapshot(
     val fresh: Boolean,
     val size: Long,
 ) {
-    val recognitionRevision: String? get() = if (fresh) "sdk-scanner/2:$sequence:$digest" else null
+    val recognitionRevision: String? get() = if (fresh) "sdk-scanner/$SDK_FORMAT:$sequence:$digest" else null
 }
 
 internal fun interface SdkSnapshotSource {
@@ -76,8 +76,8 @@ internal class SdkCatalog(
     @Inject
     constructor(@FilesDir filesDir: File, fetcher: CatalogHttpFetcher) : this(filesDir, ::availableHeapBytes, fetcher)
 
-    private val file = filesDir.resolve("sdk-catalog-v$SDK_FORMAT")
-    private val legacy = filesDir.resolve("sdk-catalog-v1")
+    private val files = (SDK_FORMAT downTo 1).map { it to filesDir.resolve("sdk-catalog-v$it") }
+    private val file = files.first().second
     private val refreshLock = Mutex()
     private val localLock = Any()
 
@@ -99,15 +99,14 @@ internal class SdkCatalog(
     }
 
     private fun <T> readLocal(read: (FileInputStream, SdkHeader) -> T): T? {
-        val source = if (file.exists()) file else legacy
-        if (!source.exists()) return null
+        val (expectedFormat, source) = files.firstOrNull { (_, candidate) -> candidate.exists() } ?: return null
         return try {
             FileInputStream(source).use { stream ->
                 val input = DataInputStream(stream)
                 val size = input.readInt()
                 require(size in 1..HEADER_LIMIT)
                 val header = decodeHeader(ByteArray(size).also(input::readFully))
-                require(header.format == if (source == file) SDK_FORMAT else 1)
+                require(header.format == expectedFormat)
                 storedHeader = header
                 read(stream, header)
             }
@@ -132,7 +131,7 @@ internal class SdkCatalog(
             require(header.format == SDK_FORMAT)
             // A cold update needs the rollback floor, not a second copy of the old index.
             val floor = synchronized(localLock) { storedHeader ?: readLocal { _, stored -> stored } }
-            // Each format has its own sequence. A verified v1 cache is usable offline until the first v2 install.
+            // Each format has its own sequence. Verified older caches stay usable offline until the first v3 install.
             require(floor == null || floor.format < header.format || header.sequence > floor.sequence || header == floor)
             val previous = if (header == floor) loadCurrent(currentCoroutineContext()) else null
             if (previous != null) {
@@ -194,17 +193,20 @@ internal class SdkCatalog(
         checkSdkIndexCapacity(verified, context, budget - retained)
         verified.verify()
         stream.channel.position(start)
-        val index = SdkRuleIndex.decode(object : FilterInputStream(stream) {
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-                context.ensureActive()
-                return super.read(buffer, offset, length)
-            }
+        val index = SdkRuleIndex.decode(
+            object : FilterInputStream(stream) {
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                    context.ensureActive()
+                    return super.read(buffer, offset, length)
+                }
 
-            override fun read(): Int {
-                context.ensureActive()
-                return super.read()
-            }
-        })
+                override fun read(): Int {
+                    context.ensureActive()
+                    return super.read()
+                }
+            },
+            header.format,
+        )
         context.ensureActive()
         initialBudget = budget
         return SdkSnapshot(index, header.sequence, header.sha256, fresh, header.size)

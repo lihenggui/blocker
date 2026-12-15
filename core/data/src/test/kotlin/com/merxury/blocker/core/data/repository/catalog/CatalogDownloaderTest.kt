@@ -96,7 +96,7 @@ class CatalogDownloaderTest {
             val bytes = if (broken) {
                 byteArrayOf(0)
             } else {
-                checkNotNull(javaClass.getResourceAsStream("/sdk/v2/$filename")).use { it.readBytes() }
+                checkNotNull(javaClass.getResourceAsStream("/sdk/v3/$filename")).use { it.readBytes() }
             }
             bytes.inputStream().use { consume(it, bytes.size.toLong()) }
         }
