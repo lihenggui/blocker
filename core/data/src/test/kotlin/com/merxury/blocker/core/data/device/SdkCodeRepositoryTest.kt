@@ -184,6 +184,36 @@ class SdkCodeRepositoryTest {
     }
 
     @Test
+    fun givenSharedProvider_whenMatching_thenRequiresIndependentIdentityAndManifest() = runTest {
+        val app = installedApp("sample.app", work)
+        val shared = "component:provider:sample.app.Common"
+        fun rule(name: String) = SdkRule(
+            id = name,
+            name = name,
+            category = "analytics",
+            variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.$name"))),
+            sharedComponents = listOf(shared),
+        )
+        val index = SdkRuleIndex(listOf(rule("one"), rule("two")))
+        val facts = SdkFacts().apply { present.add("class:sample.app.Common") }
+        val system = FakeSystem().apply { install(app, declaration("Common", ComponentType.PROVIDER, "sample.app")) }
+        val platform = packages { error("A shared component cannot establish an SDK startup path") }
+        val manifest = SdkManifest(components = setOf(shared), automatic = setOf(shared))
+        assertThat(SdkCodeMatches(index, facts).resolve(app.key, manifest)).isEmpty()
+
+        facts.present.add("class:sample.sdk.one")
+        val matches = SdkCodeMatches(index, facts)
+        assertThat(matches.resolve(app.key, SdkManifest()).single().sharedComponents).isEmpty()
+        assertThat(matches.resolve(app.key, SdkManifest(unreadable = setOf(shared))).single().metadataReadable).isFalse()
+        val observed = matches.manifestTargets.read(app.key, true, system, platform)
+        val match = matches.resolve(app.key, observed).single()
+        assertThat(match.sdkId).isEqualTo("one")
+        assertThat(match.components).isEmpty()
+        assertThat(match.initialization.getValue("main")).isEmpty()
+        assertThat(match.sharedComponents.single().key.id.className).isEqualTo("sample.app.Common")
+    }
+
+    @Test
     fun givenProfileSpecificComponents_whenResolving_thenKeepsOnlyVerifiedStartupMetadata() = runTest {
         val app = installedApp("sample.app", work)
         val startup = declaration("Startup", ComponentType.PROVIDER, "sample.app").copy(

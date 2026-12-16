@@ -40,9 +40,8 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
         val variants = rule.variants.filterValues { evidence.present.containsAll(it.allOf) }
         if (variants.isEmpty()) null else Identity(rule, variants, evidence)
     }
-    private val calls = evidence.callers.groupBy { it.target }
     val manifestTargets = SdkManifestRequest(
-        components = identities.flatMapTo(mutableSetOf()) { it.rule.components },
+        components = identities.flatMapTo(mutableSetOf()) { it.rule.components + it.rule.sharedComponents },
         automatic = identities.flatMapTo(mutableSetOf()) { it.automatic },
     )
 
@@ -55,7 +54,7 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
         val methods = buildSet {
             identity.variants.values.forEach { addAll(it.allOf) }
             identity.entries.forEach { add(it.entryPoint) }
-        }.filter { it.startsWith("method:") && it in evidence.present }.map { it.substringAfter(':') }
+        }.mapNotNull(evidence.methods::get)
         SdkMatch(
             app = app,
             rule = identity.rule,
@@ -63,18 +62,22 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
                 variant.initialization.mapNotNull { observed(it, manifest) }
             },
             metadataReadable = identity.rule.components.none { it in manifest.unreadable } &&
+                identity.rule.sharedComponents.none { it in manifest.unreadable } &&
                 identity.automatic.none { it in manifest.unreadable },
-            callers = methods.flatMap { calls[it].orEmpty() }
+            callers = methods.flatMap { evidence.callers[it].orEmpty() }
                 .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
             callersTruncated = methods.any { it in evidence.truncatedTargets },
             apkSetRevision = apkSetRevision,
             recognitionRevision = recognitionRevision,
-            components = identity.rule.components.filter { it in manifest.components }.map { fact ->
-                val type = ComponentType.valueOf(fact.substringAfter(':').substringBefore(':').uppercase())
-                val id = ComponentId(app.packageName, fact.substringAfterLast(':'))
-                SdkComponent(ComponentKey(id, app.userId), type)
-            },
+            components = identity.rule.components.declaredIn(app, manifest),
+            sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest),
         )
+    }
+
+    private fun List<String>.declaredIn(app: AppKey, manifest: SdkManifest) = filter { it in manifest.components }.map { fact ->
+        val type = ComponentType.valueOf(fact.substringAfter(':').substringBefore(':').uppercase())
+        val id = ComponentId(app.packageName, fact.substringAfterLast(':'))
+        SdkComponent(ComponentKey(id, app.userId), type)
     }
 
     private fun observed(spec: SdkInitSpec, manifest: SdkManifest): SdkInitialization? {
@@ -84,11 +87,13 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
             if (target !in manifest.automatic || !spec.hasAutomaticClass(evidence)) return null
             if (target.startsWith("initializer:")) SdkEntryPoint.Initializer(name) else SdkEntryPoint.Provider(name)
         } else {
-            val descriptor = target.substringAfter(':')
-            if (target !in evidence.present) return null
+            val method = evidence.methods[target] ?: return null
             // The scanner records the target even when it drops the caller details.
-            if (descriptor !in calls && descriptor !in evidence.truncatedTargets) return null
-            SdkEntryPoint.StaticMethod(descriptor)
+            if (method !in evidence.callers && method !in evidence.truncatedTargets) return null
+            when (method.dispatch) {
+                SdkDispatch.STATIC -> SdkEntryPoint.StaticMethod(method.descriptor)
+                SdkDispatch.INTERFACE, SdkDispatch.VIRTUAL -> SdkEntryPoint.InstanceMethod(method.descriptor)
+            }
         }
         return SdkInitialization(spec.route, entry)
     }

@@ -37,7 +37,7 @@ private const val NAME = "[A-Za-z_$][A-Za-z0-9_$]*"
 private const val TYPE = "\\[{0,255}(?:[BCDFIJSZ]|L$NAME(?:/$NAME)*+;)"
 private val signalPattern = Regex(
     "(?:class:|initializer:|component:(?:activity|service|receiver|provider):)$NAME(?:\\.$NAME)++" +
-        "|method:L$NAME(?:/$NAME)++;->$NAME\\((?:$TYPE)*+\\)(?:V|$TYPE)",
+        "|(?:method|instance):L$NAME(?:/$NAME)++;->$NAME\\((?:$TYPE)*+\\)(?:V|$TYPE)",
 )
 
 /** Keeps the DEX lookup keys in memory and decodes only rules that could match the app. */
@@ -74,6 +74,8 @@ internal class SdkRuleIndex private constructor(
         private val ids = hashSetOf<String>()
         private val declarations = HashMap<String, Int>()
         private val exclusiveClasses = HashMap<String, Int>()
+        private val sharedComponents = HashMap<String, String>()
+        private val unconfirmed = hashSetOf<String>()
         private val identities = mutableListOf<List<String>>()
         private val records = mutableListOf<ByteArray>()
         private val buffer = ByteArrayOutputStream()
@@ -85,6 +87,14 @@ internal class SdkRuleIndex private constructor(
             for (component in rule.components) {
                 require(component.startsWith("component:") && component.validSignal())
                 require(exclusiveClasses.put(component.ownerDescriptor(), records.size) == null)
+            }
+            require(rule.sharedComponents.distinct().size == rule.sharedComponents.size)
+            for (component in rule.sharedComponents) {
+                require(component.startsWith("component:") && component.validSignal())
+                val owner = component.ownerDescriptor()
+                val previous = sharedComponents.put(owner, component)
+                require(previous == null || previous == component)
+                if (previous == null) unconfirmed.add(owner) else unconfirmed.remove(owner)
             }
             for ((key, variant) in rule.variants) {
                 require(idPattern.matches(key))
@@ -117,7 +127,7 @@ internal class SdkRuleIndex private constructor(
                     }
 
                     SdkStartup.EXPLICIT, SdkStartup.DEFERRED -> {
-                        require(target.startsWith("method:"))
+                        require(target.isMethodSignal())
                         claim(target.dexDescriptor())
                     }
                 }
@@ -140,9 +150,11 @@ internal class SdkRuleIndex private constructor(
             // Every matching variant has a unique declaration. The scanner rechecks
             // its complete allOf list after selecting the corresponding rules.
             require(identities.all { required -> required.any { declarations.getValue(it) != SHARED } })
+            require(unconfirmed.isEmpty() && sharedComponents.keys.none(exclusiveClasses::containsKey))
             val methodOwners = hashSetOf<String>()
             for ((descriptor, position) in declarations) {
                 val owner = descriptor.substringBefore("->")
+                require(owner !in sharedComponents)
                 if (owner != descriptor) methodOwners.add(owner)
                 exclusiveClasses[owner]?.let { require(it == position) }
             }
@@ -190,9 +202,11 @@ private class EncodedRules(private val records: List<ByteArray>) : AbstractList<
     override fun get(index: Int): SdkRule = Json.decodeFromStream(records[index].inputStream())
 }
 
-private fun String.dexDescriptor() = if (startsWith("method:")) substringAfter(':') else ownerDescriptor()
+internal fun String.isMethodSignal() = startsWith("method:") || startsWith("instance:")
 
-private fun String.ownerDescriptor() = if (startsWith("method:")) {
+private fun String.dexDescriptor() = if (isMethodSignal()) substringAfter(':') else ownerDescriptor()
+
+private fun String.ownerDescriptor() = if (isMethodSignal()) {
     substringAfter(':').substringBefore("->")
 } else {
     "L" + substringAfterLast(':').replace('.', '/') + ";"

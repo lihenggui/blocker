@@ -41,8 +41,17 @@ private const val MAX_CALLERS_PER_METHOD = 128
 /** A method can be called in one APK and declared in another. */
 internal class SdkFacts {
     val present = mutableSetOf<String>()
-    val callers = mutableSetOf<SdkCaller>()
-    val truncatedTargets = mutableSetOf<String>()
+    val methods = mutableMapOf<String, SdkMethod>()
+    val callers = mutableMapOf<SdkMethod, MutableSet<SdkCaller>>()
+    val truncatedTargets = mutableSetOf<SdkMethod>()
+}
+
+internal data class SdkMethod(val descriptor: String, val dispatch: SdkDispatch)
+
+internal enum class SdkDispatch {
+    STATIC,
+    VIRTUAL,
+    INTERFACE,
 }
 
 internal suspend fun scanSdkFacts(
@@ -83,7 +92,7 @@ internal suspend fun scanSdkFacts(
 private class DexScanner(private val index: SdkRuleIndex, private val facts: SdkFacts) {
     private val owners = index.methodOwners
     private val seen = mutableSetOf<String>()
-    private val counts = mutableMapOf<String, Int>()
+    private var callerCount = 0
 
     suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
         val context = currentCoroutineContext()
@@ -101,11 +110,15 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
     }
 
     private fun collectMethods(cls: ClassDef) {
-        for (method in cls.directMethods) {
-            if (method.definingClass != cls.type) continue
-            if (!AccessFlags.PUBLIC.isSet(method.accessFlags) || !AccessFlags.STATIC.isSet(method.accessFlags)) continue
+        val instanceDispatch = if (AccessFlags.INTERFACE.isSet(cls.accessFlags)) SdkDispatch.INTERFACE else SdkDispatch.VIRTUAL
+        for (method in cls.methods) {
+            if (method.definingClass != cls.type || !AccessFlags.PUBLIC.isSet(method.accessFlags)) continue
             val descriptor = method.descriptor()
-            if (descriptor in index) facts.present.add("method:$descriptor")
+            if (descriptor !in index) continue
+            val static = AccessFlags.STATIC.isSet(method.accessFlags)
+            val signal = if (static) "method:$descriptor" else "instance:$descriptor"
+            facts.present.add(signal)
+            facts.methods[signal] = SdkMethod(descriptor, if (static) SdkDispatch.STATIC else instanceDispatch)
         }
     }
 
@@ -117,7 +130,24 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
             var instructions = 0
             for (instruction in body.instructions) {
                 if (++instructions % 256 == 0) context.ensureActive()
-                if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) continue
+                val dispatch = when (instruction.opcode) {
+                    Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE -> SdkDispatch.STATIC
+
+                    Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE -> SdkDispatch.VIRTUAL
+
+                    Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE -> SdkDispatch.INTERFACE
+
+                    Opcode.INVOKE_SUPER, Opcode.INVOKE_SUPER_RANGE -> {
+                        val owner = ((instruction as ReferenceInstruction).reference as MethodReference).definingClass
+                        when (owner) {
+                            cls.superclass -> SdkDispatch.VIRTUAL
+                            in cls.interfaces -> SdkDispatch.INTERFACE
+                            else -> continue
+                        }
+                    }
+
+                    else -> continue
+                }
                 val target = (instruction as ReferenceInstruction).reference as MethodReference
                 if (target.definingClass !in owners) continue
                 val descriptor = target.descriptor()
@@ -126,13 +156,14 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
                 if (cls.type.startsWith(prefix)) continue
                 val caller = method.descriptor()
                 val site = SdkCaller(apk, dex, caller, descriptor)
-                if (site in facts.callers) continue
-                val count = counts[descriptor] ?: 0
-                if (caller.length > MAX_CALLER_LENGTH || count >= MAX_CALLERS_PER_METHOD || facts.callers.size >= MAX_CALLERS) {
-                    facts.truncatedTargets.add(descriptor)
+                val key = SdkMethod(descriptor, dispatch)
+                val sites = facts.callers[key]
+                if (sites?.contains(site) == true) continue
+                if (caller.length > MAX_CALLER_LENGTH || (sites?.size ?: 0) >= MAX_CALLERS_PER_METHOD || callerCount >= MAX_CALLERS) {
+                    facts.truncatedTargets.add(key)
                 } else {
-                    facts.callers.add(site)
-                    counts[descriptor] = count + 1
+                    facts.callers.getOrPut(key) { mutableSetOf() }.add(site)
+                    callerCount++
                 }
             }
         }

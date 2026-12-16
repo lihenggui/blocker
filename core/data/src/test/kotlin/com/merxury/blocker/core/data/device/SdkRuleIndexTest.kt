@@ -24,6 +24,7 @@ import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -117,6 +118,7 @@ class SdkRuleIndexTest {
         val decoys = listOf(
             variant.copy(allOf = listOf(provider)),
             variant.copy(allOf = listOf(primary, "component:provider:sample.sdk.Init")),
+            variant.copy(allOf = listOf("instance:Lsample/sdk/Api;->start()V")),
             variant.copy(allOf = listOf(primary, "initializer:sample.sdk.Init")),
             variant.copy(initialization = listOf(target.copy(entryPoint = provider))),
             variant.copy(initialization = listOf(target.copy(entryPoint = "method:Lsample/sdk/Init;->start()V"))),
@@ -220,5 +222,62 @@ class SdkRuleIndexTest {
             ),
         )
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
+    }
+
+    @Test
+    fun givenSharedComponent_whenBuildingIndex_thenRejectsUnconfirmedOrConflictingClaims() {
+        val shared = "component:provider:sample.sdk.Common"
+        val first = rule.copy(sharedComponents = listOf(shared))
+        val second = first.copy(id = "other", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
+        val startup = variant.copy(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, shared)))
+        val invalid = listOf(
+            listOf(first),
+            listOf(first.copy(sharedComponents = listOf(shared, shared))),
+            listOf(first, second.copy(sharedComponents = listOf(shared.replace("provider", "service")))),
+            listOf(first, second.copy(components = listOf(shared))),
+            listOf(first, second, rule.copy(id = "third", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Common"))))),
+            listOf(first.copy(variants = mapOf("main" to startup)), second),
+        )
+        for (rules in invalid) {
+            assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules) }
+        }
+    }
+
+    @Test
+    fun givenPayloadWithCapabilities_whenDecodingAndMatching_thenIgnoresCapabilitiesAndPreservesComponents() {
+        val installed = "component:service:sample.sdk.Work"
+        val payload = """
+            {"rules":[{"id":"${rule.id}","name":"Metrics","category":"analytics",
+              "variants":{"main":{"allOf":["$primary"]}},
+              "components":["$installed","component:service:sample.sdk.Unused"],
+              "capabilities":[{"kind":"ads","allOf":["class:sample.sdk.AdBanner"]}]
+            }]}
+        """.trimIndent()
+        val index = SdkRuleIndex.decode(payload.byteInputStream())
+        val manifest = SdkManifest(components = setOf(installed))
+
+        assertThat("Lsample/sdk/AdBanner;" in index).isFalse()
+        val capabilityOnly = SdkFacts().apply { present.add("class:sample.sdk.AdBanner") }
+        assertThat(SdkCodeMatches(index, capabilityOnly).resolve(app, manifest)).isEmpty()
+
+        val facts = SdkFacts().apply { present.add(primary) }
+        val match = SdkCodeMatches(index, facts).resolve(app, manifest).single()
+        val component = match.components.single()
+        assertThat(match.sdkId).isEqualTo(rule.id)
+        assertThat(component.key.id.packageName).isEqualTo(app.packageName)
+        assertThat(component.key.id.className).isEqualTo("sample.sdk.Work")
+        assertThat(component.key.userId).isEqualTo(app.userId)
+        assertThat(component.type).isEqualTo(ComponentType.SERVICE)
+    }
+
+    @Test
+    fun givenUnknownKeysOutsideRule_whenDecoding_thenRejectsPayload() {
+        val unknownVariantKey = """
+            {"rules":[{"id":"sample.one","name":"One","category":"ads","variants":{"main":{"allOf":["class:sample.sdk.One"],"extra":true}}}]}
+        """.trimIndent()
+        val unknownTopLevelKey = """{"rules":[],"extra":true}"""
+
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownVariantKey.byteInputStream()) }
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownTopLevelKey.byteInputStream()) }
     }
 }

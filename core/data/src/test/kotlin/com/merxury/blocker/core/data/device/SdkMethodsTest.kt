@@ -173,7 +173,7 @@ class SdkMethodsTest {
     @Test
     fun givenBothRoutesInCatalog_whenHostRemovesStartupMetadata_thenOnlyTheStaticCallRemains() = runTest {
         val app = installedApp("host.app").key
-        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v1/rules.json")).use { SdkRuleIndex.decode(it) }
+        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { SdkRuleIndex.decode(it) }
         val base = temp.sdkApk(caller("Lapp/Main;"), sdkDefinition(type = "Lexample/sdk/Auto;"))
         val split = temp.sdkApk(sdkDefinition())
         val matches = SdkCodeMatches(rules, scanSdkFacts(listOf(base, split), rules))
@@ -213,8 +213,8 @@ class SdkMethodsTest {
 
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         assertThat(scan(catalog)).isEmpty()
-        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v1/rules.json")).use { it.readBytes() }
-        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v1/manifest.json")).use { it.readBytes() }
+        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { it.readBytes() }
+        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/manifest.json")).use { it.readBytes() }
         assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
         val newSdk = scan(catalog).single()
         assertThat(newSdk.sdkId).isEqualTo("example.metrics")
@@ -234,17 +234,56 @@ class SdkMethodsTest {
         assertThat(requests.last()).startsWith("https://gitlab.com/")
     }
 
-    private fun manifest(sequence: Int, body: ByteArray): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
-        return """{"format":1,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
+    @Test
+    fun givenPublicInstanceMethods_whenCalledAcrossSplits_thenRequiresMatchingDispatch() = runTest {
+        val instance = route.copy(entryPoint = "instance:$descriptor")
+        val variant = SdkVariant(listOf("class:example.sdk.Init"), listOf(instance, route))
+        val rules = SdkRuleIndex(listOf(index.rules.single().copy(variants = mapOf("main" to variant))))
+        val virtual = temp.sdkApk(sdkDefinition(access = 1))
+        val abstractClass = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x401)
+        val contract = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x601)
+        val static = temp.sdkApk(sdkDefinition())
+        suspend fun observed(definition: File, opcode: Opcode, range: Boolean = false, callerType: String = "Lapp/Main;", parent: String = "Ljava/lang/Object;"): List<SdkEntryPoint> {
+            val host = temp.sdkApk(caller(callerType, range, opcode), superclass = parent)
+            val facts = scanSdkFacts(listOf(host, definition), rules)
+            val match = SdkCodeMatches(rules, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
+            return match.initialization.getValue("main").map { it.entryPoint }
+        }
+
+        val expected = SdkEntryPoint.InstanceMethod(descriptor)
+        assertThat(observed(virtual, Opcode.INVOKE_VIRTUAL)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER, parent = SDK_OWNER)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER_RANGE, true, parent = SDK_OWNER)).containsExactly(expected)
+        assertThat(observed(virtual, Opcode.INVOKE_SUPER)).isEmpty()
+        assertThat(observed(static, Opcode.INVOKE_SUPER, parent = SDK_OWNER)).isEmpty()
+        assertThat(observed(abstractClass, Opcode.INVOKE_VIRTUAL_RANGE, true)).containsExactly(expected)
+        assertThat(observed(contract, Opcode.INVOKE_INTERFACE)).containsExactly(expected)
+        assertThat(observed(contract, Opcode.INVOKE_INTERFACE_RANGE, true)).containsExactly(expected)
+        assertThat(observed(static, Opcode.INVOKE_STATIC)).containsExactly(SdkEntryPoint.StaticMethod(descriptor))
+        assertThat(observed(static, Opcode.INVOKE_VIRTUAL)).isEmpty()
+        assertThat(observed(virtual, Opcode.INVOKE_STATIC)).isEmpty()
+        assertThat(observed(virtual, Opcode.INVOKE_INTERFACE)).isEmpty()
+        assertThat(observed(contract, Opcode.INVOKE_VIRTUAL)).isEmpty()
+        assertThat(observed(virtual, Opcode.INVOKE_VIRTUAL, callerType = "Lexample/sdk/internal/Setup;")).isEmpty()
+        assertThat(observed(temp.sdkApk(sdkDefinition(access = 4)), Opcode.INVOKE_VIRTUAL)).isEmpty()
     }
 
-    private fun caller(type: String, range: Boolean = false): ImmutableMethod {
+    private fun manifest(sequence: Int, body: ByteArray): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
+        return """{"format":2,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
+    }
+
+    private fun caller(
+        type: String,
+        range: Boolean = false,
+        opcode: Opcode = if (range) Opcode.INVOKE_STATIC_RANGE else Opcode.INVOKE_STATIC,
+    ): ImmutableMethod {
         val reference = ImmutableMethodReference(SDK_OWNER, "start", emptyList<String>(), "V")
+        val count = if (opcode == Opcode.INVOKE_STATIC || opcode == Opcode.INVOKE_STATIC_RANGE) 0 else 1
         val invoke = if (range) {
-            ImmutableInstruction3rc(Opcode.INVOKE_STATIC_RANGE, 0, 0, reference)
+            ImmutableInstruction3rc(opcode, 0, count, reference)
         } else {
-            ImmutableInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, reference)
+            ImmutableInstruction35c(opcode, count, 0, 0, 0, 0, 0, reference)
         }
         val code = listOf(invoke, ImmutableInstruction10x(Opcode.RETURN_VOID))
         val body = ImmutableMethodImplementation(1, code, emptyList(), emptyList())

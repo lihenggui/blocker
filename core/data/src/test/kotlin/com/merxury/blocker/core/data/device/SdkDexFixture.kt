@@ -45,10 +45,10 @@ internal fun sdkDefinition(
     null,
 )
 
-internal fun TemporaryFolder.sdkApk(vararg classes: ImmutableMethod, entry: String = "classes.dex"): File {
+internal fun TemporaryFolder.sdkApk(vararg classes: ImmutableMethod, entry: String = "classes.dex", classAccess: Int = 1, superclass: String = "Ljava/lang/Object;"): File {
     val pool = DexPool(Opcodes.forApi(24))
     classes.forEach {
-        pool.internClass(ImmutableClassDef(it.definingClass, 1, "Ljava/lang/Object;", null, null, null, null, listOf(it)))
+        pool.internClass(ImmutableClassDef(it.definingClass, classAccess, superclass, null, null, null, null, listOf(it)))
     }
     val file = newFile()
     val data = MemoryDataStore()
