@@ -49,7 +49,10 @@ data class ComponentListUiState(
  * matched rules tab every component the rules match, each once. None on the app info tab.
  */
 internal fun ComponentListUiState.componentsOfSelectedPage(): List<ComponentId> = when (val tab = tabs.selectedItem) {
-    AppDetailTabs.Sdk -> (matchedRules as? MatchedRulesUiState.Loaded)?.rules.orEmpty().flatMap { rule -> rule.rows.map { it.id } }.distinct()
+    AppDetailTabs.Sdk -> (matchedRules as? MatchedRulesUiState.Loaded)?.rules.orEmpty()
+        .flatMap { rule -> rule.rows.map { it.id } }
+        .distinct()
+
     else -> (components as? ComponentsUiState.Loaded)?.components?.of(tab)?.map { it.id }.orEmpty()
 }
 
@@ -84,12 +87,22 @@ sealed interface MatchedRulesUiState {
     data class Loaded(val rules: List<MatchedRule>) : MatchedRulesUiState
 }
 
-/** A general rule with the components of this app it matches. */
+/**
+ * An identified SDK or matched general rule with the app's declared components.
+ *
+ * [rows] are components attributed exclusively to this entry and are acted on by batch controls.
+ * [sharedRows] are components shared across multiple SDKs; users can inspect or toggle them
+ * individually without including them in per-SDK or page-level batch actions.
+ * [metadataReadable] is false when manifest declarations for this SDK could not be read.
+ */
 data class MatchedRule(
-    val id: Int,
+    val key: String,
+    val ruleId: Int?,
     val title: String,
     val icon: File?,
     val rows: List<ComponentRow>,
+    val sharedRows: List<ComponentRow> = emptyList(),
+    val metadataReadable: Boolean = true,
 )
 
 sealed interface ListMessage {

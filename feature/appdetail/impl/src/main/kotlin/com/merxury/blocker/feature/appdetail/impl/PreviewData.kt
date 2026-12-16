@@ -89,5 +89,5 @@ internal val previewServiceRows = listOf(
 internal val previewComponents = AppComponents(activities = previewActivityRows, services = previewServiceRows)
 
 internal val previewMatchedRules = listOf(
-    MatchedRule(id = 1, title = "Firebase", icon = null, rows = previewServiceRows),
+    MatchedRule(key = "rule:1", ruleId = 1, title = "Firebase", icon = null, rows = previewServiceRows),
 )

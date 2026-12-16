@@ -54,6 +54,7 @@ import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import kotlinx.coroutines.CompletableDeferred
@@ -122,6 +123,7 @@ internal class AppDetailFixture(
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val deviceUsers = FakeDeviceUserRepository()
     val installedApps = FakeInstalledAppRepository()
+    val sdkCode = FakeSdkCodeRepository()
     val syncAdapters = mutableSetOf<ComponentId>()
     var syncLookupDenied = false
     val review = ReviewComponentBlockUseCase({ if (syncLookupDenied) null else syncAdapters }, installedApps) { ::confirmBlock }
@@ -169,6 +171,8 @@ internal class AppDetailFixture(
     val list by lazy {
         ComponentListViewModel(
             selectedUsers = selectedUsers,
+            installedApps = installedApps,
+            sdkCode = sdkCode,
             componentStatuses = components,
             componentActions = LocalComponentActions(appControl, services ?: serviceControl),
             channel = channel,

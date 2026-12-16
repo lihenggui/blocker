@@ -73,4 +73,11 @@
     <string name="feature_appdetail_api_profile_work">Work profile</string>
     <string name="feature_appdetail_api_profile_user">User %1$d</string>
     <string name="feature_appdetail_api_summary_with_profile" translatable="false">%1$s · %2$s</string>
+    <string name="feature_appdetail_api_sdk_no_matching_components">No matching components</string>
+    <string name="feature_appdetail_api_sdk_metadata_unreadable">Component list unreadable</string>
+    <string name="feature_appdetail_api_sdk_shared_components">Shared components</string>
+    <plurals name="feature_appdetail_api_sdk_shared_components_count">
+        <item quantity="one">%1$d shared component</item>
+        <item quantity="other">%1$d shared components</item>
+    </plurals>
 </resources>

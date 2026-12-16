@@ -48,6 +48,7 @@ import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import com.merxury.blocker.feature.appdetail.impl.AppHeaderUiState
 import com.merxury.blocker.feature.appdetail.impl.ComponentListUiState
 import com.merxury.blocker.feature.appdetail.impl.LaunchMode
+import com.merxury.blocker.feature.appdetail.impl.MatchedRulesUiState
 import com.merxury.blocker.feature.appdetail.impl.listsComponents
 
 /** What the top bar can ask for. */
@@ -140,12 +141,14 @@ internal fun AppDetailPinnedTopBar(
                     null
                 },
                 actions = {
+                    val hasBatchTargets = tab != AppDetailTabs.Sdk ||
+                        (list.matchedRules is MatchedRulesUiState.Loaded && list.matchedRules.rules.any { it.rows.isNotEmpty() })
                     TopBarActionIcons(
                         tab = tab,
                         isSearching = isSearching,
                         hasCustomizedRules = header.hasCustomizedRules,
                         actions = actions,
-                        batchRunning = batchRunning,
+                        batchActionsEnabled = !batchRunning && hasBatchTargets,
                     )
                 },
             )
@@ -208,7 +211,7 @@ private fun RowScope.TopBarActionIcons(
     isSearching: Boolean,
     hasCustomizedRules: Boolean,
     actions: TopBarActions,
-    batchRunning: Boolean,
+    batchActionsEnabled: Boolean,
 ) {
     if (tab.listsComponents && !isSearching) {
         SearchActionMenu(onSearchModeChange = actions.onSearchModeChange)
@@ -223,7 +226,7 @@ private fun RowScope.TopBarActionIcons(
             onAdvanceSortClick = actions.onSortClick,
             switchSelectedMode = actions.onSelectionModeChange,
             listActions = tab.listsComponents,
-            batchActionsEnabled = !batchRunning,
+            batchActionsEnabled = batchActionsEnabled,
         )
     }
 }

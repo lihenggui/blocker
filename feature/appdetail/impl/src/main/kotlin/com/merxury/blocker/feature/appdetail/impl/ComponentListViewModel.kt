@@ -21,7 +21,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.merxury.blocker.core.data.device.ComponentActions
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
+import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.SdkCodeRepository
+import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
@@ -38,6 +42,7 @@ import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
+import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
@@ -64,6 +69,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -83,6 +90,8 @@ import timber.log.Timber
 @HiltViewModel(assistedFactory = ComponentListViewModel.Factory::class)
 class ComponentListViewModel @AssistedInject constructor(
     selectedUsers: SelectedUserRepository,
+    installedApps: InstalledAppRepository,
+    private val sdkCode: SdkCodeRepository,
     private val componentStatuses: ComponentStatusRepository,
     private val componentActions: ComponentActions,
     private val channel: PrivilegedChannel,
@@ -106,6 +115,8 @@ class ComponentListViewModel @AssistedInject constructor(
     private val requestedTab = MutableStateFlow(if (tab == FIRST_COMPONENT_TAB) null else tabOf(tab))
     private val selection = MutableStateFlow(Selection())
     private val refresh = MutableStateFlow<RefreshStatus?>(null)
+    private val sdkRetry = MutableStateFlow(0L)
+    private val accessCheckTimedOut = MutableStateFlow(false)
 
     // What the system last answered; null when it could not be read.
     private val running = MutableStateFlow<Set<ComponentId>?>(null)
@@ -156,10 +167,48 @@ class ComponentListViewModel @AssistedInject constructor(
         if (loading) ComponentsUiState.Loading else ComponentsUiState.Loaded(sorted.matching(keywords))
     }
 
-    // From the rows alone, so a search or a refresh matches nothing again. Loading until the rules
-    // are read and matched, which never holds the rows back.
-    private val matchedRules: Flow<MatchedRulesUiState> = combine(rows, generalRules.getGeneralRules(), loading) { rows, rules, loading ->
-        if (loading) MatchedRulesUiState.Loading else MatchedRulesUiState.Loaded(matchedRules(rules, rows))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val sdkScan: Flow<SdkScanState> = combine(
+        installedApps.app(app),
+        sdkCode.catalogVersion,
+        channel.state.map(::accessOf).distinctUntilChanged(),
+        accessCheckTimedOut,
+        sdkRetry,
+    ) { installed, version, access, accessTimedOut, retry ->
+        SdkScanInput(installed, version, access, accessTimedOut, retry)
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { input ->
+            val installed = input.installed
+            when {
+                installed == null -> flowOf<SdkScanState>(SdkScanState.Done(SdkCodeResult.Unavailable))
+
+                input.access == Access.Unchecked && input.accessTimedOut ->
+                    flowOf<SdkScanState>(SdkScanState.Done(SdkCodeResult.Unavailable))
+
+                input.access == Access.Unchecked -> flowOf<SdkScanState>(SdkScanState.Scanning)
+
+                else -> flow {
+                    emit(SdkScanState.Scanning)
+                    emit(SdkScanState.Done(sdkCode.scan(installed, includeStartup = false)))
+                }
+            }
+        }
+        .onStart { emit(SdkScanState.Scanning) }
+
+    // Combines dynamic SDK detection with live component rows and optional general-rule metadata,
+    // without holding back the component tabs while scanning.
+    private val matchedRules: Flow<MatchedRulesUiState> = combine(
+        rows,
+        generalRules.getGeneralRules(),
+        sdkScan,
+        loading,
+    ) { rows, rules, scan, loading ->
+        when {
+            loading || scan is SdkScanState.Scanning -> MatchedRulesUiState.Loading
+            scan is SdkScanState.Done -> MatchedRulesUiState.Loaded(matchedSdks(scan.result, rules, rows))
+            else -> MatchedRulesUiState.Loading
+        }
     }
         .onStart { emit(MatchedRulesUiState.Loading) }
         .distinctUntilChanged()
@@ -222,6 +271,7 @@ class ComponentListViewModel @AssistedInject constructor(
         if (accessOf(channel.state.value) == Access.Unchecked) awaitAccessCheck()
         launch {
             channel.state.map(::accessOf).distinctUntilChanged().collect { access ->
+                if (access != Access.Unchecked) accessCheckTimedOut.value = false
                 val previous = lastAccess
                 lastAccess = access
                 // A screen shown again, such as after a rotation, has nothing new to read.
@@ -252,6 +302,7 @@ class ComponentListViewModel @AssistedInject constructor(
             awaitAccessCheck()
             return
         }
+        sdkRetry.update { it + 1 }
         startRefresh(restart = false)
     }
 
@@ -324,10 +375,12 @@ class ComponentListViewModel @AssistedInject constructor(
      */
     private fun awaitAccessCheck() {
         if (accessCheckJob?.isActive == true) return
+        accessCheckTimedOut.value = false
         accessCheckJob = viewModelScope.launch {
             val settled = withTimeoutOrNull(ACCESS_CHECK_TIMEOUT_MILLIS) { channel.connectIfGranted() }
             if (settled == null || accessOf(settled) == Access.Unchecked) {
                 Timber.w("The access check of the privileged channel did not settle for $app")
+                accessCheckTimedOut.value = true
                 if (refresh.value == null || refresh.value == RefreshStatus.Running) refresh.value = RefreshStatus.AccessUnchecked
                 message.value = ListMessage.AccessCheckFailed
             }
@@ -370,6 +423,19 @@ class ComponentListViewModel @AssistedInject constructor(
         val refreshFailure: ReadFailure?,
         val accessCheckFailed: Boolean,
     )
+
+    private data class SdkScanInput(
+        val installed: InstalledApp?,
+        val version: SdkCatalogVersion?,
+        val access: Access,
+        val accessTimedOut: Boolean,
+        val retry: Long,
+    )
+
+    private sealed interface SdkScanState {
+        data object Scanning : SdkScanState
+        data class Done(val result: SdkCodeResult) : SdkScanState
+    }
 
     private sealed interface RefreshStatus {
         data object Running : RefreshStatus
