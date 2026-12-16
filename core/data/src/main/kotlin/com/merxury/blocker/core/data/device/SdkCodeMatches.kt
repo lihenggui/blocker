@@ -30,7 +30,11 @@ import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
 
 /** Only SDKs that match the app's code need a manifest lookup. */
-internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFacts) {
+internal class SdkCodeMatches(
+    index: SdkRuleIndex,
+    private val evidence: SdkFacts,
+    private val includeStartup: Boolean = true,
+) {
     private class Identity(val rule: SdkRule, val variants: Map<String, SdkVariant>, evidence: SdkFacts) {
         val entries = variants.values.flatMap { it.initialization }
         val automatic = entries.filter { it.hasAutomaticClass(evidence) }.map { it.entryPoint }
@@ -42,7 +46,7 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
     }
     val manifestTargets = SdkManifestRequest(
         components = identities.flatMapTo(mutableSetOf()) { it.rule.components + it.rule.sharedComponents },
-        automatic = identities.flatMapTo(mutableSetOf()) { it.automatic },
+        automatic = if (includeStartup) identities.flatMapTo(mutableSetOf()) { it.automatic } else emptySet(),
     )
 
     fun resolve(
@@ -51,19 +55,23 @@ internal class SdkCodeMatches(index: SdkRuleIndex, private val evidence: SdkFact
         apkSetRevision: String? = null,
         recognitionRevision: String? = null,
     ): List<SdkMatch> = identities.map { identity ->
-        val methods = buildSet {
-            identity.variants.values.forEach { addAll(it.allOf) }
-            identity.entries.forEach { add(it.entryPoint) }
-        }.mapNotNull(evidence.methods::get)
+        val methods = if (includeStartup) {
+            buildSet {
+                identity.variants.values.forEach { addAll(it.allOf) }
+                identity.entries.forEach { add(it.entryPoint) }
+            }.mapNotNull(evidence.methods::get)
+        } else {
+            emptyList()
+        }
         SdkMatch(
             app = app,
             rule = identity.rule,
             initialization = identity.variants.mapValues { (_, variant) ->
-                variant.initialization.mapNotNull { observed(it, manifest) }
+                if (includeStartup) variant.initialization.mapNotNull { observed(it, manifest) } else emptyList()
             },
             metadataReadable = identity.rule.components.none { it in manifest.unreadable } &&
                 identity.rule.sharedComponents.none { it in manifest.unreadable } &&
-                identity.automatic.none { it in manifest.unreadable },
+                (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
             callers = methods.flatMap { evidence.callers[it].orEmpty() }
                 .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
             callersTruncated = methods.any { it in evidence.truncatedTargets },

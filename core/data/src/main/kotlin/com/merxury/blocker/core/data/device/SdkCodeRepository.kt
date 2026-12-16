@@ -17,6 +17,7 @@
 package com.merxury.blocker.core.data.device
 
 import android.content.pm.PackageManager
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.data.repository.catalog.SdkSnapshotSource
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
@@ -30,12 +31,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
+import javax.inject.Singleton
+
+private const val MAX_CACHED_DEX_SCANS = 8
 
 /** Static APK evidence. No SDK code is loaded or run. */
 sealed interface SdkCodeResult {
@@ -51,26 +57,79 @@ sealed interface SdkCodeResult {
 
 fun interface SdkCodeRepository {
     suspend fun scan(app: InstalledApp): SdkCodeResult
+
+    /**
+     * Scans [app] for SDK identities and declared components; when [includeStartup] is false,
+     * skips Dalvik call-site traversal and startup-provider probes.
+     */
+    suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult = scan(app)
+
+    /** Emits whenever the installed SDK catalog snapshot or its freshness changes, or null before one is loaded. */
+    val catalogVersion: Flow<SdkCatalogVersion?> get() = flowOf(null)
 }
 
-internal class LocalSdkCodeRepository @Inject constructor(
+@Singleton
+internal class LocalSdkCodeRepository internal constructor(
     private val catalog: SdkSnapshotSource,
     private val reader: SystemPackageReader,
-    @Dispatcher(IO) private val io: CoroutineDispatcher,
+    private val io: CoroutineDispatcher,
     private val packages: PlatformPackages,
+    private val scanDex: suspend (List<File>, SdkRuleIndex, Boolean) -> SdkFacts,
 ) : SdkCodeRepository {
-    override suspend fun scan(app: InstalledApp): SdkCodeResult = withContext(io) {
+    @Inject
+    constructor(
+        catalog: SdkSnapshotSource,
+        reader: SystemPackageReader,
+        @Dispatcher(IO) io: CoroutineDispatcher,
+        packages: PlatformPackages,
+    ) : this(catalog, reader, io, packages, ::scanSdkFacts)
+
+    private data class DexCacheKey(
+        val apkRevision: String,
+        val apkPaths: List<String>,
+        val catalogRevision: String,
+        val includeCallers: Boolean,
+    )
+
+    private val cacheLock = Any()
+    private val dexCache = object : LinkedHashMap<DexCacheKey, SdkFacts>(MAX_CACHED_DEX_SCANS, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<DexCacheKey, SdkFacts>): Boolean = size > MAX_CACHED_DEX_SCANS
+    }
+
+    override val catalogVersion: Flow<SdkCatalogVersion?> = catalog.version
+
+    override suspend fun scan(app: InstalledApp): SdkCodeResult = scan(app, includeStartup = true)
+
+    override suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult = withContext(io) {
         try {
             val snapshot = catalog.current() ?: return@withContext SdkCodeResult.Unavailable
             val apks = packages.sdkApks(app)
-            val evidence = scanSdkFacts(apks.files, snapshot.index)
-            val identities = SdkCodeMatches(snapshot.index, evidence)
+            val apkPaths = apks.files.map(File::getPath)
+            val cacheKey = apks.revision?.let { DexCacheKey(it, apkPaths, snapshot.catalogRevision, includeStartup) }
+            val cached = cacheKey?.let { key ->
+                synchronized(cacheLock) {
+                    dexCache[key] ?: if (!includeStartup) dexCache[key.copy(includeCallers = true)] else null
+                }
+            }
+            val evidence = cached ?: scanDex(apks.files, snapshot.index, includeStartup)
+            val identities = SdkCodeMatches(snapshot.index, evidence, includeStartup)
             val manifest = identities.manifestTargets.read(app.key, apks.enabled, reader, packages)
             val matches = identities.resolve(app.key, manifest, apks.revision, snapshot.recognitionRevision)
             currentCoroutineContext().ensureActive()
             if (apks != packages.sdkApks(app)) throw IOException("APK set changed during scan")
-            if (catalog.current() !== snapshot) throw IOException("SDK catalog changed during scan")
-            SdkCodeResult.Scanned(matches, snapshot.index.rules.size, snapshot.sequence, snapshot.fresh)
+            val current = catalog.current()
+            if (current == null || current.catalogRevision != snapshot.catalogRevision || (snapshot.fresh && !current.fresh)) {
+                throw IOException("SDK catalog changed during scan")
+            }
+            if (cacheKey != null && cached == null) {
+                synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+            }
+            SdkCodeResult.Scanned(
+                matches = matches,
+                supportedCount = snapshot.index.rules.size,
+                sequence = snapshot.sequence,
+                fresh = snapshot.fresh,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: PackageManager.NameNotFoundException) {

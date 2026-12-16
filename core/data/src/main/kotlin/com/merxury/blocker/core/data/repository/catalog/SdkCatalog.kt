@@ -23,6 +23,11 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -52,18 +57,29 @@ private data class SdkHeader(val format: Int, val sequence: Long, val size: Long
     }
 }
 
+/** Identifies the installed SDK catalog snapshot and whether the latest refresh confirmed it. */
+data class SdkCatalogVersion(
+    val revision: String,
+    val fresh: Boolean,
+)
+
 internal data class SdkSnapshot(
     val index: SdkRuleIndex,
     val sequence: Long,
     val digest: String,
     val fresh: Boolean,
     val size: Long,
+    val format: Int = SDK_FORMAT,
 ) {
-    val recognitionRevision: String? get() = if (fresh) "sdk-scanner/2:$sequence:$digest" else null
+    val catalogRevision: String get() = "sdk-scanner/$format:$sequence:$digest"
+    val recognitionRevision: String? get() = if (fresh) catalogRevision else null
+    val version: SdkCatalogVersion get() = SdkCatalogVersion(catalogRevision, fresh)
 }
 
 internal fun interface SdkSnapshotSource {
     fun current(): SdkSnapshot?
+
+    val version: Flow<SdkCatalogVersion?> get() = flowOf(current()?.version)
 }
 
 /** Runs on the IO dispatcher. Network requests leave the local snapshot available to readers. */
@@ -81,9 +97,11 @@ internal class SdkCatalog(
     private val refreshLock = Mutex()
     private val localLock = Any()
 
-    @Volatile private var installed: SdkSnapshot? = null
+    private val snapshotState = MutableStateFlow<SdkSnapshot?>(null)
     private var storedHeader: SdkHeader? = null
     private var initialBudget: Long? = null
+
+    override val version: Flow<SdkCatalogVersion?> = snapshotState.map { it?.version }.distinctUntilChanged()
 
     override fun current(): SdkSnapshot? = try {
         loadCurrent(EmptyCoroutineContext)
@@ -92,9 +110,9 @@ internal class SdkCatalog(
         null
     }
 
-    private fun loadCurrent(context: CoroutineContext): SdkSnapshot? = installed ?: synchronized(localLock) {
-        installed ?: readLocal { stream, header ->
-            readSnapshot(stream, header, fresh = false, context).also { installed = it }
+    private fun loadCurrent(context: CoroutineContext): SdkSnapshot? = snapshotState.value ?: synchronized(localLock) {
+        snapshotState.value ?: readLocal { stream, header ->
+            readSnapshot(stream, header, fresh = false, context).also { snapshotState.value = it }
         }
     }
 
@@ -138,7 +156,7 @@ internal class SdkCatalog(
             if (previous != null) {
                 require(header.sequence == previous.sequence && header.sha256 == previous.digest && header.size == previous.size)
                 currentCoroutineContext().ensureActive()
-                synchronized(localLock) { if (!previous.fresh) installed = previous.copy(fresh = true) }
+                synchronized(localLock) { if (!previous.fresh) snapshotState.value = previous.copy(fresh = true) }
             } else {
                 install(root, raw, header)
             }
@@ -161,7 +179,7 @@ internal class SdkCatalog(
     }
 
     private fun invalidate() = synchronized(localLock) {
-        installed = installed?.copy(fresh = false)
+        snapshotState.value = snapshotState.value?.copy(fresh = false)
     }
 
     private suspend fun downloadHeader(url: String): ByteArray {
@@ -190,7 +208,7 @@ internal class SdkCatalog(
         // Sample the host's heap use before building the first index. Later readings
         // can include temporary objects from the last decode awaiting collection.
         val budget = initialBudget ?: availableHeap()
-        val retained = installed?.index?.estimatedRetainedBytes ?: 0L
+        val retained = snapshotState.value?.index?.estimatedRetainedBytes ?: 0L
         checkSdkIndexCapacity(verified, context, budget - retained)
         verified.verify()
         stream.channel.position(start)
@@ -207,7 +225,7 @@ internal class SdkCatalog(
         })
         context.ensureActive()
         initialBudget = budget
-        return SdkSnapshot(index, header.sequence, header.sha256, fresh, header.size)
+        return SdkSnapshot(index, header.sequence, header.sha256, fresh, header.size, header.format)
     }
 
     // An optional catalog refresh should not evict cached files to make space.
@@ -237,7 +255,7 @@ internal class SdkCatalog(
                 context.ensureActive()
                 if (!stage.renameTo(file)) throw IOException("Cannot install SDK catalog")
                 storedHeader = header
-                installed = snapshot
+                snapshotState.value = snapshot
             }
         } finally {
             if (stage.exists() && !stage.delete()) Timber.w("Cannot clean up SDK catalog staging file")

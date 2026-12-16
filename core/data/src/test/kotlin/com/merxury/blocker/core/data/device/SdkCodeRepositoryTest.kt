@@ -39,6 +39,12 @@ import com.merxury.blocker.core.system.UserNotReachableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.jf.dexlib2.Opcode
+import org.jf.dexlib2.immutable.ImmutableMethod
+import org.jf.dexlib2.immutable.ImmutableMethodImplementation
+import org.jf.dexlib2.immutable.instruction.ImmutableInstruction10x
+import org.jf.dexlib2.immutable.instruction.ImmutableInstruction35c
+import org.jf.dexlib2.immutable.reference.ImmutableMethodReference
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -372,5 +378,168 @@ class SdkCodeRepositoryTest {
         val result = runCatching { repository.scan(installedApp("sample.app", work)) }
 
         assertThat(result.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    fun givenRepeatedScanOfUnchangedApp_whenScanning_thenReusesCachedDexFactsAndRereadsManifest() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"), sdkDefinition(type = "Lsample/app/InitProvider;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val provider = declaration("InitProvider", ComponentType.PROVIDER, "sample.app")
+        val system = FakeSystem().apply { install(app, provider) }
+        val target = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
+        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(target.entryPoint))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        var dexScans = 0
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            system,
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path) },
+        ) { files, index, includeCallers ->
+            dexScans++
+            scanSdkFacts(files, index, includeCallers)
+        }
+
+        val first = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(dexScans).isEqualTo(1)
+        assertThat(first.matches.single().initialization.getValue("v1")).hasSize(1)
+
+        // Disabling the provider must be reflected without re-scanning DEX.
+        system.put(work, provider, PmSetting.DISABLED)
+        val second = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(dexScans).isEqualTo(1)
+        assertThat(second.matches.single().initialization.getValue("v1")).isEmpty()
+    }
+
+    @Test
+    fun givenMissingSignerRevision_whenScanning_thenDoesNotCacheDexFacts() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        var dexScans = 0
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path).apply { signingInfo = null } },
+        ) { files, index, includeCallers ->
+            dexScans++
+            scanSdkFacts(files, index, includeCallers)
+        }
+
+        val first = repository.scan(app) as SdkCodeResult.Scanned
+        val second = repository.scan(app) as SdkCodeResult.Scanned
+
+        assertThat(first.matches.single().apkSetRevision).isNull()
+        assertThat(second.matches.single().apkSetRevision).isNull()
+        assertThat(dexScans).isEqualTo(2)
+    }
+
+    @Test
+    fun givenSameCatalogBecomingFreshDuringScan_whenScanning_thenSucceedsWithoutRethrowing() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val stale = snapshot.copy(index = SdkRuleIndex(listOf(rule)), fresh = false)
+        var current = stale
+        val repository = LocalSdkCodeRepository(
+            { current },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path) },
+        ) { files, index, includeCallers ->
+            current = stale.copy(fresh = true)
+            scanSdkFacts(files, index, includeCallers)
+        }
+
+        val result = repository.scan(app) as SdkCodeResult.Scanned
+
+        assertThat(result.matches).hasSize(1)
+        assertThat(result.fresh).isFalse()
+    }
+
+    @Test
+    fun givenSameMetadataInDifferentDirectories_whenScanning_thenDoesNotShareDexCache() = runTest {
+        val dirA = temp.newFolder("dir-a")
+        val dirB = temp.newFolder("dir-b")
+        val source = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
+        val apkA = dirA.resolve("base.apk").apply {
+            writeBytes(source.readBytes())
+            setLastModified(123_456_000L)
+        }
+        val apkB = dirB.resolve("base.apk").apply {
+            writeBytes(source.readBytes())
+            setLastModified(123_456_000L)
+        }
+        val appA = installedApp("sample.app", work).copy(apkPath = apkA.path)
+        val appB = installedApp("sample.app", work).copy(apkPath = apkB.path)
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        var activePath = apkA.path
+        var dexScans = 0
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages { info(activePath) },
+        ) { files, index, includeCallers ->
+            dexScans++
+            scanSdkFacts(files, index, includeCallers)
+        }
+
+        assertThat(repository.scan(appA)).isInstanceOf(SdkCodeResult.Scanned::class.java)
+        activePath = apkB.path
+        assertThat(repository.scan(appB)).isInstanceOf(SdkCodeResult.Scanned::class.java)
+        assertThat(dexScans).isEqualTo(2)
+    }
+
+    @Test
+    fun givenComponentOnlyScan_whenScanning_thenSkipsCallersAndStartupProbes() = runTest {
+        val targetRef = ImmutableMethodReference(SDK_OWNER, "start", emptyList<String>(), "V")
+        val callerBody = ImmutableMethodImplementation(
+            1,
+            listOf(ImmutableInstruction35c(Opcode.INVOKE_STATIC, 0, 0, 0, 0, 0, 0, targetRef), ImmutableInstruction10x(Opcode.RETURN_VOID)),
+            emptyList(),
+            emptyList(),
+        )
+        val callerMethod = ImmutableMethod("Lapp/Main;", "onCreate", null, "V", 1, null, null, callerBody)
+        val base = temp.sdkApk(
+            sdkDefinition(),
+            sdkDefinition(type = "Lsample/app/InitProvider;"),
+            callerMethod,
+        )
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val provider = declaration("InitProvider", ComponentType.PROVIDER, "sample.app")
+        val system = FakeSystem().apply { install(app, provider) }
+        val autoTarget = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
+        val callTarget = SdkInitSpec(SdkStartup.EXPLICIT, "method:$SDK_OWNER->start()V")
+        val variant = SdkVariant(listOf("class:example.sdk.Init"), listOf(autoTarget, callTarget))
+        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(autoTarget.entryPoint))
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            system,
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path) },
+        )
+
+        val light = repository.scan(app, includeStartup = false) as SdkCodeResult.Scanned
+        val match = light.matches.single()
+        assertThat(match.components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
+        assertThat(match.callers).isEmpty()
+        assertThat(match.initialization.getValue("v1")).isEmpty()
+
+        // A later full scan still computes callers and startup evidence without reusing the light cache entry.
+        val full = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(full.matches.single().callers).isNotEmpty()
+        assertThat(full.matches.single().initialization.getValue("v1")).hasSize(2)
+
+        // A component-only scan after a full scan still omits callers and startup paths deterministically.
+        val lightAfterFull = repository.scan(app, includeStartup = false) as SdkCodeResult.Scanned
+        assertThat(lightAfterFull.matches.single().components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
+        assertThat(lightAfterFull.matches.single().callers).isEmpty()
+        assertThat(lightAfterFull.matches.single().initialization.getValue("v1")).isEmpty()
     }
 }
