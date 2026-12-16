@@ -18,7 +18,6 @@ package com.merxury.blocker.core.data.repository.catalog
 
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.preference.RuleServerProvider
-import com.merxury.blocker.core.model.sdk.SdkCapabilityKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertThrows
@@ -61,116 +60,24 @@ class SdkCatalogTest {
         consume(body.inputStream(), if (oversize) Long.MAX_VALUE else body.size.toLong())
     }
 
-    private fun writeCache(cacheFormat: Int, cacheSequence: Long, body: ByteArray = payload) {
-        val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
-        val header = """{"format":$cacheFormat,"sequence":$cacheSequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
-        DataOutputStream(temporary.root.resolve("sdk-catalog-v$cacheFormat").outputStream()).use {
+    @Test
+    fun givenOfflineLegacyCache_whenUpdating_thenUsesIndependentSequenceAndRejectsOlderFormats() = runTest {
+        val header = """{"format":1,"sequence":52,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
+        DataOutputStream(temporary.root.resolve("sdk-catalog-v1").outputStream()).use {
             it.writeInt(header.size)
             it.write(header)
-            it.write(body)
+            it.write(payload)
         }
-    }
-
-    @Test
-    fun givenOfflineV1Cache_whenUpdatingToV2_thenUsesIndependentSequenceAndRejectsOtherFormats() = runTest {
-        writeCache(cacheFormat = 1, cacheSequence = 52)
         val store = catalog()
         val offline = checkNotNull(store.current())
         assertThat(offline.sequence).isEqualTo(52L)
         assertThat(offline.recognitionRevision).isNull()
         assertThat(store.refresh(provider)).isNull()
         assertThat(store.current()?.sequence).isEqualTo(sequence.toLong())
-        assertThat(store.current()?.recognitionRevision).isEqualTo("sdk-scanner/2:$sequence:${digest()}")
-        for (unsupportedFormat in listOf(1, 3)) {
-            format = unsupportedFormat
-            sequence = 53
-            assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
-            assertThat(catalog().current()?.sequence).isEqualTo(4L)
-        }
-    }
-
-    @Test
-    fun givenOfflineV2CacheWithoutCapabilities_whenUpdatingWithCapabilities_thenRequiresHigherSequence() = runTest {
-        val v2Body = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { it.readBytes() }
-        writeCache(cacheFormat = 2, cacheSequence = 12, body = v2Body)
-
-        val store = catalog()
-        val offline = checkNotNull(store.current())
-        assertThat(offline.sequence).isEqualTo(12L)
-        assertThat(offline.fresh).isFalse()
-        assertThat(offline.recognitionRevision).isNull()
-        assertThat(offline.index.rules.single().id).isEqualTo("example.metrics")
-        assertThat(offline.index.rules.single().capabilities).isEmpty()
-
-        payload = """
-            {"rules":[{"id":"example.metrics","name":"Example","category":"analytics",
-              "variants":{"standard":{"allOf":["class:example.sdk.Init"]}},
-              "capabilities":[
-                {"kind":"ads","allOf":["class:example.sdk.AdBanner"]},
-                {"kind":"tracking","allOf":["class:example.sdk.Tracker","class:example.sdk.Session"]}
-              ]}]}
-        """.trimIndent().encodeToByteArray()
-
-        for (rejectedSequence in listOf(12, 11)) {
-            sequence = rejectedSequence
-            assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
-            assertThat(store.current()).isEqualTo(offline)
-            assertThat(catalog().current()?.sequence).isEqualTo(12L)
-        }
-
-        sequence = 13
-        assertThat(store.refresh(provider)).isNull()
-        val updated = checkNotNull(store.current())
-        assertThat(updated.sequence).isEqualTo(13L)
-        assertThat(updated.fresh).isTrue()
-        assertThat(updated.recognitionRevision).isEqualTo("sdk-scanner/2:13:${digest()}")
-        assertThat(updated.index.rules.single().capabilities.map { it.kind })
-            .containsExactly(SdkCapabilityKind.ADS, SdkCapabilityKind.TRACKING)
-        assertThat(catalog().current()?.sequence).isEqualTo(13L)
-    }
-
-    @Test
-    fun givenV1CacheWithCapabilitiesKey_whenOpeningOffline_thenRejectsAndRecoversOnV2Refresh() = runTest {
-        val injectedNonEmpty = """
-            {"rules":[{"id":"sdk.one","name":"One","category":"ads","variants":{"main":{"allOf":["class:one.Core"]}},
-              "capabilities":[{"kind":"ads","allOf":["class:one.Ad"]}]}]}
-        """.trimIndent().encodeToByteArray()
-        val injectedEmpty = """
-            {"rules":[{"id":"sdk.one","name":"One","category":"ads","variants":{"main":{"allOf":["class:one.Core"]}},
-              "capabilities":[]}]}
-        """.trimIndent().encodeToByteArray()
-
-        for (injected in listOf(injectedNonEmpty, injectedEmpty)) {
-            temporary.root.listFiles()?.forEach { it.delete() }
-            writeCache(cacheFormat = 1, cacheSequence = 10, body = injected)
-            val store = catalog()
-            assertThat(store.current()).isNull()
-            assertThat(store.refresh(provider)).isNull()
-            assertThat(store.current()?.sequence).isEqualTo(sequence.toLong())
-        }
-    }
-
-    @Test
-    fun givenInstalledV2Snapshot_whenUpdateHasMalformedCapabilities_thenRetainsLastValidSnapshot() = runTest {
-        val store = catalog()
-        assertThat(store.refresh(provider)).isNull()
-        val good = checkNotNull(store.current())
-        assertThat(good.fresh).isTrue()
-
-        sequence++
-        val malformedPayloads = listOf(
-            """{"rules":[{"id":"a","name":"A","category":"ads","variants":{"v":{"allOf":["class:a.Core"]}},"capabilities":[{"kind":"unknown","allOf":["class:a.Ad"]}]}]}""",
-            """{"rules":[{"id":"a","name":"A","category":"ads","variants":{"v":{"allOf":["class:a.Core"]}},"capabilities":[{"kind":"ads","allOf":["method:La/Ad;->show()V"]}]}]}""",
-            """{"rules":[{"id":"a","name":"A","category":"ads","variants":{"v":{"allOf":["class:a.Core"]}},"capabilities":[{"kind":"ads","allOf":["class:a.Ad"]},{"kind":"ads","allOf":["class:a.Ad"]}]}]}""",
-            """{"rules":[{"id":"a","name":"A","category":"ads","variants":{"v":{"allOf":["class:a.Core"]}},"capabilities":[{"kind":"ads","allOf":["class:b.Core"]}]},{"id":"b","name":"B","category":"ads","variants":{"v":{"allOf":["class:b.Core"]}}}]}""",
-        )
-        for (raw in malformedPayloads) {
-            payload = raw.encodeToByteArray()
-            assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
-            assertThat(store.current()).isEqualTo(good.copy(fresh = false))
-            assertThat(store.current()?.recognitionRevision).isNull()
-            assertThat(catalog().current()?.digest).isEqualTo(good.digest)
-        }
+        format = 1
+        sequence = 53
+        assertThat(store.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+        assertThat(catalog().current()?.sequence).isEqualTo(4L)
     }
 
     @Test

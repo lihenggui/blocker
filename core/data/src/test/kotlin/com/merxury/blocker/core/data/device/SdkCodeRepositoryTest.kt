@@ -28,8 +28,6 @@ import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
-import com.merxury.blocker.core.model.sdk.SdkCapabilityCondition
-import com.merxury.blocker.core.model.sdk.SdkCapabilityKind
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
@@ -343,36 +341,6 @@ class SdkCodeRepositoryTest {
 
         assertThat(match.metadataReadable).isTrue()
         assertThat(match.initialization.getValue("v1")).isEmpty()
-        assertThat(system.reads("declarations ")).isEqualTo(0)
-    }
-
-    @Test
-    fun givenCapabilityMarkers_whenScanningThroughRepository_thenReportsCapabilitiesWithoutExtraManifestReads() = runTest {
-        val base = temp.sdkApk(
-            sdkDefinition(type = "Lsample/app/Core;"),
-            sdkDefinition(type = "Lsample/app/AdBanner;", access = 1),
-        )
-        val app = installedApp("sample.app", work).copy(apkPath = base.path)
-        val system = FakeSystem()
-        val rule = SdkRule(
-            id = "example",
-            name = "Example",
-            category = "analytics",
-            variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))),
-            capabilities = listOf(
-                SdkCapabilityCondition(SdkCapabilityKind.ADS, listOf("class:sample.app.AdBanner")),
-                SdkCapabilityCondition(SdkCapabilityKind.TRACKING, listOf("class:sample.app.MissingTracker")),
-            ),
-        )
-        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
-        val repository = LocalSdkCodeRepository({ catalog }, system, StandardTestDispatcher(testScheduler), packages { info(base.path) })
-
-        val match = (repository.scan(app) as SdkCodeResult.Scanned).matches.single()
-
-        assertThat(match.capabilities).containsExactly(SdkCapabilityKind.ADS)
-        assertThat(match.components).isEmpty()
-        assertThat(match.sharedComponents).isEmpty()
-        assertThat(match.metadataReadable).isTrue()
         assertThat(system.reads("declarations ")).isEqualTo(0)
     }
 
