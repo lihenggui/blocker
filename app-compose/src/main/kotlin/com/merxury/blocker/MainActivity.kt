@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.trace
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.metrics.performance.JankStats
@@ -37,8 +38,8 @@ import com.merxury.blocker.core.data.device.DeviceUserMonitor
 import com.merxury.blocker.core.data.device.PackageChangeMonitor
 import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.ui.BlockerApp
+import com.merxury.blocker.ui.ComponentBlockDialog
 import com.merxury.blocker.ui.rememberBlockerAppState
 import com.merxury.blocker.util.isSystemInDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -82,8 +83,6 @@ class MainActivity : AppCompatActivity() {
             ),
         )
 
-        var iconThemingState: IconThemingState by mutableStateOf(IconThemingState())
-
         // Update the uiState
         lifecycleScope.launch {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -120,33 +119,25 @@ class MainActivity : AppCompatActivity() {
                     }
             }
         }
-        // observe theming based icon state
-        lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.iconThemingState
-                    .collect {
-                        iconThemingState = it
-                    }
-            }
-        }
-
         // Keep the splash screen on-screen until the UI state is loaded. This condition is
         // evaluated each time the app needs to be redrawn so it should be fast to avoid blocking
         // the UI.
         splashScreen.setKeepOnScreenCondition { viewModel.uiState.value.shouldKeepSplashScreen() }
 
         setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val appState = rememberBlockerAppState(permissionMonitor = permissionMonitor)
 
             BlockerTheme(
                 darkTheme = themeSettings.darkTheme,
                 useDynamicTheming = themeSettings.useDynamicTheming,
-                iconThemingState = iconThemingState,
+                iconThemingState = uiState.iconThemingState,
             ) {
                 BlockerApp(
                     appState,
                     updateIconThemingState = viewModel::updateIconThemingState,
                 )
+                ComponentBlockDialog(uiState.blockDialog, viewModel::onBlockDecision)
             }
         }
     }

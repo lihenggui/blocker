@@ -18,6 +18,7 @@ package com.merxury.blocker.core.rule.backup
 
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.model.component.AppKey
@@ -67,6 +68,7 @@ class BlockerRuleImporter @Inject constructor(
     private val channel: PrivilegedChannel,
     private val json: Json,
     private val operationRecorder: OperationRecorder,
+    private val adapters: SyncAdapterRepository,
 ) {
     /**
      * Restores the files of [source] in [storage] into [target]: every file whose app is
@@ -88,7 +90,8 @@ class BlockerRuleImporter @Inject constructor(
             is ReadResult.Success -> read.value
             is ReadResult.Failure -> return@withOperation RuleRunResult.Failed(read.reason.reason)
         }
-        if (packageName != null) return@withOperation importSingle(storage, source, packageName, apps[packageName], onProgress, operation)
+        val sync = adapters.syncAdapters()
+        if (packageName != null) return@withOperation importSingle(storage, source, packageName, apps[packageName], onProgress, operation, sync)
         val files = try {
             storage.ruleFiles(source)
         } catch (e: BackupStorageException) {
@@ -109,7 +112,7 @@ class BlockerRuleImporter @Inject constructor(
             }
             when {
                 app?.isSystem == true && !includeSystemApps -> summary.skip(SkipReason.SYSTEM_APP, entries)
-                else -> importRule(rule, app, summary, operation)
+                else -> importRule(rule, app, summary, operation, sync)
             }
         }
         RuleRunResult.Completed(summary.build())
@@ -122,13 +125,14 @@ class BlockerRuleImporter @Inject constructor(
         app: InstalledApp?,
         onProgress: RuleRunProgress,
         operation: OperationScope,
+        sync: Set<ComponentId>?,
     ): RuleRunResult {
         val summary = SummaryBuilder()
         val expected = source.fileOf(packageName)
         val named = readRule(storage, expected, summary)
         if (named?.packageName == packageName) {
             onProgress(expected.substringAfterLast('/'), 0, 1)
-            importRule(named, app, summary, operation)
+            importRule(named, app, summary, operation, sync)
             return RuleRunResult.Completed(summary.build())
         }
 
@@ -142,7 +146,7 @@ class BlockerRuleImporter @Inject constructor(
             val rule = readRule(storage, path) ?: continue
             if (rule.packageName != packageName) continue
             onProgress(path.substringAfterLast('/'), index, files.size)
-            importRule(rule, app, summary, operation)
+            importRule(rule, app, summary, operation, sync)
             return RuleRunResult.Completed(summary.build())
         }
         if (named != null) summary.skip(SkipReason.OTHER_APP, named.components.size)
@@ -182,7 +186,7 @@ class BlockerRuleImporter @Inject constructor(
         return rule
     }
 
-    private suspend fun importRule(rule: BlockerRule, app: InstalledApp?, summary: SummaryBuilder, operation: OperationScope) {
+    private suspend fun importRule(rule: BlockerRule, app: InstalledApp?, summary: SummaryBuilder, operation: OperationScope, sync: Set<ComponentId>?) {
         if (app == null) {
             summary.skip(SkipReason.APP_NOT_INSTALLED, rule.components.size)
             return
@@ -195,7 +199,7 @@ class BlockerRuleImporter @Inject constructor(
                 return
             }
         }
-        val requests = restoreRequests(rule, app.key, statuses, summary)
+        val requests = restoreRequests(rule, app.key, statuses, summary).mapNotNull { it.skipSyncAdapters(sync, summary) }
         val states = statuses.associate { it.declaration.id to it.state }.toMutableMap()
         val applied = requests.sumOf { components.restore(it, operation).countControlOutcomes(it.goal, states, summary) }
         if (applied > 0) summary.apps++

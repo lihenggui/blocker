@@ -21,4 +21,19 @@
     <string name="no_permission_hint">No se pueden obtener permisos, puede que la aplicación no funcione correctamente.</string>
     <string name="shell_permission_hint">Permiso de shell concedido. Los componentes de control pueden no funcionar correctamente.</string>
     <string name="close">Cerrar</string>
+    <string name="sync_check_failed_title">No se pudieron comprobar los servicios de sincronización de cuentas</string>
+    <string name="sync_check_failed_message">Android denegó el acceso a la lista de servicios de sincronización. Blocker no modificó los componentes seleccionados.</string>
+    <string name="block_sync_title">Bloquear este servicio puede provocar reinicios continuos</string>
+    <string name="block_sync_explanation">Al desbloquear el dispositivo, Android puede intentar conectarse a un servicio de sincronización de cuentas. Si Intent Firewall bloquea la conexión, algunos dispositivos pueden reiniciarse una y otra vez.</string>
+    <string name="block_anyway">Bloquear de todos modos</string>
+    <string name="skip_sync_title">Omitir servicios de sincronización</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">Blocker omitirá el único componente seleccionado.</item>
+        <item quantity="many">Blocker omitirá %2$d de los %1$d componentes seleccionados.</item>
+        <item quantity="other">Blocker omitirá %2$d de los %1$d componentes seleccionados.</item>
+    </plurals>
+    <string name="skip_sync_continue">Omitir y continuar</string>
+    <string name="block_system_title">¿Bloquear componentes del sistema?</string>
+    <string name="block_system_explanation">Es posible que Android no se inicie si bloqueas componentes esenciales de estas aplicaciones del sistema.</string>
+    <string name="block_system_confirm">Bloquear componentes</string>
 </resources>

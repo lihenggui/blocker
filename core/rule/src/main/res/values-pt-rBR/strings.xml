@@ -32,4 +32,9 @@
     <string name="core_rule_result_firewall_unavailable">\u0020Não foi possível ler as regras do Intent Firewall, que não foram incluídas.</string>
     <string name="core_rule_error_msg_folder_unreachable">Não é possível acessar a pasta de backup. Escolha-a novamente nas configurações.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">Não é possível ler o arquivo selecionado. Escolha-o novamente.</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="one">\u0020%1$d item ignorado poderia bloquear a sincronização de contas e causar reinicializações repetidas.</item>
+        <item quantity="many">\u0020%1$d itens ignorados poderiam bloquear a sincronização de contas e causar reinicializações repetidas.</item>
+        <item quantity="other">\u0020%1$d itens ignorados poderiam bloquear a sincronização de contas e causar reinicializações repetidas.</item>
+    </plurals>
 </resources>

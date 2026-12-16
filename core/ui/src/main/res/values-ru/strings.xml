@@ -126,4 +126,6 @@
     </plurals>
     <string name="core_ui_reason_shizuku_shell">Shizuku работает с разрешениями ADB. Запустите Shizuku с правами root и повторите попытку.</string>
     <string name="core_ui_firewall_self_block_refused">Blocker не может блокировать собственные компоненты через IFW, поскольку правила IFW действуют для всех пользователей, в том числе для используемого экземпляра Blocker.</string>
+    <string name="core_ui_system_import_title">Импортировать правила для системных приложений?</string>
+    <string name="core_ui_system_import_message">Эти правила могут заблокировать компоненты, необходимые для запуска Android. Прежде чем продолжить, проверьте содержимое резервной копии.</string>
 </resources>

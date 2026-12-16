@@ -111,6 +111,7 @@ internal fun RuleRunResult.toWorkResult(countKey: String, count: (RuleRunSummary
             RuleWorkResult.PARAM_CHANGED_COUNT to count(summary),
             RuleWorkResult.PARAM_FAILED_COUNT to summary.failedCount,
             RuleWorkResult.PARAM_SKIPPED_COUNT to summary.skipped.filterKeys { it != SkipReason.SYSTEM_APP }.values.sum(),
+            RuleWorkResult.PARAM_SYNC_SKIPPED to (summary.skipped[SkipReason.SYNC_ADAPTER] ?: 0),
             RuleWorkResult.PARAM_UNCHANGED_COUNT to summary.unchanged,
             RuleWorkResult.PARAM_UNREADABLE_APP_COUNT to (summary.failed[FailureReason.STATE_UNREADABLE] ?: 0),
             RuleWorkResult.PARAM_FIREWALL_UNAVAILABLE to summary.firewallUnavailable,

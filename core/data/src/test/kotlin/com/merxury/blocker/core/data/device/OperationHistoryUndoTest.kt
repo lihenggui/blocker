@@ -80,7 +80,20 @@ class OperationHistoryUndoTest : DeviceRepositoryTestBase() {
     private val other = declaration("Other", ComponentType.SERVICE, OTHER_PKG)
     private val clear = ControlState(DEFAULT, IfwBlock.NOT_BLOCKED)
     private val requests = mutableListOf<ControlRequest>()
+    private val syncAdapters = mutableSetOf<ComponentId>()
     private val empty = UndoResult(0, 0, 0, 0)
+
+    @Test
+    fun givenSyncServiceUnblocked_whenUndoWouldRestoreFirewallBlock_thenSkipBothLayers() = runTest {
+        syncAdapters += service.id
+        val repository = repository()
+        val before = ControlState(DISABLED, IfwBlock.BLOCKED)
+        val id = record(OperationEntry(0, service.key(), service.type, before, clear))
+
+        assertThat(repository.undoOperation(id)).isEqualTo(empty.copy(skipped = 1))
+        assertThat(requests).isEmpty()
+        assertThat(undoneBy(repository, id)).isNull()
+    }
 
     @Test
     fun givenBlockedOperation_whenUndone_thenComponentIsUnblockedAndOperationMarkedUndone() = runTest {
@@ -182,7 +195,7 @@ class OperationHistoryUndoTest : DeviceRepositoryTestBase() {
     @Test
     fun givenRemovedComponent_whenUndone_thenSkipped() = runTest {
         val status = components(backgroundScope)
-        val repository = LocalOperationHistoryRepository(history, status, recorder)
+        val repository = LocalOperationHistoryRepository(history, status, recorder) { emptySet() }
         val app = AppKey(PKG, OWNER)
         system.install(installedApp(PKG), service)
         status.refresh(app)
@@ -466,7 +479,7 @@ class OperationHistoryUndoTest : DeviceRepositoryTestBase() {
     ): LocalOperationHistoryRepository {
         system.install(installedApp(PKG), service)
         pmControl()
-        return LocalOperationHistoryRepository(history, components(backgroundScope, control, claimedWakeBlocks), recorder)
+        return LocalOperationHistoryRepository(history, components(backgroundScope, control, claimedWakeBlocks), recorder) { syncAdapters }
     }
 
     private fun pmControl(

@@ -7,4 +7,18 @@
     <string name="apps">Uygulamalar</string>
     <string name="background">Arka plan</string>
     <string name="no_permission_hint">İzin alınamadığında uygulama düzgün çalışmayabilir.</string>
+    <string name="sync_check_failed_title">Hesap senkronizasyonu hizmetleri denetlenemedi</string>
+    <string name="sync_check_failed_message">Android, senkronizasyon hizmetleri listesine erişimi reddetti. Blocker seçilen bileşenleri değiştirmedi.</string>
+    <string name="block_sync_title">Bu hizmeti engellemek cihazın sürekli yeniden başlamasına neden olabilir</string>
+    <string name="block_sync_explanation">Cihazın kilidini açtığınızda Android bir hesap senkronizasyonu hizmetine bağlanmayı deneyebilir. Intent Firewall bu bağlantıyı engellerse bazı cihazlar sürekli yeniden başlayabilir.</string>
+    <string name="block_anyway">Yine de engelle</string>
+    <string name="skip_sync_title">Senkronizasyon hizmetlerini atla</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">Blocker seçilen tek bileşeni atlayacak.</item>
+        <item quantity="other">Blocker seçilen %1$d bileşenden %2$d tanesini atlayacak.</item>
+    </plurals>
+    <string name="skip_sync_continue">Atla ve devam et</string>
+    <string name="block_system_title">Sistem bileşenleri engellensin mi?</string>
+    <string name="block_system_explanation">Bu sistem uygulamalarının kritik bileşenlerini engellerseniz Android başlatılamayabilir.</string>
+    <string name="block_system_confirm">Bileşenleri engelle</string>
 </resources>

@@ -23,4 +23,19 @@
     <string name="no_permission_hint">Unable to obtain permission, the application may not function properly.</string>
     <string name="shell_permission_hint">Granted shell permission. Controlling components may not function properly.</string>
     <string name="close">Close</string>
+
+    <string name="sync_check_failed_title">Could not check account sync services</string>
+    <string name="sync_check_failed_message">Android denied access to the list of sync services. Blocker left the selected components unchanged.</string>
+    <string name="block_sync_title">Blocking this service can cause repeated restarts</string>
+    <string name="block_sync_explanation">Android may try to connect to an account sync service when you unlock your device. If Intent Firewall blocks the connection, some devices may restart repeatedly.</string>
+    <string name="block_anyway">Block anyway</string>
+    <string name="skip_sync_title">Skip sync services</string>
+    <plurals name="skip_sync_count">
+        <item quantity="one">Blocker will skip the only selected component.</item>
+        <item quantity="other">Blocker will skip %2$d of the %1$d selected components.</item>
+    </plurals>
+    <string name="skip_sync_continue">Skip and continue</string>
+    <string name="block_system_title">Block system components?</string>
+    <string name="block_system_explanation">Android may fail to start if you block essential components in these system apps.</string>
+    <string name="block_system_confirm">Block components</string>
 </resources>

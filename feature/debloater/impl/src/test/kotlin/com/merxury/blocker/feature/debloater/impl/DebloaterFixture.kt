@@ -27,6 +27,7 @@ import com.merxury.blocker.core.data.util.PermissionStatus
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -75,6 +76,7 @@ internal const val APP = "example.app"
 internal class DebloaterFixture(appScope: CoroutineScope, dispatcher: CoroutineDispatcher, savedStateHandle: SavedStateHandle = SavedStateHandle()) {
     val users = FakeSelectedUserRepository(owner).apply { sendUsers(listOf(ownerUser, workUser)) }
     val apps = FakeInstalledAppRepository()
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, apps) { { error("Unexpected block confirmation") } }
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel()
     val preferences = TestUserDataRepository().apply { sendUserData(defaultUserData.copy(controllerType = ControllerType.PM)) }
@@ -97,7 +99,7 @@ internal class DebloaterFixture(appScope: CoroutineScope, dispatcher: CoroutineD
             emitAll(components.components(app))
         }
     }
-    val batches = ComponentBatchRunner(repository, appScope, PackageControlActivity(), fakeOperationRecorder())
+    val batches = ComponentBatchRunner(repository, appScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(repository, channel, appScope)
     private val layers = GetControlLayersUseCase(preferences)
     val viewModel = DebloaterViewModel(
@@ -106,7 +108,7 @@ internal class DebloaterFixture(appScope: CoroutineScope, dispatcher: CoroutineD
         componentIndex = index,
         componentStatuses = repository,
         batches = batches,
-        controlComponent = ControlComponentUseCase(repository, layers, fakeOperationRecorder()),
+        controlComponent = ControlComponentUseCase(repository, layers, fakeOperationRecorder(), review),
         layersFor = layers,
         channel = channel,
         permissionMonitor = object : PermissionMonitor {

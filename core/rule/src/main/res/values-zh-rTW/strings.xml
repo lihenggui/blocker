@@ -44,4 +44,7 @@
     <string name="core_rule_result_firewall_unavailable">\u0020無法讀取 Intent Firewall 規則，因此未將其納入備份。</string>
     <string name="core_rule_error_msg_folder_unreachable">無法存取備份資料夾，請在設定中重新選擇。</string>
     <string name="core_rule_error_msg_mat_file_unreadable">無法讀取所選檔案，請重新選擇。</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="other">其中有 %1$d 項可能封鎖帳戶同步，導致裝置反覆重新啟動。</item>
+    </plurals>
 </resources>

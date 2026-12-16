@@ -109,4 +109,6 @@
     </plurals>
     <string name="core_ui_reason_shizuku_shell">Shizuku 正以 ADB 權限執行。請以 Root 權限啟動 Shizuku，然後重試。</string>
     <string name="core_ui_firewall_self_block_refused">Blocker 無法透過 IFW 封鎖自身元件，因為 IFW 規則對所有使用者生效，也會影響正在使用的 Blocker。</string>
+    <string name="core_ui_system_import_title">要匯入系統應用程式的規則嗎？</string>
+    <string name="core_ui_system_import_message">匯入的規則可能會封鎖 Android 啟動時所需的元件。請先檢查備份內容再繼續。</string>
 </resources>

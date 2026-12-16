@@ -33,4 +33,10 @@
     <string name="feature_applist_api_running_apps">運行中的應用</string>
     <string name="feature_applist_api_disabled_apps">已禁用的應用</string>
     <string name="feature_applist_api_load_failed">無法載入應用程式列表，請下拉重試。</string>
+    <string name="feature_applist_api_sync_blocked">封鎖帳戶同步的規則</string>
+    <string name="feature_applist_api_review_sync_blocks">部分裝置可能會在解鎖時反覆重新啟動。輕觸即可查看這些規則。</string>
+    <string name="feature_applist_api_sync_block_detail">解除 Intent Firewall 的封鎖會影響所有使用者和工作設定檔。套件管理員的設定不會變更。</string>
+    <string name="feature_applist_api_all_sync">所有帳戶同步服務</string>
+    <string name="feature_applist_api_unblock_sync">解除封鎖</string>
+    <string name="feature_applist_api_sync_unblock_failed">無法解除所有同步服務的封鎖。請檢查 Root 權限後再試一次。</string>
 </resources>

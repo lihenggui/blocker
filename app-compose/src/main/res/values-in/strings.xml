@@ -7,4 +7,17 @@
     <string name="close">Tutup</string>
     <string name="no_permission_hint">Tidak mendapat izin akses, aplikasi tidak berfungsi normal.</string>
     <string name="shell_permission_hint">Berikan akses shell. Kontrol ke komponen aplikasi tidak berfungsi normal.</string>
+    <string name="sync_check_failed_title">Tidak dapat memeriksa layanan sinkronisasi akun</string>
+    <string name="sync_check_failed_message">Android menolak akses ke daftar layanan sinkronisasi. Blocker tidak mengubah komponen yang dipilih.</string>
+    <string name="block_sync_title">Memblokir layanan ini dapat menyebabkan perangkat dimulai ulang berulang kali</string>
+    <string name="block_sync_explanation">Saat Anda membuka kunci perangkat, Android mungkin mencoba terhubung ke layanan sinkronisasi akun. Jika Intent Firewall memblokir koneksi ini, beberapa perangkat dapat terus memulai ulang.</string>
+    <string name="block_anyway">Tetap blokir</string>
+    <string name="skip_sync_title">Lewati layanan sinkronisasi</string>
+    <plurals name="skip_sync_count">
+        <item quantity="other">Dari %1$d komponen yang dipilih, Blocker akan melewati %2$d layanan sinkronisasi berikut.</item>
+    </plurals>
+    <string name="skip_sync_continue">Lewati dan lanjutkan</string>
+    <string name="block_system_title">Blokir komponen sistem?</string>
+    <string name="block_system_explanation">Android mungkin gagal dimulai jika Anda memblokir komponen penting dari aplikasi sistem berikut.</string>
+    <string name="block_system_confirm">Blokir komponen</string>
 </resources>

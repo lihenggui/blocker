@@ -16,11 +16,22 @@
 
 package com.merxury.core.ifw.xml
 
+import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_BLOCK
+import com.merxury.core.ifw.xml.IfwXmlConstants.ATTR_NAME
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_ACTION
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_COMPONENT_FILTER
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_INTENT_FILTER
 import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_RULES
+import com.merxury.core.ifw.xml.IfwXmlConstants.TAG_SERVICE
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
+data class ServiceBlockSelectors(val components: Set<ComponentId>, val actions: Set<String>)
+
 /**
+ * Collects service selectors that a whole-file restore could block, including those in rules
+ * with conditions that cannot be evaluated during restore.
  * Checks that [xml] is a complete, well-formed XML document whose root element is `<rules>`, the
  * element Android's Intent Firewall reads a rule file from, without requiring that
  * [IfwXmlDeserializer] can express every filter in it. For a file written as it is, such as a
@@ -28,7 +39,11 @@ import org.xmlpull.v1.XmlPullParserException
  *
  * @throws IfwXmlParseException if [xml] is not well-formed, ends early, or has another root element
  */
-fun requireIfwRulesDocument(xml: String) {
+fun readServiceBlocks(xml: String): ServiceBlockSelectors {
+    val components = mutableSetOf<ComponentId>()
+    val actions = mutableSetOf<String>()
+    var blocking = false
+    var intent = false
     val parser = newIfwPullParser(xml)
     var root: String? = null
     try {
@@ -40,6 +55,15 @@ fun requireIfwRulesDocument(xml: String) {
                         throw IfwXmlParseException("Unexpected element <${parser.name}> after <$root> at line ${parser.lineNumber}")
                     }
                     root = parser.name
+                } else if (parser.depth == 2) {
+                    blocking = parser.name == TAG_SERVICE && parser.getAttributeValue(null, ATTR_BLOCK).toBoolean()
+                } else if (blocking && parser.depth == 3) {
+                    intent = parser.name == TAG_INTENT_FILTER
+                    if (parser.name == TAG_COMPONENT_FILTER) {
+                        parser.getAttributeValue(null, ATTR_NAME)?.let(ComponentId::unflatten)?.let(components::add)
+                    }
+                } else if (blocking && intent && parser.depth == 4 && parser.name == TAG_ACTION) {
+                    parser.getAttributeValue(null, ATTR_NAME)?.let(actions::add)
                 }
             }
             event = parser.next()
@@ -49,4 +73,5 @@ fun requireIfwRulesDocument(xml: String) {
     }
     if (parser.depth != 0) throw IfwXmlParseException("Unexpected end of document at line ${parser.lineNumber}")
     if (root != TAG_RULES) throw IfwXmlParseException("The root element is <$root>, not <$TAG_RULES>")
+    return ServiceBlockSelectors(components, actions)
 }

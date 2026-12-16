@@ -22,9 +22,11 @@ import com.merxury.blocker.core.appcontrol.ServiceControl
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
+import com.merxury.blocker.core.domain.control.BlockWarning
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
@@ -54,6 +56,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserReposito
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -119,6 +122,29 @@ internal class AppDetailFixture(
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val deviceUsers = FakeDeviceUserRepository()
     val installedApps = FakeInstalledAppRepository()
+    val syncAdapters = mutableSetOf<ComponentId>()
+    var syncLookupDenied = false
+    val review = ReviewComponentBlockUseCase({ if (syncLookupDenied) null else syncAdapters }, installedApps) { ::confirmBlock }
+    var pendingWarning: BlockWarning? = null
+        private set
+    private var response = CompletableDeferred<Boolean>()
+
+    private suspend fun confirmBlock(warning: BlockWarning): Boolean {
+        check(pendingWarning == null)
+        response = CompletableDeferred()
+        pendingWarning = warning
+        return try {
+            response.await()
+        } finally {
+            pendingWarning = null
+        }
+    }
+
+    fun answer(proceed: Boolean) {
+        checkNotNull(pendingWarning)
+        response.complete(proceed)
+    }
+
     val components = FakeComponentStatusRepository()
     val appControl = FakeAppControl()
     val serviceControl = FakeServiceControl()
@@ -138,7 +164,7 @@ internal class AppDetailFixture(
     /** The application's scope, which batches run in; it outlives every view model. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
 
-    val batches by lazy { ComponentBatchRunner(controlStatuses ?: components, applicationScope, PackageControlActivity(), fakeOperationRecorder()) }
+    val batches by lazy { ComponentBatchRunner(controlStatuses ?: components, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review) }
 
     val list by lazy {
         ComponentListViewModel(
@@ -164,7 +190,7 @@ internal class AppDetailFixture(
             selectedUsers = selectedUsers,
             componentStatuses = controlStatuses ?: components,
             batches = batches,
-            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder()),
+            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder(), review),
             layersFor = GetControlLayersUseCase(userData),
             packageName = PACKAGE,
             userId = userId,

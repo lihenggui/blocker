@@ -19,6 +19,7 @@ package com.merxury.blocker.feature.applist.impl
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.device.InMemorySelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterBlocks
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.preference.AppSorting
@@ -66,6 +67,23 @@ class AppListViewModelTest {
 
     private fun TestScope.keepFresh() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.refreshOnAccessChanges() }
+    }
+
+    @Test
+    fun givenBlockedSyncServices_whenRemovalFails_thenTheNoticeRemainsAndCanBeRetried() = runTest {
+        val rules = mapOf("custom" to SyncAdapterBlocks(emptySet(), allAdapters = true))
+        fixture.syncBlocks.blocked.value = rules
+        fixture.syncBlocks.canWrite = false
+        collectState()
+        assertThat(viewModel.uiState.value.syncBlocks).isEqualTo(rules)
+        viewModel.unblockSyncServices(rules)
+        assertThat(viewModel.uiState.value.syncAction).isEqualTo(SyncAction.FAILED)
+        assertThat(viewModel.uiState.value.syncBlocks).isEqualTo(rules)
+
+        viewModel.dismissSyncError()
+        fixture.syncBlocks.canWrite = true
+        viewModel.unblockSyncServices(rules)
+        assertThat(viewModel.uiState.value.syncBlocks).isEmpty()
     }
 
     @Test

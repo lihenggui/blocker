@@ -23,6 +23,7 @@ import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.domain.SearchGeneralRuleUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
+import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
@@ -132,6 +133,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     val catalog = TestCatalogRepository()
     val selectedUsers = FakeSelectedUserRepository(OWNER)
     val installedApps = FakeInstalledAppRepository()
+    private val review = ReviewComponentBlockUseCase({ emptySet() }, installedApps) { { error("Unexpected block confirmation") } }
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }
@@ -140,7 +142,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     /** The application's scope, which batches, indexing and matching run in. */
     val applicationScope = CoroutineScope(SupervisorJob() + dispatcher)
     val control = GatedControl(components)
-    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder())
+    val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(components, channel, applicationScope)
     private val matcher = GeneralRuleMatcher(components, installedApps, rules, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
 

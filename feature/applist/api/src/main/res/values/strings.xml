@@ -34,4 +34,11 @@
     <string name="feature_applist_api_running_apps">Running apps</string>
     <string name="feature_applist_api_disabled_apps">Disabled apps</string>
     <string name="feature_applist_api_load_failed">Could not load the app list. Pull down to try again.</string>
+
+    <string name="feature_applist_api_sync_blocked">Rules that block account sync</string>
+    <string name="feature_applist_api_review_sync_blocks">Some devices may restart repeatedly when you unlock them. Tap to review these rules.</string>
+    <string name="feature_applist_api_sync_block_detail">Removing these Intent Firewall blocks affects all users and work profiles. Package Manager settings stay the same.</string>
+    <string name="feature_applist_api_all_sync">All account sync services</string>
+    <string name="feature_applist_api_unblock_sync">Remove blocks</string>
+    <string name="feature_applist_api_sync_unblock_failed">Could not remove all sync blocks. Check root access and try again.</string>
 </resources>

@@ -70,6 +70,13 @@ class RuleWorkDataTest {
     private fun completed(summary: RuleRunSummary) = RuleRunResult.Completed(summary).toWorkResult("param_import_count") { it.apps }
 
     @Test
+    fun givenSyncAndOtherSkips_whenReportingImport_thenSyncCountIsPartOfTotal() {
+        val result = completed(RuleRunSummary(skipped = mapOf(SkipReason.SYNC_ADAPTER to 2, SkipReason.NOT_DECLARED to 1)))
+        assertThat(result.output().getInt(RuleWorkResult.PARAM_SKIPPED_COUNT, -1)).isEqualTo(3)
+        assertThat(result.output().getInt(RuleWorkResult.PARAM_SYNC_SKIPPED, -1)).isEqualTo(2)
+    }
+
+    @Test
     fun givenRunThatChangedFourComponentsOfOneApp_whenReported_thenImportsAndResetsCountComponentsAndBackupsFiles() {
         val summary = RuleRunSummary(apps = 1, applied = 4)
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
@@ -115,6 +122,8 @@ class RuleWorkDataTest {
             4,
             RuleWorkResult.PARAM_SKIPPED_COUNT,
             3,
+            RuleWorkResult.PARAM_SYNC_SKIPPED,
+            0,
             RuleWorkResult.PARAM_UNCHANGED_COUNT,
             1,
             RuleWorkResult.PARAM_UNREADABLE_APP_COUNT,

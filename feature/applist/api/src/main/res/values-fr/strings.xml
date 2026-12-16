@@ -18,4 +18,10 @@
     <string name="feature_applist_api_install_date">Date d\'installation</string>
     <string name="feature_applist_api_descending">Descendant</string>
     <string name="feature_applist_api_load_failed">Impossible de charger la liste des applications. Tirez vers le bas pour réessayer.</string>
+    <string name="feature_applist_api_sync_blocked">Règles qui bloquent la synchronisation des comptes</string>
+    <string name="feature_applist_api_review_sync_blocks">Certains appareils risquent de redémarrer en boucle au déverrouillage. Appuyez pour consulter ces règles.</string>
+    <string name="feature_applist_api_sync_block_detail">La levée de ces blocages dans Intent Firewall concerne tous les utilisateurs et profils professionnels. Les paramètres du gestionnaire de paquets restent inchangés.</string>
+    <string name="feature_applist_api_all_sync">Tous les services de synchronisation des comptes</string>
+    <string name="feature_applist_api_unblock_sync">Lever les blocages</string>
+    <string name="feature_applist_api_sync_unblock_failed">Impossible de lever tous les blocages de synchronisation. Vérifiez l’accès root et réessayez.</string>
 </resources>

@@ -47,4 +47,8 @@
     <string name="core_rule_result_firewall_unavailable">\u0020The Intent Firewall rules could not be read and were not included.</string>
     <string name="core_rule_error_msg_folder_unreachable">Cannot access the backup folder. Please choose it again in settings.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">Cannot read the selected file. Please choose it again.</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="one">\u0020%1$d skipped item could block account sync and cause repeated restarts.</item>
+        <item quantity="other">\u0020%1$d skipped items could block account sync and cause repeated restarts.</item>
+    </plurals>
 </resources>

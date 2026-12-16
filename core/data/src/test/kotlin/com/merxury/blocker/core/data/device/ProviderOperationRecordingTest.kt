@@ -72,6 +72,7 @@ class ProviderOperationRecordingTest : DeviceRepositoryTestBase() {
         val scope = backgroundScope
         app.entryPoint = object : TestEntryPoint {
             override fun componentStatuses() = repository
+            override fun syncAdapters() = SyncAdapterRepository { emptySet() }
             override fun selectedUsers() = selectedUsers
             override fun controlLayers() = GetControlLayersUseCase(userData)
             override fun operationRecorder() = recorder

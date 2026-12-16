@@ -7,4 +7,22 @@
     <string name="no_permission_hint">تعذر الحصول على الإذن اللازم، مما قد يؤثر على أداء التطبيق.</string>
     <string name="shell_permission_hint">تم منح صلاحية الوصول إلى القشرة(Shell). قد يؤثر ذلك على أداء المكونات التحكمية.</string>
     <string name="close">إغلاق</string>
+    <string name="sync_check_failed_title">تعذّر التحقّق من خدمات مزامنة الحسابات</string>
+    <string name="sync_check_failed_message">رفض Android السماح بالوصول إلى قائمة خدمات المزامنة. لم يغيّر Blocker المكوّنات المحدّدة.</string>
+    <string name="block_sync_title">قد يؤدي حظر هذه الخدمة إلى تكرار إعادة تشغيل الجهاز</string>
+    <string name="block_sync_explanation">عند فتح قفل الجهاز، قد يحاول Android الاتصال بخدمة لمزامنة الحسابات. إذا حظر Intent Firewall هذا الاتصال، فقد تُعيد بعض الأجهزة التشغيل بشكل متكرّر.</string>
+    <string name="block_anyway">الحظر على أي حال</string>
+    <string name="skip_sync_title">تخطّي خدمات المزامنة</string>
+    <plurals name="skip_sync_count">
+        <item quantity="zero">لم يتم تحديد أي مكوّن.</item>
+        <item quantity="one">سيتخطّى Blocker المكوّن الوحيد المحدّد.</item>
+        <item quantity="two">حدّدت مكوّنين، وسيتخطّى Blocker منهما %2$d.</item>
+        <item quantity="few">من بين %1$d مكوّنات محدّدة، سيتخطّى Blocker منها %2$d.</item>
+        <item quantity="many">من بين %1$d مكوّنًا محدّدًا، سيتخطّى Blocker منها %2$d.</item>
+        <item quantity="other">من بين %1$d مكوّن محدّد، سيتخطّى Blocker منها %2$d.</item>
+    </plurals>
+    <string name="skip_sync_continue">التخطّي والمتابعة</string>
+    <string name="block_system_title">هل تريد حظر مكوّنات النظام؟</string>
+    <string name="block_system_explanation">قد يتعذّر بدء تشغيل Android إذا حظرت مكوّنات أساسية في تطبيقات النظام هذه.</string>
+    <string name="block_system_confirm">حظر المكوّنات</string>
 </resources>

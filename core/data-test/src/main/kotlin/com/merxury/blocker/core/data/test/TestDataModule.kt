@@ -30,6 +30,8 @@ import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
 import com.merxury.blocker.core.data.device.SdkCodeRepository
 import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.SyncAdapterRepository
+import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.di.DataModule
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
@@ -61,6 +63,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserReposito
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecordSeeder
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSyncBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeTrustedAppRepository
@@ -145,6 +148,12 @@ internal interface TestDataModule {
         @Provides
         @Singleton
         fun appManifestReader(): AppManifestReader = FakeAppManifestReader()
+
+        @Provides
+        fun syncAdapterRepository(): SyncAdapterRepository = SyncAdapterRepository { emptySet() }
+
+        @Provides
+        fun syncBlockRepository(): SyncBlockRepository = FakeSyncBlockRepository()
 
         @Provides
         @Singleton

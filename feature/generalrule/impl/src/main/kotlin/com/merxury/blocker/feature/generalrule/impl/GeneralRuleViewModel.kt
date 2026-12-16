@@ -125,7 +125,9 @@ class GeneralRulesViewModel @AssistedInject constructor(
         selectedUsers.selectedUser.flatMapLatest { user ->
             batches.running(BatchKey.GeneralRules(user)).flatMapLatest { run ->
                 // As before, the count of what is done: 0 until a request of the batch ends.
-                run?.step?.map { step -> ProcessingProgress(current = step.done, total = step.total, isEnabling = run.goal != ControlGoal.BLOCK, isComplete = false) } ?: flowOf(null)
+                run?.step?.map { step ->
+                    ProcessingProgress(current = step.done, total = step.total, isEnabling = run.goal != ControlGoal.BLOCK, isComplete = false, awaitingReview = step.awaitingReview)
+                } ?: flowOf(null)
             }
         },
         gathering,

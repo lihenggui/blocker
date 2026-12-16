@@ -22,4 +22,17 @@
     <string name="no_permission_hint">Không thể cấp quyền, ứng dụng có thể hoạt động sai cách.</string>
     <string name="shell_permission_hint">Đã được cấp quyền shell. Điều khiển một số thành phần có thể không được</string>
     <string name="close">Đóng</string>
+    <string name="sync_check_failed_title">Không thể kiểm tra các dịch vụ đồng bộ hoá tài khoản</string>
+    <string name="sync_check_failed_message">Android đã từ chối quyền truy cập vào danh sách dịch vụ đồng bộ hoá. Blocker không thay đổi các thành phần đã chọn.</string>
+    <string name="block_sync_title">Chặn dịch vụ này có thể khiến thiết bị liên tục khởi động lại</string>
+    <string name="block_sync_explanation">Khi bạn mở khoá thiết bị, Android có thể thử kết nối với một dịch vụ đồng bộ hoá tài khoản. Nếu Intent Firewall chặn kết nối này, một số thiết bị có thể liên tục khởi động lại.</string>
+    <string name="block_anyway">Vẫn chặn</string>
+    <string name="skip_sync_title">Bỏ qua các dịch vụ đồng bộ hoá</string>
+    <plurals name="skip_sync_count">
+        <item quantity="other">Trong số %1$d thành phần đã chọn, Blocker sẽ bỏ qua %2$d dịch vụ đồng bộ hoá sau đây.</item>
+    </plurals>
+    <string name="skip_sync_continue">Bỏ qua và tiếp tục</string>
+    <string name="block_system_title">Chặn các thành phần hệ thống?</string>
+    <string name="block_system_explanation">Android có thể không khởi động được nếu bạn chặn các thành phần thiết yếu của những ứng dụng hệ thống này.</string>
+    <string name="block_system_confirm">Chặn thành phần</string>
 </resources>

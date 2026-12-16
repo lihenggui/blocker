@@ -48,8 +48,22 @@ class MatAndResetTest {
     private val components = FakeComponentStatusRepository()
     private val userData = TestUserDataRepository()
     private val channel = FakePrivilegedChannel()
-    private val mat = MatRuleImporter(installedApps, components, channel, userData, fakeOperationRecorder())
+    private val mat = MatRuleImporter(installedApps, components, channel, userData, fakeOperationRecorder(), { emptySet() })
     private val reset = PackageManagerReset(components, channel, FakePmBlockRecordSeeder(), fakeOperationRecorder())
+
+    @Test
+    fun givenSyncAdapter_whenImportingMat_thenOnlyFirewallBlocksAreSkipped() = runTest {
+        val guarded = MatRuleImporter(installedApps, components, channel, userData, fakeOperationRecorder()) { setOf(SYNC.id) }
+        installedApps.sendApps(listOf(installedApp()))
+        components.sendComponents(OWNER, listOf(status(SYNC)))
+        userData.setControllerType(ControllerType.IFW)
+        val result = guarded.import(listOf(SYNC.id.flatten()), OWNER)
+        assertThat(result.summary.skipped).containsExactly(SkipReason.SYNC_ADAPTER, 1)
+        assertThat(components.requests).isEmpty()
+        userData.setControllerType(ControllerType.PM)
+        guarded.import(listOf(SYNC.id.flatten()), OWNER)
+        assertThat(components.requests.single().components).containsExactly(SYNC)
+    }
 
     @Test
     fun givenProtectedComponent_whenImportingMat_thenItCountsAsSkippedAndWorkSucceeds() = runTest {

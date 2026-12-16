@@ -39,6 +39,7 @@ import com.merxury.blocker.core.designsystem.component.BlockerWarningAlertDialog
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.ui.BlockerSettingItem
 import com.merxury.blocker.core.ui.ItemHeader
+import com.merxury.blocker.core.ui.component.confirmSystemRuleImport
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.HeaderApp
 import com.merxury.blocker.feature.appdetail.impl.previewHeaderApp
@@ -68,6 +69,8 @@ internal fun SummaryContent(
     onResetIfw: () -> Unit = {},
 ) {
     val listState: LazyListState = rememberLazyListState()
+    val importRules = confirmSystemRuleImport(app.isSystem, onImportRules)
+    val importIfw = confirmSystemRuleImport(app.isSystem, onImportIfw)
     var showResetIfwDialog by rememberSaveable { mutableStateOf(false) }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -87,9 +90,9 @@ internal fun SummaryContent(
                     showBackgroundActivity = showBackgroundActivity,
                     onShowBackgroundActivity = onShowBackgroundActivity,
                     onExportRules = onExportRules,
-                    onImportRules = onImportRules,
+                    onImportRules = importRules,
                     onExportIfw = onExportIfw,
-                    onImportIfw = onImportIfw,
+                    onImportIfw = importIfw,
                     onResetIfw = { showResetIfwDialog = true },
                 )
             }

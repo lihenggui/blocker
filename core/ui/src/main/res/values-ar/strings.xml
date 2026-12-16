@@ -124,4 +124,6 @@
     </plurals>
     <string name="core_ui_reason_shizuku_shell">يعمل Shizuku بصلاحيات ADB. شغّل Shizuku بصلاحيات الروت ثم أعد المحاولة.</string>
     <string name="core_ui_firewall_self_block_refused">لا يمكن لـ Blocker حظر مكوّناته عبر IFW لأن قواعد IFW تسري على جميع المستخدمين، بما في ذلك نسخة Blocker قيد الاستخدام.</string>
+    <string name="core_ui_system_import_title">هل تريد استيراد قواعد تطبيقات النظام؟</string>
+    <string name="core_ui_system_import_message">قد تحظر القواعد المستوردة مكوّنات يحتاج إليها Android لبدء التشغيل. راجع النسخة الاحتياطية قبل المتابعة.</string>
 </resources>

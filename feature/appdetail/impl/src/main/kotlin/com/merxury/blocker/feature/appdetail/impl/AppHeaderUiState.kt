@@ -66,6 +66,7 @@ data class HeaderApp(
     val minSdk: Int,
     val lastUpdateTime: Instant,
     val dataDir: String?,
+    val isSystem: Boolean = false,
 )
 
 /** How tapping the app icon opens the app. */

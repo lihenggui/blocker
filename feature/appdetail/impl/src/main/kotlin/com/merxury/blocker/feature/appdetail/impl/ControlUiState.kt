@@ -53,4 +53,5 @@ data class BatchProgress(
     val goal: ControlGoal,
     val done: Int?,
     val total: Int,
+    val awaitingReview: Boolean = false,
 )

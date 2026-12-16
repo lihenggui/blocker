@@ -178,7 +178,9 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val batch: Flow<ProcessingProgress?> = selectedUsers.selectedUser.flatMapLatest { user ->
         batches.running(BatchKey.Rule(id, user)).flatMapLatest { run ->
             // As before, the count of what is done: 0 until a request of the batch ends.
-            run?.step?.map { step -> ProcessingProgress(current = step.done, total = step.total, isEnabling = run.goal != ControlGoal.BLOCK, isComplete = false) } ?: flowOf(null)
+            run?.step?.map { step ->
+                ProcessingProgress(current = step.done, total = step.total, isEnabling = run.goal != ControlGoal.BLOCK, isComplete = false, awaitingReview = step.awaitingReview)
+            } ?: flowOf(null)
         }
     }
 

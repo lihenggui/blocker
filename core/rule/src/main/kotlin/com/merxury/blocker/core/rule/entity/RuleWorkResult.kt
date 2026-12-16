@@ -42,6 +42,9 @@ object RuleWorkResult {
      */
     const val PARAM_SKIPPED_COUNT = "param_skipped_count"
 
+    /** Output: the part of the skipped count that would block sync adapters through IFW. */
+    const val PARAM_SYNC_SKIPPED = "param_sync_skipped"
+
     /** Output: how many entries or rules already were as the backup says. */
     const val PARAM_UNCHANGED_COUNT = "param_unchanged_count"
 

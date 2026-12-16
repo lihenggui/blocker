@@ -44,4 +44,12 @@
     <string name="core_rule_result_firewall_unavailable">\u0020تعذّرت قراءة قواعد Intent Firewall، لذا لم تُضمَّن.</string>
     <string name="core_rule_error_msg_folder_unreachable">تعذّر الوصول إلى مجلد النسخ الاحتياطي. يُرجى اختياره مجددًا من الإعدادات.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">تعذّرت قراءة الملف المحدد. يُرجى اختياره مجددًا.</string>
+    <plurals name="core_rule_result_sync_skipped">
+        <item quantity="zero">\u0020لم يتم تخطّي أي عنصر بسبب احتمال حظر مزامنة الحسابات وتكرار إعادة تشغيل الجهاز.</item>
+        <item quantity="one">\u0020قد يحظر عنصر واحد من العناصر التي تم تخطّيها مزامنة الحسابات ويتسبّب في تكرار إعادة تشغيل الجهاز.</item>
+        <item quantity="two">\u0020قد يحظر عنصران من العناصر التي تم تخطّيها مزامنة الحسابات ويتسبّبان في تكرار إعادة تشغيل الجهاز.</item>
+        <item quantity="few">\u0020قد يؤدي تطبيق %1$d عناصر منها إلى حظر مزامنة الحسابات وتكرار إعادة تشغيل الجهاز.</item>
+        <item quantity="many">\u0020قد يؤدي تطبيق %1$d عنصرًا منها إلى حظر مزامنة الحسابات وتكرار إعادة تشغيل الجهاز.</item>
+        <item quantity="other">\u0020قد يؤدي تطبيق %1$d عنصر منها إلى حظر مزامنة الحسابات وتكرار إعادة تشغيل الجهاز.</item>
+    </plurals>
 </resources>
