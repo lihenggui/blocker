@@ -41,6 +41,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.CharacterCodingException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -87,10 +88,20 @@ internal fun interface SdkSnapshotSource {
 internal class SdkCatalog(
     filesDir: File,
     private val availableHeap: () -> Long,
+    private val bundled: BundledSdkCatalogSource?,
     private val fetcher: CatalogHttpFetcher,
 ) : SdkSnapshotSource {
+    internal constructor(
+        filesDir: File,
+        fetcher: CatalogHttpFetcher,
+    ) : this(filesDir, ::availableHeapBytes, null, fetcher)
+
     @Inject
-    constructor(@FilesDir filesDir: File, fetcher: CatalogHttpFetcher) : this(filesDir, ::availableHeapBytes, fetcher)
+    constructor(
+        @FilesDir filesDir: File,
+        bundled: BundledSdkCatalogSource,
+        fetcher: CatalogHttpFetcher,
+    ) : this(filesDir, ::availableHeapBytes, bundled, fetcher)
 
     private val file = filesDir.resolve("sdk-catalog-v$SDK_FORMAT")
     private val legacy = filesDir.resolve("sdk-catalog-v1")
@@ -135,6 +146,49 @@ internal class SdkCatalog(
         } catch (e: IllegalArgumentException) {
             Timber.w("Invalid stored SDK catalog, waiting for refresh")
             null
+        }
+    }
+
+    /**
+     * Installs the bundled offline SDK catalog seed when no equal or newer v2 catalog is already
+     * stored locally. Leaves the installed snapshot marked stale (`fresh = false`) until a remote
+     * refresh confirms or supersedes it.
+     */
+    suspend fun installBundled(): Boolean = refreshLock.withLock {
+        val source = bundled ?: return@withLock false
+        val context = currentCoroutineContext()
+        try {
+            val raw = source.openManifest()?.use { input ->
+                val output = ByteArrayOutputStream()
+                input.copyCatalogBytes(output, HEADER_LIMIT.toLong(), "Bundled SDK catalog", context)
+                output.toByteArray()
+            } ?: return@withLock false
+            val header = decodeHeader(raw)
+            require(header.format == SDK_FORMAT)
+            val (floor, hasExistingV2) = synchronized(localLock) {
+                val existing = storedHeader ?: readLocal { _, stored -> stored }
+                existing to file.exists()
+            }
+            if (floor != null && floor.format == SDK_FORMAT && floor.sequence >= header.sequence) {
+                return@withLock false
+            }
+            if (floor == null && hasExistingV2) {
+                Timber.w("Skipping bundled SDK catalog because existing local v%d file could not be read", SDK_FORMAT)
+                return@withLock false
+            }
+            val rulesStream = source.openRules() ?: return@withLock false
+            rulesStream.use { input ->
+                installToStage(raw, header, fresh = false) { stage ->
+                    writeStageFile(stage, raw, input, header.size, "Bundled SDK catalog", context)
+                }
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            context.ensureActive()
+            Timber.w(e, "Cannot install bundled SDK catalog")
+            false
         }
     }
 
@@ -229,28 +283,34 @@ internal class SdkCatalog(
     }
 
     // An optional catalog refresh should not evict cached files to make space.
-    @SuppressLint("UsableSpace")
     private suspend fun install(root: String, raw: ByteArray, header: SdkHeader) {
+        val context = currentCoroutineContext()
+        installToStage(raw, header, fresh = true) { stage ->
+            fetcher.fetch("$root/rules/${header.sha256}.json") { input, length ->
+                verifyCatalog(length == -1L || length == header.size) { "SDK catalog size mismatch" }
+                writeStageFile(stage, raw, input, header.size, "SDK catalog", context)
+            }
+        }
+    }
+
+    @SuppressLint("UsableSpace")
+    private suspend fun installToStage(
+        raw: ByteArray,
+        header: SdkHeader,
+        fresh: Boolean,
+        populateStage: suspend (File) -> Unit,
+    ) {
         val context = currentCoroutineContext()
         val stage = File.createTempFile("sdk-", ".tmp", file.parentFile)
         try {
             if (header.size > synchronized(localLock) { initialBudget ?: availableHeap() }) throw InsufficientIndexMemory()
             val prefixSize = Int.SIZE_BYTES + raw.size.toLong()
             if (header.size > stage.usableSpace - prefixSize) throw IOException("Insufficient space for SDK catalog")
-            fetcher.fetch("$root/rules/${header.sha256}.json") { input, length ->
-                verifyCatalog(length == -1L || length == header.size) { "SDK catalog size mismatch" }
-                FileOutputStream(stage).use { stream ->
-                    val output = DataOutputStream(stream)
-                    output.writeInt(raw.size)
-                    output.write(raw)
-                    input.copyCatalogBytes(output, header.size, "SDK catalog", context)
-                    stream.fd.sync()
-                }
-            }
+            populateStage(stage)
             synchronized(localLock) {
                 val snapshot = FileInputStream(stage).use { stream ->
                     stream.channel.position(prefixSize)
-                    readSnapshot(stream, header, fresh = true, context)
+                    readSnapshot(stream, header, fresh = fresh, context)
                 }
                 context.ensureActive()
                 if (!stage.renameTo(file)) throw IOException("Cannot install SDK catalog")
@@ -259,6 +319,23 @@ internal class SdkCatalog(
             }
         } finally {
             if (stage.exists() && !stage.delete()) Timber.w("Cannot clean up SDK catalog staging file")
+        }
+    }
+
+    private fun writeStageFile(
+        stage: File,
+        raw: ByteArray,
+        input: InputStream,
+        expectedSize: Long,
+        label: String,
+        context: CoroutineContext,
+    ) {
+        FileOutputStream(stage).use { stream ->
+            val output = DataOutputStream(stream)
+            output.writeInt(raw.size)
+            output.write(raw)
+            input.copyCatalogBytes(output, expectedSize, label, context)
+            stream.fd.sync()
         }
     }
 }

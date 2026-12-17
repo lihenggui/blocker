@@ -25,7 +25,36 @@ for asset in v2-catalog.json v2-rules.json.gz v2-components.jsonl.gz v2-icons.zi
     curl -fsSL --retry 3 "https://github.com/$repo/releases/download/$tag/$asset" -o "$work/$asset"
 done
 
-python3 - "$work" "$assets/catalog" <<'PY'
+sdk_root="https://raw.githubusercontent.com/$repo/sdk-v2"
+curl -fsSL --retry 3 "$sdk_root/manifest.json" -o "$work/sdk-manifest.json"
+sdk_sha=$(python3 - "$work/sdk-manifest.json" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+raw = Path(sys.argv[1]).read_bytes()
+if not (1 <= len(raw) <= 4096):
+    raise ValueError(f"SDK manifest size out of range: {len(raw)}")
+manifest = json.loads(raw.decode("utf-8"))
+if not isinstance(manifest, dict) or set(manifest) != {"format", "sequence", "size", "sha256"}:
+    raise ValueError(f"Unexpected SDK manifest fields: {sorted(manifest) if isinstance(manifest, dict) else type(manifest)}")
+if type(manifest["format"]) is not int or manifest["format"] != 2:
+    raise ValueError(f"Expected SDK catalog format 2, got {manifest['format']!r}")
+MAX_LONG = (1 << 63) - 1
+if type(manifest["sequence"]) is not int or not (1 <= manifest["sequence"] <= MAX_LONG):
+    raise ValueError(f"Invalid SDK sequence: {manifest['sequence']!r}")
+if type(manifest["size"]) is not int or not (1 <= manifest["size"] <= MAX_LONG):
+    raise ValueError(f"Invalid SDK size: {manifest['size']!r}")
+sha = manifest["sha256"]
+if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+    raise ValueError(f"Invalid SDK sha256: {sha!r}")
+print(sha)
+PY
+)
+curl -fsSL --retry 3 "$sdk_root/rules/$sdk_sha.json" -o "$work/sdk-rules.json"
+
+python3 - "$work" "$assets/catalog" "$assets/sdk" <<'PY'
 import gzip
 import hashlib
 import json
@@ -34,7 +63,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-work, destination = map(Path, sys.argv[1:])
+work, catalog_dest, sdk_dest = map(Path, sys.argv[1:])
 seed = work / "seed"
 seed.mkdir()
 manifest_file = seed / "catalog.json"
@@ -88,14 +117,41 @@ with zipfile.ZipFile(work / "v2-icons.zip") as icons:
 if files:
     raise ValueError(f"Missing files: {', '.join(files)}")
 
-previous = work / "previous"
-if destination.exists():
-    destination.rename(previous)
+sdk_manifest_bytes = (work / "sdk-manifest.json").read_bytes()
+sdk_manifest = json.loads(sdk_manifest_bytes.decode("utf-8"))
+sdk_rules_bytes = (work / "sdk-rules.json").read_bytes()
+if len(sdk_rules_bytes) != sdk_manifest["size"] or hashlib.sha256(sdk_rules_bytes).hexdigest() != sdk_manifest["sha256"]:
+    raise ValueError("SDK catalog size or SHA-256 mismatch")
+
+sdk_seed = work / "sdk-seed"
+sdk_seed.mkdir()
+(sdk_seed / "manifest.json").write_bytes(sdk_manifest_bytes)
+(sdk_seed / "rules.json").write_bytes(sdk_rules_bytes)
+
+catalog_prev = work / "previous-catalog"
+sdk_prev = work / "previous-sdk"
+catalog_swapped = False
 try:
-    seed.rename(destination)
-except OSError:
-    if previous.exists():
-        previous.rename(destination)
+    if catalog_dest.exists():
+        catalog_dest.rename(catalog_prev)
+    seed.rename(catalog_dest)
+    catalog_swapped = True
+
+    if sdk_dest.exists():
+        sdk_dest.rename(sdk_prev)
+    sdk_seed.rename(sdk_dest)
+except BaseException:
+    if sdk_prev.exists() and not sdk_dest.exists():
+        sdk_prev.rename(sdk_dest)
+    if catalog_swapped:
+        if catalog_dest.exists():
+            catalog_dest.rename(seed)
+        if catalog_prev.exists():
+            catalog_prev.rename(catalog_dest)
+    elif catalog_prev.exists() and not catalog_dest.exists():
+        catalog_prev.rename(catalog_dest)
     raise
+
 print(f"Updated catalog seed to sequence {manifest['sequence']} ({len(entries)} payload files)")
+print(f"Updated SDK catalog seed to sequence {sdk_manifest['sequence']} ({len(sdk_rules_bytes)} bytes)")
 PY

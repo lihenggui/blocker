@@ -51,7 +51,10 @@ internal class LocalCatalogRepository @Inject constructor(
         state?.let { CatalogState(it.format, it.sequence, it.sourceCommit, it.publishedAt) }
     }
 
-    override suspend fun installBundled(): CatalogInstallResult = installer.install(bundled)
+    override suspend fun installBundled(): CatalogInstallResult = withContext(ioDispatcher) {
+        sdkCatalog.installBundled()
+        installer.install(bundled)
+    }
 
     override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
         val general = downloader.update(provider)

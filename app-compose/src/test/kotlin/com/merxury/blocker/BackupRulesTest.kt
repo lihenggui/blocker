@@ -63,6 +63,8 @@ class BackupRulesTest {
                 "file" to "datastore/app_properties.pb",
                 "file" to "datastore/app_properties.pb.tmp",
                 "file" to "logs",
+                "file" to "sdk-catalog-v1",
+                "file" to "sdk-catalog-v2",
             )
             assertThat(entries).containsAtLeast(
                 "database" to "installed_app",

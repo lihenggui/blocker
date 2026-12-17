@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.DataOutputStream
+import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.coroutines.EmptyCoroutineContext
@@ -45,7 +46,10 @@ class SdkCatalogTest {
 
     private fun digest() = MessageDigest.getInstance("SHA-256").digest(payload).toHexString()
 
-    private fun catalog(heapBytes: Long = Runtime.getRuntime().maxMemory()) = SdkCatalog(temporary.root, { heapBytes }) { url, consume ->
+    private fun catalog(
+        heapBytes: Long = Runtime.getRuntime().maxMemory(),
+        bundled: BundledSdkCatalogSource? = null,
+    ) = SdkCatalog(temporary.root, { heapBytes }, bundled) { url, consume ->
         if (cancel) throw CancellationException("Cancelled")
         requests.add(url)
         val body = if (url.endsWith("manifest.json")) {
@@ -280,5 +284,106 @@ class SdkCatalogTest {
             assertThat(reopened.refresh(provider)).isNull()
             assertThat(awaitItem()).isEqualTo(SdkCatalogVersion("sdk-scanner/2:5:${digest()}", fresh = true))
         }
+    }
+
+    @Test
+    fun givenBundledSdkSeed_whenInstalledOffline_thenPublishesSnapshotAndSkipsDowngrade() = runTest {
+        payload = """{"rules":[{"id":"example.ad","name":"Example Ad","category":"advertising","variants":{"v":{"allOf":["class:example.ad.Sdk"]}}}]}"""
+            .encodeToByteArray()
+        val manifest = """{"format":2,"sequence":4,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
+        val bundled = object : BundledSdkCatalogSource {
+            override fun openManifest(): InputStream = manifest.inputStream()
+            override fun openRules(): InputStream = payload.inputStream()
+        }
+
+        val store = catalog(bundled = bundled)
+        store.version.test {
+            assertThat(awaitItem()).isNull()
+            assertThat(store.installBundled()).isTrue()
+            val expectedRevision = "sdk-scanner/2:4:${digest()}"
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion(expectedRevision, fresh = false))
+            assertThat(store.current()?.index?.candidates(setOf("class:example.ad.Sdk"))?.single()?.id).isEqualTo("example.ad")
+
+            // Re-running installBundled at the same sequence is a no-op.
+            assertThat(store.installBundled()).isFalse()
+
+            // Online refresh confirming the same sequence marks it fresh without re-downloading rules.
+            assertThat(store.refresh(provider)).isNull()
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion(expectedRevision, fresh = true))
+            assertThat(requests).containsExactly("https://raw.githubusercontent.com/lihenggui/blocker-catalog/sdk-v2/manifest.json")
+
+            // Upgrading to a newer remote sequence prevents an older bundled seed from downgrading it.
+            sequence = 5
+            assertThat(store.refresh(provider)).isNull()
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion("sdk-scanner/2:5:${digest()}", fresh = true))
+            assertThat(store.installBundled()).isFalse()
+            assertThat(store.current()?.sequence).isEqualTo(5L)
+        }
+    }
+
+    @Test
+    fun givenCorruptBundledSdkSeed_whenInstalling_thenIgnoresSeedAndPreservesExistingCatalog() = runTest {
+        val store = catalog()
+        assertThat(store.refresh(provider)).isNull()
+        val existing = checkNotNull(store.current())
+        val badBundled = object : BundledSdkCatalogSource {
+            override fun openManifest(): InputStream = """{"format":2,"sequence":99,"size":${payload.size},"sha256":"${digest()}"}""".byteInputStream()
+
+            override fun openRules(): InputStream = "corrupt-rules".byteInputStream()
+        }
+
+        val restarted = catalog(bundled = badBundled)
+        assertThat(restarted.installBundled()).isFalse()
+        assertThat(restarted.current()?.sequence).isEqualTo(existing.sequence)
+        assertThat(temporary.root.list()?.asList()).containsExactly("sdk-catalog-v2")
+    }
+
+    @Test
+    fun givenUnreadableLocalV2File_whenInstallingBundled_thenFailsClosedWithoutDowngrade() = runTest {
+        val localFile = temporary.root.resolve("sdk-catalog-v2").apply { writeText("corrupt-header") }
+        val manifest = """{"format":2,"sequence":4,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
+        val bundled = object : BundledSdkCatalogSource {
+            override fun openManifest(): InputStream = manifest.inputStream()
+            override fun openRules(): InputStream = payload.inputStream()
+        }
+
+        assertThat(catalog(bundled = bundled).installBundled()).isFalse()
+        assertThat(localFile.readText()).isEqualTo("corrupt-header")
+    }
+
+    @Test
+    fun givenInsufficientHeapForBundledSeed_whenInstalling_thenClosesRulesStream() = runTest {
+        val manifest = """{"format":2,"sequence":4,"size":${payload.size},"sha256":"${digest()}"}""".encodeToByteArray()
+        var closed = false
+        val bundled = object : BundledSdkCatalogSource {
+            override fun openManifest(): InputStream = manifest.inputStream()
+            override fun openRules(): InputStream = object : ByteArrayInputStream(payload) {
+                override fun close() {
+                    closed = true
+                    super.close()
+                }
+            }
+        }
+
+        assertThat(catalog(heapBytes = 1L, bundled = bundled).installBundled()).isFalse()
+        assertThat(closed).isTrue()
+    }
+
+    @Test
+    fun givenShippedBundledSdkAssets_whenInstalled_thenDecodesValidSdkRuleIndex() = runTest {
+        val sdkAssets = File("src/main/assets/sdk")
+        val bundled = object : BundledSdkCatalogSource {
+            override fun openManifest(): InputStream = sdkAssets.resolve("manifest.json").inputStream()
+            override fun openRules(): InputStream = sdkAssets.resolve("rules.json").inputStream()
+        }
+
+        val store = catalog(bundled = bundled)
+        assertThat(store.installBundled()).isTrue()
+        val installed = checkNotNull(store.current())
+        assertThat(installed.format).isEqualTo(2)
+        assertThat(installed.sequence).isGreaterThan(0L)
+        assertThat(installed.fresh).isFalse()
+        assertThat(installed.index.rules.size).isGreaterThan(2_000)
+        assertThat(installed.index.hasExclusiveComponents).isTrue()
     }
 }

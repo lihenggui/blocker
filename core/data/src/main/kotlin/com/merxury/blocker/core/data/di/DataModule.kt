@@ -48,6 +48,8 @@ import com.merxury.blocker.core.data.history.LocalOperationHistoryRepository
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
 import com.merxury.blocker.core.data.licenses.fetcher.AndroidLicensesFetcherImpl
 import com.merxury.blocker.core.data.licenses.fetcher.LicensesFetcher
+import com.merxury.blocker.core.data.repository.catalog.AssetBundledSdkCatalogSource
+import com.merxury.blocker.core.data.repository.catalog.BundledSdkCatalogSource
 import com.merxury.blocker.core.data.repository.catalog.CatalogHttpFetcher
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
 import com.merxury.blocker.core.data.repository.catalog.LocalCatalogRepository
@@ -108,6 +110,11 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindCatalogRepository(repository: LocalCatalogRepository): CatalogRepository
+
+    @Binds
+    internal abstract fun bindBundledSdkCatalogSource(
+        source: AssetBundledSdkCatalogSource,
+    ): BundledSdkCatalogSource
 
     @Binds
     internal abstract fun bindSdkSnapshotSource(catalog: SdkCatalog): SdkSnapshotSource

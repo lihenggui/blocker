@@ -6,6 +6,7 @@ package com.merxury.blocker.core.data.repository.catalog
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import javax.inject.Inject
 
@@ -13,6 +14,28 @@ import javax.inject.Inject
 internal interface CatalogSource {
     fun paths(): Set<String>
     fun open(path: String): InputStream
+}
+
+/** Supplies the bundled offline SDK catalog manifest and rules payload. */
+internal interface BundledSdkCatalogSource {
+    fun openManifest(): InputStream?
+    fun openRules(): InputStream?
+}
+
+internal class AssetBundledSdkCatalogSource @Inject constructor(
+    @ApplicationContext context: Context,
+) : BundledSdkCatalogSource {
+    private val assets = context.assets
+
+    override fun openManifest(): InputStream? = openOptional("sdk/manifest.json")
+
+    override fun openRules(): InputStream? = openOptional("sdk/rules.json")
+
+    private fun openOptional(path: String): InputStream? = try {
+        assets.open(path)
+    } catch (_: FileNotFoundException) {
+        null
+    }
 }
 
 internal class BundledCatalogSource @Inject constructor(
