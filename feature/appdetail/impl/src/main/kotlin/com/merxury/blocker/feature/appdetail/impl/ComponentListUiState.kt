@@ -50,6 +50,7 @@ data class ComponentListUiState(
  */
 internal fun ComponentListUiState.componentsOfSelectedPage(): List<ComponentId> = when (val tab = tabs.selectedItem) {
     AppDetailTabs.Sdk -> (matchedRules as? MatchedRulesUiState.Loaded)?.rules.orEmpty()
+        .filter { it.metadataReadable }
         .flatMap { rule -> rule.rows.map { it.id } }
         .distinct()
 

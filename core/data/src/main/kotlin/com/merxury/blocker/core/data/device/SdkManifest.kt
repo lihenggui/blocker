@@ -39,12 +39,16 @@ internal data class SdkManifest(
     val components: Set<String> = emptySet(),
     val automatic: Set<String> = emptySet(),
     val unreadable: Set<String> = emptySet(),
+    val allDeclared: Set<String> = emptySet(),
+    val declarationsReadable: Boolean = true,
+    val declaredRead: Boolean = false,
 )
 
-/** Query only matched modules. A disabled provider remains a declared component. */
+/** Query only matched modules, or all declared components when [fallbackLookup] is enabled. */
 internal class SdkManifestRequest(
     private val components: Set<String>,
     private val automatic: Set<String>,
+    private val fallbackLookup: Boolean = false,
 ) {
     suspend fun read(
         app: AppKey,
@@ -52,23 +56,26 @@ internal class SdkManifestRequest(
         reader: SystemPackageReader,
         packages: PlatformPackages,
     ): SdkManifest {
-        if (components.isEmpty() && automatic.isEmpty()) return SdkManifest()
-        val declarations = reader.declarations(app).optional() ?: return SdkManifest(unreadable = components + automatic)
+        if (components.isEmpty() && automatic.isEmpty() && !fallbackLookup) return SdkManifest()
+        val declarations = reader.declarations(app).optional()
+            ?: return SdkManifest(unreadable = components + automatic, declarationsReadable = false)
         val declared = mutableSetOf<String>()
+        val allDeclared = HashSet<String>(declarations.size)
         val providers = mutableMapOf<ComponentDeclaration, Set<String>>()
         val initializers = automatic.filterTo(mutableSetOf()) { it.startsWith("initializer:") }
         for (item in declarations) {
             if (item.id.packageName != app.packageName) throw IOException("Mismatched component package")
             val fact = "component:${item.type.name.lowercase()}:${item.id.className}"
+            allDeclared.add(fact)
             if (fact in components) declared.add(fact)
             if (!enabled || item.type != ComponentType.PROVIDER) continue
             if (fact in automatic) providers[item] = setOf(fact)
             if (initializers.isNotEmpty() && item.id.className == STARTUP_PROVIDER) providers[item] = initializers
         }
-        if (providers.isEmpty()) return SdkManifest(declared)
+        if (providers.isEmpty()) return SdkManifest(declared, allDeclared = allDeclared, declaredRead = true)
 
         val settings = reader.pmSettings(app, providers.keys.map { it.id }).optional()
-            ?: return SdkManifest(declared, unreadable = providers.values.flatten().toSet())
+            ?: return SdkManifest(declared, unreadable = providers.values.flatten().toSet(), allDeclared = allDeclared, declaredRead = true)
         val observed = mutableSetOf<String>()
         val unreadable = mutableSetOf<String>()
         for ((provider, targets) in providers) {
@@ -88,7 +95,7 @@ internal class SdkManifestRequest(
                 Availability.Conditional, is Availability.Blocked -> Unit
             }
         }
-        return SdkManifest(declared, observed, unreadable)
+        return SdkManifest(declared, observed, unreadable, allDeclared, declaredRead = true)
     }
 }
 

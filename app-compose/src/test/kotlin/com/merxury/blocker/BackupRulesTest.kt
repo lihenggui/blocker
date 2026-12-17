@@ -60,15 +60,26 @@ class BackupRulesTest {
         }
         for (entries in exclusions.values) {
             assertThat(entries.filter { it.first == "file" || it.first == "root" }).containsExactly(
+                "file" to "catalog",
                 "file" to "datastore/app_properties.pb",
                 "file" to "datastore/app_properties.pb.tmp",
                 "file" to "logs",
+                "file" to "sdk-catalog-v1",
+                "file" to "sdk-catalog-v2",
             )
             assertThat(entries).containsAtLeast(
+                "database" to "catalog.db",
+                "database" to "catalog.db-shm",
+                "database" to "catalog.db-wal",
+                "database" to "catalog.db-journal",
                 "database" to "installed_app",
                 "database" to "installed_app-shm",
                 "database" to "installed_app-wal",
                 "database" to "installed_app-journal",
+                "database" to "component_cache",
+                "database" to "component_cache-shm",
+                "database" to "component_cache-wal",
+                "database" to "component_cache-journal",
             )
         }
     }

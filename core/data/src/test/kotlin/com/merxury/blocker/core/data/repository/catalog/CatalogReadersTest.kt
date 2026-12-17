@@ -51,18 +51,18 @@ class CatalogReadersTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build()
         val dao = database.catalogDao()
-        val icons = CatalogIcons(folder.root)
-        installer = CatalogInstaller(dao, icons, Dispatchers.IO)
+        val icons = CatalogStorage(folder.root)
+        val sdkCatalog = InstalledSdkCatalog(dao, icons, folder.root, Dispatchers.IO)
+        installer = CatalogInstaller(dao, icons, sdkCatalog, Dispatchers.IO)
         val catalog = LocalCatalogRepository(
             dao,
             installer,
             BundledCatalogSource(context),
             icons,
             Dispatchers.IO,
-            CatalogDownloader(folder.root, dao, installer, Dispatchers.IO) { _, _ ->
+            CatalogDownloader(folder.root, dao, installer, sdkCatalog, Dispatchers.IO) { _, _ ->
                 error("Unexpected catalog download")
             },
-            SdkCatalog(folder.root) { _, _ -> error("Unexpected SDK download") },
         )
         rules = CatalogGeneralRuleRepository(dao, catalog, userData)
         val userDetails = UserGeneratedComponentDetailDataSource(
@@ -170,6 +170,35 @@ class CatalogReadersTest {
     }
 
     @Test
+    fun givenOpenRuleFlows_whenRepairingMissingIconAtSameSequence_thenEveryFlowUpdatesIconPath() = runTest {
+        install(sequence = 1, icon = "repaired icon")
+        val iconFile = folder.root.resolve("catalog/icon-1/$FIXTURE_ICON")
+        assertThat(iconFile.delete()).isTrue()
+
+        turbineScope {
+            val all = rules.getGeneralRules().testIn(backgroundScope)
+            val detail = rules.getGeneralRule(1).testIn(backgroundScope)
+            val search = rules.searchGeneralRule("Example").testIn(backgroundScope)
+
+            assertThat(detail.awaitItem().iconUrl).isNull()
+            assertThat(all.awaitItem().first().iconUrl).isNull()
+            assertThat(search.awaitItem().single().iconUrl).isNull()
+
+            install(sequence = 1, icon = "repaired icon")
+
+            val repairedPath = iconFile.absolutePath
+            assertThat(detail.awaitItem().iconUrl).isEqualTo(repairedPath)
+            assertThat(all.awaitItem().first().iconUrl).isEqualTo(repairedPath)
+            assertThat(search.awaitItem().single().iconUrl).isEqualTo(repairedPath)
+            assertThat(iconFile.readText()).isEqualTo("repaired icon")
+
+            all.cancelAndIgnoreRemainingEvents()
+            detail.cancelAndIgnoreRemainingEvents()
+            search.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun givenAnOpenComponentLookup_whenTheCatalogAndLanguageChange_thenDetailsFollowBoth() = runTest {
         userData.setLibDisplayLanguage("zh-CN")
         details.getLocalComponentDetail(FIXTURE_COMPONENT_NAME).test {
@@ -231,8 +260,13 @@ class CatalogReadersTest {
         }
     }
 
-    private suspend fun install(sequence: Long = 1, components: String = LOCALIZED_COMPONENT, icon: String = "old icon") {
-        val source = fixtureCatalog(sequence, rules = LOCALIZED_RULES, components = "$components\n", icon = icon)
+    private suspend fun install(
+        sequence: Long = 1,
+        components: String = LOCALIZED_COMPONENT,
+        icon: String = "old icon",
+        sdks: String = """{"sdks":[]}""",
+    ) {
+        val source = fixtureCatalog(sequence, rules = LOCALIZED_RULES, sdks = sdks, components = "$components\n", icon = icon)
         assertThat(installer.install(source)).isInstanceOf(CatalogInstallResult.Installed::class.java)
     }
 }

@@ -38,6 +38,11 @@ class CatalogSeedWorker @AssistedInject constructor(
                 Result.success()
             }
 
+            CatalogInstallResult.InsufficientMemory -> {
+                Timber.w("Insufficient memory to install bundled catalog after %s", duration)
+                retryOrFail()
+            }
+
             is CatalogInstallResult.Rejected -> {
                 Timber.w("Bundled catalog rejected after %s: %s", duration, result.reason)
                 Result.failure()

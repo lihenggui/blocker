@@ -84,4 +84,6 @@ data class CatalogStateEntity(
     val sequence: Long,
     @ColumnInfo(name = "source_commit") val sourceCommit: String,
     @ColumnInfo(name = "published_at") val publishedAt: String,
+    @ColumnInfo(name = "manifest_sha256") val manifestSha256: String,
+    @ColumnInfo(name = "sdks_sha256") val sdksSha256: String,
 )

@@ -84,20 +84,25 @@ internal fun matchedRules(rules: List<GeneralRule>, rows: List<ComponentRow>): L
  * Reconciles dynamic [scan] results with live [rows] and optional [rules] metadata.
  *
  * Falls back to [matchedRules] when dynamic scanning is unavailable. Otherwise lists each
- * identified SDK with its declared exclusive and shared components, enriched with localized name,
- * icon and rule-detail link when [com.merxury.blocker.core.model.sdk.SdkRule.v2RuleId] matches an
- * installed general rule, followed by general rules for unclaimed components.
+ * identified SDK product with its declared exclusive and shared components, enriched with
+ * localized name, icon, and rule-detail link when [com.merxury.blocker.core.model.sdk.SdkRule.ruleId]
+ * matches an installed general rule. Any unclaimed keyword-matched components belonging to the
+ * same general rule are merged onto that product card; remaining general rules follow below.
  */
 internal fun matchedSdks(
     scan: SdkCodeResult,
     rules: List<GeneralRule>,
     rows: List<ComponentRow>,
 ): List<MatchedRule> {
-    if (scan !is SdkCodeResult.Scanned) return matchedRules(rules, rows)
+    if (scan !is SdkCodeResult.Scanned) {
+        val reserved = scan.reservedComponentClasses
+        val unreservedRows = if (reserved.isEmpty()) rows else rows.filterNot { it.id.className in reserved }
+        return matchedRules(rules, unreservedRows)
+    }
     val rowsByKey = rows.associateBy { it.id.className to it.type }
     val rulesById = rules.associateBy { it.id }
-    val linkedCounts = scan.matches.mapNotNull { it.rule.v2RuleId }.groupingBy { it }.eachCount()
-    val claimedClasses = mutableSetOf<String>()
+    val catalogReserved = scan.reservedComponentClasses
+    val extraClaimed = mutableSetOf<String>()
     val rawMatches = scan.matches.map { match ->
         val exclusive = match.components
             .distinctBy { it.key.id }
@@ -107,47 +112,69 @@ internal fun matchedSdks(
             .distinctBy { it.key.id }
             .filterNot { it.key.id in exclusiveIds }
             .mapNotNull { rowsByKey[it.key.id.className to it.type] }
-        match.components.forEach { claimedClasses += it.key.id.className }
-        match.sharedComponents.forEach { claimedClasses += it.key.id.className }
-        // Reserve shared signals (and exclusive signals when metadata was unreadable) by class name
-        // so they never leak into fallback keyword batches, even if cached types lag behind.
-        val reserved = if (match.metadataReadable) {
-            match.rule.sharedComponents
-        } else {
-            match.rule.components + match.rule.sharedComponents
-        }
-        reserved.forEach { claimedClasses += it.substringAfterLast(':') }
+        match.components.forEach { extraClaimed += it.key.id.className }
+        match.sharedComponents.forEach { extraClaimed += it.key.id.className }
+        (match.rule.components + match.rule.sharedComponents).forEach { extraClaimed += it.substringAfterLast(':') }
         RawSdkMatch(match, exclusive, shared)
     }
-    val supplementalRules = matchedRules(rules, rows.filter { it.id.className !in claimedClasses })
-    val supplementalRuleIds = supplementalRules.mapNotNullTo(mutableSetOf()) { it.ruleId }
+    val declaredComponents = scan.declaredComponents
+    val supplementalRules = matchedRules(
+        rules,
+        rows.filter { row ->
+            row.id.className !in catalogReserved &&
+                row.id.className !in extraClaimed &&
+                (declaredComponents == null || row.manifestFact() in declaredComponents)
+        },
+    )
+    val allLinkedRuleIds = rawMatches.mapNotNullTo(mutableSetOf()) { it.match.rule.ruleId }
+    val readableLinkedRuleIds = rawMatches
+        .filter { it.metadataReadable }
+        .mapNotNullTo(mutableSetOf()) { it.match.rule.ruleId }
+    val supplementalByRuleId = supplementalRules
+        .filter { it.ruleId != null && it.ruleId in readableLinkedRuleIds }
+        .associateBy { checkNotNull(it.ruleId) }
     val sdkItems = rawMatches.map { raw ->
-        val linked = raw.match.rule.v2RuleId?.let(rulesById::get)
-        val useLinkedTitle = linked != null && (linkedCounts[linked.id] ?: 0) == 1 && linked.id !in supplementalRuleIds
-        val hasUnresolvedDeclarations = raw.exclusive.isEmpty() && raw.shared.isEmpty() &&
-            (raw.match.components.isNotEmpty() || raw.match.sharedComponents.isNotEmpty())
+        val linked = raw.match.rule.ruleId?.let(rulesById::get)
+        val combinedRows = if (raw.metadataReadable) {
+            val mergedKeywordRows = raw.match.rule.ruleId?.let(supplementalByRuleId::get)?.rows.orEmpty()
+            val seenIds = (raw.exclusive + raw.shared).mapTo(mutableSetOf()) { it.id }
+            raw.exclusive + mergedKeywordRows.filterNot { it.id in seenIds }
+        } else {
+            emptyList()
+        }
         MatchedRule(
             key = "sdk:${raw.match.sdkId}",
             ruleId = linked?.id,
-            title = linked?.name?.takeIf { useLinkedTitle && it.isNotBlank() } ?: raw.match.rule.name,
+            title = linked?.name?.takeIf { it.isNotBlank() } ?: raw.match.rule.name ?: raw.match.sdkId,
             icon = linked?.iconUrl?.let(::File),
-            rows = raw.exclusive,
+            rows = combinedRows,
             sharedRows = raw.shared,
-            metadataReadable = raw.match.metadataReadable && !hasUnresolvedDeclarations,
+            metadataReadable = raw.metadataReadable,
         )
     }.sortedWith(
         compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() }
             .thenBy { it.title.lowercase() }
             .thenBy { it.key },
     )
-    return sdkItems + supplementalRules
+    // Suppress independent keyword fallback cards for any linked SDK product already shown above,
+    // including unreadable ones whose manifest declarations could not be verified.
+    val remainingSupplemental = supplementalRules.filterNot { it.ruleId != null && it.ruleId in allLinkedRuleIds }
+    return sdkItems + remainingSupplemental
 }
+
+private fun ComponentRow.manifestFact(): String = "component:${type.name.lowercase()}:${id.className}"
 
 private data class RawSdkMatch(
     val match: SdkMatch,
     val exclusive: List<ComponentRow>,
     val shared: List<ComponentRow>,
-)
+) {
+    val hasUnresolvedDeclarations: Boolean
+        get() = exclusive.isEmpty() && shared.isEmpty() &&
+            (match.components.isNotEmpty() || match.sharedComponents.isNotEmpty())
+    val metadataReadable: Boolean
+        get() = match.metadataReadable && !hasUnresolvedDeclarations
+}
 
 /** Whether [this] tab lists rows that can be searched, sorted and selected. */
 internal val AppDetailTabs.listsComponents: Boolean

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="269 33 111 111">
+  <g>
+    <polygon fill="#FFFFFF" points="285.3,62.3 294.9,81.6 377.1,36.3    " />
+    <linearGradient gradientUnits="userSpaceOnUse" id="SVGID_3_" x1="272.3037" x2="377.1094" y1="49.3091" y2="49.3091">
+      <stop offset="0" stop-color="#E31837" />
+      <stop offset="0.1723" stop-color="#E32239" />
+      <stop offset="0.3853" stop-color="#E53841" />
+      <stop offset="0.6197" stop-color="#E7524F" />
+      <stop offset="0.8677" stop-color="#EB7064" />
+      <stop offset="1" stop-color="#ED8072" />
+    </linearGradient>
+    <polygon fill="url(#SVGID_3_)" points="272.3,36.3 285.3,62.3 377.1,36.3    " />
+    <linearGradient gradientUnits="userSpaceOnUse" id="SVGID_4_" x1="294.9356" x2="377.1094" y1="88.7339" y2="88.7339">
+      <stop offset="0" stop-color="#E31837" />
+      <stop offset="0.1723" stop-color="#E32239" />
+      <stop offset="0.3853" stop-color="#E53841" />
+      <stop offset="0.6197" stop-color="#E7524F" />
+      <stop offset="0.8677" stop-color="#EB7064" />
+      <stop offset="1" stop-color="#ED8072" />
+    </linearGradient>
+    <polygon fill="url(#SVGID_4_)" points="377.1,36.3 294.9,81.6 324.7,141.1    " />
+  </g>
+</svg>

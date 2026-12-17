@@ -21,7 +21,7 @@ fi
 case "$tag" in
     ''|*[!a-zA-Z0-9._-]*) echo "Invalid release tag: $tag" >&2; exit 2 ;;
 esac
-for asset in v2-catalog.json v2-rules.json.gz v2-components.jsonl.gz v2-icons.zip; do
+for asset in v2-catalog.json v2-rules.json.gz v2-sdks.json.gz v2-components.jsonl.gz v2-icons.zip; do
     curl -fsSL --retry 3 "https://github.com/$repo/releases/download/$tag/$asset" -o "$work/$asset"
 done
 
@@ -47,8 +47,8 @@ if manifest["format"] != 2:
 def is_icon(path):
     parts = path.split("/")
     return (
-        len(parts) > 1 and parts[0] == "icon"
-        and all(part not in ("", ".", "..") for part in parts)
+        len(parts) == 2 and parts[0] == "icon"
+        and parts[1] not in ("", ".", "..")
         and "\\" not in path and "\x00" not in path
     )
 
@@ -74,7 +74,7 @@ files = {entry["path"]: entry for entry in entries}
 if [entry["path"] for entry in entries] != sorted(files):
     raise ValueError("Catalog paths must be sorted and unique")
 
-for path in ("rules.json", "components.jsonl"):
+for path in ("rules.json", "sdks.json", "components.jsonl"):
     with gzip.open(work / f"v2-{path}.gz") as source:
         extract(source, path, files.pop(path))
 

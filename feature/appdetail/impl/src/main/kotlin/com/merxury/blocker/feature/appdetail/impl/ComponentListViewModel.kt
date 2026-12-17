@@ -181,10 +181,13 @@ class ComponentListViewModel @AssistedInject constructor(
         .flatMapLatest { input ->
             val installed = input.installed
             when {
-                installed == null -> flowOf<SdkScanState>(SdkScanState.Done(SdkCodeResult.Unavailable))
+                installed == null -> flow {
+                    emit(SdkScanState.Done(SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
+                }
 
-                input.access == Access.Unchecked && input.accessTimedOut ->
-                    flowOf<SdkScanState>(SdkScanState.Done(SdkCodeResult.Unavailable))
+                input.access == Access.Unchecked && input.accessTimedOut -> flow {
+                    emit(SdkScanState.Done(SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
+                }
 
                 input.access == Access.Unchecked -> flowOf<SdkScanState>(SdkScanState.Scanning)
 

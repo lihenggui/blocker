@@ -143,7 +143,7 @@ internal interface TestDataModule {
     companion object {
         @Provides
         @Singleton
-        fun sdkCodeRepository(): SdkCodeRepository = SdkCodeRepository { SdkCodeResult.Unavailable }
+        fun sdkCodeRepository(): SdkCodeRepository = SdkCodeRepository { SdkCodeResult.Unavailable() }
 
         @Provides
         @Singleton

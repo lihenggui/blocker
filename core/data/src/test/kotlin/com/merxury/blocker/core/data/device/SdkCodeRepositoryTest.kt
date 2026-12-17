@@ -22,17 +22,24 @@ import android.content.pm.ProviderInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.Bundle
+import androidx.room.Room
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.SdkSnapshot
+import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
+import com.merxury.blocker.core.database.cache.DeviceUserEntity
+import com.merxury.blocker.core.database.cache.SdkDexScanCacheEntity
+import com.merxury.blocker.core.database.cache.asEntity
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.sdk.SdkEvidence
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
-import com.merxury.blocker.core.model.sdk.SdkVariant
 import com.merxury.blocker.core.model.system.ReadFailure
+import com.merxury.blocker.core.model.system.UserKind
 import com.merxury.blocker.core.system.LocalPlatformPackages
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.UserNotReachableException
@@ -94,7 +101,7 @@ class SdkCodeRepositoryTest {
             packages { throw AssertionError("No package lookup needed") },
         )
 
-        assertThat(repository.scan(installedApp("sample.app", work))).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(installedApp("sample.app", work))).isEqualTo(SdkCodeResult.Unavailable())
     }
 
     @Test
@@ -165,12 +172,12 @@ class SdkCodeRepositoryTest {
             },
         )
 
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable())
         assertThat(reads).isEqualTo(2)
     }
 
     @Test
-    fun givenChangedCatalogDuringScan_whenCompleting_thenRejectsOldEvidence() = runTest {
+    fun givenMetadataOnlyCatalogUpdateDuringScan_whenCompleting_thenSucceedsWithLatestSequence() = runTest {
         val base = temp.newFile("base.apk")
         ZipOutputStream(base.outputStream()).close()
         val app = installedApp("sample.app", work).copy(apkPath = base.path)
@@ -186,7 +193,28 @@ class SdkCodeRepositoryTest {
             },
         )
 
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        val result = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(result.sequence).isEqualTo(2L)
+    }
+
+    @Test
+    fun givenChangedSdkDigestDuringScan_whenCompleting_thenRejectsOldEvidence() = runTest {
+        val base = temp.newFile("base.apk")
+        ZipOutputStream(base.outputStream()).close()
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        var current = snapshot
+        var reads = 0
+        val repository = LocalSdkCodeRepository(
+            { current },
+            FakeSystem(),
+            StandardTestDispatcher(testScheduler),
+            packages {
+                if (++reads == 2) current = snapshot.copy(sequence = 2, digest = "updated-sdks-digest")
+                info(base.path)
+            },
+        )
+
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable())
     }
 
     @Test
@@ -196,8 +224,7 @@ class SdkCodeRepositoryTest {
         fun rule(name: String) = SdkRule(
             id = name,
             name = name,
-            category = "analytics",
-            variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.$name"))),
+            match = listOf(SdkMatchClause(listOf("class:sample.sdk.$name"))),
             sharedComponents = listOf(shared),
         )
         val index = SdkRuleIndex(listOf(rule("one"), rule("two")))
@@ -215,7 +242,7 @@ class SdkCodeRepositoryTest {
         val match = matches.resolve(app.key, observed).single()
         assertThat(match.sdkId).isEqualTo("one")
         assertThat(match.components).isEmpty()
-        assertThat(match.initialization.getValue("main")).isEmpty()
+        assertThat(match.initialization).isEmpty()
         assertThat(match.sharedComponents.single().key.id.className).isEqualTo("sample.app.Common")
     }
 
@@ -246,7 +273,12 @@ class SdkCodeRepositoryTest {
         assertThat(read().automatic).isEmpty()
         provider.metaData = Bundle().apply { putString("sample.app.Init", "androidx.startup") }
         system.put(work, startup, PmSetting.DISABLED)
-        assertThat(read()).isEqualTo(SdkManifest(components = setOf(service)))
+        val disabled = read()
+        assertThat(disabled.components).containsExactly(service)
+        assertThat(disabled.automatic).isEmpty()
+        assertThat(disabled.unreadable).isEmpty()
+        assertThat(disabled.declaredRead).isTrue()
+        assertThat(disabled.allDeclared).containsExactly(service, "component:provider:${startup.id.className}")
         system.put(work, startup, PmSetting.UNKNOWN)
         assertThat(read().unreadable).containsExactly(target)
         system.put(work, startup, PmSetting.DEFAULT)
@@ -268,8 +300,8 @@ class SdkCodeRepositoryTest {
         val provider = declaration("Init", ComponentType.PROVIDER, "sample.app").copy(enabledInManifest = false)
         val system = FakeSystem().apply { install(app, provider) }
         val target = "component:provider:sample.app.Init"
-        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, target)))
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(target))
+        val clause = SdkMatchClause(listOf("class:sample.app.Core"), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, target)))
+        val rule = SdkRule("example", name = "Example", match = listOf(clause), components = listOf(target))
         val installed = info(base.path)
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         val repository = LocalSdkCodeRepository(
@@ -283,29 +315,33 @@ class SdkCodeRepositoryTest {
         )
         suspend fun read() = (repository.scan(app) as SdkCodeResult.Scanned).matches.single()
 
-        assertThat(read().components.single().key.userId).isEqualTo(work)
-        assertThat(read().initialization.getValue("v1")).isEmpty()
+        val readableScan = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(readableScan.declaredComponents).containsExactly(target)
+        assertThat(readableScan.matches.single().components.single().key.userId).isEqualTo(work)
+        assertThat(readableScan.matches.single().initialization).isEmpty()
         system.put(work, provider, PmSetting.ENABLED)
-        assertThat(read().initialization.getValue("v1")).hasSize(1)
+        assertThat(read().initialization).hasSize(1)
         installed.applicationInfo?.enabled = false
-        assertThat(read().initialization.getValue("v1")).isEmpty()
+        assertThat(read().initialization).isEmpty()
         installed.applicationInfo?.enabled = true
         system.put(work, provider, PmSetting.DISABLED)
-        assertThat(read().initialization.getValue("v1")).isEmpty()
+        assertThat(read().initialization).isEmpty()
         assertThat(read().components).hasSize(1)
         system.pmFailures["sample.app"] = ReadFailure.ChannelUnavailable
         val missingSetting = read()
         assertThat(missingSetting.components).hasSize(1)
         assertThat(missingSetting.metadataReadable).isFalse()
         system.pmFailures["sample.app"] = ReadFailure.UserNotReachable(work)
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable(setOf("sample.app.Init")))
         system.declarationFailures["sample.app"] = ReadFailure.ManifestUnreadable("sample.app")
-        val partial = read()
+        val partialScan = repository.scan(app) as SdkCodeResult.Scanned
+        assertThat(partialScan.declaredComponents).isNull()
+        val partial = partialScan.matches.single()
         assertThat(partial.sdkId).isEqualTo("example")
         assertThat(partial.metadataReadable).isFalse()
-        assertThat(partial.initialization.getValue("v1")).isEmpty()
+        assertThat(partial.initialization).isEmpty()
         system.declarationFailures["sample.app"] = ReadFailure.PackageNotFound(app.key)
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable(setOf("sample.app.Init")))
     }
 
     @Test
@@ -317,8 +353,8 @@ class SdkCodeRepositoryTest {
         )
         val system = FakeSystem().apply { install(app, startup) }
         val target = SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.app.Init")
-        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant))
+        val clause = SdkMatchClause(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", name = "Example", match = listOf(clause))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         val platform = object : PlatformPackages by LocalPlatformPackages(context) {
             override suspend fun packageInfo(packageName: String, flags: Int, user: UserId): PackageInfo {
@@ -328,7 +364,7 @@ class SdkCodeRepositoryTest {
         }
         val repository = LocalSdkCodeRepository({ catalog }, system, StandardTestDispatcher(testScheduler), platform)
 
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable())
         assertThat(system.reads("pm ")).isEqualTo(1)
     }
 
@@ -338,15 +374,15 @@ class SdkCodeRepositoryTest {
         val app = installedApp("sample.app", work).copy(apkPath = base.path)
         val system = FakeSystem()
         val target = SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.app.Missing")
-        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant))
+        val clause = SdkMatchClause(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", name = "Example", match = listOf(clause))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         val repository = LocalSdkCodeRepository({ catalog }, system, StandardTestDispatcher(testScheduler), packages { info(base.path) })
 
         val match = (repository.scan(app) as SdkCodeResult.Scanned).matches.single()
 
         assertThat(match.metadataReadable).isTrue()
-        assertThat(match.initialization.getValue("v1")).isEmpty()
+        assertThat(match.initialization).isEmpty()
         assertThat(system.reads("declarations ")).isEqualTo(0)
     }
 
@@ -362,7 +398,7 @@ class SdkCodeRepositoryTest {
                 throw UserNotReachableException(user)
             },
         )
-        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable)
+        assertThat(repository.scan(app)).isEqualTo(SdkCodeResult.Unavailable())
     }
 
     @Test
@@ -387,8 +423,8 @@ class SdkCodeRepositoryTest {
         val provider = declaration("InitProvider", ComponentType.PROVIDER, "sample.app")
         val system = FakeSystem().apply { install(app, provider) }
         val target = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
-        val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(target.entryPoint))
+        val clause = SdkMatchClause(listOf("class:sample.app.Core"), listOf(target))
+        val rule = SdkRule("example", name = "Example", match = listOf(clause), components = listOf(target.entryPoint))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         var dexScans = 0
         val repository = LocalSdkCodeRepository(
@@ -403,20 +439,20 @@ class SdkCodeRepositoryTest {
 
         val first = repository.scan(app) as SdkCodeResult.Scanned
         assertThat(dexScans).isEqualTo(1)
-        assertThat(first.matches.single().initialization.getValue("v1")).hasSize(1)
+        assertThat(first.matches.single().initialization).hasSize(1)
 
         // Disabling the provider must be reflected without re-scanning DEX.
         system.put(work, provider, PmSetting.DISABLED)
         val second = repository.scan(app) as SdkCodeResult.Scanned
         assertThat(dexScans).isEqualTo(1)
-        assertThat(second.matches.single().initialization.getValue("v1")).isEmpty()
+        assertThat(second.matches.single().initialization).isEmpty()
     }
 
     @Test
     fun givenMissingSignerRevision_whenScanning_thenDoesNotCacheDexFacts() = runTest {
         val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
         val app = installedApp("sample.app", work).copy(apkPath = base.path)
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val rule = SdkRule("example", name = "Example", match = listOf(SdkMatchClause(listOf("class:sample.app.Core"))))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         var dexScans = 0
         val repository = LocalSdkCodeRepository(
@@ -441,7 +477,7 @@ class SdkCodeRepositoryTest {
     fun givenSameCatalogBecomingFreshDuringScan_whenScanning_thenSucceedsWithoutRethrowing() = runTest {
         val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
         val app = installedApp("sample.app", work).copy(apkPath = base.path)
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val rule = SdkRule("example", name = "Example", match = listOf(SdkMatchClause(listOf("class:sample.app.Core"))))
         val stale = snapshot.copy(index = SdkRuleIndex(listOf(rule)), fresh = false)
         var current = stale
         val repository = LocalSdkCodeRepository(
@@ -475,7 +511,7 @@ class SdkCodeRepositoryTest {
         }
         val appA = installedApp("sample.app", work).copy(apkPath = apkA.path)
         val appB = installedApp("sample.app", work).copy(apkPath = apkB.path)
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to SdkVariant(listOf("class:sample.app.Core"))))
+        val rule = SdkRule("example", name = "Example", match = listOf(SdkMatchClause(listOf("class:sample.app.Core"))))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         var activePath = apkA.path
         var dexScans = 0
@@ -515,8 +551,8 @@ class SdkCodeRepositoryTest {
         val system = FakeSystem().apply { install(app, provider) }
         val autoTarget = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
         val callTarget = SdkInitSpec(SdkStartup.EXPLICIT, "method:$SDK_OWNER->start()V")
-        val variant = SdkVariant(listOf("class:example.sdk.Init"), listOf(autoTarget, callTarget))
-        val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(autoTarget.entryPoint))
+        val clause = SdkMatchClause(listOf("class:example.sdk.Init"), listOf(autoTarget, callTarget))
+        val rule = SdkRule("example", name = "Example", match = listOf(clause), components = listOf(autoTarget.entryPoint))
         val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
         val repository = LocalSdkCodeRepository(
             { catalog },
@@ -529,17 +565,166 @@ class SdkCodeRepositoryTest {
         val match = light.matches.single()
         assertThat(match.components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
         assertThat(match.callers).isEmpty()
-        assertThat(match.initialization.getValue("v1")).isEmpty()
+        assertThat(match.initialization).isEmpty()
 
         // A later full scan still computes callers and startup evidence without reusing the light cache entry.
         val full = repository.scan(app) as SdkCodeResult.Scanned
         assertThat(full.matches.single().callers).isNotEmpty()
-        assertThat(full.matches.single().initialization.getValue("v1")).hasSize(2)
+        assertThat(full.matches.single().initialization).hasSize(2)
 
         // A component-only scan after a full scan still omits callers and startup paths deterministically.
         val lightAfterFull = repository.scan(app, includeStartup = false) as SdkCodeResult.Scanned
         assertThat(lightAfterFull.matches.single().components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
         assertThat(lightAfterFull.matches.single().callers).isEmpty()
-        assertThat(lightAfterFull.matches.single().initialization.getValue("v1")).isEmpty()
+        assertThat(lightAfterFull.matches.single().initialization).isEmpty()
+    }
+
+    @Test
+    fun givenObfuscatedDexWithExclusiveManifestComponent_whenScanning_thenMatchesSdkWithComponentsAndNoVariants() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/ObfuscatedA;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val adActivity = declaration("AdActivity", ComponentType.ACTIVITY, "sample.app").copy(
+            id = ComponentId("sample.app", "sample.ads.AdActivity"),
+        )
+        val sharedInit = declaration("SharedInit", ComponentType.PROVIDER, "sample.app").copy(
+            id = ComponentId("sample.app", "sample.shared.SharedInit"),
+        )
+        val system = FakeSystem().apply { install(app, adActivity, sharedInit) }
+        val adRule = SdkRule(
+            id = "example.ads",
+            name = "Example Ads",
+            match = listOf(SdkMatchClause(listOf("class:sample.ads.CoreClient"))),
+            components = listOf("component:activity:sample.ads.AdActivity"),
+            sharedComponents = listOf("component:provider:sample.shared.SharedInit"),
+        )
+        val coOwnerRule = SdkRule(
+            id = "example.other",
+            name = "Other SDK",
+            match = listOf(SdkMatchClause(listOf("class:sample.other.Core"))),
+            sharedComponents = listOf("component:provider:sample.shared.SharedInit"),
+        )
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(adRule, coOwnerRule)))
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            system,
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path) },
+        )
+
+        val scanned = repository.scan(app, includeStartup = false) as SdkCodeResult.Scanned
+        // Only example.ads has a declared exclusive component; coOwnerRule only has a shared component so it must not match.
+        val match = scanned.matches.single()
+        assertThat(match.sdkId).isEqualTo("example.ads")
+        assertThat(match.evidence).isEqualTo(SdkEvidence.EXCLUSIVE_MANIFEST)
+        assertThat(match.initialization).isEmpty()
+        assertThat(match.metadataReadable).isTrue()
+        assertThat(match.components.map { it.key.id.className }).containsExactly("sample.ads.AdActivity")
+        assertThat(match.sharedComponents.map { it.key.id.className }).containsExactly("sample.shared.SharedInit")
+    }
+
+    @Test
+    fun givenPersistentRoomScanCache_whenScanningAcrossRestarts_thenReusesDiskCacheAndInvalidatesOnUpdates() = runTest {
+        val database = Room.inMemoryDatabaseBuilder(context, ComponentCacheDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.componentCacheDao()
+            val diskCache = RoomSdkDexScanCache(dao)
+            val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"), sdkDefinition(type = "Lsample/app/InitProvider;"))
+            val app = installedApp("sample.app", work).copy(apkPath = base.path)
+            dao.upsertUser(DeviceUserEntity(work.value, "Work", UserKind.WORK_PROFILE, 0, true))
+            dao.upsertApp(app.asEntity())
+            val provider = declaration("InitProvider", ComponentType.PROVIDER, "sample.app")
+            val system = FakeSystem().apply { install(app, provider) }
+            val target = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
+            val clause = SdkMatchClause(listOf("class:sample.app.Core"), listOf(target))
+            val rule = SdkRule("example", name = "Example", match = listOf(clause), components = listOf(target.entryPoint))
+            var catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+            val installed = info(base.path)
+            var dexScans = 0
+            fun newRepository() = LocalSdkCodeRepository(
+                catalog = { catalog },
+                reader = system,
+                io = StandardTestDispatcher(testScheduler),
+                packages = packages { installed },
+                scanCache = diskCache,
+            ) { files, index, includeCallers ->
+                dexScans++
+                scanSdkFacts(files, index, includeCallers)
+            }
+
+            // First scan misses both L1 and L2, scans DEX, and writes to Room.
+            val first = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(first.matches.single().initialization).hasSize(1)
+
+            // A fresh repository (empty L1 memory cache) reuses Room L2 cache and still observes live PM overrides.
+            system.put(work, provider, PmSetting.DISABLED)
+            val second = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(second.matches.single().initialization).isEmpty()
+
+            // A component-only scan on a fresh repository reuses the persisted includeCallers=true row.
+            val light = newRepository().scan(app, includeStartup = false) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(light.matches.single().components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
+
+            // Corrupt includeCallers=true row does not shadow a valid light row and gets evicted on read.
+            val apkRev = checkNotNull(first.matches.single().apkSetRevision)
+            val pathsJson = "[\"${base.path}\"]"
+            val validLightJson = """{"present":["class:sample.app.Core"],"methods":{},"callers":[],"truncatedTargets":[]}"""
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, false, apkRev, pathsJson, catalog.catalogRevision, validLightJson),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, "{corrupt"),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            val lightWithCorruptFull = newRepository().scan(app, includeStartup = false) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(lightWithCorruptFull.matches.single().sdkId).isEqualTo("example")
+
+            // Structurally incomplete JSON (missing required fields / inconsistent method metadata) is rejected and evicted.
+            val incompleteJson = """{"present":["method:Lsample/app/Core;->init()V"],"methods":{},"callers":[],"truncatedTargets":[]}"""
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, incompleteJson),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            val recovered = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(2)
+            assertThat(recovered.matches.single().sdkId).isEqualTo("example")
+
+            // A non-SDK catalog update (new sequence, identical sdks.json SHA-256) reuses the cached DEX scan.
+            catalog = catalog.copy(sequence = 2)
+            val metadataOnlyUpdate = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(2)
+            assertThat(metadataOnlyUpdate.sequence).isEqualTo(2)
+
+            // Updating sdks.json SHA-256 invalidates the cached row and triggers a fresh scan.
+            catalog = catalog.copy(sequence = 3, digest = "updated-sdks-digest")
+            val updatedCatalog = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(3)
+            assertThat(updatedCatalog.sequence).isEqualTo(3)
+
+            // Deleting the app cascades to sdk_dex_scan_cache, and a late in-flight write cannot resurrect it.
+            dao.deleteApp(app.key.packageName, work.value)
+            assertThat(
+                dao.storeSdkDexScanCache(
+                    SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, validLightJson),
+                    app.versionCode,
+                    app.lastUpdateTime,
+                ),
+            ).isFalse()
+            newRepository().scan(app, includeStartup = true)
+            assertThat(dexScans).isEqualTo(4)
+            assertThat(dao.getSdkDexScanCacheEntry(app.key.packageName, work.value, apkRev, pathsJson, catalog.catalogRevision, true))
+                .isNull()
+        } finally {
+            database.close()
+        }
     }
 }

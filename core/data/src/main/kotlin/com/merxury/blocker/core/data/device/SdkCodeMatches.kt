@@ -22,31 +22,41 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.sdk.SdkComponent
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
+import com.merxury.blocker.core.model.sdk.SdkEvidence
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkMatch
+import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
-import com.merxury.blocker.core.model.sdk.SdkVariant
 
-/** Only SDKs that match the app's code need a manifest lookup. */
+/**
+ * Matches DEX evidence against [index] and supplements with exclusive-component manifest fallback
+ * for SDKs whose DEX classes were obfuscated or stripped.
+ */
 internal class SdkCodeMatches(
-    index: SdkRuleIndex,
+    private val index: SdkRuleIndex,
     private val evidence: SdkFacts,
     private val includeStartup: Boolean = true,
 ) {
-    private class Identity(val rule: SdkRule, val variants: Map<String, SdkVariant>, evidence: SdkFacts) {
-        val entries = variants.values.flatMap { it.initialization }
+    private class Identity(
+        val position: Int,
+        val rule: SdkRule,
+        val clauses: List<SdkMatchClause>,
+        evidence: SdkFacts,
+    ) {
+        val entries = clauses.flatMap { it.initialization }
         val automatic = entries.filter { it.hasAutomaticClass(evidence) }.map { it.entryPoint }
     }
 
-    private val identities = index.candidates(evidence.present).mapNotNull { rule ->
-        val variants = rule.variants.filterValues { evidence.present.containsAll(it.allOf) }
-        if (variants.isEmpty()) null else Identity(rule, variants, evidence)
+    private val identities = index.candidatesIndexed(evidence.present).mapNotNull { (position, rule) ->
+        val clauses = rule.match.filter { evidence.present.containsAll(it.allOf) }
+        if (clauses.isEmpty()) null else Identity(position, rule, clauses, evidence)
     }
     val manifestTargets = SdkManifestRequest(
         components = identities.flatMapTo(mutableSetOf()) { it.rule.components + it.rule.sharedComponents },
         automatic = if (includeStartup) identities.flatMapTo(mutableSetOf()) { it.automatic } else emptySet(),
+        fallbackLookup = index.hasExclusiveComponents,
     )
 
     fun resolve(
@@ -54,35 +64,71 @@ internal class SdkCodeMatches(
         manifest: SdkManifest,
         apkSetRevision: String? = null,
         recognitionRevision: String? = null,
-    ): List<SdkMatch> = identities.map { identity ->
-        val methods = if (includeStartup) {
-            buildSet {
-                identity.variants.values.forEach { addAll(it.allOf) }
-                identity.entries.forEach { add(it.entryPoint) }
-            }.mapNotNull(evidence.methods::get)
-        } else {
-            emptyList()
+    ): List<SdkMatch> {
+        val matchedPositions = hashSetOf<Int>()
+        val results = mutableListOf<IndexedValue<SdkMatch>>()
+        for (identity in identities) {
+            matchedPositions.add(identity.position)
+            val methods = if (includeStartup) {
+                buildSet {
+                    identity.clauses.forEach { addAll(it.allOf) }
+                    identity.entries.forEach { add(it.entryPoint) }
+                }.mapNotNull(evidence.methods::get)
+            } else {
+                emptyList()
+            }
+            val observedInit = if (includeStartup) {
+                identity.entries
+                    .mapNotNull { observed(it, manifest) }
+                    .distinct()
+                    .sortedWith(compareBy({ it.route.ordinal }, { it.entryPoint.sortKey() }))
+            } else {
+                emptyList()
+            }
+            val match = SdkMatch(
+                app = app,
+                rule = identity.rule,
+                evidence = SdkEvidence.CODE,
+                initialization = observedInit,
+                metadataReadable = manifest.declarationsReadable &&
+                    identity.rule.components.none { it in manifest.unreadable } &&
+                    identity.rule.sharedComponents.none { it in manifest.unreadable } &&
+                    (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
+                callers = methods.flatMap { evidence.callers[it].orEmpty() }
+                    .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
+                callersTruncated = methods.any { it in evidence.truncatedTargets },
+                apkSetRevision = apkSetRevision,
+                recognitionRevision = recognitionRevision,
+                components = identity.rule.components.declaredIn(app, manifest.components),
+                sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest.components),
+            )
+            results.add(IndexedValue(identity.position, match))
         }
-        SdkMatch(
-            app = app,
-            rule = identity.rule,
-            initialization = identity.variants.mapValues { (_, variant) ->
-                if (includeStartup) variant.initialization.mapNotNull { observed(it, manifest) } else emptyList()
-            },
-            metadataReadable = identity.rule.components.none { it in manifest.unreadable } &&
-                identity.rule.sharedComponents.none { it in manifest.unreadable } &&
-                (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
-            callers = methods.flatMap { evidence.callers[it].orEmpty() }
-                .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
-            callersTruncated = methods.any { it in evidence.truncatedTargets },
-            apkSetRevision = apkSetRevision,
-            recognitionRevision = recognitionRevision,
-            components = identity.rule.components.declaredIn(app, manifest),
-            sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest),
-        )
+        if (index.hasExclusiveComponents && manifest.allDeclared.isNotEmpty()) {
+            for (position in index.manifestCandidatePositions(manifest.allDeclared)) {
+                if (!matchedPositions.add(position)) continue
+                val rule = index.rules[position]
+                val match = SdkMatch(
+                    app = app,
+                    rule = rule,
+                    evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
+                    initialization = emptyList(),
+                    metadataReadable = true,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = apkSetRevision,
+                    recognitionRevision = recognitionRevision,
+                    components = rule.components.declaredIn(app, manifest.allDeclared),
+                    sharedComponents = rule.sharedComponents.declaredIn(app, manifest.allDeclared),
+                )
+                results.add(IndexedValue(position, match))
+            }
+        }
+        results.sortBy { it.index }
+        return results.map { it.value }
     }
 
-    private fun List<String>.declaredIn(app: AppKey, manifest: SdkManifest) = filter { it in manifest.components }.map { fact ->
+    private fun List<String>.declaredIn(app: AppKey, declared: Set<String>) = filter { it in declared }.map { fact ->
         val type = ComponentType.valueOf(fact.substringAfter(':').substringBefore(':').uppercase())
         val id = ComponentId(app.packageName, fact.substringAfterLast(':'))
         SdkComponent(ComponentKey(id, app.userId), type)
@@ -108,3 +154,10 @@ internal class SdkCodeMatches(
 }
 
 private fun SdkInitSpec.hasAutomaticClass(evidence: SdkFacts) = route == SdkStartup.AUTOMATIC && "class:" + entryPoint.substringAfterLast(':') in evidence.present
+
+private fun SdkEntryPoint.sortKey(): String = when (this) {
+    is SdkEntryPoint.Initializer -> "0:$className"
+    is SdkEntryPoint.Provider -> "1:$className"
+    is SdkEntryPoint.StaticMethod -> "2:$descriptor"
+    is SdkEntryPoint.InstanceMethod -> "3:$descriptor"
+}

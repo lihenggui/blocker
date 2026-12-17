@@ -12,6 +12,8 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
@@ -23,50 +25,77 @@ import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipException
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 
 internal const val MANIFEST_ASSET = "v2-catalog.json"
 internal const val RULES_ASSET = "v2-rules.json.gz"
+internal const val SDKS_ASSET = "v2-sdks.json.gz"
 internal const val COMPONENTS_ASSET = "v2-components.jsonl.gz"
 internal const val ICONS_ASSET = "v2-icons.zip"
 
 private const val MAX_MANIFEST_BYTES = 1024L * 1024
 internal const val MAX_ASSET_BYTES = 64L * 1024 * 1024
 
+@Singleton
 internal class CatalogDownloader @Inject constructor(
     @CacheDir private val cacheDir: File,
     private val dao: CatalogDao,
     private val installer: CatalogInstaller,
+    private val sdkCatalog: InstalledSdkCatalog,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     private val fetcher: CatalogHttpFetcher,
 ) {
+    private val refreshMutex = Mutex()
+
     suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
-        try {
-            val manifestBytes = ByteArrayOutputStream().apply {
-                download(provider, MANIFEST_ASSET, this, MAX_MANIFEST_BYTES)
-            }.toByteArray()
-            val manifest = CatalogManifest.parse(manifestBytes)
-            val installed = dao.readState()
-            if (installed != null && manifest.state.sequence <= installed.sequence) {
-                return@withContext CatalogUpdateResult.UpToDate
+        refreshMutex.withLock {
+            var observedSequence: Long? = null
+            var observedManifestSha256: String? = null
+            try {
+                val manifestBytes = ByteArrayOutputStream().apply {
+                    download(provider, MANIFEST_ASSET, this, MAX_MANIFEST_BYTES)
+                }.toByteArray()
+                val manifest = CatalogManifest.parse(manifestBytes)
+                val installed = dao.readState()
+                observedSequence = installed?.sequence
+                observedManifestSha256 = installed?.manifestSha256
+                if (installed != null) {
+                    verifyCatalog(manifest.state.sequence >= installed.sequence) {
+                        "Catalog sequence ${manifest.state.sequence} is older than installed ${installed.sequence}"
+                    }
+                    if (manifest.state.sequence == installed.sequence) {
+                        verifyCatalog(manifest.manifestSha256 == installed.manifestSha256) {
+                            "Sequence ${installed.sequence} has a different manifest"
+                        }
+                        if (installer.hasIntactFiles(manifest, installed)) {
+                            sdkCatalog.markFresh(installed)
+                            return@withLock CatalogUpdateResult.UpToDate
+                        }
+                    }
+                }
+                stageAndInstall(provider, manifest, manifestBytes, observedSequence, observedManifestSha256)
+            } catch (e: CatalogNetworkException) {
+                ensureActive()
+                sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                Timber.w("Catalog download from %s failed: %s", provider.name, e.message)
+                CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.NETWORK, e.message.orEmpty())
+            } catch (e: InvalidCatalog) {
+                ensureActive()
+                sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                Timber.w("Invalid catalog release from %s: %s", provider.name, e.message)
+                CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.INVALID_DATA, e.message.orEmpty())
+            } catch (e: IOException) {
+                ensureActive()
+                sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                Timber.w(e, "Cannot stage catalog release from %s", provider.name)
+                CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.LOCAL_STORAGE, e.message.orEmpty())
+            } catch (e: SQLiteException) {
+                ensureActive()
+                sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                Timber.w(e, "Cannot read installed catalog for update from %s", provider.name)
+                CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.LOCAL_STORAGE, e.message.orEmpty())
             }
-            stageAndInstall(provider, manifest, manifestBytes)
-        } catch (e: CatalogNetworkException) {
-            ensureActive()
-            Timber.w("Catalog download from %s failed: %s", provider.name, e.message)
-            CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.NETWORK, e.message.orEmpty())
-        } catch (e: InvalidCatalog) {
-            ensureActive()
-            Timber.w("Invalid catalog release from %s", provider.name)
-            CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.INVALID_DATA, e.message.orEmpty())
-        } catch (e: IOException) {
-            ensureActive()
-            Timber.w(e, "Cannot stage catalog release from %s", provider.name)
-            CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.LOCAL_STORAGE, e.message.orEmpty())
-        } catch (e: SQLiteException) {
-            ensureActive()
-            Timber.w(e, "Cannot read installed catalog for update from %s", provider.name)
-            CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.LOCAL_STORAGE, e.message.orEmpty())
         }
     }
 
@@ -74,6 +103,8 @@ internal class CatalogDownloader @Inject constructor(
         provider: RuleServerProvider,
         manifest: CatalogManifest,
         manifestBytes: ByteArray,
+        observedSequence: Long?,
+        observedManifestSha256: String?,
     ): CatalogUpdateResult {
         val stage = File.createTempFile("catalog-", ".stage", cacheDir)
         try {
@@ -87,6 +118,9 @@ internal class CatalogDownloader @Inject constructor(
             stageAsset(provider, RULES_ASSET, archive) {
                 unpackGzip(archive, payload, manifest.files.getValue(CATALOG_RULES))
             }
+            stageAsset(provider, SDKS_ASSET, archive) {
+                unpackGzip(archive, payload, manifest.files.getValue(CATALOG_SDKS))
+            }
             stageAsset(provider, COMPONENTS_ASSET, archive) {
                 unpackGzip(archive, payload, manifest.files.getValue(CATALOG_COMPONENTS))
             }
@@ -94,15 +128,20 @@ internal class CatalogDownloader @Inject constructor(
                 unpackCatalogIcons(archive, payload, manifest, currentCoroutineContext())
             }
 
-            return when (val result = installer.install(DirectoryCatalogSource(payload))) {
+            return when (val result = installer.install(DirectoryCatalogSource(payload), markFresh = true)) {
                 is CatalogInstallResult.Installed -> CatalogUpdateResult.Updated(result.state)
 
                 CatalogInstallResult.SkippedNotNewer -> CatalogUpdateResult.UpToDate
 
-                is CatalogInstallResult.Rejected -> CatalogUpdateResult.Failed(
-                    CatalogUpdateResult.Reason.INVALID_DATA,
-                    result.reason,
-                )
+                CatalogInstallResult.InsufficientMemory -> {
+                    sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                    CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.INSUFFICIENT_MEMORY, "Insufficient heap to index SDK catalog")
+                }
+
+                is CatalogInstallResult.Rejected -> {
+                    sdkCatalog.markStale(observedSequence, observedManifestSha256)
+                    CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.INVALID_DATA, result.reason)
+                }
             }
         } finally {
             if (!stage.deleteRecursively()) Timber.w("Cannot remove catalog staging directory %s", stage.name)

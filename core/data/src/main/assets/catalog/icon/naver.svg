@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Naver</title>
+  <rect fill="#03C75A" height="24" rx="4.8" width="24" x="0" y="0" />
+  <g transform="translate(3.6 3.6) scale(0.7)">
+    <path d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" fill="#FFFFFF" />
+  </g>
+</svg>

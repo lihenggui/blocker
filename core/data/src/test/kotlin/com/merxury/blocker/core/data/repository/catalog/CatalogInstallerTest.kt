@@ -42,7 +42,8 @@ class CatalogInstallerTest {
     private lateinit var database: CatalogDatabase
     private lateinit var dao: CatalogDao
     private lateinit var installer: CatalogInstaller
-    private lateinit var icons: CatalogIcons
+    private lateinit var icons: CatalogStorage
+    private lateinit var sdkCatalog: InstalledSdkCatalog
     private lateinit var bundled: BundledCatalogSource
     private lateinit var repository: CatalogRepository
 
@@ -51,8 +52,9 @@ class CatalogInstallerTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build()
         dao = database.catalogDao()
-        icons = CatalogIcons(temporaryFolder.root)
-        installer = CatalogInstaller(dao, icons, Dispatchers.IO)
+        icons = CatalogStorage(temporaryFolder.root)
+        sdkCatalog = InstalledSdkCatalog(dao, icons, temporaryFolder.root, Dispatchers.IO)
+        installer = CatalogInstaller(dao, icons, sdkCatalog, Dispatchers.IO)
         bundled = BundledCatalogSource(context)
         repository = LocalCatalogRepository(
             dao,
@@ -60,10 +62,9 @@ class CatalogInstallerTest {
             bundled,
             icons,
             Dispatchers.IO,
-            CatalogDownloader(temporaryFolder.root, dao, installer, Dispatchers.IO) { _, _ ->
+            CatalogDownloader(temporaryFolder.root, dao, installer, sdkCatalog, Dispatchers.IO) { _, _ ->
                 error("Unexpected catalog download")
             },
-            SdkCatalog(temporaryFolder.root) { _, _ -> error("Unexpected SDK download") },
         )
     }
 
@@ -90,6 +91,10 @@ class CatalogInstallerTest {
         assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("old icon")
         assertThat(repository.iconFile("icon/../catalog.json")).isNull()
         assertThat(repository.iconFile("catalog.json")).isNull()
+        val snapshot = sdkCatalog.current()
+        assertThat(snapshot).isNotNull()
+        assertThat(snapshot?.sequence).isEqualTo(1L)
+        assertThat(snapshot?.index?.rules?.map { it.id }).containsExactly("rule-1")
     }
 
     @Test
@@ -105,31 +110,65 @@ class CatalogInstallerTest {
     @Test
     fun givenAnInstalledCatalog_whenReinstallingTheSameFilesAfterRestart_thenOnlyTheManifestIsRead() = runTest {
         installer.install(fixtureCatalog(1))
-        val same = fixtureCatalog(1, sourceCommit = "different metadata")
-        val restarted = CatalogInstaller(dao, icons, Dispatchers.IO)
+        val same = fixtureCatalog(1)
+        val restartedSdk = InstalledSdkCatalog(dao, icons, temporaryFolder.root, Dispatchers.IO)
+        val restarted = CatalogInstaller(dao, icons, restartedSdk, Dispatchers.IO)
 
         assertThat(restarted.install(same)).isEqualTo(CatalogInstallResult.SkippedNotNewer)
         assertThat(same.opens).containsExactly(CATALOG_MANIFEST, 1)
         assertThat(dao.readState()?.sourceCommit).isEqualTo("fixture")
+        assertThat(restartedSdk.current()?.index?.rules?.map { it.id }).containsExactly("rule-1")
     }
 
     @Test
-    fun givenLostIconFiles_whenReinstallingTheSameSequence_thenTheIconsAreRestored() = runTest {
+    fun givenSameLengthCorruptSdksFile_whenReinstallingTheSameSequence_thenFilesAreRepairedAtomically() = runTest {
         installer.install(fixtureCatalog(1))
-        icons.delete(icons.directory(1))
+        val sdksFile = icons.sdksFile(1)
+        val corrupted = sdksFile.readBytes().also { bytes -> bytes[0] = 'X'.code.toByte() }
+        sdksFile.writeBytes(corrupted)
+        assertThat(sdksFile.length()).isEqualTo(fixtureCatalog(1).files.getValue(CATALOG_SDKS).size.toLong())
 
-        installer.install(fixtureCatalog(1))
-
+        // Failed repair must leave existing usable icon untouched.
+        val badRepair = fixtureCatalog(1).apply {
+            files[CATALOG_SDKS] = corrupted
+        }
+        assertRejected(badRepair, "SHA-256 mismatch")
         assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("old icon")
+
+        // Valid repair restores sdks.json without rebuilding Room.
+        assertThat(installer.install(fixtureCatalog(1))).isInstanceOf(CatalogInstallResult.Installed::class.java)
+        assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("old icon")
+        assertThat(icons.sdksFile(1).readBytes()).isEqualTo(fixtureCatalog(1).files.getValue(CATALOG_SDKS))
         assertThat(dao.readState()?.sequence).isEqualTo(1L)
     }
 
     @Test
-    fun givenAnInstalledCatalog_whenAnEqualSequenceListsDifferentFiles_thenItIsRejected() = runTest {
+    fun givenContradictorySdkComponentOwnership_whenInstalling_thenCatalogIsRejected() = runTest {
+        val missingDesc = """{"sdks":[{"id":"rule-1","ruleId":1,"match":[{"allOf":["class:com.example.Sdk"]}],"components":["component:service:com.example.Missing"]}]}"""
+        assertRejected(fixtureCatalog(1, sdks = missingDesc), "Missing component description")
+
+        val unlinkedComp = FIXTURE_COMPONENT.replace("\"sdkRuleId\":1,", "")
+        assertRejected(fixtureCatalog(1, components = "$unlinkedComp\n"), "must link to sdkRuleId 1")
+
+        val sharedSdks = """{"sdks":[{"id":"a.sdk","name":"A","match":[{"allOf":["class:com.example.A"]}],"sharedComponents":["component:service:$FIXTURE_COMPONENT_NAME"]},{"id":"b.sdk","name":"B","match":[{"allOf":["class:com.example.B"]}],"sharedComponents":["component:service:$FIXTURE_COMPONENT_NAME"]}]}"""
+        assertRejected(fixtureCatalog(1, sdks = sharedSdks), "must not have sdkRuleId")
+    }
+
+    @Test
+    fun givenAnInstalledCatalog_whenAnEqualSequenceHasDifferentManifest_thenItIsRejected() = runTest {
         installer.install(fixtureCatalog(1))
 
-        assertRejected(fixtureCatalog(1, icon = "new icon"), "different files list")
+        assertRejected(fixtureCatalog(1, icon = "new icon"), "different manifest")
+        assertRejected(fixtureCatalog(1, sourceCommit = "tampered"), "different manifest")
         assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("old icon")
+    }
+
+    @Test
+    fun givenAnSdkReferencingUnknownRuleId_whenInstalling_thenTheCatalogIsRejected() = runTest {
+        val badSdks = """{"sdks":[{"id":"rule-99","ruleId":99,"match":[{"allOf":["class:com.example.Sdk"]}]}]}"""
+        assertRejected(fixtureCatalog(1, sdks = badSdks), "unknown ruleId 99")
+        assertThat(dao.readState()).isNull()
+        assertThat(icons.directory(1).exists()).isFalse()
     }
 
     @Test
@@ -213,7 +252,7 @@ class CatalogInstallerTest {
             FIXTURE_COMPONENT.replace(FIXTURE_COMPONENT_NAME, "com.example.New${index.toString().padStart(3, '0')}")
         }.joinToString(separator = "\n", postfix = "\n")
         val last = FIXTURE_COMPONENT.replace(FIXTURE_COMPONENT_NAME, "com.example.ZLast")
-        val newer = fixtureCatalog(2, components = "$prefix$last\n", icon = "new icon")
+        val newer = fixtureCatalog(2, components = "$FIXTURE_COMPONENT\n$prefix$last\n", icon = "new icon")
         newer.openOverride = { path, bytes ->
             if (path == CATALOG_COMPONENTS) failAfter(prefix.length, bytes) else ByteArrayInputStream(bytes)
         }
@@ -239,7 +278,7 @@ class CatalogInstallerTest {
         assertThat(old?.readText()).isEqualTo("old icon")
         assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("new icon")
 
-        val restarted = CatalogInstaller(dao, icons, Dispatchers.IO)
+        val restarted = CatalogInstaller(dao, icons, InstalledSdkCatalog(dao, icons, temporaryFolder.root, Dispatchers.IO), Dispatchers.IO)
         assertThat(restarted.install(fixtureCatalog(2, icon = "new icon"))).isEqualTo(CatalogInstallResult.SkippedNotNewer)
         assertThat(old?.exists()).isFalse()
         assertThat(repository.iconFile(FIXTURE_ICON)?.readText()).isEqualTo("new icon")
@@ -248,7 +287,8 @@ class CatalogInstallerTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenAnInstallInProgress_whenStartingASecondInstall_thenItWaitsForTheFirstCommit() = runTest {
-        val installer = CatalogInstaller(dao, icons, StandardTestDispatcher(testScheduler))
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val installer = CatalogInstaller(dao, icons, InstalledSdkCatalog(dao, icons, temporaryFolder.root, testDispatcher), testDispatcher)
         val firstOpenedComponents = CompletableDeferred<Unit>()
         val releaseFirst = CountDownLatch(1)
         val newer = fixtureCatalog(2)
@@ -308,21 +348,22 @@ class CatalogInstallerTest {
     }
 
     @Test
-    fun givenTheBundledSeed_whenInstalling_thenSequenceOneHasThePublishedCounts() = runTest {
+    fun givenTheBundledSeed_whenInstalling_thenSequenceHasThePublishedCounts() = runTest {
         val start = Monotonic.markNow()
 
         val result = repository.installBundled() as CatalogInstallResult.Installed
 
         println("Bundled catalog JVM import took ${start.elapsedNow()}")
-        assertThat(result.state.sequence).isEqualTo(1L)
-        assertThat(dao.readRules()).hasSize(512)
+        assertThat(result.state.sequence).isEqualTo(20L)
+        assertThat(dao.readRules()).hasSize(539)
+        assertThat(sdkCatalog.current()?.index?.rules).hasSize(2_245)
         val componentCount = withContext(Dispatchers.IO) {
             database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM catalog_component").use {
                 check(it.moveToFirst())
                 it.getInt(0)
             }
         }
-        assertThat(componentCount).isEqualTo(15_691)
+        assertThat(componentCount).isEqualTo(15_816)
     }
 
     private suspend fun assertRejected(source: CatalogSource, reason: String) {

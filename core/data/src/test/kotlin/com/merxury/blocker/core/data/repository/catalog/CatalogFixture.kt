@@ -18,6 +18,7 @@ internal const val FIXTURE_ICON = "icon/nested/example.svg"
 internal const val FIXTURE_COMPONENT_NAME = "com.example.Component"
 internal const val FIXTURE_COMPONENT = """{"name":"$FIXTURE_COMPONENT_NAME","sdkRuleId":1,"recommendToBlock":false,"i18n":{"en":{"description":""}}}"""
 internal const val FIXTURE_RULES = """{"rules":[{"id":1,"icon":"$FIXTURE_ICON","keywords":["second","first"],"contributors":[],"i18n":{"en":{"name":"Example"},"zh-CN":{"description":"Localized"}}}]}"""
+internal const val FIXTURE_SDKS = """{"sdks":[{"id":"rule-1","ruleId":1,"match":[{"allOf":["class:com.example.Sdk"]}],"components":["component:service:$FIXTURE_COMPONENT_NAME"]}]}"""
 
 internal class CatalogFixture(
     val files: MutableMap<String, ByteArray>,
@@ -37,6 +38,7 @@ internal fun fixtureCatalog(
     sequence: Long,
     format: Int = 2,
     rules: String = FIXTURE_RULES,
+    sdks: String = FIXTURE_SDKS,
     components: String = "$FIXTURE_COMPONENT\n",
     icon: String = "old icon",
     sourceCommit: String = "fixture",
@@ -44,6 +46,7 @@ internal fun fixtureCatalog(
 ): CatalogFixture {
     val files = mutableMapOf(
         CATALOG_RULES to "${rules.replace(FIXTURE_ICON, iconPath)}\n".encodeToByteArray(),
+        CATALOG_SDKS to "$sdks\n".encodeToByteArray(),
         CATALOG_COMPONENTS to components.encodeToByteArray(),
         iconPath to icon.encodeToByteArray(),
     )
