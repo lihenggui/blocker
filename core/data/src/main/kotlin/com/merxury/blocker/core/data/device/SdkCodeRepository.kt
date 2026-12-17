@@ -45,14 +45,25 @@ private const val MAX_CACHED_DEX_SCANS = 8
 
 /** Static APK evidence. No SDK code is loaded or run. */
 sealed interface SdkCodeResult {
+    /** Component class names owned exclusively or jointly by any SDK in the active catalog. */
+    val reservedComponentClasses: Set<String>
+
     data class Scanned(
         val matches: List<SdkMatch>,
         val supportedCount: Int,
         val sequence: Long,
         val fresh: Boolean,
+        override val reservedComponentClasses: Set<String> = emptySet(),
+        /**
+         * Live manifest declarations (`component:<type>:<className>`) observed during this scan,
+         * or null when manifest declarations were not read or could not be read.
+         */
+        val declaredComponents: Set<String>? = null,
     ) : SdkCodeResult
 
-    data object Unavailable : SdkCodeResult
+    data class Unavailable(
+        override val reservedComponentClasses: Set<String> = emptySet(),
+    ) : SdkCodeResult
 }
 
 fun interface SdkCodeRepository {
@@ -64,6 +75,9 @@ fun interface SdkCodeRepository {
      */
     suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult = scan(app)
 
+    /** Component class names owned exclusively or jointly by any SDK in the active catalog. */
+    suspend fun reservedComponentClasses(): Set<String> = emptySet()
+
     /** Emits whenever the installed SDK catalog snapshot or its freshness changes, or null before one is loaded. */
     val catalogVersion: Flow<SdkCatalogVersion?> get() = flowOf(null)
 }
@@ -74,7 +88,8 @@ internal class LocalSdkCodeRepository internal constructor(
     private val reader: SystemPackageReader,
     private val io: CoroutineDispatcher,
     private val packages: PlatformPackages,
-    private val scanDex: suspend (List<File>, SdkRuleIndex, Boolean) -> SdkFacts,
+    private val scanCache: SdkDexScanCache? = null,
+    private val scanDex: suspend (List<File>, SdkRuleIndex, Boolean) -> SdkFacts = ::scanSdkFacts,
 ) : SdkCodeRepository {
     @Inject
     constructor(
@@ -82,7 +97,8 @@ internal class LocalSdkCodeRepository internal constructor(
         reader: SystemPackageReader,
         @Dispatcher(IO) io: CoroutineDispatcher,
         packages: PlatformPackages,
-    ) : this(catalog, reader, io, packages, ::scanSdkFacts)
+        scanCache: SdkDexScanCache,
+    ) : this(catalog, reader, io, packages, scanCache, ::scanSdkFacts)
 
     private data class DexCacheKey(
         val apkRevision: String,
@@ -101,17 +117,24 @@ internal class LocalSdkCodeRepository internal constructor(
     override suspend fun scan(app: InstalledApp): SdkCodeResult = scan(app, includeStartup = true)
 
     override suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult = withContext(io) {
+        var reserved: Set<String> = emptySet()
         try {
-            val snapshot = catalog.current() ?: return@withContext SdkCodeResult.Unavailable
+            val snapshot = catalog.current() ?: return@withContext SdkCodeResult.Unavailable()
+            reserved = snapshot.index.knownComponentClasses
             val apks = packages.sdkApks(app)
             val apkPaths = apks.files.map(File::getPath)
             val cacheKey = apks.revision?.let { DexCacheKey(it, apkPaths, snapshot.catalogRevision, includeStartup) }
-            val cached = cacheKey?.let { key ->
+            val memoryCached = cacheKey?.let { key ->
                 synchronized(cacheLock) {
                     dexCache[key] ?: if (!includeStartup) dexCache[key.copy(includeCallers = true)] else null
                 }
             }
-            val evidence = cached ?: scanDex(apks.files, snapshot.index, includeStartup)
+            val diskCached = if (memoryCached == null && cacheKey != null) {
+                scanCache?.read(app.key, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeStartup)
+            } else {
+                null
+            }
+            val evidence = memoryCached ?: diskCached ?: scanDex(apks.files, snapshot.index, includeStartup)
             val identities = SdkCodeMatches(snapshot.index, evidence, includeStartup)
             val manifest = identities.manifestTargets.read(app.key, apks.enabled, reader, packages)
             val matches = identities.resolve(app.key, manifest, apks.revision, snapshot.recognitionRevision)
@@ -119,34 +142,46 @@ internal class LocalSdkCodeRepository internal constructor(
             if (apks != packages.sdkApks(app)) throw IOException("APK set changed during scan")
             val current = catalog.current()
             if (current == null || current.catalogRevision != snapshot.catalogRevision || (snapshot.fresh && !current.fresh)) {
+                if (current != null) reserved = current.index.knownComponentClasses
                 throw IOException("SDK catalog changed during scan")
             }
-            if (cacheKey != null && cached == null) {
-                synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+            if (cacheKey != null) {
+                if (memoryCached == null) {
+                    synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+                }
+                if (memoryCached == null && diskCached == null) {
+                    scanCache?.write(app, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeStartup, evidence)
+                }
             }
             SdkCodeResult.Scanned(
                 matches = matches,
-                supportedCount = snapshot.index.rules.size,
-                sequence = snapshot.sequence,
+                supportedCount = current.index.rules.size,
+                sequence = current.sequence,
                 fresh = snapshot.fresh,
+                reservedComponentClasses = current.index.knownComponentClasses,
+                declaredComponents = if (manifest.declarationsReadable && manifest.declaredRead) manifest.allDeclared else null,
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: PackageManager.NameNotFoundException) {
-            unavailable(app, e)
+            unavailable(app, e, reserved)
         } catch (e: UserNotReachableException) {
-            unavailable(app, e)
+            unavailable(app, e, reserved)
         } catch (e: IOException) {
-            unavailable(app, e)
+            unavailable(app, e, reserved)
         } catch (e: RuntimeException) {
             // Both dexlib and the platform reader report some malformed inputs as runtime errors.
-            unavailable(app, e)
+            unavailable(app, e, reserved)
         }
     }
 
-    private fun unavailable(app: InstalledApp, error: Exception): SdkCodeResult {
+    override suspend fun reservedComponentClasses(): Set<String> = withContext(io) {
+        catalog.current()?.index?.knownComponentClasses.orEmpty()
+    }
+
+    private fun unavailable(app: InstalledApp, error: Exception, reserved: Set<String>): SdkCodeResult {
         Timber.w(error, "Cannot scan SDKs for %s", app.key)
-        return SdkCodeResult.Unavailable
+        return SdkCodeResult.Unavailable(reservedComponentClasses = reserved)
     }
 }
 

@@ -19,11 +19,12 @@ package com.merxury.blocker.core.data.device
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
+import com.merxury.blocker.core.model.sdk.SdkEvidence
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkInitialization
+import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
-import com.merxury.blocker.core.model.sdk.SdkVariant
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -31,14 +32,14 @@ import org.junit.Test
 class SdkRuleIndexTest {
     private val app = installedApp("sample.app").key
     private val primary = "class:sample.sdk.Client"
-    private val variant = SdkVariant(listOf(primary))
-    private val rule = SdkRule("sample.metrics", "Metrics", "analytics", variants = mapOf("main" to variant))
+    private val clause = SdkMatchClause(listOf(primary))
+    private val rule = SdkRule(id = "sample.metrics", name = "Metrics", match = listOf(clause))
 
     @Test
     fun givenLargeCatalog_whenIndexCreated_thenMatchesTheLastRule() {
         val rules = List(5_000) { index ->
-            val identity = SdkVariant(listOf("class:sample.sdk.Client$index"))
-            rule.copy(id = "sample.sdk$index", variants = mapOf("main" to identity))
+            val identity = SdkMatchClause(listOf("class:sample.sdk.Client$index"))
+            rule.copy(id = "sample.sdk$index", match = listOf(identity))
         }
         val index = SdkRuleIndex(rules)
         val facts = SdkFacts().apply { present.add("class:sample.sdk.Client4999") }
@@ -46,30 +47,33 @@ class SdkRuleIndexTest {
         val match = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
 
         assertThat(match.sdkId).isEqualTo(rules.last().id)
+        assertThat(match.evidence).isEqualTo(SdkEvidence.CODE)
     }
 
     @Test
-    fun givenLargeRule_whenMatching_thenPreservesAllVariantsAndStartupPaths() {
+    fun givenLargeRule_whenMatching_thenPreservesAllClausesAndComponents() {
         val classes = List(65) { "class:sample.sdk.C$it" } + ("class:sample.sdk." + "A".repeat(513))
         val targets = List(65) { SdkInitSpec(SdkStartup.EXPLICIT, "method:Lsample/sdk/Api;->init$it()V") }
-        val variants = (0..32).associate { "v$it" to SdkVariant(classes, targets) }
+        val clauses = (0..32).map { idx -> SdkMatchClause(classes + "class:sample.sdk.Extra$idx", targets) }
         val large = rule.copy(
             id = "sample." + "a".repeat(100),
             name = "A".repeat(257),
-            variants = variants,
+            match = clauses,
             components = List(1025) { "component:service:sample.sdk.Service$it" },
         )
         val index = SdkRuleIndex(listOf(large))
-        val facts = SdkFacts().apply { present.addAll(classes) }
+        val facts = SdkFacts().apply {
+            present.addAll(classes)
+            present.add("class:sample.sdk.Extra0")
+        }
         val match = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
         assertThat(match.rule).isEqualTo(large)
-        assertThat(match.variants).containsExactlyElementsIn(variants.keys)
     }
 
     @Test
     fun givenSharedFacts_whenMatching_thenChecksEveryConditionAndKeepsCatalogOrder() {
-        val one = rule.copy(variants = mapOf("main" to SdkVariant(listOf(primary, "class:sample.sdk.One"))))
-        val two = rule.copy(id = "sample.other", variants = mapOf("main" to SdkVariant(listOf(primary, "class:sample.sdk.Two"))))
+        val one = rule.copy(match = listOf(SdkMatchClause(listOf(primary, "class:sample.sdk.One"))))
+        val two = rule.copy(id = "sample.other", match = listOf(SdkMatchClause(listOf(primary, "class:sample.sdk.Two"))))
         val index = SdkRuleIndex(listOf(one, two))
         val facts = SdkFacts().apply { present.addAll(listOf("class:sample.sdk.Two", "class:sample.sdk.One")) }
         assertThat(SdkCodeMatches(index, facts).resolve(app, SdkManifest())).isEmpty()
@@ -79,19 +83,32 @@ class SdkRuleIndexTest {
     }
 
     @Test
-    fun givenDuplicateIdsWithDifferentClasses_whenIndexCreated_thenRejectsTheCatalog() {
-        val other = rule.copy(variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
+    fun givenDuplicateIdsOrInvalidRuleLinks_whenIndexCreated_thenRejectsTheCatalog() {
+        val other = rule.copy(match = listOf(SdkMatchClause(listOf("class:sample.sdk.Other"))))
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
+        // Linked product must omit name and match rule-<ruleId>.
+        assertThrows(IllegalArgumentException::class.java) {
+            SdkRuleIndex(listOf(SdkRule(id = "rule-10", ruleId = 10, name = "Both", match = listOf(clause))))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SdkRuleIndex(listOf(SdkRule(id = "wrong.id", ruleId = 10, match = listOf(clause))))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SdkRuleIndex(listOf(SdkRule(id = "rule-10", name = "Reserved", match = listOf(clause))))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SdkRuleIndex(listOf(SdkRule(id = "rule-10", ruleId = 10, match = listOf(clause))), allowedRuleIds = setOf(1L))
+        }
     }
 
     @Test
     fun givenRemovedStartupMetadata_whenMatching_thenRetainsCodeIdentityWithoutInitialization() {
         val raw = """
-            {"rules":[{"id":"sample.metrics","name":"Metrics","category":"analytics","variants":{
-              "main":{"allOf":["$primary"],"initialization":[
+            {"sdks":[{"id":"sample.metrics","name":"Metrics","match":[
+              {"allOf":["$primary"],"initialization":[
                 {"route":"automatic","entryPoint":"initializer:sample.sdk.Init"}
               ]}
-            }}]}
+            ]}]}
         """.trimIndent()
         val index = SdkRuleIndex.decode(raw.byteInputStream())
         val evidence = SdkFacts().apply { present.addAll(listOf(primary, "class:sample.sdk.Init")) }
@@ -99,7 +116,7 @@ class SdkRuleIndexTest {
         val match = SdkCodeMatches(index, evidence).resolve(app, SdkManifest()).single()
 
         assertThat(match.sdkId).isEqualTo(rule.id)
-        assertThat(match.initialization.getValue("main")).isEmpty()
+        assertThat(match.initialization).isEmpty()
     }
 
     @Test
@@ -108,7 +125,7 @@ class SdkRuleIndexTest {
         val facts = SdkFacts().apply { present.add(primary) }
         val item = SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single()
         assertThat(item.sdkId).isEqualTo(rule.id)
-        assertThat(item.initialization.getValue("main")).isEmpty()
+        assertThat(item.initialization).isEmpty()
     }
 
     @Test
@@ -116,23 +133,23 @@ class SdkRuleIndexTest {
         val provider = "component:provider:androidx.startup.InitializationProvider"
         val target = SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.sdk.Init")
         val decoys = listOf(
-            variant.copy(allOf = listOf(provider)),
-            variant.copy(allOf = listOf(primary, "component:provider:sample.sdk.Init")),
-            variant.copy(allOf = listOf("instance:Lsample/sdk/Api;->start()V")),
-            variant.copy(allOf = listOf(primary, "initializer:sample.sdk.Init")),
-            variant.copy(initialization = listOf(target.copy(entryPoint = provider))),
-            variant.copy(initialization = listOf(target.copy(entryPoint = "method:Lsample/sdk/Init;->start()V"))),
-            variant.copy(initialization = listOf(target.copy(route = SdkStartup.EXPLICIT))),
-            variant.copy(initialization = listOf(target, target)),
-            variant.copy(initialization = listOf(target.copy(entryPoint = "class:sample.sdk.Init"))),
-            variant.copy(allOf = listOf("prefix:sample.sdk")),
-            variant.copy(allOf = listOf("method:LClient;->start()V")),
-            variant.copy(allOf = listOf("method:Lsample/sdk/Client;->start(V)V")),
-            variant.copy(allOf = listOf(primary, primary)),
+            clause.copy(allOf = listOf(provider)),
+            clause.copy(allOf = listOf(primary, "component:provider:sample.sdk.Init")),
+            clause.copy(allOf = listOf("instance:Lsample/sdk/Api;->start()V")),
+            clause.copy(allOf = listOf(primary, "initializer:sample.sdk.Init")),
+            clause.copy(initialization = listOf(target.copy(entryPoint = provider))),
+            clause.copy(initialization = listOf(target.copy(entryPoint = "method:Lsample/sdk/Init;->start()V"))),
+            clause.copy(initialization = listOf(target.copy(route = SdkStartup.EXPLICIT))),
+            clause.copy(initialization = listOf(target, target)),
+            clause.copy(initialization = listOf(target.copy(entryPoint = "class:sample.sdk.Init"))),
+            clause.copy(allOf = listOf("prefix:sample.sdk")),
+            clause.copy(allOf = listOf("method:LClient;->start()V")),
+            clause.copy(allOf = listOf("method:Lsample/sdk/Client;->start(V)V")),
+            clause.copy(allOf = listOf(primary, primary)),
         )
         for (candidate in decoys) {
             assertThrows(IllegalArgumentException::class.java) {
-                SdkRuleIndex(listOf(rule.copy(variants = mapOf("main" to candidate))))
+                SdkRuleIndex(listOf(rule.copy(match = listOf(candidate))))
             }
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -141,24 +158,43 @@ class SdkRuleIndexTest {
     }
 
     @Test
-    fun givenComponentClaimedByAnotherModule_whenIndexCreated_thenRejectsTheCatalog() {
+    fun givenComponentClaimedByAnotherProduct_whenIndexCreated_thenRejectsTheCatalog() {
         val other = rule.copy(
             id = "sample.other",
             components = listOf("component:service:sample.sdk.Client"),
-            variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))),
+            match = listOf(SdkMatchClause(listOf("class:sample.sdk.Other"))),
         )
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
     }
 
     @Test
-    fun givenTwoVersionsOfOneModule_whenMatching_thenReturnsOneRowWithBothVariants() {
+    fun givenWeakerAndStrongerClauses_whenMatching_thenScopesInitializationToMatchedClauses() {
         val extra = "class:sample.sdk.Extra"
-        val variants = mapOf("first" to variant, "second" to variant.copy(allOf = listOf(primary, extra)))
-        val index = SdkRuleIndex(listOf(rule.copy(variants = variants)))
-        val facts = SdkFacts().apply { present.add(primary) }
-        assertThat(SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single().variants).containsExactly("first")
+        val weakInit = "initializer:sample.sdk.WeakInit"
+        val strongInit = "initializer:sample.sdk.StrongInit"
+        val clauses = listOf(
+            SdkMatchClause(listOf(primary), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, weakInit))),
+            SdkMatchClause(listOf(primary, extra), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, strongInit))),
+        )
+        val index = SdkRuleIndex(listOf(rule.copy(match = clauses)))
+        val manifest = SdkManifest(automatic = setOf(weakInit, strongInit))
+        val facts = SdkFacts().apply {
+            present.addAll(listOf(primary, "class:sample.sdk.WeakInit", "class:sample.sdk.StrongInit"))
+        }
+
+        // Only weak clause matches -> strong clause's init must NOT be included.
+        val weakMatch = SdkCodeMatches(index, facts).resolve(app, manifest).single()
+        assertThat(weakMatch.initialization).containsExactly(
+            SdkInitialization(SdkStartup.AUTOMATIC, SdkEntryPoint.Initializer("sample.sdk.WeakInit")),
+        )
+
+        // Both clauses match -> both init paths are observed.
         facts.present.add(extra)
-        assertThat(SdkCodeMatches(index, facts).resolve(app, SdkManifest()).single().variants).containsExactly("first", "second")
+        val fullMatch = SdkCodeMatches(index, facts).resolve(app, manifest).single()
+        assertThat(fullMatch.initialization).containsExactly(
+            SdkInitialization(SdkStartup.AUTOMATIC, SdkEntryPoint.Initializer("sample.sdk.StrongInit")),
+            SdkInitialization(SdkStartup.AUTOMATIC, SdkEntryPoint.Initializer("sample.sdk.WeakInit")),
+        )
     }
 
     @Test
@@ -175,34 +211,14 @@ class SdkRuleIndexTest {
     }
 
     @Test
-    fun givenVariantsWithSameIdentity_whenOneStartupIsPresent_thenKeepsOnlyThatVariantsPath() {
-        val initializer = "sample.sdk.Initializer"
-        val target = "initializer:$initializer"
-        val provider = "component:provider:sample.sdk.Provider"
-        fun auto(entry: String) = variant.copy(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, entry)))
-        val variants = mapOf("first" to auto(provider), "second" to auto(target))
-        val index = SdkRuleIndex(listOf(rule.copy(variants = variants)))
-        val facts = SdkFacts().apply { present.addAll(listOf(primary, "class:$initializer", "class:sample.sdk.Provider")) }
-        val manifest = SdkManifest(automatic = setOf(target))
-
-        val match = SdkCodeMatches(index, facts).resolve(app, manifest).single()
-
-        assertThat(match.variants).containsExactly("first", "second")
-        assertThat(match.initialization.getValue("first")).isEmpty()
-        assertThat(match.initialization.getValue("second")).containsExactly(
-            SdkInitialization(SdkStartup.AUTOMATIC, SdkEntryPoint.Initializer(initializer)),
-        )
-    }
-
-    @Test
     fun givenManifestButNoImplementation_whenResolving_thenRequiresTheSpecificClassForEachPath() {
         val init = "initializer:sample.sdk.Init"
         val provider = "component:provider:sample.sdk.Provider"
         val entries = listOf(init, provider).map { SdkInitSpec(SdkStartup.AUTOMATIC, it) }
-        val index = SdkRuleIndex(listOf(rule.copy(variants = mapOf("main" to variant.copy(initialization = entries)))))
+        val index = SdkRuleIndex(listOf(rule.copy(match = listOf(clause.copy(initialization = entries)))))
         val manifest = SdkManifest(automatic = setOf(init, provider))
         val facts = SdkFacts().apply { present.add(primary) }
-        fun observed() = SdkCodeMatches(index, facts).resolve(app, manifest).single().initialization.getValue("main")
+        fun observed() = SdkCodeMatches(index, facts).resolve(app, manifest).single().initialization
 
         assertThat(observed()).isEmpty()
         facts.present.add("class:sample.sdk.Provider")
@@ -214,11 +230,14 @@ class SdkRuleIndexTest {
     }
 
     @Test
-    fun givenAnotherModuleOwnsStartupClass_whenBuildingIndex_thenRejectsBothRules() {
+    fun givenAnotherProductOwnsStartupClass_whenBuildingIndex_thenRejectsBothRules() {
         val other = rule.copy(
             id = "sample.other",
-            variants = mapOf(
-                "new" to SdkVariant(listOf("class:sample.sdk.Other"), listOf(SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.sdk.Client"))),
+            match = listOf(
+                SdkMatchClause(
+                    listOf("class:sample.sdk.Other"),
+                    listOf(SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.sdk.Client")),
+                ),
             ),
         )
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(listOf(rule, other)) }
@@ -228,15 +247,15 @@ class SdkRuleIndexTest {
     fun givenSharedComponent_whenBuildingIndex_thenRejectsUnconfirmedOrConflictingClaims() {
         val shared = "component:provider:sample.sdk.Common"
         val first = rule.copy(sharedComponents = listOf(shared))
-        val second = first.copy(id = "other", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Other"))))
-        val startup = variant.copy(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, shared)))
+        val second = first.copy(id = "other", match = listOf(SdkMatchClause(listOf("class:sample.sdk.Other"))))
+        val startup = clause.copy(initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, shared)))
         val invalid = listOf(
             listOf(first),
             listOf(first.copy(sharedComponents = listOf(shared, shared))),
             listOf(first, second.copy(sharedComponents = listOf(shared.replace("provider", "service")))),
             listOf(first, second.copy(components = listOf(shared))),
-            listOf(first, second, rule.copy(id = "third", variants = mapOf("main" to SdkVariant(listOf("class:sample.sdk.Common"))))),
-            listOf(first.copy(variants = mapOf("main" to startup)), second),
+            listOf(first, second, rule.copy(id = "third", match = listOf(SdkMatchClause(listOf("class:sample.sdk.Common"))))),
+            listOf(first.copy(match = listOf(startup)), second),
         )
         for (rules in invalid) {
             assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex(rules) }
@@ -244,40 +263,29 @@ class SdkRuleIndexTest {
     }
 
     @Test
-    fun givenPayloadWithCapabilities_whenDecodingAndMatching_thenIgnoresCapabilitiesAndPreservesComponents() {
-        val installed = "component:service:sample.sdk.Work"
-        val payload = """
-            {"rules":[{"id":"${rule.id}","name":"Metrics","category":"analytics",
-              "variants":{"main":{"allOf":["$primary"]}},
-              "components":["$installed","component:service:sample.sdk.Unused"],
-              "capabilities":[{"kind":"ads","allOf":["class:sample.sdk.AdBanner"]}]
-            }]}
+    fun givenUnknownKeysNullsOrUnsortedIdsInPayload_whenDecoding_thenRejectsPayload() {
+        val unknownClauseKey = """
+            {"sdks":[{"id":"sample.one","name":"One","match":[{"allOf":["class:sample.sdk.One"],"extra":true}]}]}
         """.trimIndent()
-        val index = SdkRuleIndex.decode(payload.byteInputStream())
-        val manifest = SdkManifest(components = setOf(installed))
-
-        assertThat("Lsample/sdk/AdBanner;" in index).isFalse()
-        val capabilityOnly = SdkFacts().apply { present.add("class:sample.sdk.AdBanner") }
-        assertThat(SdkCodeMatches(index, capabilityOnly).resolve(app, manifest)).isEmpty()
-
-        val facts = SdkFacts().apply { present.add(primary) }
-        val match = SdkCodeMatches(index, facts).resolve(app, manifest).single()
-        val component = match.components.single()
-        assertThat(match.sdkId).isEqualTo(rule.id)
-        assertThat(component.key.id.packageName).isEqualTo(app.packageName)
-        assertThat(component.key.id.className).isEqualTo("sample.sdk.Work")
-        assertThat(component.key.userId).isEqualTo(app.userId)
-        assertThat(component.type).isEqualTo(ComponentType.SERVICE)
-    }
-
-    @Test
-    fun givenUnknownKeysOutsideRule_whenDecoding_thenRejectsPayload() {
-        val unknownVariantKey = """
-            {"rules":[{"id":"sample.one","name":"One","category":"ads","variants":{"main":{"allOf":["class:sample.sdk.One"],"extra":true}}}]}
+        val unknownRuleKey = """
+            {"sdks":[{"id":"sample.one","name":"One","category":"ads","match":[{"allOf":["class:sample.sdk.One"]}]}]}
         """.trimIndent()
-        val unknownTopLevelKey = """{"rules":[],"extra":true}"""
+        val explicitNull = """
+            {"sdks":[{"id":"rule-1","ruleId":1,"name":null,"match":[{"allOf":["class:sample.sdk.One"]}]}]}
+        """.trimIndent()
+        val unsortedIds = """
+            {"sdks":[{"id":"b.sdk","name":"B","match":[{"allOf":["class:sample.sdk.B"]}]},{"id":"a.sdk","name":"A","match":[{"allOf":["class:sample.sdk.A"]}]}]}
+        """.trimIndent()
+        val stringRuleId = """
+            {"sdks":[{"id":"rule-1","ruleId":"1","match":[{"allOf":["class:sample.sdk.One"]}]}]}
+        """.trimIndent()
+        val unknownTopLevelKey = """{"sdks":[],"extra":true}"""
 
-        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownVariantKey.byteInputStream()) }
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownClauseKey.byteInputStream()) }
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownRuleKey.byteInputStream()) }
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(explicitNull.byteInputStream()) }
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(stringRuleId.byteInputStream()) }
+        assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex.decode(unsortedIds.byteInputStream()) }
         assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownTopLevelKey.byteInputStream()) }
     }
 }

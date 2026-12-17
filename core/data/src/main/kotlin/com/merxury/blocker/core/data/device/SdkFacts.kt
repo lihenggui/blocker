@@ -37,6 +37,9 @@ private const val MAX_ENTRIES = 100_000
 private const val MAX_CALLERS = 4096
 private const val MAX_CALLER_LENGTH = 2048
 private const val MAX_CALLERS_PER_METHOD = 128
+private const val MAX_TRACKED_CLASSES = 200_000
+private const val MAX_TRUNCATED_SOURCES_PER_TARGET = 128
+private const val OVERFLOW_SOURCE = "*"
 
 /** A method can be called in one APK and declared in another. */
 internal class SdkFacts {
@@ -87,6 +90,7 @@ internal suspend fun scanSdkFacts(
             }
         }
     }
+    scanner.finalizeAmbiguous()
     return facts
 }
 
@@ -97,20 +101,75 @@ private class DexScanner(
 ) {
     private val owners = index.methodOwners
     private val seen = mutableSetOf<String>()
+    private val ambiguous = mutableSetOf<String>()
+    private val truncatedSources = mutableMapOf<SdkMethod, MutableSet<String>>()
     private var callerCount = 0
 
     suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
         val context = currentCoroutineContext()
-        if (dex.typeSection.none { it in owners || it in index }) return
-        val referencesSdk = includeCallers && dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
+        val hasSdkType = dex.typeSection.any { it in owners || it in index }
+        if (!hasSdkType && !includeCallers) return
+        val referencesSdk = includeCallers && hasSdkType &&
+            dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
         for (cls in dex.classes) {
             context.ensureActive()
-            if (cls.type in owners || cls.type in index) {
-                if (!seen.add(cls.type)) throw IOException("Ambiguous SDK class")
+            val isSdkClass = cls.type in owners || cls.type in index
+            if (isSdkClass || includeCallers) {
+                if (cls.type in seen) {
+                    ambiguous.add(cls.type)
+                    continue
+                }
+                if (seen.size >= MAX_TRACKED_CLASSES) throw IOException("Too many classes in APK")
+                seen.add(cls.type)
+            }
+            if (isSdkClass) {
                 if (cls.type in index) facts.present.add("class:" + cls.type.removeSurrounding("L", ";").replace('/', '.'))
                 if (cls.type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectMethods(cls)
             }
             if (referencesSdk) findCalls(cls, apk, name)
+        }
+    }
+
+    fun finalizeAmbiguous() {
+        if (ambiguous.isEmpty()) return
+        val ambiguousClassNames = ambiguous.mapTo(HashSet(ambiguous.size)) {
+            it.removeSurrounding("L", ";").replace('/', '.')
+        }
+        facts.present.removeAll { signal ->
+            when {
+                signal.startsWith("class:") -> signal.substringAfter(':') in ambiguousClassNames
+                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguous
+                else -> false
+            }
+        }
+        facts.methods.keys.removeAll { signal ->
+            signal.substringAfter(':').substringBefore("->") in ambiguous
+        }
+        if (facts.callers.isNotEmpty()) {
+            val iterator = facts.callers.entries.iterator()
+            while (iterator.hasNext()) {
+                val (target, sites) = iterator.next()
+                if (target.descriptor.substringBefore("->") in ambiguous) {
+                    iterator.remove()
+                } else {
+                    sites.removeAll { it.caller.substringBefore("->") in ambiguous }
+                    if (sites.isEmpty()) iterator.remove()
+                }
+            }
+        }
+        if (facts.truncatedTargets.isNotEmpty()) {
+            facts.truncatedTargets.removeAll { target ->
+                if (target.descriptor.substringBefore("->") in ambiguous) return@removeAll true
+                val sources = truncatedSources[target] ?: return@removeAll false
+                if (OVERFLOW_SOURCE in sources) {
+                    // When truncation-source tracking overflowed and ambiguous classes exist,
+                    // require at least one independently verified unambiguous caller so duplicate
+                    // classes alone can never fabricate startup evidence.
+                    facts.callers[target].isNullOrEmpty()
+                } else {
+                    sources.all { it in ambiguous }
+                }
+            }
         }
     }
 
@@ -166,6 +225,15 @@ private class DexScanner(
                 if (sites?.contains(site) == true) continue
                 if (caller.length > MAX_CALLER_LENGTH || (sites?.size ?: 0) >= MAX_CALLERS_PER_METHOD || callerCount >= MAX_CALLERS) {
                     facts.truncatedTargets.add(key)
+                    val sources = truncatedSources.getOrPut(key) { mutableSetOf() }
+                    if (OVERFLOW_SOURCE !in sources) {
+                        if (sources.size >= MAX_TRUNCATED_SOURCES_PER_TARGET) {
+                            sources.clear()
+                            sources.add(OVERFLOW_SOURCE)
+                        } else {
+                            sources.add(cls.type)
+                        }
+                    }
                 } else {
                     facts.callers.getOrPut(key) { mutableSetOf() }.add(site)
                     callerCount++

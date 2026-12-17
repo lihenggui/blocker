@@ -46,8 +46,10 @@ internal class VerifiedCatalogFile(input: InputStream, private val file: Catalog
     fun verify() {
         verifyCatalog(bytesRead == file.size) { "Size mismatch: expected ${file.size} bytes, read $bytesRead" }
         verifyCatalog(digest.digest().toHexString() == file.sha256) { "SHA-256 mismatch" }
-        if (file.path == CATALOG_RULES || (file.path == CATALOG_COMPONENTS && bytesRead > 0)) {
+        if (file.path == CATALOG_RULES || file.path == CATALOG_SDKS || (file.path == CATALOG_COMPONENTS && bytesRead > 0)) {
             verifyCatalog(lastByte == '\n'.code) { "Expected a final line feed" }
         }
     }
 }
+
+internal fun ByteArray.sha256Hex(): String = MessageDigest.getInstance("SHA-256").digest(this).toHexString()

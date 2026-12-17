@@ -48,12 +48,14 @@ class CatalogDownloaderTest {
     private lateinit var cacheDir: File
     private lateinit var database: CatalogDatabase
     private lateinit var dao: CatalogDao
-    private lateinit var icons: CatalogIcons
+    private lateinit var icons: CatalogStorage
+    private lateinit var sdkCatalog: InstalledSdkCatalog
     private lateinit var installer: CatalogInstaller
     private val source = fixtureCatalog(2, iconPath = ICON_PATH)
     private val assets = mutableMapOf(
         MANIFEST_ASSET to source.files.getValue(CATALOG_MANIFEST),
         RULES_ASSET to gzip(source.files.getValue(CATALOG_RULES)),
+        SDKS_ASSET to gzip(source.files.getValue(CATALOG_SDKS)),
         COMPONENTS_ASSET to gzip(source.files.getValue(CATALOG_COMPONENTS)),
         ICONS_ASSET to zip(ICON_PATH to source.files.getValue(ICON_PATH)),
     )
@@ -71,73 +73,53 @@ class CatalogDownloaderTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         database = Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build()
         dao = database.catalogDao()
-        icons = CatalogIcons(temporaryFolder.root)
-        installer = CatalogInstaller(dao, icons, Dispatchers.IO)
+        icons = CatalogStorage(temporaryFolder.root)
+        sdkCatalog = InstalledSdkCatalog(dao, icons, temporaryFolder.root, Dispatchers.IO)
+        installer = CatalogInstaller(dao, icons, sdkCatalog, Dispatchers.IO)
     }
 
     @After
     fun closeDatabase() = database.close()
 
     @Test
-    fun givenAnInstalledSequence_whenRemoteIsNoNewer_thenOnlyTheManifestIsRequested() = runTest {
-        installer.install(fixtureCatalog(2))
+    fun givenAnInstalledSequence_whenRemoteMatchesManifest_thenOnlyManifestIsRequestedAndFreshnessIsConfirmed() = runTest {
+        installer.install(source)
+        assertThat(sdkCatalog.current()?.fresh).isFalse()
 
         assertThat(downloader().update(GITHUB)).isEqualTo(CatalogUpdateResult.UpToDate)
         assertThat(requests).containsExactly(MANIFEST_ASSET)
+        assertThat(sdkCatalog.current()?.fresh).isTrue()
         assertThat(cacheDir.list()).isEmpty()
     }
 
     @Test
-    fun givenUnchangedGeneralRules_whenUpdating_thenSdkRefreshesIndependently() = runTest {
-        installer.install(fixtureCatalog(2))
-        var broken = false
-        val sdk = SdkCatalog(temporaryFolder.root) { url, consume ->
-            val filename = if (url.endsWith("/manifest.json")) "manifest.json" else "rules.json"
-            val bytes = if (broken) {
-                byteArrayOf(0)
-            } else {
-                checkNotNull(javaClass.getResourceAsStream("/sdk/v2/$filename")).use { it.readBytes() }
-            }
-            bytes.inputStream().use { consume(it, bytes.size.toLong()) }
-        }
-        val repository = LocalCatalogRepository(
-            dao,
-            installer,
-            BundledCatalogSource(ApplicationProvider.getApplicationContext()),
-            icons,
-            Dispatchers.IO,
-            downloader(),
-            sdk,
-        )
+    fun givenAnInstalledSequence_whenRemoteServesOlderSequenceOrDifferentManifest_thenRejectsAndMarksStale() = runTest {
+        installer.install(source, markFresh = true)
+        assertThat(sdkCatalog.current()?.fresh).isTrue()
 
-        assertThat(repository.update(GITHUB)).isEqualTo(CatalogUpdateResult.UpToDate)
-        assertThat(sdk.current()?.index?.rules?.single()?.id).isEqualTo("example.metrics")
-        assertThat(sdk.current()?.fresh).isTrue()
-        broken = true
-        assertThat(repository.update(GITHUB)).isEqualTo(CatalogUpdateResult.UpToDate)
-        assertThat(sdk.current()?.fresh).isFalse()
-        assertThat(sdk.current()?.sequence).isEqualTo(2)
+        assets[MANIFEST_ASSET] = fixtureCatalog(1, iconPath = ICON_PATH).files.getValue(CATALOG_MANIFEST)
+        val rollback = downloader().update(GITHUB) as CatalogUpdateResult.Failed
+        assertThat(rollback.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+        assertThat(sdkCatalog.current()?.fresh).isFalse()
+
+        assets[MANIFEST_ASSET] = fixtureCatalog(2, iconPath = ICON_PATH, icon = "tampered").files.getValue(CATALOG_MANIFEST)
+        val mismatch = downloader().update(GITHUB) as CatalogUpdateResult.Failed
+        assertThat(mismatch.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+        assertThat(mismatch.detail).contains("different manifest")
+        assertThat(sdkCatalog.current()?.fresh).isFalse()
     }
 
     @Test
-    fun givenUnchangedGeneralRulesAndSdkNetworkError_whenUpdating_thenReturnsNetworkFailure() = runTest {
-        installer.install(fixtureCatalog(2))
-        val sdk = SdkCatalog(temporaryFolder.root) { _, _ ->
-            throw CatalogNetworkException("offline")
-        }
-        val repository = LocalCatalogRepository(
-            dao,
-            installer,
-            BundledCatalogSource(ApplicationProvider.getApplicationContext()),
-            icons,
-            Dispatchers.IO,
-            downloader(),
-            sdk,
-        )
+    fun givenSameLengthCorruptLocalSdksFile_whenRemoteMatchesSequence_thenDownloadsAndRepairs() = runTest {
+        installer.install(source)
+        val sdksFile = icons.sdksFile(2)
+        sdksFile.writeBytes(sdksFile.readBytes().also { it[0] = 'X'.code.toByte() })
 
-        val result = repository.update(GITHUB)
-
-        assertThat(result).isEqualTo(CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.NETWORK, "SDK catalog"))
+        val result = downloader().update(GITHUB) as CatalogUpdateResult.Updated
+        assertThat(result.state.sequence).isEqualTo(2L)
+        assertThat(icons.sdksFile(2).readBytes()).isEqualTo(source.files.getValue(CATALOG_SDKS))
+        assertThat(sdkCatalog.current()?.fresh).isTrue()
+        assertThat(requests).containsExactly(MANIFEST_ASSET, RULES_ASSET, SDKS_ASSET, COMPONENTS_ASSET, ICONS_ASSET).inOrder()
     }
 
     @Test
@@ -151,7 +133,9 @@ class CatalogDownloaderTest {
         assertThat(dao.findComponents(listOf(FIXTURE_COMPONENT_NAME))).hasSize(1)
         assertThat(icons.resolve(2, ICON_PATH)?.readText()).isEqualTo("old icon")
         assertThat(icons.directory(2).resolve(CATALOG_MANIFEST).readBytes()).isEqualTo(assets.getValue(MANIFEST_ASSET))
-        assertThat(requests).containsExactly(MANIFEST_ASSET, RULES_ASSET, COMPONENTS_ASSET, ICONS_ASSET).inOrder()
+        assertThat(sdkCatalog.current()?.sequence).isEqualTo(2L)
+        assertThat(sdkCatalog.current()?.fresh).isTrue()
+        assertThat(requests).containsExactly(MANIFEST_ASSET, RULES_ASSET, SDKS_ASSET, COMPONENTS_ASSET, ICONS_ASSET).inOrder()
         assertThat(cacheDir.list()).isEmpty()
     }
 
@@ -346,22 +330,23 @@ class CatalogDownloaderTest {
     }
 
     @Test
-    fun givenPublishedReleaseOne_whenDownloadedFromBothMirrors_thenBothInstall() = runTest(timeout = 4.minutes) {
+    fun givenPublishedRelease_whenDownloadedFromBothMirrors_thenBothInstall() = runTest(timeout = 4.minutes) {
         assumeTrue(System.getenv("BLOCKER_LIVE_CATALOG_CHECK") == "1")
         val download = downloader(OkHttpCatalogFetcher(OkHttpClient()))
 
         for (provider in RuleServerProvider.entries) {
             val result = download.update(provider)
             assertThat(result).isInstanceOf(CatalogUpdateResult.Updated::class.java)
-            assertThat((result as CatalogUpdateResult.Updated).state.sequence).isEqualTo(1L)
-            assertThat(dao.readRules()).hasSize(512)
+            assertThat((result as CatalogUpdateResult.Updated).state.sequence).isAtLeast(20L)
+            assertThat(dao.readRules().size).isAtLeast(500)
+            assertThat(sdkCatalog.current()?.index?.rules?.size).isAtLeast(2_000)
             assertThat(cacheDir.list()).isEmpty()
             println("$provider installed sequence ${result.state.sequence} from ${result.state.sourceCommit}")
             dao.clearAll()
         }
     }
 
-    private fun downloader(fetcher: CatalogHttpFetcher = this.fetcher) = CatalogDownloader(cacheDir, dao, installer, Dispatchers.IO, fetcher)
+    private fun downloader(fetcher: CatalogHttpFetcher = this.fetcher) = CatalogDownloader(cacheDir, dao, installer, sdkCatalog, Dispatchers.IO, fetcher)
 
     private suspend fun assertInvalid(detail: String, downloader: CatalogDownloader = downloader()) {
         val failure = downloader.update(GITHUB) as CatalogUpdateResult.Failed

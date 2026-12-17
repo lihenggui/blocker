@@ -72,6 +72,36 @@ data class ComponentScanEntity(
 )
 
 /**
+ * Cached DEX facts for one installed app revision and SDK catalog revision.
+ *
+ * Keyed by `(package_name, user_id, include_callers)` so updating the app or the SDK catalog
+ * overwrites the prior row without accumulating stale revisions. Cascaded from [AppEntity] so
+ * uninstalling the app or removing the user removes its cached DEX facts automatically.
+ */
+@Entity(
+    tableName = "sdk_dex_scan_cache",
+    primaryKeys = ["package_name", "user_id", "include_callers"],
+    foreignKeys = [
+        ForeignKey(
+            entity = AppEntity::class,
+            parentColumns = ["user_id", "package_name"],
+            childColumns = ["user_id", "package_name"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("user_id", "package_name")],
+)
+data class SdkDexScanCacheEntity(
+    @ColumnInfo(name = "package_name") val packageName: String,
+    @ColumnInfo(name = "user_id") val userId: Int,
+    @ColumnInfo(name = "include_callers") val includeCallers: Boolean,
+    @ColumnInfo(name = "apk_revision") val apkRevision: String,
+    @ColumnInfo(name = "apk_paths_json") val apkPathsJson: String,
+    @ColumnInfo(name = "catalog_revision") val catalogRevision: String,
+    @ColumnInfo(name = "facts_json") val factsJson: String,
+)
+
+/**
  * The PackageManager setting of a declared component for one user who has the app.
  *
  * A missing row means the setting has not been read and reads as [PmSetting.UNKNOWN]; a stored

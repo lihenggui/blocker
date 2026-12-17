@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="90 -7 40 40">
+  <defs>
+    <linearGradient gradientTransform="translate(0 52) scale(1 -1)" gradientUnits="userSpaceOnUse" id="linear-gradient" x1="90.9" x2="124.3" y1="46.8" y2="46.8">
+      <stop offset="0" stop-color="#a3d070" />
+      <stop offset="1" stop-color="#1476fa" />
+    </linearGradient>
+    <linearGradient gradientTransform="translate(0 52) scale(1 -1)" gradientUnits="userSpaceOnUse" id="linear-gradient-2" x1="121.3" x2="122" y1="53.3" y2="29.2">
+      <stop offset="0" stop-color="#ffd322" />
+      <stop offset="1" stop-color="#1476fa" />
+    </linearGradient>
+    <linearGradient gradientTransform="translate(0 52) scale(1 -1)" gradientUnits="userSpaceOnUse" id="linear-gradient-3" x1="101.5" x2="111.7" y1="39" y2="27.7">
+      <stop offset="0" stop-color="#fa4b38" />
+      <stop offset="1" stop-color="#1476fa" />
+    </linearGradient>
+  </defs>
+  <path d="M92.6,10.4c2.2-3.6,6.1-5.9,10.4-5.9s13.9,0,14.1,0c1.7,0,2.9.4,3.8,1.1,0,0,0,0,0,0C119.4,2.7,116.6,0,113.2,0c0,0-10.5,0-10.5,0-6.3,0-9.9,4.1-10.1,10.3,0,0,0,0,0,0Z" fill="url(#linear-gradient)" />
+  <path d="M127.3,12.4C127.3,2.8,122.2-.4,116.2,0c0,0,0,0,0,0,3.6,1.8,6.7,5.3,6.7,12.3s-2.5,10.2-6.5,12.3c0,0,0,0,0,0,.8,0,10.9.5,10.9-12.4Z" fill="url(#linear-gradient-2)" />
+  <path d="M116.7,24c1.9-1.1,3.6-2.8,4.4-4.8,0,0,0,0,0,0-.2.2-1.1,1.1-5,1.1h-13.2c-4,0-5.7-2-5.7-7.9s1-5.9,1.4-6.3c0,0,0,0,0,0-1.9.8-3.6,2.2-4.8,3.9-2,2.7-1.2,8.8,1.7,11.9,1.9,2,4.8,2.9,7.4,2.9h10.7c1.1,0,2.2-.3,3.2-.8Z" fill="url(#linear-gradient-3)" />
+</svg>

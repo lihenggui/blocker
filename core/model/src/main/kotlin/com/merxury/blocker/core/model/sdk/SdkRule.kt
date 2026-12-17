@@ -19,27 +19,22 @@ package com.merxury.blocker.core.model.sdk
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentKey
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
-/** Catalog declarations used to identify an SDK in an installed app. */
-@OptIn(ExperimentalSerializationApi::class)
-@JsonIgnoreUnknownKeys
+/** Catalog declarations used to identify an SDK product in an installed app. */
 @Serializable
 data class SdkRule(
     val id: String,
-    val name: String,
-    val category: String,
-    val v2RuleId: Int? = null,
-    val variants: Map<String, SdkVariant>,
+    val ruleId: Int? = null,
+    val name: String? = null,
+    val match: List<SdkMatchClause>,
     val components: List<String> = emptyList(),
     val sharedComponents: List<String> = emptyList(),
 )
 
 @Serializable
-data class SdkVariant(
+data class SdkMatchClause(
     val allOf: List<String>,
     val initialization: List<SdkInitSpec> = emptyList(),
 )
@@ -63,12 +58,22 @@ enum class SdkStartup {
     DEFERRED,
 }
 
-/** An SDK identified in an app. Several versions can match the same declarations. */
+/** How the scanner established that an SDK is present in an installed app. */
+enum class SdkEvidence {
+    /** Matched one or more code-level recognition clauses in DEX. */
+    CODE,
+
+    /** Matched only via an exclusively owned AndroidManifest component (for example when DEX is obfuscated). */
+    EXCLUSIVE_MANIFEST,
+}
+
+/** An SDK product identified in an app. */
 data class SdkMatch(
     val app: AppKey,
     val rule: SdkRule,
-    /** Startup paths by matching variant. An empty list means the scan found no path for that variant. */
-    val initialization: Map<String, List<SdkInitialization>>,
+    val evidence: SdkEvidence = SdkEvidence.CODE,
+    /** Observed startup paths across matched recognition clauses. */
+    val initialization: List<SdkInitialization>,
     /** False when some component or startup information could not be read. */
     val metadataReadable: Boolean,
     val callers: List<SdkCaller>,
@@ -82,8 +87,6 @@ data class SdkMatch(
     val sharedComponents: List<SdkComponent> = emptyList(),
 ) {
     val sdkId: String get() = rule.id
-
-    val variants: Set<String> get() = initialization.keys
 }
 
 /** An enabled manifest path or an observed call site. Neither proves execution. */

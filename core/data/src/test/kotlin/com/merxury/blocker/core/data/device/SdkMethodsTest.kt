@@ -17,13 +17,11 @@
 package com.merxury.blocker.core.data.device
 
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.data.repository.catalog.SdkCatalog
-import com.merxury.blocker.core.model.preference.RuleServerProvider
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
-import com.merxury.blocker.core.model.sdk.SdkVariant
 import kotlinx.coroutines.test.runTest
 import org.jf.dexlib2.Opcode
 import org.jf.dexlib2.immutable.ImmutableMethod
@@ -37,7 +35,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 
 class SdkMethodsTest {
     @get:Rule
@@ -50,8 +47,7 @@ class SdkMethodsTest {
             SdkRule(
                 id = "example",
                 name = "Example",
-                category = "analytics",
-                variants = mapOf("main" to SdkVariant(listOf("method:$descriptor"), listOf(route))),
+                match = listOf(SdkMatchClause(listOf("method:$descriptor"), listOf(route))),
             ),
         ),
     )
@@ -67,8 +63,7 @@ class SdkMethodsTest {
 
         assertThat(found.single().callers.single().caller).isEqualTo("Lapp/Main;->onCreate()V")
         assertThat(found.single().callers.single().target).isEqualTo(descriptor)
-        assertThat(found.single().variants).containsExactly("main")
-        assertThat(found.single().initialization.getValue("main").single().route).isEqualTo(SdkStartup.DEFERRED)
+        assertThat(found.single().initialization.single().route).isEqualTo(SdkStartup.DEFERRED)
     }
 
     @Test
@@ -92,16 +87,16 @@ class SdkMethodsTest {
 
         assertThat(found.single().rule.name).isEqualTo("Example")
         assertThat(found.single().callers).isEmpty()
-        assertThat(found.single().initialization.getValue("main")).isEmpty()
+        assertThat(found.single().initialization).isEmpty()
     }
 
     @Test
     fun givenOptionalMethod_whenScanning_thenRequiresBothDeclarationAndExternalCaller() = runTest {
-        val variant = SdkVariant(listOf("class:example.sdk.Init"), listOf(route))
-        val rules = SdkRuleIndex(listOf(index.rules.single().copy(variants = mapOf("main" to variant))))
+        val clause = SdkMatchClause(listOf("class:example.sdk.Init"), listOf(route))
+        val rules = SdkRuleIndex(listOf(index.rules.single().copy(match = listOf(clause))))
         val host = caller("Lapp/Main;")
         suspend fun observed(vararg methods: ImmutableMethod) = SdkCodeMatches(rules, scanSdkFacts(listOf(temp.sdkApk(*methods)), rules))
-            .resolve(installedApp("sample.app").key, SdkManifest()).single().initialization.getValue("main")
+            .resolve(installedApp("sample.app").key, SdkManifest()).single().initialization
 
         assertThat(observed(sdkDefinition())).isEmpty()
         assertThat(observed(sdkDefinition(parameters = listOf("I")), host)).isEmpty()
@@ -115,7 +110,7 @@ class SdkMethodsTest {
 
         assertThat(match.callers).hasSize(128)
         assertThat(match.callersTruncated).isTrue()
-        assertThat(match.initialization.getValue("main").single().route).isEqualTo(SdkStartup.DEFERRED)
+        assertThat(match.initialization.single().route).isEqualTo(SdkStartup.DEFERRED)
     }
 
     @Test
@@ -125,15 +120,67 @@ class SdkMethodsTest {
 
         assertThat(match.callers).isEmpty()
         assertThat(match.callersTruncated).isTrue()
-        assertThat(match.initialization.getValue("main").single().route).isEqualTo(SdkStartup.DEFERRED)
+        assertThat(match.initialization.single().route).isEqualTo(SdkStartup.DEFERRED)
     }
 
     @Test
-    fun givenDuplicateDefinitionAcrossSplits_whenScanned_thenAmbiguousInputIsRejected() = runTest {
-        val duplicate = temp.sdkApk(sdkDefinition())
-        val result = runCatching { detect(listOf(duplicate, duplicate)) }
+    fun givenDuplicateDefinitionAcrossSplits_whenScanned_thenSkipsAmbiguousClassAndKeepsOtherSdks() = runTest {
+        val otherRule = SdkRule(
+            id = "example.other",
+            name = "Other",
+            match = listOf(SdkMatchClause(listOf("class:example.other.AdSdk"))),
+        )
+        val combinedIndex = SdkRuleIndex(listOf(index.rules.single(), otherRule))
+        val first = temp.sdkApk(sdkDefinition(), sdkDefinition(type = "Lexample/other/AdSdk;"))
+        val second = temp.sdkApk(sdkDefinition())
+        val third = temp.sdkApk(sdkDefinition())
 
-        assertThat(result.exceptionOrNull()).isInstanceOf(IOException::class.java)
+        val facts = scanSdkFacts(listOf(first, second, third), combinedIndex)
+        val matches = SdkCodeMatches(combinedIndex, facts).resolve(installedApp("sample.app").key, SdkManifest())
+
+        assertThat(matches.map { it.sdkId }).containsExactly("example.other")
+        assertThat(facts.present).doesNotContain("class:example.sdk.Init")
+        assertThat(facts.methods).isEmpty()
+    }
+
+    @Test
+    fun givenDuplicateClassContainingCallToAnotherSdk_whenScanned_thenDropsCallersFromBothDefinitions() = runTest {
+        val dupRule = SdkRule(
+            id = "example.dup",
+            name = "Dup",
+            match = listOf(SdkMatchClause(listOf("class:example.dup.Bridge"))),
+        )
+        val combinedIndex = SdkRuleIndex(listOf(index.rules.single(), dupRule))
+        // Case 1: only the duplicate (second) definition calls the target SDK.
+        val firstNoCall = temp.sdkApk(sdkDefinition(), sdkDefinition(type = "Lexample/dup/Bridge;"))
+        val secondWithCall = temp.sdkApk(caller("Lexample/dup/Bridge;"))
+        val secondCallMatches = SdkCodeMatches(combinedIndex, scanSdkFacts(listOf(firstNoCall, secondWithCall), combinedIndex))
+            .resolve(installedApp("sample.app").key, SdkManifest())
+        assertThat(secondCallMatches.map { it.sdkId }).containsExactly("example")
+        assertThat(secondCallMatches.single().callers).isEmpty()
+        assertThat(secondCallMatches.single().initialization).isEmpty()
+
+        // Case 2: only the first definition calls the target SDK, then a duplicate appears later.
+        val firstWithCall = temp.sdkApk(sdkDefinition(), caller("Lexample/dup/Bridge;"))
+        val secondNoCall = temp.sdkApk(sdkDefinition(type = "Lexample/dup/Bridge;"))
+        val firstCallMatches = SdkCodeMatches(combinedIndex, scanSdkFacts(listOf(firstWithCall, secondNoCall), combinedIndex))
+            .resolve(installedApp("sample.app").key, SdkManifest())
+        assertThat(firstCallMatches.map { it.sdkId }).containsExactly("example")
+        assertThat(firstCallMatches.single().callers).isEmpty()
+        assertThat(firstCallMatches.single().initialization).isEmpty()
+    }
+
+    @Test
+    fun givenManyDuplicateCallersCrossingTruncationOverflow_whenScanned_thenDoesNotFabricateStartupEvidence() = runTest {
+        val dupCallers = Array(260) { i -> caller("Lapp/DupCaller$i;") }
+        val first = temp.sdkApk(sdkDefinition(), *dupCallers)
+        val second = temp.sdkApk(*dupCallers)
+
+        val match = detect(listOf(first, second)).single()
+
+        assertThat(match.callers).isEmpty()
+        assertThat(match.callersTruncated).isFalse()
+        assertThat(match.initialization).isEmpty()
     }
 
     @Test
@@ -161,8 +208,8 @@ class SdkMethodsTest {
 
     @Test
     fun givenClassAndMethodConditions_whenDefinitionIsInAnotherSplit_thenJoinsFactsBeforeMatching() = runTest {
-        val variant = SdkVariant(listOf("method:$descriptor", "class:example.sdk.Options"))
-        val rules = SdkRuleIndex(listOf(index.rules.single().copy(variants = mapOf("v1" to variant))))
+        val clause = SdkMatchClause(listOf("method:$descriptor", "class:example.sdk.Options"))
+        val rules = SdkRuleIndex(listOf(index.rules.single().copy(match = listOf(clause))))
         val base = temp.sdkApk(sdkDefinition())
         val split = temp.sdkApk(sdkDefinition(type = "Lexample/sdk/Options;"))
 
@@ -173,81 +220,61 @@ class SdkMethodsTest {
     @Test
     fun givenBothRoutesInCatalog_whenHostRemovesStartupMetadata_thenOnlyTheStaticCallRemains() = runTest {
         val app = installedApp("host.app").key
-        val rules = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { SdkRuleIndex.decode(it) }
+        val target = "initializer:example.sdk.Auto"
+        val rules = SdkRuleIndex(
+            listOf(
+                SdkRule(
+                    id = "rule-10",
+                    ruleId = 10,
+                    match = listOf(
+                        SdkMatchClause(
+                            allOf = listOf("class:example.sdk.Init"),
+                            initialization = listOf(
+                                SdkInitSpec(SdkStartup.AUTOMATIC, target),
+                                SdkInitSpec(SdkStartup.EXPLICIT, "method:$descriptor"),
+                            ),
+                        ),
+                    ),
+                    components = listOf("component:service:example.sdk.Events"),
+                ),
+            ),
+        )
         val base = temp.sdkApk(caller("Lapp/Main;"), sdkDefinition(type = "Lexample/sdk/Auto;"))
         val split = temp.sdkApk(sdkDefinition())
         val matches = SdkCodeMatches(rules, scanSdkFacts(listOf(base, split), rules))
-        val target = "initializer:example.sdk.Auto"
 
         val both = matches.resolve(app, SdkManifest(automatic = setOf(target))).single()
         val removed = matches.resolve(app, SdkManifest()).single()
         val unreadable = matches.resolve(app, SdkManifest(unreadable = setOf(target))).single()
 
-        assertThat(both.initialization.getValue("standard").map { it.route }).containsExactly(SdkStartup.AUTOMATIC, SdkStartup.EXPLICIT)
+        assertThat(both.initialization.map { it.route }).containsExactly(SdkStartup.AUTOMATIC, SdkStartup.EXPLICIT)
         assertThat(removed.sdkId).isEqualTo(both.sdkId)
-        assertThat(removed.initialization.getValue("standard").single().route).isEqualTo(SdkStartup.EXPLICIT)
+        assertThat(removed.initialization.single().route).isEqualTo(SdkStartup.EXPLICIT)
         assertThat(removed.metadataReadable).isTrue()
         assertThat(unreadable.metadataReadable).isFalse()
         assertThat(unreadable.initialization).isEqualTo(removed.initialization)
     }
 
     @Test
-    fun givenCompilerOutput_whenAddingThenWithdrawingAnUnknownSdk_thenSameApkGainsAndLosesItsEntryPoints() = runTest {
-        val app = installedApp("host.app").key
-        val base = temp.sdkApk(sdkDefinition(), caller("Lapp/Main;"))
-        val empty = """{"rules":[]}""".encodeToByteArray()
-        var body = empty
-        var header = manifest(1, empty)
-        val requests = mutableListOf<String>()
-        fun store() = SdkCatalog(temp.root) { url, consume ->
-            requests.add(url)
-            val raw = if (url.endsWith("manifest.json")) header else body
-            consume(raw.inputStream(), raw.size.toLong())
-        }
-        val catalog = store()
-        suspend fun scan(source: SdkCatalog) = checkNotNull(source.current()).let { snapshot ->
-            val facts = scanSdkFacts(listOf(base), snapshot.index)
-            val manifest = SdkManifest(components = setOf("component:service:example.sdk.Events"))
-            SdkCodeMatches(snapshot.index, facts).resolve(app, manifest, "apk", snapshot.recognitionRevision)
-        }
-
-        assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
-        assertThat(scan(catalog)).isEmpty()
-        body = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/rules.json")).use { it.readBytes() }
-        header = checkNotNull(javaClass.getResourceAsStream("/sdk/v2/manifest.json")).use { it.readBytes() }
-        assertThat(catalog.refresh(RuleServerProvider.GITHUB)).isNull()
-        val newSdk = scan(catalog).single()
-        assertThat(newSdk.sdkId).isEqualTo("example.metrics")
-        assertThat(newSdk.components.single().key.id.flatten()).isEqualTo("host.app/example.sdk.Events")
-        assertThat(newSdk.recognitionRevision).isNotNull()
-        assertThat(newSdk.initialization.getValue("standard").single().entryPoint).isEqualTo(SdkEntryPoint.StaticMethod(descriptor))
-        assertThat(scan(store()).single().recognitionRevision).isNull()
-
-        header = manifest(3, empty)
-        assertThat(catalog.refresh(RuleServerProvider.GITLAB)).isNotNull()
-        assertThat(scan(catalog).single().recognitionRevision).isNull()
-        assertThat(scan(store()).single().sdkId).isEqualTo("example.metrics")
-        body = empty
-        assertThat(catalog.refresh(RuleServerProvider.GITLAB)).isNull()
-        assertThat(scan(catalog)).isEmpty()
-        assertThat(scan(store())).isEmpty()
-        assertThat(requests.last()).startsWith("https://gitlab.com/")
-    }
-
-    @Test
     fun givenPublicInstanceMethods_whenCalledAcrossSplits_thenRequiresMatchingDispatch() = runTest {
         val instance = route.copy(entryPoint = "instance:$descriptor")
-        val variant = SdkVariant(listOf("class:example.sdk.Init"), listOf(instance, route))
-        val rules = SdkRuleIndex(listOf(index.rules.single().copy(variants = mapOf("main" to variant))))
+        val clause = SdkMatchClause(listOf("class:example.sdk.Init"), listOf(instance, route))
+        val rules = SdkRuleIndex(listOf(index.rules.single().copy(match = listOf(clause))))
         val virtual = temp.sdkApk(sdkDefinition(access = 1))
         val abstractClass = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x401)
         val contract = temp.sdkApk(sdkDefinition(access = 0x401), classAccess = 0x601)
         val static = temp.sdkApk(sdkDefinition())
-        suspend fun observed(definition: File, opcode: Opcode, range: Boolean = false, callerType: String = "Lapp/Main;", parent: String = "Ljava/lang/Object;"): List<SdkEntryPoint> {
+        suspend fun observed(
+            definition: File,
+            opcode: Opcode,
+            range: Boolean = false,
+            callerType: String = "Lapp/Main;",
+            parent: String = "Ljava/lang/Object;",
+        ): List<SdkEntryPoint> {
             val host = temp.sdkApk(caller(callerType, range, opcode), superclass = parent)
             val facts = scanSdkFacts(listOf(host, definition), rules)
             val match = SdkCodeMatches(rules, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
-            return match.initialization.getValue("main").map { it.entryPoint }
+            return match.initialization.map { it.entryPoint }
         }
 
         val expected = SdkEntryPoint.InstanceMethod(descriptor)
@@ -266,11 +293,6 @@ class SdkMethodsTest {
         assertThat(observed(contract, Opcode.INVOKE_VIRTUAL)).isEmpty()
         assertThat(observed(virtual, Opcode.INVOKE_VIRTUAL, callerType = "Lexample/sdk/internal/Setup;")).isEmpty()
         assertThat(observed(temp.sdkApk(sdkDefinition(access = 4)), Opcode.INVOKE_VIRTUAL)).isEmpty()
-    }
-
-    private fun manifest(sequence: Int, body: ByteArray): ByteArray {
-        val digest = MessageDigest.getInstance("SHA-256").digest(body).toHexString()
-        return """{"format":2,"sequence":$sequence,"size":${body.size},"sha256":"$digest"}""".encodeToByteArray()
     }
 
     private fun caller(

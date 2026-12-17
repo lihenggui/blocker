@@ -33,7 +33,7 @@ class FakeSdkCodeRepository @Inject constructor() : SdkCodeRepository {
     private val version = MutableStateFlow<SdkCatalogVersion?>(null)
 
     /** Result returned by [scan] when [handler] is null. */
-    var result: SdkCodeResult = SdkCodeResult.Unavailable
+    var result: SdkCodeResult = SdkCodeResult.Unavailable()
 
     /** Optional custom scan handler for tests that suspend or vary results per app. */
     var handler: (suspend (InstalledApp) -> SdkCodeResult)? = null
@@ -47,6 +47,8 @@ class FakeSdkCodeRepository @Inject constructor() : SdkCodeRepository {
         scannedApps += app.key
         return handler?.invoke(app) ?: result
     }
+
+    override suspend fun reservedComponentClasses(): Set<String> = result.reservedComponentClasses
 
     fun sendCatalogVersion(catalogVersion: SdkCatalogVersion?) {
         version.value = catalogVersion

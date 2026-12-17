@@ -38,7 +38,9 @@ import com.merxury.blocker.core.data.device.LocalSdkCodeRepository
 import com.merxury.blocker.core.data.device.LocalSyncAdapterRepository
 import com.merxury.blocker.core.data.device.LocalSyncBlockRepository
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
+import com.merxury.blocker.core.data.device.RoomSdkDexScanCache
 import com.merxury.blocker.core.data.device.SdkCodeRepository
+import com.merxury.blocker.core.data.device.SdkDexScanCache
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
@@ -48,9 +50,9 @@ import com.merxury.blocker.core.data.licenses.fetcher.AndroidLicensesFetcherImpl
 import com.merxury.blocker.core.data.licenses.fetcher.LicensesFetcher
 import com.merxury.blocker.core.data.repository.catalog.CatalogHttpFetcher
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
+import com.merxury.blocker.core.data.repository.catalog.InstalledSdkCatalog
 import com.merxury.blocker.core.data.repository.catalog.LocalCatalogRepository
 import com.merxury.blocker.core.data.repository.catalog.OkHttpCatalogFetcher
-import com.merxury.blocker.core.data.repository.catalog.SdkCatalog
 import com.merxury.blocker.core.data.repository.catalog.SdkSnapshotSource
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.componentdetail.LocalComponentDetailRepository
@@ -108,7 +110,10 @@ abstract class DataModule {
     internal abstract fun bindCatalogRepository(repository: LocalCatalogRepository): CatalogRepository
 
     @Binds
-    internal abstract fun bindSdkSnapshotSource(catalog: SdkCatalog): SdkSnapshotSource
+    internal abstract fun bindSdkSnapshotSource(catalog: InstalledSdkCatalog): SdkSnapshotSource
+
+    @Binds
+    internal abstract fun bindSdkDexScanCache(cache: RoomSdkDexScanCache): SdkDexScanCache
 
     @Binds
     internal abstract fun bindBackgroundUsageRepository(repository: LocalBackgroundUsageRepository): BackgroundUsageRepository

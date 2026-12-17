@@ -22,6 +22,7 @@ import com.merxury.blocker.core.appcontrol.ServiceControl
 import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
@@ -37,8 +38,8 @@ import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.model.sdk.SdkComponent
 import com.merxury.blocker.core.model.sdk.SdkMatch
+import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
-import com.merxury.blocker.core.model.sdk.SdkVariant
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
@@ -720,41 +721,38 @@ class ComponentListViewModelTest {
         fixture.sendComponents(adActivity, sharedInit, legacyService, component("Main"))
 
         val linkedRule = SdkRule(
-            id = "com.google.android.gms.play.services.ads",
-            name = "Google Mobile Ads",
-            category = "advertising",
-            v2RuleId = 24,
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.google.android.gms.ads.MobileAds"))),
+            id = "rule-24",
+            ruleId = 24,
+            match = listOf(SdkMatchClause(listOf("class:com.google.android.gms.ads.MobileAds"))),
         )
         val codeOnlyRule = SdkRule(
             id = "com.example.analytics",
             name = "Example Analytics",
-            category = "analytics",
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.example.Analytics"))),
+            match = listOf(SdkMatchClause(listOf("class:com.example.Analytics"))),
         )
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = linkedRule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                     components = listOf(SdkComponent(ComponentKey(adActivity.declaration.id, OWNER), ComponentType.ACTIVITY)),
                     sharedComponents = listOf(SdkComponent(ComponentKey(sharedInit.declaration.id, OWNER), ComponentType.PROVIDER)),
                 ),
                 SdkMatch(
                     app = OWN_APP,
                     rule = codeOnlyRule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 2,
@@ -801,27 +799,26 @@ class ComponentListViewModelTest {
         val newSdk = SdkRule(
             id = "com.new.ads.sdk",
             name = "New Ad SDK",
-            category = "advertising",
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.new.ads.Sdk"))),
+            match = listOf(SdkMatchClause(listOf("class:com.new.ads.Sdk"))),
         )
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = newSdk,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:2:new",
+                    recognitionRevision = "sdk-scanner/2:new",
                 ),
             ),
             supportedCount = 2,
             sequence = 2L,
             fresh = true,
         )
-        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/2:2:new", fresh = true))
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/2:new", fresh = true))
 
         val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
         assertThat(entries.map { it.title }).containsExactly("New Ad SDK")
@@ -833,7 +830,7 @@ class ComponentListViewModelTest {
         fixture.channel.setState(ChannelState.Unavailable(UnavailableReason.DENIED))
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         fixture.sendComponents(component("Main"))
-        fixture.sdkCode.result = SdkCodeResult.Unavailable
+        fixture.sdkCode.result = SdkCodeResult.Unavailable()
 
         show()
 
@@ -842,20 +839,19 @@ class ComponentListViewModelTest {
         val sdkRule = SdkRule(
             id = "com.work.ads",
             name = "Work Ads SDK",
-            category = "advertising",
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.work.Ads"))),
+            match = listOf(SdkMatchClause(listOf("class:com.work.Ads"))),
         )
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = sdkRule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 1,
@@ -877,18 +873,17 @@ class ComponentListViewModelTest {
         val sdkRule = SdkRule(
             id = "com.example.ads",
             name = "Example Ads",
-            category = "advertising",
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.example.Ads"))),
+            match = listOf(SdkMatchClause(listOf("class:com.example.Ads"))),
         )
         val initialMatch = SdkMatch(
             app = OWN_APP,
             rule = sdkRule,
-            initialization = mapOf("standard" to emptyList()),
+            initialization = emptyList(),
             metadataReadable = true,
             callers = emptyList(),
             callersTruncated = false,
             apkSetRevision = "apk-rev-1",
-            recognitionRevision = "sdk-scanner/2:1:old",
+            recognitionRevision = "sdk-scanner/2:old",
             components = listOf(SdkComponent(ComponentKey(adActivity.declaration.id, OWNER), ComponentType.ACTIVITY)),
         )
         val pendingRescan = CompletableDeferred<SdkCodeResult>()
@@ -931,8 +926,7 @@ class ComponentListViewModelTest {
         val sdkRule = SdkRule(
             id = "com.example.ads",
             name = "Example Ads",
-            category = "advertising",
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.example.Ads"))),
+            match = listOf(SdkMatchClause(listOf("class:com.example.Ads"))),
             sharedComponents = listOf("component:provider:${sharedInit.declaration.id.className}"),
         )
         fixture.sdkCode.result = SdkCodeResult.Scanned(
@@ -940,12 +934,12 @@ class ComponentListViewModelTest {
                 SdkMatch(
                     app = OWN_APP,
                     rule = sdkRule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = false,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 1,
@@ -963,29 +957,29 @@ class ComponentListViewModelTest {
     }
 
     @Test
-    fun givenLinkedSdkWithoutEnumeratedComponent_whenShown_thenPreservesUnclaimedGeneralRuleComponents() = runTest {
+    fun givenLinkedSdkWithoutEnumeratedComponent_whenShown_thenMergesUnclaimedGeneralRuleComponentsIntoSingleCard() = runTest {
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         val sentryProvider = component("sentry.SentryInitProvider", type = ComponentType.PROVIDER)
         fixture.sendComponents(sentryProvider)
-        fixture.rules.sendRuleList(listOf(GeneralRule(id = 473, name = "Sentry", searchKeyword = listOf("sentry"))))
+        fixture.rules.sendRuleList(
+            listOf(GeneralRule(id = 473, name = "Sentry", iconUrl = "/files/icon/sentry.svg", searchKeyword = listOf("sentry"))),
+        )
         val sentryRule = SdkRule(
-            id = "io.sentry.sentry.android.core",
-            name = "Sentry Android Core",
-            category = "crash-reporting",
-            v2RuleId = 473,
-            variants = mapOf("standard" to SdkVariant(listOf("class:io.sentry.android.core.SentryAndroid"))),
+            id = "rule-473",
+            ruleId = 473,
+            match = listOf(SdkMatchClause(listOf("class:io.sentry.android.core.SentryAndroid"))),
         )
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = sentryRule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 1,
@@ -997,43 +991,12 @@ class ComponentListViewModelTest {
         viewModel.selectTab(AppDetailTabs.Sdk)
 
         val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
-        assertThat(entries.map { it.key }).containsExactly("sdk:io.sentry.sentry.android.core", "rule:473").inOrder()
-        assertThat(entries.map { it.title }).containsExactly("Sentry Android Core", "Sentry").inOrder()
-        assertThat(entries[1].rows.map { it.id }).containsExactly(sentryProvider.declaration.id)
+        assertThat(entries.map { it.key }).containsExactly("sdk:rule-473")
+        assertThat(entries.map { it.title }).containsExactly("Sentry")
+        assertThat(entries.single().ruleId).isEqualTo(473)
+        assertThat(entries.single().icon).isEqualTo(File("/files/icon/sentry.svg"))
+        assertThat(entries.single().rows.map { it.id }).containsExactly(sentryProvider.declaration.id)
         assertThat(viewModel.uiState.value.componentsOfSelectedPage()).containsExactly(sentryProvider.declaration.id)
-    }
-
-    @Test
-    fun givenMultipleSdksSharingOneGeneralRule_whenShown_thenRetainsDistinctSdkNames() = runTest {
-        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
-        fixture.sendComponents(component("Main"))
-        fixture.rules.sendRuleList(listOf(GeneralRule(id = 247, name = "Adobe Experience Cloud", iconUrl = "/files/icon/adobe.svg")))
-        val analytics = SdkRule("adobe.analytics", "Adobe Analytics", "analytics", v2RuleId = 247, variants = mapOf("s" to SdkVariant(listOf("class:a.A"))))
-        val identity = SdkRule("adobe.identity", "Adobe Identity", "analytics", v2RuleId = 247, variants = mapOf("s" to SdkVariant(listOf("class:a.B"))))
-        fixture.sdkCode.result = SdkCodeResult.Scanned(
-            matches = listOf(analytics, identity).map { rule ->
-                SdkMatch(
-                    app = OWN_APP,
-                    rule = rule,
-                    initialization = mapOf("s" to emptyList()),
-                    metadataReadable = true,
-                    callers = emptyList(),
-                    callersTruncated = false,
-                    apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
-                )
-            },
-            supportedCount = 2,
-            sequence = 1L,
-            fresh = true,
-        )
-
-        show()
-
-        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
-        assertThat(entries.map { it.title }).containsExactly("Adobe Analytics", "Adobe Identity").inOrder()
-        assertThat(entries.map { it.ruleId }).containsExactly(247, 247)
-        assertThat(entries.map { it.icon }).containsExactly(File("/files/icon/adobe.svg"), File("/files/icon/adobe.svg"))
     }
 
     @Test
@@ -1042,19 +1005,19 @@ class ComponentListViewModelTest {
         val cachedService = component("ad.AdEndpoint", type = ComponentType.SERVICE)
         fixture.sendComponents(cachedService)
         fixture.rules.sendRuleList(listOf(GeneralRule(id = 42, name = "Example Ads Rule", searchKeyword = listOf("AdEndpoint"))))
-        val adRule = SdkRule("com.example.ads", "Example Ads", "advertising", variants = mapOf("s" to SdkVariant(listOf("class:a.A"))))
+        val adRule = SdkRule("com.example.ads", name = "Example Ads", match = listOf(SdkMatchClause(listOf("class:a.A"))))
         val manifestActivity = ComponentKey(cachedService.declaration.id, OWNER)
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = adRule,
-                    initialization = mapOf("s" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                     components = listOf(SdkComponent(manifestActivity, ComponentType.ACTIVITY)),
                 ),
             ),
@@ -1077,23 +1040,23 @@ class ComponentListViewModelTest {
     fun givenFailedSdkScan_whenRefreshedManually_thenRetriesSdkScan() = runTest {
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         fixture.sendComponents(component("Main"))
-        fixture.sdkCode.result = SdkCodeResult.Unavailable
+        fixture.sdkCode.result = SdkCodeResult.Unavailable()
 
         show()
         assertThat(fixture.sdkCode.scannedApps).hasSize(1)
 
-        val adRule = SdkRule("com.example.ads", "Example Ads", "advertising", variants = mapOf("s" to SdkVariant(listOf("class:a.A"))))
+        val adRule = SdkRule("com.example.ads", name = "Example Ads", match = listOf(SdkMatchClause(listOf("class:a.A"))))
         fixture.sdkCode.result = SdkCodeResult.Scanned(
             matches = listOf(
                 SdkMatch(
                     app = OWN_APP,
                     rule = adRule,
-                    initialization = mapOf("s" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 1,
@@ -1119,11 +1082,9 @@ class ComponentListViewModelTest {
         fixture.sendComponents(sharedInit)
         fixture.rules.sendRuleList(listOf(GeneralRule(id = 101, name = "AppLovin", searchKeyword = listOf("applovin"))))
         val rule = SdkRule(
-            id = "com.applovin.applovin.sdk",
-            name = "AppLovin",
-            category = "advertising",
-            v2RuleId = 101,
-            variants = mapOf("standard" to SdkVariant(listOf("class:com.applovin.sdk.AppLovinSdk"))),
+            id = "rule-101",
+            ruleId = 101,
+            match = listOf(SdkMatchClause(listOf("class:com.applovin.sdk.AppLovinSdk"))),
             sharedComponents = listOf("component:provider:${sharedInit.declaration.id.className}"),
         )
         // Manifest read returned no declarations while the component cache retained the shared provider.
@@ -1132,12 +1093,12 @@ class ComponentListViewModelTest {
                 SdkMatch(
                     app = OWN_APP,
                     rule = rule,
-                    initialization = mapOf("standard" to emptyList()),
+                    initialization = emptyList(),
                     metadataReadable = true,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = "apk-rev-1",
-                    recognitionRevision = "sdk-scanner/2:1:abc",
+                    recognitionRevision = "sdk-scanner/2:abc",
                 ),
             ),
             supportedCount = 1,
@@ -1150,7 +1111,219 @@ class ComponentListViewModelTest {
 
         assertThat(viewModel.uiState.value.componentsOfSelectedPage()).isEmpty()
         assertThat((viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules.map { it.key })
-            .containsExactly("sdk:com.applovin.applovin.sdk")
+            .containsExactly("sdk:rule-101")
+    }
+
+    @Test
+    fun givenUnreadableManifestAndOtherProductOwnedComponent_whenShown_thenDoesNotLeakIntoKeywordBatch() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        val hmsService = component("batch.plugin.hms.BatchHmsMessageService", type = ComponentType.SERVICE)
+        fixture.sendComponents(hmsService)
+        fixture.rules.sendRuleList(listOf(GeneralRule(id = 328, name = "Batch", searchKeyword = listOf("batch."))))
+        val batchRule = SdkRule(
+            id = "rule-328",
+            ruleId = 328,
+            match = listOf(SdkMatchClause(listOf("class:com.batch.android.Batch"))),
+        )
+        fixture.sdkCode.result = SdkCodeResult.Scanned(
+            matches = listOf(
+                SdkMatch(
+                    app = OWN_APP,
+                    rule = batchRule,
+                    initialization = emptyList(),
+                    metadataReadable = false,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = "apk-rev-1",
+                    recognitionRevision = "sdk-scanner/2:abc",
+                ),
+            ),
+            supportedCount = 2,
+            sequence = 1L,
+            fresh = true,
+            reservedComponentClasses = setOf(hmsService.declaration.id.className),
+        )
+
+        show()
+        viewModel.selectTab(AppDetailTabs.Sdk)
+
+        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(entries.map { it.key }).containsExactly("sdk:rule-328")
+        assertThat(entries.single().rows).isEmpty()
+        assertThat(entries.single().metadataReadable).isFalse()
+        assertThat(viewModel.uiState.value.componentsOfSelectedPage()).isEmpty()
+    }
+
+    @Test
+    fun givenUnreadableLinkedProductWithKeywordMatchedComponent_whenShown_thenSuppressesDuplicateFallbackCard() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        val adActivity = component("google.ads.AdActivity", type = ComponentType.ACTIVITY)
+        fixture.sendComponents(adActivity)
+        fixture.rules.sendRuleList(listOf(GeneralRule(id = 24, name = "Google Ads", searchKeyword = listOf("google.ads."))))
+        val adsRule = SdkRule(
+            id = "rule-24",
+            ruleId = 24,
+            match = listOf(SdkMatchClause(listOf("class:com.google.android.gms.ads.MobileAds"))),
+        )
+        fixture.sdkCode.result = SdkCodeResult.Scanned(
+            matches = listOf(
+                SdkMatch(
+                    app = OWN_APP,
+                    rule = adsRule,
+                    initialization = emptyList(),
+                    metadataReadable = false,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = "apk-rev-1",
+                    recognitionRevision = "sdk-scanner/2:abc",
+                ),
+            ),
+            supportedCount = 1,
+            sequence = 1L,
+            fresh = true,
+        )
+
+        show()
+        viewModel.selectTab(AppDetailTabs.Sdk)
+
+        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(entries.map { it.key }).containsExactly("sdk:rule-24")
+        assertThat(entries.single().rows).isEmpty()
+        assertThat(entries.single().metadataReadable).isFalse()
+        assertThat(viewModel.uiState.value.componentsOfSelectedPage()).isEmpty()
+    }
+
+    @Test
+    fun givenLinkedSdkWithUnresolvedDeclarationsAndKeywordRow_whenShown_thenMarksUnreadableWithoutActionableRows() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        val staleKeywordActivity = component("google.ads.AdActivity", type = ComponentType.ACTIVITY)
+        fixture.sendComponents(staleKeywordActivity)
+        fixture.rules.sendRuleList(listOf(GeneralRule(id = 24, name = "Google Ads", searchKeyword = listOf("google.ads."))))
+        val adsRule = SdkRule(
+            id = "rule-24",
+            ruleId = 24,
+            match = listOf(SdkMatchClause(listOf("class:com.google.android.gms.ads.MobileAds"))),
+            components = listOf("component:activity:com.google.android.gms.ads.AdActivity"),
+        )
+        val liveAdActivity = ComponentKey(ComponentId(OWN_APP.packageName, "com.google.android.gms.ads.AdActivity"), OWNER)
+        fixture.sdkCode.result = SdkCodeResult.Scanned(
+            matches = listOf(
+                SdkMatch(
+                    app = OWN_APP,
+                    rule = adsRule,
+                    initialization = emptyList(),
+                    metadataReadable = true,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = "apk-rev-1",
+                    recognitionRevision = "sdk-scanner/2:abc",
+                    components = listOf(SdkComponent(liveAdActivity, ComponentType.ACTIVITY)),
+                ),
+            ),
+            supportedCount = 1,
+            sequence = 1L,
+            fresh = true,
+            reservedComponentClasses = setOf("com.google.android.gms.ads.AdActivity"),
+        )
+
+        show()
+        viewModel.selectTab(AppDetailTabs.Sdk)
+
+        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(entries.map { it.key }).containsExactly("sdk:rule-24")
+        assertThat(entries.single().metadataReadable).isFalse()
+        assertThat(entries.single().rows).isEmpty()
+        assertThat(viewModel.uiState.value.componentsOfSelectedPage()).isEmpty()
+    }
+
+    @Test
+    fun givenMixedLiveAndStaleCachedRows_whenMatchingSdk_thenDropsStaleSupplementalRowFromCardAndBatch() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        val liveNotificationActivity = component(
+            "google.android.gms.ads.NotificationHandlerActivity",
+            type = ComponentType.ACTIVITY,
+        )
+        val staleKeywordActivity = component("google.ads.AdActivity", type = ComponentType.ACTIVITY)
+        val liveKeywordActivity = component("google.ads.LiveHelperActivity", type = ComponentType.ACTIVITY)
+        fixture.sendComponents(liveNotificationActivity, staleKeywordActivity, liveKeywordActivity)
+        fixture.rules.sendRuleList(listOf(GeneralRule(id = 24, name = "Google Ads", searchKeyword = listOf("google.ads."))))
+        val adsRule = SdkRule(
+            id = "rule-24",
+            ruleId = 24,
+            match = listOf(SdkMatchClause(listOf("class:com.google.android.gms.ads.MobileAds"))),
+            components = listOf(
+                "component:activity:com.google.android.gms.ads.AdActivity",
+                "component:activity:${liveNotificationActivity.declaration.id.className}",
+            ),
+        )
+        val liveAdActivity = ComponentKey(ComponentId(OWN_APP.packageName, "com.google.android.gms.ads.AdActivity"), OWNER)
+        val liveNotificationKey = ComponentKey(liveNotificationActivity.declaration.id, OWNER)
+        fixture.sdkCode.result = SdkCodeResult.Scanned(
+            matches = listOf(
+                SdkMatch(
+                    app = OWN_APP,
+                    rule = adsRule,
+                    initialization = emptyList(),
+                    metadataReadable = true,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = "apk-rev-1",
+                    recognitionRevision = "sdk-scanner/2:abc",
+                    components = listOf(
+                        SdkComponent(liveAdActivity, ComponentType.ACTIVITY),
+                        SdkComponent(liveNotificationKey, ComponentType.ACTIVITY),
+                    ),
+                ),
+            ),
+            supportedCount = 1,
+            sequence = 1L,
+            fresh = true,
+            reservedComponentClasses = setOf(
+                "com.google.android.gms.ads.AdActivity",
+                liveNotificationActivity.declaration.id.className,
+            ),
+            declaredComponents = setOf(
+                "component:activity:com.google.android.gms.ads.AdActivity",
+                "component:activity:${liveNotificationActivity.declaration.id.className}",
+                "component:activity:${liveKeywordActivity.declaration.id.className}",
+            ),
+        )
+
+        show()
+        viewModel.selectTab(AppDetailTabs.Sdk)
+
+        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(entries.map { it.key }).containsExactly("sdk:rule-24")
+        assertThat(entries.single().metadataReadable).isTrue()
+        assertThat(entries.single().rows.map { it.id })
+            .containsExactly(liveNotificationActivity.declaration.id, liveKeywordActivity.declaration.id)
+        assertThat(viewModel.uiState.value.componentsOfSelectedPage())
+            .containsExactly(liveNotificationActivity.declaration.id, liveKeywordActivity.declaration.id)
+    }
+
+    @Test
+    fun givenUnavailableScanWithCatalogReservedComponent_whenShown_thenExcludesReservedAndKeepsUnreservedKeywordFallback() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        val hmsPluginService = component("batch.plugin.hms.BatchHmsMessageService", type = ComponentType.SERVICE)
+        val customTrackerService = component("custom.tracker.TrackerService", type = ComponentType.SERVICE)
+        fixture.sendComponents(hmsPluginService, customTrackerService)
+        fixture.rules.sendRuleList(
+            listOf(
+                GeneralRule(id = 328, name = "Batch", searchKeyword = listOf("batch.")),
+                GeneralRule(id = 500, name = "Custom Tracker", searchKeyword = listOf("custom.tracker.")),
+            ),
+        )
+        fixture.sdkCode.result = SdkCodeResult.Unavailable(
+            reservedComponentClasses = setOf(hmsPluginService.declaration.id.className),
+        )
+
+        show()
+        viewModel.selectTab(AppDetailTabs.Sdk)
+
+        val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(entries.map { it.key }).containsExactly("rule:500")
+        assertThat(entries.single().rows.map { it.id }).containsExactly(customTrackerService.declaration.id)
+        assertThat(viewModel.uiState.value.componentsOfSelectedPage()).containsExactly(customTrackerService.declaration.id)
     }
 
     @Test

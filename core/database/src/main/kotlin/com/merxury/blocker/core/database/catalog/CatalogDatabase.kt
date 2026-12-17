@@ -18,7 +18,7 @@ internal const val CATALOG_DATABASE_NAME = "catalog.db"
         CatalogComponentTextEntity::class,
         CatalogStateEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(ListConverter::class)

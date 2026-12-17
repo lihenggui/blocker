@@ -10,7 +10,7 @@ import com.merxury.blocker.core.model.CatalogState
 import com.merxury.blocker.core.model.preference.RuleServerProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -27,6 +27,7 @@ interface CatalogRepository {
 sealed interface CatalogInstallResult {
     data class Installed(val state: CatalogState) : CatalogInstallResult
     data object SkippedNotNewer : CatalogInstallResult
+    data object InsufficientMemory : CatalogInstallResult
     data class Rejected(val reason: String) : CatalogInstallResult
 }
 
@@ -42,30 +43,23 @@ internal class LocalCatalogRepository @Inject constructor(
     private val dao: CatalogDao,
     private val installer: CatalogInstaller,
     private val bundled: BundledCatalogSource,
-    private val icons: CatalogIcons,
+    private val storage: CatalogStorage,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     private val downloader: CatalogDownloader,
-    private val sdkCatalog: SdkCatalog,
 ) : CatalogRepository {
-    override val catalogState: Flow<CatalogState?> = dao.observeState().map { state ->
+    override val catalogState: Flow<CatalogState?> = combine(
+        dao.observeState(),
+        installer.repairVersion,
+    ) { state, _ ->
         state?.let { CatalogState(it.format, it.sequence, it.sourceCommit, it.publishedAt) }
     }
 
     override suspend fun installBundled(): CatalogInstallResult = installer.install(bundled)
 
-    override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
-        val general = downloader.update(provider)
-        // SDK rules can change even when the general catalog is up to date.
-        val sdkFailure = sdkCatalog.refresh(provider)
-        if (general !is CatalogUpdateResult.Failed && sdkFailure?.reason == CatalogUpdateResult.Reason.NETWORK) {
-            sdkFailure
-        } else {
-            general
-        }
-    }
+    override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = downloader.update(provider)
 
     override suspend fun iconFile(path: String, sequence: Long?): File? = withContext(ioDispatcher) {
         val installedSequence = sequence ?: dao.readState()?.sequence ?: return@withContext null
-        icons.resolve(installedSequence, path)
+        storage.resolve(installedSequence, path)
     }
 }
