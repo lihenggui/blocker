@@ -601,6 +601,82 @@ class AppDetailScreenTest {
         composeTestRule.onNodeWithText(plural(uiPlurals.core_ui_operation_completed_with_failures, 2)).assertIsDisplayed()
     }
 
+    @Test
+    fun givenDynamicSdksWithSharedAndCodeOnlyEntries_whenExpanded_thenShowsSharedSectionAndBlocksExclusiveOnly() {
+        val blocked = mutableListOf<MatchedRule>()
+        val sdkWithShared = MatchedRule(
+            key = "sdk:example.ads",
+            ruleId = null,
+            title = "Example Ads SDK",
+            icon = null,
+            rows = listOf(row("AdActivity")),
+            sharedRows = listOf(row("PushService")),
+        )
+        val codeOnlySdk = MatchedRule(
+            key = "sdk:example.analytics",
+            ruleId = null,
+            title = "Example Analytics",
+            icon = null,
+            rows = emptyList(),
+        )
+        composeTestRule.setContent {
+            BlockerTheme {
+                com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent(
+                    data = MatchedRulesUiState.Loaded(listOf(sdkWithShared, codeOnlySdk)),
+                    inBatch = emptySet(),
+                    switches = emptyMap(),
+                    actions = actions,
+                    onBlockAll = { blocked += it },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Example Ads SDK").assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "${text(uiString.core_ui_matched, 1, 1, 0)} · ${plural(plurals.feature_appdetail_api_sdk_shared_components_count, 1)}",
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Example Analytics").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_no_matching_components)).assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Example Ads SDK").performClick()
+        composeTestRule.onNodeWithText("AdActivity").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_shared_components)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("PushService").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_open_rule_detail)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_block_all_components)).performClick()
+
+        assertThat(blocked).containsExactly(sdkWithShared)
+        assertThat(blocked.single().rows.map { it.id.simpleName }).containsExactly("AdActivity")
+    }
+
+    @Test
+    fun givenUnreadableSdkMetadata_whenShown_thenExplainsComponentListIsUnreadable() {
+        val unreadableSdk = MatchedRule(
+            key = "sdk:example.unreadable",
+            ruleId = null,
+            title = "Unreadable SDK",
+            icon = null,
+            rows = emptyList(),
+            metadataReadable = false,
+        )
+        composeTestRule.setContent {
+            BlockerTheme {
+                com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent(
+                    data = MatchedRulesUiState.Loaded(listOf(unreadableSdk)),
+                    inBatch = emptySet(),
+                    switches = emptyMap(),
+                    actions = actions,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Unreadable SDK").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_metadata_unreadable)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_no_matching_components)).assertDoesNotExist()
+    }
+
     private fun plural(id: Int, count: Int) = composeTestRule.activity.resources.getQuantityString(id, count, count)
 
     private fun showText(message: @Composable () -> String) {

@@ -28,6 +28,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -185,18 +187,45 @@ class AppDetailScreenStateTest {
         var blocked = 0
         var unblocked = 0
         showContent(
-            list = sdkTab(),
+            list = sdkTab().copy(matchedRules = MatchedRulesUiState.Loaded(previewMatchedRules)),
             topBarActions = TopBarActions(onBlockAllInTab = { blocked++ }, onEnableAllInTab = { unblocked++ }),
         )
 
         composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_search_icon)).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
+        composeTestRule.onAllNodesWithContentDescription(text(uiString.core_ui_more_menu)).onLast().performClick()
         composeTestRule.onNodeWithText(text(string.feature_appdetail_api_select_mutiple)).assertDoesNotExist()
         composeTestRule.onNodeWithText(text(uiString.core_ui_sort_options)).assertDoesNotExist()
         composeTestRule.onNodeWithText(text(string.feature_appdetail_api_enable_all_of_this_page)).assertExists()
         composeTestRule.onNodeWithText(text(string.feature_appdetail_api_block_all_of_this_page)).performClick()
 
         assertThat(blocked to unblocked).isEqualTo(1 to 0)
+    }
+
+    @Test
+    fun givenSdkTabLoading_whenTheMenuIsOpened_thenPageBatchActionsAreDisabled() {
+        showContent(list = sdkTab())
+
+        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_block_all_of_this_page)).assertIsNotEnabled()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_enable_all_of_this_page)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun givenSdkTabWithNoExclusiveRows_whenTheMenuIsOpened_thenPageBatchActionsAreDisabled() {
+        val codeOnly = MatchedRule(
+            key = "sdk:code.only",
+            ruleId = null,
+            title = "Code Only SDK",
+            icon = null,
+            rows = emptyList(),
+        )
+        showContent(
+            list = sdkTab().copy(matchedRules = MatchedRulesUiState.Loaded(listOf(codeOnly))),
+        )
+
+        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_block_all_of_this_page)).assertIsNotEnabled()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_enable_all_of_this_page)).assertIsNotEnabled()
     }
 
     @Test

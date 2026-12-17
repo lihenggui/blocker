@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.data.repository.catalog
 
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.preference.RuleServerProvider
 import kotlinx.coroutines.CancellationException
@@ -71,6 +72,8 @@ class SdkCatalogTest {
         val store = catalog()
         val offline = checkNotNull(store.current())
         assertThat(offline.sequence).isEqualTo(52L)
+        assertThat(offline.format).isEqualTo(1)
+        assertThat(offline.catalogRevision).isEqualTo("sdk-scanner/1:52:${digest()}")
         assertThat(offline.recognitionRevision).isNull()
         assertThat(store.refresh(provider)).isNull()
         assertThat(store.current()?.sequence).isEqualTo(sequence.toLong())
@@ -249,5 +252,33 @@ class SdkCatalogTest {
         val failed = runCatching { store.refresh(provider) }
         assertThat(failed.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
         assertThat(store.current()).isSameInstanceAs(before)
+    }
+
+    @Test
+    fun givenSameCatalog_whenFreshnessAndSequenceChange_thenVersionFlowEmitsEveryTransition() = runTest {
+        assertThat(catalog().refresh(provider)).isNull()
+        val revision4 = "sdk-scanner/2:4:${digest()}"
+        val reopened = catalog()
+
+        reopened.version.test {
+            assertThat(awaitItem()).isNull()
+            checkNotNull(reopened.current())
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion(revision4, fresh = false))
+
+            // Refresh confirming the same catalog flips fresh to true.
+            assertThat(reopened.refresh(provider)).isNull()
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion(revision4, fresh = true))
+
+            // A failed refresh marks the same catalog stale again.
+            oversize = true
+            assertThat(reopened.refresh(provider)?.reason).isEqualTo(CatalogUpdateResult.Reason.INVALID_DATA)
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion(revision4, fresh = false))
+            oversize = false
+
+            // Installing a newer sequence emits the new revision with fresh = true.
+            sequence++
+            assertThat(reopened.refresh(provider)).isNull()
+            assertThat(awaitItem()).isEqualTo(SdkCatalogVersion("sdk-scanner/2:5:${digest()}", fresh = true))
+        }
     }
 }

@@ -120,6 +120,27 @@ class CatalogDownloaderTest {
     }
 
     @Test
+    fun givenUnchangedGeneralRulesAndSdkNetworkError_whenUpdating_thenReturnsNetworkFailure() = runTest {
+        installer.install(fixtureCatalog(2))
+        val sdk = SdkCatalog(temporaryFolder.root) { _, _ ->
+            throw CatalogNetworkException("offline")
+        }
+        val repository = LocalCatalogRepository(
+            dao,
+            installer,
+            BundledCatalogSource(ApplicationProvider.getApplicationContext()),
+            icons,
+            Dispatchers.IO,
+            downloader(),
+            sdk,
+        )
+
+        val result = repository.update(GITHUB)
+
+        assertThat(result).isEqualTo(CatalogUpdateResult.Failed(CatalogUpdateResult.Reason.NETWORK, "SDK catalog"))
+    }
+
+    @Test
     fun givenANewerRelease_whenDownloaded_thenTheInstallerPublishesIt() = runTest {
         installer.install(fixtureCatalog(1))
 

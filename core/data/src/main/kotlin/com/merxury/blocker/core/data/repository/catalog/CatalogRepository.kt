@@ -56,8 +56,12 @@ internal class LocalCatalogRepository @Inject constructor(
     override suspend fun update(provider: RuleServerProvider): CatalogUpdateResult = withContext(ioDispatcher) {
         val general = downloader.update(provider)
         // SDK rules can change even when the general catalog is up to date.
-        sdkCatalog.refresh(provider)
-        general
+        val sdkFailure = sdkCatalog.refresh(provider)
+        if (general !is CatalogUpdateResult.Failed && sdkFailure?.reason == CatalogUpdateResult.Reason.NETWORK) {
+            sdkFailure
+        } else {
+            general
+        }
     }
 
     override suspend fun iconFile(path: String, sequence: Long?): File? = withContext(ioDispatcher) {

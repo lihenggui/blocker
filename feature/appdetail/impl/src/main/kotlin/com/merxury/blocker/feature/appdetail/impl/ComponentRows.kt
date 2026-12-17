@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.feature.appdetail.impl
 
+import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -25,6 +26,7 @@ import com.merxury.blocker.core.model.preference.ComponentShowPriority
 import com.merxury.blocker.core.model.preference.ComponentSorting
 import com.merxury.blocker.core.model.preference.SortingOrder
 import com.merxury.blocker.core.model.preference.UserPreferenceData
+import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
@@ -75,8 +77,77 @@ internal fun AppComponents.matching(keywords: List<String>): AppComponents {
 internal fun matchedRules(rules: List<GeneralRule>, rows: List<ComponentRow>): List<MatchedRule> = rules.mapNotNull { rule ->
     val matched = rows.filter { row -> rule.searchKeyword.any { row.id.className.contains(it, ignoreCase = true) } }
     if (matched.isEmpty()) return@mapNotNull null
-    MatchedRule(id = rule.id, title = rule.name, icon = rule.iconUrl?.let(::File), rows = matched)
+    MatchedRule(key = "rule:${rule.id}", ruleId = rule.id, title = rule.name, icon = rule.iconUrl?.let(::File), rows = matched)
 }
+
+/**
+ * Reconciles dynamic [scan] results with live [rows] and optional [rules] metadata.
+ *
+ * Falls back to [matchedRules] when dynamic scanning is unavailable. Otherwise lists each
+ * identified SDK with its declared exclusive and shared components, enriched with localized name,
+ * icon and rule-detail link when [com.merxury.blocker.core.model.sdk.SdkRule.v2RuleId] matches an
+ * installed general rule, followed by general rules for unclaimed components.
+ */
+internal fun matchedSdks(
+    scan: SdkCodeResult,
+    rules: List<GeneralRule>,
+    rows: List<ComponentRow>,
+): List<MatchedRule> {
+    if (scan !is SdkCodeResult.Scanned) return matchedRules(rules, rows)
+    val rowsByKey = rows.associateBy { it.id.className to it.type }
+    val rulesById = rules.associateBy { it.id }
+    val linkedCounts = scan.matches.mapNotNull { it.rule.v2RuleId }.groupingBy { it }.eachCount()
+    val claimedClasses = mutableSetOf<String>()
+    val rawMatches = scan.matches.map { match ->
+        val exclusive = match.components
+            .distinctBy { it.key.id }
+            .mapNotNull { rowsByKey[it.key.id.className to it.type] }
+        val exclusiveIds = exclusive.mapTo(mutableSetOf()) { it.id }
+        val shared = match.sharedComponents
+            .distinctBy { it.key.id }
+            .filterNot { it.key.id in exclusiveIds }
+            .mapNotNull { rowsByKey[it.key.id.className to it.type] }
+        match.components.forEach { claimedClasses += it.key.id.className }
+        match.sharedComponents.forEach { claimedClasses += it.key.id.className }
+        // Reserve shared signals (and exclusive signals when metadata was unreadable) by class name
+        // so they never leak into fallback keyword batches, even if cached types lag behind.
+        val reserved = if (match.metadataReadable) {
+            match.rule.sharedComponents
+        } else {
+            match.rule.components + match.rule.sharedComponents
+        }
+        reserved.forEach { claimedClasses += it.substringAfterLast(':') }
+        RawSdkMatch(match, exclusive, shared)
+    }
+    val supplementalRules = matchedRules(rules, rows.filter { it.id.className !in claimedClasses })
+    val supplementalRuleIds = supplementalRules.mapNotNullTo(mutableSetOf()) { it.ruleId }
+    val sdkItems = rawMatches.map { raw ->
+        val linked = raw.match.rule.v2RuleId?.let(rulesById::get)
+        val useLinkedTitle = linked != null && (linkedCounts[linked.id] ?: 0) == 1 && linked.id !in supplementalRuleIds
+        val hasUnresolvedDeclarations = raw.exclusive.isEmpty() && raw.shared.isEmpty() &&
+            (raw.match.components.isNotEmpty() || raw.match.sharedComponents.isNotEmpty())
+        MatchedRule(
+            key = "sdk:${raw.match.sdkId}",
+            ruleId = linked?.id,
+            title = linked?.name?.takeIf { useLinkedTitle && it.isNotBlank() } ?: raw.match.rule.name,
+            icon = linked?.iconUrl?.let(::File),
+            rows = raw.exclusive,
+            sharedRows = raw.shared,
+            metadataReadable = raw.match.metadataReadable && !hasUnresolvedDeclarations,
+        )
+    }.sortedWith(
+        compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() }
+            .thenBy { it.title.lowercase() }
+            .thenBy { it.key },
+    )
+    return sdkItems + supplementalRules
+}
+
+private data class RawSdkMatch(
+    val match: SdkMatch,
+    val exclusive: List<ComponentRow>,
+    val shared: List<ComponentRow>,
+)
 
 /** Whether [this] tab lists rows that can be searched, sorted and selected. */
 internal val AppDetailTabs.listsComponents: Boolean

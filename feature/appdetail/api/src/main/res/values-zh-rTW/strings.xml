@@ -69,4 +69,10 @@
     <string name="feature_appdetail_api_profile_personal">個人設定檔</string>
     <string name="feature_appdetail_api_profile_work">工作設定檔</string>
     <string name="feature_appdetail_api_profile_user">使用者 %1$d</string>
+    <string name="feature_appdetail_api_sdk_no_matching_components">未符合任何元件</string>
+    <string name="feature_appdetail_api_sdk_metadata_unreadable">無法讀取元件資訊</string>
+    <string name="feature_appdetail_api_sdk_shared_components">共用元件</string>
+    <plurals name="feature_appdetail_api_sdk_shared_components_count">
+        <item quantity="other">%1$d 個共用元件</item>
+    </plurals>
 </resources>

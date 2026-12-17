@@ -73,33 +73,45 @@ fun CollapsibleHeader(
     expanded: Boolean = false,
     onCardArrowClick: () -> Unit = {},
     batchActionsEnabled: Boolean = true,
+    subtitle: String? = null,
+    expandable: Boolean = true,
+    showNavigation: Boolean = true,
+    showBatchActions: Boolean = true,
 ) {
     val expandIcon = if (expanded) {
         BlockerIcons.ExpandLess
     } else {
         BlockerIcons.ExpandMore
     }
-    val items = listOf(
-        DropDownMenuItem(navigationMenuItemDesc, navigation),
-        DropDownMenuItem(string.core_ui_block_all_components, onBlockAllClick, enabled = batchActionsEnabled),
-        DropDownMenuItem(string.core_ui_enable_all_components, onEnableAllClick, enabled = batchActionsEnabled),
-    )
+    val items = buildList {
+        if (showNavigation) {
+            add(DropDownMenuItem(navigationMenuItemDesc, navigation))
+        }
+        if (showBatchActions) {
+            add(DropDownMenuItem(string.core_ui_block_all_components, onBlockAllClick, enabled = batchActionsEnabled))
+            add(DropDownMenuItem(string.core_ui_enable_all_components, onEnableAllClick, enabled = batchActionsEnabled))
+        }
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onCardArrowClick() }
+            .then(if (expandable) Modifier.clickable { onCardArrowClick() } else Modifier)
             .padding(vertical = 8.dp),
     ) {
-        IconButton(onClick = onCardArrowClick) {
-            Icon(
-                imageVector = expandIcon,
-                contentDescription = if (expanded) {
-                    stringResource(string.core_ui_collapse_list)
-                } else {
-                    stringResource(string.core_ui_expand_list)
-                },
-            )
+        if (expandable) {
+            IconButton(onClick = onCardArrowClick) {
+                Icon(
+                    imageVector = expandIcon,
+                    contentDescription = if (expanded) {
+                        stringResource(string.core_ui_collapse_list)
+                    } else {
+                        stringResource(string.core_ui_expand_list)
+                    },
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.width(16.dp))
         }
         AsyncImage(
             modifier = Modifier.size(48.dp),
@@ -113,26 +125,29 @@ fun CollapsibleHeader(
         Spacer(modifier = Modifier.width(16.dp))
         MatchedAppInfo(
             label = title,
-            matchedCount = matchedCount,
-            blockedCount = blockedCount,
-            enabledCount = enabledCount,
+            subtitle = subtitle ?: stringResource(
+                id = string.core_ui_matched,
+                matchedCount,
+                blockedCount,
+                enabledCount,
+            ),
             modifier = Modifier.fillMaxWidth(0.8f),
         )
         Spacer(modifier = Modifier.weight(1f))
-        BlockerAppTopBarMenu(
-            menuIcon = BlockerIcons.MoreVert,
-            menuIconDesc = string.core_ui_more_menu,
-            menuList = items,
-        )
+        if (items.isNotEmpty()) {
+            BlockerAppTopBarMenu(
+                menuIcon = BlockerIcons.MoreVert,
+                menuIconDesc = string.core_ui_more_menu,
+                menuList = items,
+            )
+        }
     }
 }
 
 @Composable
 private fun MatchedAppInfo(
     label: String,
-    matchedCount: Int,
-    blockedCount: Int,
-    enabledCount: Int,
+    subtitle: String,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -140,12 +155,7 @@ private fun MatchedAppInfo(
             text = label,
         )
         BlockerBodyMediumText(
-            text = stringResource(
-                id = string.core_ui_matched,
-                matchedCount,
-                blockedCount,
-                enabledCount,
-            ),
+            text = subtitle,
         )
     }
 }

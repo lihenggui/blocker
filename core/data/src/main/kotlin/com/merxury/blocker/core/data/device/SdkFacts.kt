@@ -57,11 +57,12 @@ internal enum class SdkDispatch {
 internal suspend fun scanSdkFacts(
     apks: List<File>,
     index: SdkRuleIndex,
+    includeCallers: Boolean = true,
 ): SdkFacts {
     if (apks.size !in 1..256) throw IOException("Unexpected APK count")
     val facts = SdkFacts()
     if (index.rules.isEmpty()) return facts
-    val scanner = DexScanner(index, facts)
+    val scanner = DexScanner(index, facts, includeCallers)
     var remaining = MAX_TOTAL_BYTES
     var entries = MAX_ENTRIES
     for (apk in apks) {
@@ -89,7 +90,11 @@ internal suspend fun scanSdkFacts(
     return facts
 }
 
-private class DexScanner(private val index: SdkRuleIndex, private val facts: SdkFacts) {
+private class DexScanner(
+    private val index: SdkRuleIndex,
+    private val facts: SdkFacts,
+    private val includeCallers: Boolean,
+) {
     private val owners = index.methodOwners
     private val seen = mutableSetOf<String>()
     private var callerCount = 0
@@ -97,7 +102,7 @@ private class DexScanner(private val index: SdkRuleIndex, private val facts: Sdk
     suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
         val context = currentCoroutineContext()
         if (dex.typeSection.none { it in owners || it in index }) return
-        val referencesSdk = dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
+        val referencesSdk = includeCallers && dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
         for (cls in dex.classes) {
             context.ensureActive()
             if (cls.type in owners || cls.type in index) {
