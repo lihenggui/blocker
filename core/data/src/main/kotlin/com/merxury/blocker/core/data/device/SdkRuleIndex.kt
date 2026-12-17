@@ -46,21 +46,33 @@ internal class SdkRuleIndex private constructor(
     records: List<ByteArray>,
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
+    private val exclusiveComponents: Map<String, Int>,
 ) {
     val rules: List<SdkRule> = EncodedRules(records)
+
+    val hasExclusiveComponents: Boolean get() = exclusiveComponents.isNotEmpty()
 
     // Account for the packed rules, UTF-16 descriptor text and the string/table
     // entries that stay reachable while the next snapshot is being built.
     val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
-        declarations.keys.estimatedKeyBytes() + methodOwners.estimatedKeyBytes()
+        declarations.keys.estimatedKeyBytes() + methodOwners.estimatedKeyBytes() +
+        exclusiveComponents.keys.estimatedKeyBytes()
 
     operator fun contains(descriptor: String): Boolean = descriptor in declarations
 
-    fun candidates(present: Set<String>): List<SdkRule> = present.mapNotNull { declarations[it.dexDescriptor()] }
+    fun candidates(present: Set<String>): List<SdkRule> = candidatesIndexed(present).map { it.value }
+
+    fun candidatesIndexed(present: Set<String>): List<IndexedValue<SdkRule>> = present.mapNotNull { declarations[it.dexDescriptor()] }
         .filter { it != SHARED }
         .distinct()
         .sorted()
-        .map(rules::get)
+        .map { IndexedValue(it, rules[it]) }
+
+    fun manifestCandidatesIndexed(declaredComponents: Set<String>): List<IndexedValue<SdkRule>> = declaredComponents
+        .mapNotNull(exclusiveComponents::get)
+        .distinct()
+        .sorted()
+        .map { IndexedValue(it, rules[it]) }
 
     companion object {
         fun decode(input: InputStream): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder, input)
@@ -74,6 +86,7 @@ internal class SdkRuleIndex private constructor(
         private val ids = hashSetOf<String>()
         private val declarations = HashMap<String, Int>()
         private val exclusiveClasses = HashMap<String, Int>()
+        private val exclusiveComponents = HashMap<String, Int>()
         private val sharedComponents = HashMap<String, String>()
         private val unconfirmed = hashSetOf<String>()
         private val identities = mutableListOf<List<String>>()
@@ -87,6 +100,7 @@ internal class SdkRuleIndex private constructor(
             for (component in rule.components) {
                 require(component.startsWith("component:") && component.validSignal())
                 require(exclusiveClasses.put(component.ownerDescriptor(), records.size) == null)
+                exclusiveComponents[component] = records.size
             }
             require(rule.sharedComponents.distinct().size == rule.sharedComponents.size)
             for (component in rule.sharedComponents) {
@@ -158,7 +172,7 @@ internal class SdkRuleIndex private constructor(
                 if (owner != descriptor) methodOwners.add(owner)
                 exclusiveClasses[owner]?.let { require(it == position) }
             }
-            return SdkRuleIndex(records, declarations, methodOwners)
+            return SdkRuleIndex(records, declarations, methodOwners, exclusiveComponents)
         }
     }
 

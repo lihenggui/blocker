@@ -38,7 +38,9 @@ import com.merxury.blocker.core.data.device.LocalSdkCodeRepository
 import com.merxury.blocker.core.data.device.LocalSyncAdapterRepository
 import com.merxury.blocker.core.data.device.LocalSyncBlockRepository
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
+import com.merxury.blocker.core.data.device.RoomSdkDexScanCache
 import com.merxury.blocker.core.data.device.SdkCodeRepository
+import com.merxury.blocker.core.data.device.SdkDexScanCache
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
@@ -181,6 +183,9 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindInstalledAppRepository(repository: LocalInstalledAppRepository): InstalledAppRepository
+
+    @Binds
+    internal abstract fun bindSdkDexScanCache(cache: RoomSdkDexScanCache): SdkDexScanCache
 
     @Binds
     internal abstract fun bindSdkCodeRepository(repository: LocalSdkCodeRepository): SdkCodeRepository

@@ -74,7 +74,8 @@ internal class LocalSdkCodeRepository internal constructor(
     private val reader: SystemPackageReader,
     private val io: CoroutineDispatcher,
     private val packages: PlatformPackages,
-    private val scanDex: suspend (List<File>, SdkRuleIndex, Boolean) -> SdkFacts,
+    private val scanCache: SdkDexScanCache? = null,
+    private val scanDex: suspend (List<File>, SdkRuleIndex, Boolean) -> SdkFacts = ::scanSdkFacts,
 ) : SdkCodeRepository {
     @Inject
     constructor(
@@ -82,7 +83,8 @@ internal class LocalSdkCodeRepository internal constructor(
         reader: SystemPackageReader,
         @Dispatcher(IO) io: CoroutineDispatcher,
         packages: PlatformPackages,
-    ) : this(catalog, reader, io, packages, ::scanSdkFacts)
+        scanCache: SdkDexScanCache,
+    ) : this(catalog, reader, io, packages, scanCache, ::scanSdkFacts)
 
     private data class DexCacheKey(
         val apkRevision: String,
@@ -106,12 +108,17 @@ internal class LocalSdkCodeRepository internal constructor(
             val apks = packages.sdkApks(app)
             val apkPaths = apks.files.map(File::getPath)
             val cacheKey = apks.revision?.let { DexCacheKey(it, apkPaths, snapshot.catalogRevision, includeStartup) }
-            val cached = cacheKey?.let { key ->
+            val memoryCached = cacheKey?.let { key ->
                 synchronized(cacheLock) {
                     dexCache[key] ?: if (!includeStartup) dexCache[key.copy(includeCallers = true)] else null
                 }
             }
-            val evidence = cached ?: scanDex(apks.files, snapshot.index, includeStartup)
+            val diskCached = if (memoryCached == null && cacheKey != null) {
+                scanCache?.read(app.key, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeStartup)
+            } else {
+                null
+            }
+            val evidence = memoryCached ?: diskCached ?: scanDex(apks.files, snapshot.index, includeStartup)
             val identities = SdkCodeMatches(snapshot.index, evidence, includeStartup)
             val manifest = identities.manifestTargets.read(app.key, apks.enabled, reader, packages)
             val matches = identities.resolve(app.key, manifest, apks.revision, snapshot.recognitionRevision)
@@ -121,8 +128,13 @@ internal class LocalSdkCodeRepository internal constructor(
             if (current == null || current.catalogRevision != snapshot.catalogRevision || (snapshot.fresh && !current.fresh)) {
                 throw IOException("SDK catalog changed during scan")
             }
-            if (cacheKey != null && cached == null) {
-                synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+            if (cacheKey != null) {
+                if (memoryCached == null) {
+                    synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+                }
+                if (memoryCached == null && diskCached == null) {
+                    scanCache?.write(app, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeStartup, evidence)
+                }
             }
             SdkCodeResult.Scanned(
                 matches = matches,

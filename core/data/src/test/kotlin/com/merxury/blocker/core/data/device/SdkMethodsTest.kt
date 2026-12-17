@@ -129,11 +129,52 @@ class SdkMethodsTest {
     }
 
     @Test
-    fun givenDuplicateDefinitionAcrossSplits_whenScanned_thenAmbiguousInputIsRejected() = runTest {
-        val duplicate = temp.sdkApk(sdkDefinition())
-        val result = runCatching { detect(listOf(duplicate, duplicate)) }
+    fun givenDuplicateDefinitionAcrossSplits_whenScanned_thenSkipsAmbiguousClassAndKeepsOtherSdks() = runTest {
+        val otherRule = SdkRule(
+            id = "example.other",
+            name = "Other",
+            category = "advertising",
+            variants = mapOf("main" to SdkVariant(listOf("class:example.other.AdSdk"))),
+        )
+        val combinedIndex = SdkRuleIndex(listOf(index.rules.single(), otherRule))
+        val first = temp.sdkApk(sdkDefinition(), sdkDefinition(type = "Lexample/other/AdSdk;"))
+        val second = temp.sdkApk(sdkDefinition())
+        val third = temp.sdkApk(sdkDefinition())
 
-        assertThat(result.exceptionOrNull()).isInstanceOf(IOException::class.java)
+        val facts = scanSdkFacts(listOf(first, second, third), combinedIndex)
+        val matches = SdkCodeMatches(combinedIndex, facts).resolve(installedApp("sample.app").key, SdkManifest())
+
+        assertThat(matches.map { it.sdkId }).containsExactly("example.other")
+        assertThat(facts.present).doesNotContain("class:example.sdk.Init")
+        assertThat(facts.methods).isEmpty()
+    }
+
+    @Test
+    fun givenDuplicateClassContainingCallToAnotherSdk_whenScanned_thenDropsCallersFromBothDefinitions() = runTest {
+        val dupRule = SdkRule(
+            id = "example.dup",
+            name = "Dup",
+            category = "advertising",
+            variants = mapOf("main" to SdkVariant(listOf("class:example.dup.Bridge"))),
+        )
+        val combinedIndex = SdkRuleIndex(listOf(index.rules.single(), dupRule))
+        // Case 1: only the duplicate (second) definition calls the target SDK.
+        val firstNoCall = temp.sdkApk(sdkDefinition(), sdkDefinition(type = "Lexample/dup/Bridge;"))
+        val secondWithCall = temp.sdkApk(caller("Lexample/dup/Bridge;"))
+        val secondCallMatches = SdkCodeMatches(combinedIndex, scanSdkFacts(listOf(firstNoCall, secondWithCall), combinedIndex))
+            .resolve(installedApp("sample.app").key, SdkManifest())
+        assertThat(secondCallMatches.map { it.sdkId }).containsExactly("example")
+        assertThat(secondCallMatches.single().callers).isEmpty()
+        assertThat(secondCallMatches.single().initialization.getValue("main")).isEmpty()
+
+        // Case 2: only the first definition calls the target SDK, then a duplicate appears later.
+        val firstWithCall = temp.sdkApk(sdkDefinition(), caller("Lexample/dup/Bridge;"))
+        val secondNoCall = temp.sdkApk(sdkDefinition(type = "Lexample/dup/Bridge;"))
+        val firstCallMatches = SdkCodeMatches(combinedIndex, scanSdkFacts(listOf(firstWithCall, secondNoCall), combinedIndex))
+            .resolve(installedApp("sample.app").key, SdkManifest())
+        assertThat(firstCallMatches.map { it.sdkId }).containsExactly("example")
+        assertThat(firstCallMatches.single().callers).isEmpty()
+        assertThat(firstCallMatches.single().initialization.getValue("main")).isEmpty()
     }
 
     @Test

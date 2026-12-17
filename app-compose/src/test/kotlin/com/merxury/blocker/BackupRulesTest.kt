@@ -69,6 +69,10 @@ class BackupRulesTest {
                 "database" to "installed_app-shm",
                 "database" to "installed_app-wal",
                 "database" to "installed_app-journal",
+                "database" to "component_cache",
+                "database" to "component_cache-shm",
+                "database" to "component_cache-wal",
+                "database" to "component_cache-journal",
             )
         }
     }

@@ -349,6 +349,64 @@ abstract class ComponentCacheDao {
         deleteScan(packageName)
     }
 
+    // SDK DEX scan cache
+
+    /**
+     * Returns candidate cached DEX facts matching [packageName], [userId], [apkRevision],
+     * [apkPathsJson], and [catalogRevision], preferring the exact [includeCallers] mode first
+     * while allowing a fuller `include_callers = 1` entry to satisfy a light scan.
+     */
+    @Query(
+        "SELECT * FROM sdk_dex_scan_cache " +
+            "WHERE package_name = :packageName AND user_id = :userId " +
+            "AND apk_revision = :apkRevision AND apk_paths_json = :apkPathsJson " +
+            "AND catalog_revision = :catalogRevision " +
+            "AND (include_callers = :includeCallers OR include_callers = 1) " +
+            "ORDER BY (include_callers = :includeCallers) DESC, include_callers DESC",
+    )
+    abstract suspend fun getSdkDexScanCacheCandidates(
+        packageName: String,
+        userId: Int,
+        apkRevision: String,
+        apkPathsJson: String,
+        catalogRevision: String,
+        includeCallers: Boolean,
+    ): List<SdkDexScanCacheEntity>
+
+    /**
+     * Stores or replaces cached DEX facts only while the parent [AppEntity] still exists at
+     * [versionCode] and [lastUpdateTime], preventing in-flight scans from resurrecting deleted or
+     * superseded rows.
+     */
+    @Transaction
+    open suspend fun storeSdkDexScanCache(
+        entry: SdkDexScanCacheEntity,
+        versionCode: Long,
+        lastUpdateTime: Instant,
+    ): Boolean {
+        val current = getApp(entry.packageName, entry.userId) ?: return false
+        if (current.versionCode != versionCode || current.lastUpdateTime != lastUpdateTime) return false
+        upsertSdkDexScanCache(entry)
+        return true
+    }
+
+    /** Evicts one cached DEX scan row only if it still matches the exact corrupt entry observed. */
+    @Query(
+        "DELETE FROM sdk_dex_scan_cache " +
+            "WHERE package_name = :packageName AND user_id = :userId AND include_callers = :includeCallers " +
+            "AND apk_revision = :apkRevision AND apk_paths_json = :apkPathsJson " +
+            "AND catalog_revision = :catalogRevision AND facts_json = :factsJson",
+    )
+    abstract suspend fun deleteSdkDexScanCacheEntry(
+        packageName: String,
+        userId: Int,
+        includeCallers: Boolean,
+        apkRevision: String,
+        apkPathsJson: String,
+        catalogRevision: String,
+        factsJson: String,
+    )
+
     private suspend fun deleteUnusedPackages(packageNames: Collection<String>) {
         packageNames.chunked(MAX_BOUND_NAMES).forEach {
             deleteUnusedDeclarations(it)
@@ -458,4 +516,7 @@ abstract class ComponentCacheDao {
 
     @Upsert
     protected abstract suspend fun upsertIfwBlockRows(rows: List<ComponentIfwBlockEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertSdkDexScanCache(entry: SdkDexScanCacheEntity)
 }

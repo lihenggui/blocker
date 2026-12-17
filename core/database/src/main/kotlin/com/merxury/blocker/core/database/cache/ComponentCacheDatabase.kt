@@ -46,8 +46,9 @@ internal const val COMPONENT_CACHE_DATABASE_NAME = "component_cache"
         ComponentScanEntity::class,
         ComponentPmSettingEntity::class,
         ComponentIfwBlockEntity::class,
+        SdkDexScanCacheEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(CacheConverters::class)

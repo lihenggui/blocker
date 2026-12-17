@@ -29,24 +29,30 @@ import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
 
-/** Only SDKs that match the app's code need a manifest lookup. */
+/** Matches SDKs from DEX evidence and falls back to globally exclusive manifest components. */
 internal class SdkCodeMatches(
-    index: SdkRuleIndex,
+    private val index: SdkRuleIndex,
     private val evidence: SdkFacts,
     private val includeStartup: Boolean = true,
 ) {
-    private class Identity(val rule: SdkRule, val variants: Map<String, SdkVariant>, evidence: SdkFacts) {
+    private class Identity(
+        val position: Int,
+        val rule: SdkRule,
+        val variants: Map<String, SdkVariant>,
+        evidence: SdkFacts,
+    ) {
         val entries = variants.values.flatMap { it.initialization }
         val automatic = entries.filter { it.hasAutomaticClass(evidence) }.map { it.entryPoint }
     }
 
-    private val identities = index.candidates(evidence.present).mapNotNull { rule ->
+    private val identities = index.candidatesIndexed(evidence.present).mapNotNull { (position, rule) ->
         val variants = rule.variants.filterValues { evidence.present.containsAll(it.allOf) }
-        if (variants.isEmpty()) null else Identity(rule, variants, evidence)
+        if (variants.isEmpty()) null else Identity(position, rule, variants, evidence)
     }
     val manifestTargets = SdkManifestRequest(
         components = identities.flatMapTo(mutableSetOf()) { it.rule.components + it.rule.sharedComponents },
         automatic = if (includeStartup) identities.flatMapTo(mutableSetOf()) { it.automatic } else emptySet(),
+        fallbackLookup = index.hasExclusiveComponents,
     )
 
     fun resolve(
@@ -54,35 +60,61 @@ internal class SdkCodeMatches(
         manifest: SdkManifest,
         apkSetRevision: String? = null,
         recognitionRevision: String? = null,
-    ): List<SdkMatch> = identities.map { identity ->
-        val methods = if (includeStartup) {
-            buildSet {
-                identity.variants.values.forEach { addAll(it.allOf) }
-                identity.entries.forEach { add(it.entryPoint) }
-            }.mapNotNull(evidence.methods::get)
-        } else {
-            emptyList()
+    ): List<SdkMatch> {
+        val matchedIds = hashSetOf<String>()
+        val results = mutableListOf<IndexedValue<SdkMatch>>()
+        for (identity in identities) {
+            matchedIds.add(identity.rule.id)
+            val methods = if (includeStartup) {
+                buildSet {
+                    identity.variants.values.forEach { addAll(it.allOf) }
+                    identity.entries.forEach { add(it.entryPoint) }
+                }.mapNotNull(evidence.methods::get)
+            } else {
+                emptyList()
+            }
+            val match = SdkMatch(
+                app = app,
+                rule = identity.rule,
+                initialization = identity.variants.mapValues { (_, variant) ->
+                    if (includeStartup) variant.initialization.mapNotNull { observed(it, manifest) } else emptyList()
+                },
+                metadataReadable = identity.rule.components.none { it in manifest.unreadable } &&
+                    identity.rule.sharedComponents.none { it in manifest.unreadable } &&
+                    (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
+                callers = methods.flatMap { evidence.callers[it].orEmpty() }
+                    .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
+                callersTruncated = methods.any { it in evidence.truncatedTargets },
+                apkSetRevision = apkSetRevision,
+                recognitionRevision = recognitionRevision,
+                components = identity.rule.components.declaredIn(app, manifest.components),
+                sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest.components),
+            )
+            results.add(IndexedValue(identity.position, match))
         }
-        SdkMatch(
-            app = app,
-            rule = identity.rule,
-            initialization = identity.variants.mapValues { (_, variant) ->
-                if (includeStartup) variant.initialization.mapNotNull { observed(it, manifest) } else emptyList()
-            },
-            metadataReadable = identity.rule.components.none { it in manifest.unreadable } &&
-                identity.rule.sharedComponents.none { it in manifest.unreadable } &&
-                (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
-            callers = methods.flatMap { evidence.callers[it].orEmpty() }
-                .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
-            callersTruncated = methods.any { it in evidence.truncatedTargets },
-            apkSetRevision = apkSetRevision,
-            recognitionRevision = recognitionRevision,
-            components = identity.rule.components.declaredIn(app, manifest),
-            sharedComponents = identity.rule.sharedComponents.declaredIn(app, manifest),
-        )
+        if (manifest.allDeclared.isNotEmpty()) {
+            for ((position, rule) in index.manifestCandidatesIndexed(manifest.allDeclared)) {
+                if (!matchedIds.add(rule.id)) continue
+                val match = SdkMatch(
+                    app = app,
+                    rule = rule,
+                    initialization = emptyMap(),
+                    metadataReadable = true,
+                    callers = emptyList(),
+                    callersTruncated = false,
+                    apkSetRevision = apkSetRevision,
+                    recognitionRevision = recognitionRevision,
+                    components = rule.components.declaredIn(app, manifest.allDeclared),
+                    sharedComponents = rule.sharedComponents.declaredIn(app, manifest.allDeclared),
+                )
+                results.add(IndexedValue(position, match))
+            }
+        }
+        results.sortBy { it.index }
+        return results.map { it.value }
     }
 
-    private fun List<String>.declaredIn(app: AppKey, manifest: SdkManifest) = filter { it in manifest.components }.map { fact ->
+    private fun List<String>.declaredIn(app: AppKey, declared: Set<String>) = filter { it in declared }.map { fact ->
         val type = ComponentType.valueOf(fact.substringAfter(':').substringBefore(':').uppercase())
         val id = ComponentId(app.packageName, fact.substringAfterLast(':'))
         SdkComponent(ComponentKey(id, app.userId), type)

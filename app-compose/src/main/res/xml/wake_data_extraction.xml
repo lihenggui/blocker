@@ -4,6 +4,10 @@
         <exclude domain="database" path="installed_app-shm" />
         <exclude domain="database" path="installed_app-wal" />
         <exclude domain="database" path="installed_app-journal" />
+        <exclude domain="database" path="component_cache" />
+        <exclude domain="database" path="component_cache-shm" />
+        <exclude domain="database" path="component_cache-wal" />
+        <exclude domain="database" path="component_cache-journal" />
         <exclude domain="file" path="datastore/app_properties.pb" />
         <exclude domain="file" path="datastore/app_properties.pb.tmp" />
         <exclude domain="file" path="logs" />
@@ -24,6 +28,10 @@
         <exclude domain="database" path="installed_app-shm" />
         <exclude domain="database" path="installed_app-wal" />
         <exclude domain="database" path="installed_app-journal" />
+        <exclude domain="database" path="component_cache" />
+        <exclude domain="database" path="component_cache-shm" />
+        <exclude domain="database" path="component_cache-wal" />
+        <exclude domain="database" path="component_cache-journal" />
         <exclude domain="file" path="datastore/app_properties.pb" />
         <exclude domain="file" path="datastore/app_properties.pb.tmp" />
         <exclude domain="file" path="logs" />

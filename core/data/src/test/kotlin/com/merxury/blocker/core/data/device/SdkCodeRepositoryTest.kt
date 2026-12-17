@@ -22,8 +22,13 @@ import android.content.pm.ProviderInfo
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.Bundle
+import androidx.room.Room
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.SdkSnapshot
+import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
+import com.merxury.blocker.core.database.cache.DeviceUserEntity
+import com.merxury.blocker.core.database.cache.SdkDexScanCacheEntity
+import com.merxury.blocker.core.database.cache.asEntity
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
@@ -33,6 +38,7 @@ import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.sdk.SdkVariant
 import com.merxury.blocker.core.model.system.ReadFailure
+import com.merxury.blocker.core.model.system.UserKind
 import com.merxury.blocker.core.system.LocalPlatformPackages
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.UserNotReachableException
@@ -541,5 +547,149 @@ class SdkCodeRepositoryTest {
         assertThat(lightAfterFull.matches.single().components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
         assertThat(lightAfterFull.matches.single().callers).isEmpty()
         assertThat(lightAfterFull.matches.single().initialization.getValue("v1")).isEmpty()
+    }
+
+    @Test
+    fun givenObfuscatedDexWithExclusiveManifestComponent_whenScanning_thenMatchesSdkWithComponentsAndNoVariants() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/ObfuscatedA;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val adActivity = declaration("AdActivity", ComponentType.ACTIVITY, "sample.app").copy(
+            id = ComponentId("sample.app", "sample.ads.AdActivity"),
+        )
+        val sharedInit = declaration("SharedInit", ComponentType.PROVIDER, "sample.app").copy(
+            id = ComponentId("sample.app", "sample.shared.SharedInit"),
+        )
+        val system = FakeSystem().apply { install(app, adActivity, sharedInit) }
+        val adRule = SdkRule(
+            id = "example.ads",
+            name = "Example Ads",
+            category = "advertising",
+            variants = mapOf("main" to SdkVariant(listOf("class:sample.ads.CoreClient"))),
+            components = listOf("component:activity:sample.ads.AdActivity"),
+            sharedComponents = listOf("component:provider:sample.shared.SharedInit"),
+        )
+        val coOwnerRule = SdkRule(
+            id = "example.other",
+            name = "Other SDK",
+            category = "analytics",
+            variants = mapOf("main" to SdkVariant(listOf("class:sample.other.Core"))),
+            sharedComponents = listOf("component:provider:sample.shared.SharedInit"),
+        )
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(adRule, coOwnerRule)))
+        val repository = LocalSdkCodeRepository(
+            { catalog },
+            system,
+            StandardTestDispatcher(testScheduler),
+            packages { info(base.path) },
+        )
+
+        val scanned = repository.scan(app, includeStartup = false) as SdkCodeResult.Scanned
+        // Only example.ads has a declared exclusive component; coOwnerRule only has a shared component so it must not match.
+        val match = scanned.matches.single()
+        assertThat(match.sdkId).isEqualTo("example.ads")
+        assertThat(match.initialization).isEmpty()
+        assertThat(match.metadataReadable).isTrue()
+        assertThat(match.components.map { it.key.id.className }).containsExactly("sample.ads.AdActivity")
+        assertThat(match.sharedComponents.map { it.key.id.className }).containsExactly("sample.shared.SharedInit")
+    }
+
+    @Test
+    fun givenPersistentRoomScanCache_whenScanningAcrossRestarts_thenReusesDiskCacheAndInvalidatesOnUpdates() = runTest {
+        val database = Room.inMemoryDatabaseBuilder(context, ComponentCacheDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.componentCacheDao()
+            val diskCache = RoomSdkDexScanCache(dao)
+            val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"), sdkDefinition(type = "Lsample/app/InitProvider;"))
+            val app = installedApp("sample.app", work).copy(apkPath = base.path)
+            dao.upsertUser(DeviceUserEntity(work.value, "Work", UserKind.WORK_PROFILE, 0, true))
+            dao.upsertApp(app.asEntity())
+            val provider = declaration("InitProvider", ComponentType.PROVIDER, "sample.app")
+            val system = FakeSystem().apply { install(app, provider) }
+            val target = SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.app.InitProvider")
+            val variant = SdkVariant(listOf("class:sample.app.Core"), listOf(target))
+            val rule = SdkRule("example", "Example", "analytics", variants = mapOf("v1" to variant), components = listOf(target.entryPoint))
+            var catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+            val installed = info(base.path)
+            var dexScans = 0
+            fun newRepository() = LocalSdkCodeRepository(
+                catalog = { catalog },
+                reader = system,
+                io = StandardTestDispatcher(testScheduler),
+                packages = packages { installed },
+                scanCache = diskCache,
+            ) { files, index, includeCallers ->
+                dexScans++
+                scanSdkFacts(files, index, includeCallers)
+            }
+
+            // First scan misses both L1 and L2, scans DEX, and writes to Room.
+            val first = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(first.matches.single().initialization.getValue("v1")).hasSize(1)
+
+            // A fresh repository (empty L1 memory cache) reuses Room L2 cache and still observes live PM overrides.
+            system.put(work, provider, PmSetting.DISABLED)
+            val second = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(second.matches.single().initialization.getValue("v1")).isEmpty()
+
+            // A component-only scan on a fresh repository reuses the persisted includeCallers=true row.
+            val light = newRepository().scan(app, includeStartup = false) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(light.matches.single().components.map { it.key.id.className }).containsExactly("sample.app.InitProvider")
+
+            // Corrupt includeCallers=true row does not shadow a valid light row and gets evicted on read.
+            val apkRev = checkNotNull(first.matches.single().apkSetRevision)
+            val pathsJson = "[\"${base.path}\"]"
+            val validLightJson = """{"present":["class:sample.app.Core"],"methods":{},"callers":[],"truncatedTargets":[]}"""
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, false, apkRev, pathsJson, catalog.catalogRevision, validLightJson),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, "{corrupt"),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            val lightWithCorruptFull = newRepository().scan(app, includeStartup = false) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(lightWithCorruptFull.matches.single().sdkId).isEqualTo("example")
+
+            // Structurally incomplete JSON (missing required fields / inconsistent method metadata) is rejected and evicted.
+            val incompleteJson = """{"present":["method:Lsample/app/Core;->init()V"],"methods":{},"callers":[],"truncatedTargets":[]}"""
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, incompleteJson),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+            val recovered = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(2)
+            assertThat(recovered.matches.single().sdkId).isEqualTo("example")
+
+            // Updating the catalog revision invalidates the cached row and triggers a fresh scan.
+            catalog = catalog.copy(sequence = 2)
+            val updatedCatalog = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(3)
+            assertThat(updatedCatalog.sequence).isEqualTo(2)
+
+            // Deleting the app cascades to sdk_dex_scan_cache, and a late in-flight write cannot resurrect it.
+            dao.deleteApp(app.key.packageName, work.value)
+            assertThat(
+                dao.storeSdkDexScanCache(
+                    SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, catalog.catalogRevision, validLightJson),
+                    app.versionCode,
+                    app.lastUpdateTime,
+                ),
+            ).isFalse()
+            newRepository().scan(app, includeStartup = true)
+            assertThat(dexScans).isEqualTo(4)
+            assertThat(dao.getSdkDexScanCacheCandidates(app.key.packageName, work.value, apkRev, pathsJson, catalog.catalogRevision, true))
+                .isEmpty()
+        } finally {
+            database.close()
+        }
     }
 }

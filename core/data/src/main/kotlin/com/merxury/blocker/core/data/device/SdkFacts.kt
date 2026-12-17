@@ -87,6 +87,7 @@ internal suspend fun scanSdkFacts(
             }
         }
     }
+    scanner.finalizeAmbiguous()
     return facts
 }
 
@@ -97,20 +98,65 @@ private class DexScanner(
 ) {
     private val owners = index.methodOwners
     private val seen = mutableSetOf<String>()
+    private val ambiguous = mutableSetOf<String>()
+    private val truncatedSources = mutableMapOf<SdkMethod, MutableSet<String>>()
     private var callerCount = 0
 
     suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
         val context = currentCoroutineContext()
-        if (dex.typeSection.none { it in owners || it in index }) return
-        val referencesSdk = includeCallers && dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
+        val hasSdkType = dex.typeSection.any { it in owners || it in index }
+        if (!hasSdkType && !includeCallers) return
+        val referencesSdk = includeCallers && hasSdkType &&
+            dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
         for (cls in dex.classes) {
             context.ensureActive()
-            if (cls.type in owners || cls.type in index) {
-                if (!seen.add(cls.type)) throw IOException("Ambiguous SDK class")
+            val isSdkClass = cls.type in owners || cls.type in index
+            if (isSdkClass || includeCallers) {
+                if (!seen.add(cls.type)) {
+                    ambiguous.add(cls.type)
+                    continue
+                }
+            }
+            if (isSdkClass) {
                 if (cls.type in index) facts.present.add("class:" + cls.type.removeSurrounding("L", ";").replace('/', '.'))
                 if (cls.type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectMethods(cls)
             }
             if (referencesSdk) findCalls(cls, apk, name)
+        }
+    }
+
+    fun finalizeAmbiguous() {
+        if (ambiguous.isEmpty()) return
+        val ambiguousClassNames = ambiguous.mapTo(HashSet(ambiguous.size)) {
+            it.removeSurrounding("L", ";").replace('/', '.')
+        }
+        facts.present.removeAll { signal ->
+            when {
+                signal.startsWith("class:") -> signal.substringAfter(':') in ambiguousClassNames
+                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguous
+                else -> false
+            }
+        }
+        facts.methods.keys.removeAll { signal ->
+            signal.substringAfter(':').substringBefore("->") in ambiguous
+        }
+        if (facts.callers.isNotEmpty()) {
+            val iterator = facts.callers.entries.iterator()
+            while (iterator.hasNext()) {
+                val (target, sites) = iterator.next()
+                if (target.descriptor.substringBefore("->") in ambiguous) {
+                    iterator.remove()
+                } else {
+                    sites.removeAll { it.caller.substringBefore("->") in ambiguous }
+                    if (sites.isEmpty()) iterator.remove()
+                }
+            }
+        }
+        if (facts.truncatedTargets.isNotEmpty()) {
+            facts.truncatedTargets.removeAll { target ->
+                target.descriptor.substringBefore("->") in ambiguous ||
+                    truncatedSources[target]?.all { it in ambiguous } == true
+            }
         }
     }
 
@@ -166,6 +212,7 @@ private class DexScanner(
                 if (sites?.contains(site) == true) continue
                 if (caller.length > MAX_CALLER_LENGTH || (sites?.size ?: 0) >= MAX_CALLERS_PER_METHOD || callerCount >= MAX_CALLERS) {
                     facts.truncatedTargets.add(key)
+                    truncatedSources.getOrPut(key) { mutableSetOf() }.add(cls.type)
                 } else {
                     facts.callers.getOrPut(key) { mutableSetOf() }.add(site)
                     callerCount++
