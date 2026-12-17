@@ -70,4 +70,10 @@
     <string name="feature_appdetail_api_profile_personal">Hồ sơ cá nhân</string>
     <string name="feature_appdetail_api_profile_work">Hồ sơ công việc</string>
     <string name="feature_appdetail_api_profile_user">Người dùng %1$d</string>
+    <string name="feature_appdetail_api_sdk_no_matching_components">Không có thành phần phù hợp</string>
+    <string name="feature_appdetail_api_sdk_metadata_unreadable">Không thể đọc danh sách thành phần</string>
+    <string name="feature_appdetail_api_sdk_shared_components">Thành phần dùng chung</string>
+    <plurals name="feature_appdetail_api_sdk_shared_components_count">
+        <item quantity="other">%1$d thành phần dùng chung</item>
+    </plurals>
 </resources>
