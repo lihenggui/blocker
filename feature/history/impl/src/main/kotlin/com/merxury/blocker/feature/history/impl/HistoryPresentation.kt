@@ -60,6 +60,7 @@ internal fun HistorySourceIcon(icon: ImageVector, large: Boolean = false) {
 
 private fun OperationSource.icon(): ImageVector = when (this) {
     OperationSource.APP_DETAIL, OperationSource.DEBLOATER -> BlockerIcons.Apps
+    OperationSource.SHARE_CLEANER -> BlockerIcons.Share
     OperationSource.SEARCH -> BlockerIcons.Search
     OperationSource.GENERAL_RULE, OperationSource.RULE_DETAIL -> BlockerIcons.Rule
     OperationSource.EXTERNAL_PROVIDER -> BlockerIcons.OpenInNew
@@ -88,6 +89,7 @@ internal fun OperationSource.label(): Int = when (this) {
     OperationSource.GENERAL_RULE -> R.string.feature_history_impl_source_general_rule
     OperationSource.RULE_DETAIL -> R.string.feature_history_impl_source_rule_detail
     OperationSource.DEBLOATER -> R.string.feature_history_impl_source_debloater
+    OperationSource.SHARE_CLEANER -> R.string.feature_history_impl_source_share_cleaner
     OperationSource.EXTERNAL_PROVIDER -> R.string.feature_history_impl_source_provider
     OperationSource.IMPORT_BLOCKER_RULE, OperationSource.IMPORT_MAT_RULE -> R.string.feature_history_impl_source_import
     OperationSource.RESET_PM -> R.string.feature_history_impl_source_reset_pm

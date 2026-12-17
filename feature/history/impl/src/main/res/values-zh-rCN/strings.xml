@@ -24,6 +24,7 @@
     <string name="feature_history_impl_source_general_rule">通用规则</string>
     <string name="feature_history_impl_source_rule_detail">规则详情</string>
     <string name="feature_history_impl_source_debloater">应用精简</string>
+    <string name="feature_history_impl_source_share_cleaner">分享清理</string>
     <string name="feature_history_impl_source_provider">其他应用</string>
     <string name="feature_history_impl_source_import_blocker">导入 Blocker 规则</string>
     <string name="feature_history_impl_source_import_mat">导入 MyAndroidTools 规则</string>

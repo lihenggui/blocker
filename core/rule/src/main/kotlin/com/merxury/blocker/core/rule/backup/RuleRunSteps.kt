@@ -25,6 +25,7 @@ import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
@@ -87,7 +88,15 @@ internal suspend fun Flow<ControlEvent>.countControlOutcomes(
         if (event !is ControlEvent.PackageDone) return@collect
         event.outcomes.forEach { outcome ->
             if (outcome.result == ControlResult.SKIPPED) {
-                summary.skip(SkipReason.PROTECTED_COMPONENT)
+                val failure = outcome.failures.values.firstOrNull {
+                    it != ControlFailure.ProtectedComponent && it != ControlFailure.FirewallProtectedComponent
+                }
+                if (failure != null) {
+                    Timber.w("Skipped $goal ${outcome.key.id.flatten()} for user ${outcome.key.userId.value}: ${outcome.failures}")
+                    summary.fail(failure.reason)
+                } else {
+                    summary.skip(SkipReason.PROTECTED_COMPONENT)
+                }
                 return@forEach
             }
             val id = outcome.key.id

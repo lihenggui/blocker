@@ -92,11 +92,25 @@ interface ComponentWriteObserver {
     /** The live settings used to plan the request, read under the package lock. */
     fun onPmRead(settings: Map<ComponentId, PmSetting>) = Unit
 
+    /**
+     * Selects components allowed to proceed with a PackageManager-only change under the package
+     * lock, such as revision or claim-token verification. Excluded components are left untouched
+     * and reported as [ControlResult.SKIPPED] with [ControlFailure.StateNotConfirmed].
+     */
+    suspend fun selectPmChanges(app: AppKey, components: Set<ComponentId>): Set<ComponentId> = components
+
     /** Selects components still owned by a guarded PM restore, under the package lock. */
     suspend fun selectPmRestoreComponents(app: AppKey, components: Set<ComponentId>): Set<ComponentId> = components
 
     /** Checked after the package has been read and immediately before its first write. */
     fun canStart(): Boolean
+
+    /**
+     * Re-checked under the package lock immediately before each PackageManager write dispatch
+     * (after claim preparation), receiving the live executing transport's [identity] so callers
+     * can abort on late channel identity, profile lock, or APK revision changes.
+     */
+    suspend fun canCommitPmWrite(app: AppKey, identity: PrivilegedIdentity?): Boolean = true
 
     /** The IDs acknowledged by the system for a single completed write. */
     fun onWrite(components: Collection<ComponentId>)
@@ -109,6 +123,9 @@ sealed interface ControlEvent {
         val packageName: String,
         val outcomes: List<ComponentOutcome>,
         val pmWrites: Set<ComponentId> = emptySet(),
+        val ifwWrites: Set<ComponentId> = emptySet(),
+        val pmUncertainWrites: Set<ComponentId> = emptySet(),
+        val ifwUncertainWrites: Set<ComponentId> = emptySet(),
     ) : ControlEvent
 
     /**

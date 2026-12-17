@@ -19,6 +19,7 @@ package com.merxury.blocker.core.data.device
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.ControlLayer
@@ -168,14 +169,27 @@ interface ComponentStatusRepository {
      * Restores the layers recorded in a component backup or operation, with PackageManager for providers.
      * Uses the same protection, journaling and read-back as [control].
      */
-    fun restore(request: ControlRequest, operation: OperationScope): Flow<ControlEvent>
+    fun restore(
+        request: ControlRequest,
+        operation: OperationScope,
+        writeObserver: ComponentWriteObserver? = null,
+    ): Flow<ControlEvent>
 
     /**
      * Clears PackageManager blocks found by [disabledByBlocker]. Like [control], stores the
      * read-back and updates the records before emitting the result. Also drops records for
      * changes the system refused even under root or the system UID.
+     *
+     * Under each package's lock, re-verifies that every component still has a confirmed or legacy
+     * Blocker PM block matching [expectedClaims] (when provided) and live [PmSetting.DISABLED], so
+     * a concurrent replacement with a newer or unconfirmed block is never cleared.
      */
-    fun resetPmBlocks(user: UserId, components: List<ComponentDeclaration>, operation: OperationScope): Flow<ControlEvent>
+    fun resetPmBlocks(
+        user: UserId,
+        components: List<ComponentDeclaration>,
+        operation: OperationScope,
+        expectedClaims: Map<ComponentId, PmBlockClaimIdentity> = emptyMap(),
+    ): Flow<ControlEvent>
 
     /**
      * The components Blocker disabled through PackageManager for [user] that are still
@@ -204,6 +218,12 @@ enum class FirewallRead {
     FORCE,
 }
 
+/** Identity of a confirmed or legacy PM block claim captured during enumeration. */
+data class PmBlockClaimIdentity(
+    val recordedAt: Long,
+    val confirmedToken: String?,
+)
+
 /**
  * What [ComponentStatusRepository.disabledByBlocker] found.
  *
@@ -213,12 +233,15 @@ enum class FirewallRead {
  * @property notInstalled recorded components of apps no longer installed for the user; their
  * records are dropped
  * @property notDeclared recorded components the installed app does not declare
+ * @property claimSnapshots claim identities captured when [components] were enumerated, used by
+ * [ComponentStatusRepository.resetPmBlocks] to verify ownership under the package lock
  */
 data class DisabledComponents(
     val components: List<ComponentKey>,
     val unreadableApps: List<AppKey>,
     val notInstalled: Int = 0,
     val notDeclared: Int = 0,
+    val claimSnapshots: Map<ComponentKey, PmBlockClaimIdentity> = emptyMap(),
 )
 
 /** Progress of [ComponentStatusRepository.refreshAll]. */

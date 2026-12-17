@@ -29,7 +29,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParserFactory
 import java.io.File
+import java.io.StringReader
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -508,5 +510,242 @@ class ManifestParserTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun givenValidApk_whenParseManifestDeclarations_thenSkipsLabelResolutionAndMarksFiltersSupported() = runTest {
+        val result = ManifestParser.parseManifestDeclarations(testApkFile)
+        val manifest = result.getOrNull()
+
+        assertNotNull(manifest)
+        assertThat(manifest.application.activities).isNotEmpty()
+        assertThat(manifest.application.activities.all { it.label == null }).isTrue()
+        val allFilters = manifest.application.activities.flatMap { it.intentFilters }
+        assertThat(allFilters).isNotEmpty()
+        assertThat(allFilters.none { it.hasUnsupportedAttributes }).isTrue()
+    }
+
+    @Test
+    fun givenActivityAliasWithMetaData_whenParsingXml_thenParsesAliasAndIsolatesMetaData() {
+        val xml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+                <application>
+                    <meta-data android:name="app.only" android:value="1" />
+                    <activity android:name=".MainActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                    <activity-alias
+                        android:name=".ShareAlias"
+                        android:targetActivity=".MainActivity"
+                        android:enabled="true"
+                        android:permission="com.example.PERM">
+                        <intent-filter android:label="Share Here" android:priority="10">
+                            <action android:name="android.intent.action.SEND" />
+                            <category android:name="android.intent.category.DEFAULT" />
+                            <data android:mimeType="text/plain" />
+                        </intent-filter>
+                        <meta-data android:name="android.service.chooser.chooser_target_service" android:value=".ChooserSvc" />
+                    </activity-alias>
+                    <unknown-tag>
+                        <meta-data android:name="leaked.meta" android:value="bad" />
+                    </unknown-tag>
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val manifest = parseXml(xml)
+
+        assertThat(manifest.application.metaData.map { it.name }).containsExactly("app.only")
+        assertThat(manifest.application.activityAliases).hasSize(1)
+        val alias = manifest.application.activityAliases.single()
+        assertThat(alias.name).isEqualTo(".ShareAlias")
+        assertThat(alias.targetActivity).isEqualTo(".MainActivity")
+        assertThat(alias.enabled).isTrue()
+        assertThat(alias.exported).isTrue()
+        assertThat(alias.exportedExplicit).isNull()
+        assertThat(alias.permission).isEqualTo("com.example.PERM")
+        assertThat(alias.metaData.map { it.name })
+            .containsExactly("android.service.chooser.chooser_target_service")
+        assertThat(alias.intentFilters).hasSize(1)
+        assertThat(alias.intentFilters.single().priority).isEqualTo(10)
+        assertThat(alias.intentFilters.single().label).isEqualTo("Share Here")
+        assertThat(alias.intentFilters.single().hasUnsupportedAttributes).isFalse()
+    }
+
+    @Test
+    fun givenOmittedAndExplicitExported_whenParsingXml_thenAppliesAndroidDefaults() {
+        val xml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+                <application>
+                    <activity android:name=".ImplicitExported">
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                        </intent-filter>
+                    </activity>
+                    <activity android:name=".ImplicitPrivate" />
+                    <activity android:name=".ExplicitPrivateWithFilter" android:exported="false">
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val activities = parseXml(xml).application.activities.associateBy { it.name }
+
+        assertThat(activities.getValue(".ImplicitExported").exported).isTrue()
+        assertThat(activities.getValue(".ImplicitExported").exportedExplicit).isNull()
+        assertThat(activities.getValue(".ImplicitPrivate").exported).isFalse()
+        assertThat(activities.getValue(".ImplicitPrivate").exportedExplicit).isNull()
+        assertThat(activities.getValue(".ExplicitPrivateWithFilter").exported).isFalse()
+        assertThat(activities.getValue(".ExplicitPrivateWithFilter").exportedExplicit).isFalse()
+    }
+
+    @Test
+    fun givenModernAndUnsupportedFilterConstructs_whenParsingXml_thenCapturesDataAndFlagsUnsupported() {
+        val xml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+                <application>
+                    <activity android:name=".ModernActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.VIEW" />
+                            <data
+                                android:scheme="https"
+                                android:host="example.com"
+                                android:pathSuffix=".pdf"
+                                android:pathAdvancedPattern="/docs/.*"
+                                android:mimeGroup="docs" />
+                        </intent-filter>
+                        <intent-filter>
+                            <action android:name="android.intent.action.VIEW" />
+                            <uri-relative-filter-group>
+                                <data android:query="foo=bar" />
+                            </uri-relative-filter-group>
+                        </intent-filter>
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                            <data android:mimeType="text/*" android:futureAttr="1" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val filters = parseXml(xml).application.activities.single().intentFilters
+        assertThat(filters).hasSize(3)
+
+        val modern = filters[0]
+        assertThat(modern.hasUnsupportedAttributes).isFalse()
+        val data = modern.data.single()
+        assertThat(data.pathSuffix).isEqualTo(".pdf")
+        assertThat(data.pathAdvancedPattern).isEqualTo("/docs/.*")
+        assertThat(data.mimeGroup).isEqualTo("docs")
+        assertThat(data.hasUnsupportedAttributes).isFalse()
+
+        val uriRelative = filters[1]
+        assertThat(uriRelative.hasUnsupportedAttributes).isTrue()
+
+        val unknownAttr = filters[2]
+        assertThat(unknownAttr.hasUnsupportedAttributes).isTrue()
+        assertThat(unknownAttr.data.single().hasUnsupportedAttributes).isTrue()
+    }
+
+    @Test
+    fun givenUnknownManifestElementAndDuplicateApplication_whenParsingXml_thenIgnoresNestedApplication() {
+        val xml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                package="com.example.app"
+                android:versionCode="5"
+                android:versionCodeMajor="1">
+                <application>
+                    <activity android:name=".RealActivity" android:exported="true">
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                        </intent-filter>
+                    </activity>
+                </application>
+                <unknown>
+                    <application>
+                        <activity android:name=".FakeActivity" android:exported="true" />
+                    </application>
+                </unknown>
+            </manifest>
+        """.trimIndent()
+
+        val manifest = parseXml(xml)
+
+        assertThat(manifest.longVersionCode).isEqualTo((1L shl 32) or 5L)
+        assertThat(manifest.application.activities.map { it.name }).containsExactly(".RealActivity")
+    }
+
+    @Test
+    fun givenActionlessFilterAndLegacyProviderAndMalformedFilterTags_whenParsingXml_thenAppliesAndroidSemantics() {
+        val xml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+                <uses-sdk android:targetSdkVersion="16" />
+                <application>
+                    <activity android:name=".CategoryOnly">
+                        <intent-filter>
+                            <category android:name="android.intent.category.DEFAULT" />
+                        </intent-filter>
+                    </activity>
+                    <activity android:name=".MalformedFilters" android:exported="true">
+                        <intent-filter android:futureAttr="1">
+                            <action android:name="android.intent.action.SEND" />
+                        </intent-filter>
+                        <intent-filter>
+                            <action />
+                        </intent-filter>
+                        <intent-filter android:autoVerify="@bool/missing">
+                            <action android:name="android.intent.action.VIEW" />
+                        </intent-filter>
+                        <intent-filter>
+                            <action android:name="android.intent.action.SEND" />
+                            <data android:mimeType="@string/missing_mime" />
+                        </intent-filter>
+                        <meta-data android:name="@string/missing_meta" android:value="1" />
+                    </activity>
+                    <activity android:name="@string/missing_activity" android:exported="true" />
+                    <provider android:name=".LegacyProvider" android:authorities="com.example.auth" />
+                </application>
+            </manifest>
+        """.trimIndent()
+
+        val manifest = parseXml(xml)
+        val activities = manifest.application.activities
+        val categoryOnly = activities.first { it.name == ".CategoryOnly" }
+        assertThat(categoryOnly.exported).isFalse()
+
+        val malformed = activities.first { it.name == ".MalformedFilters" }
+        assertThat(malformed.hasUnresolvedMetaData).isTrue()
+        assertThat(malformed.intentFilters).hasSize(4)
+        assertThat(malformed.intentFilters.all { it.hasUnsupportedAttributes }).isTrue()
+
+        val unresolvedName = activities.first { it.name.isEmpty() }
+        assertThat(unresolvedName.name).isEmpty()
+
+        val provider = manifest.application.providers.single()
+        assertThat(provider.exported).isTrue()
+
+        val modernTargetXml = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.modern">
+                <uses-sdk android:minSdkVersion="16" android:targetSdkVersion="35" />
+                <application>
+                    <provider android:name=".ModernProvider" android:authorities="com.example.modern.auth" />
+                </application>
+            </manifest>
+        """.trimIndent()
+        assertThat(parseXml(modernTargetXml).application.providers.single().exported).isFalse()
+    }
+
+    private fun parseXml(xml: String, resolveLabels: Boolean = true) = XmlPullParserFactory.newInstance().apply {
+        isNamespaceAware = true
+    }.newPullParser().let { parser ->
+        parser.setInput(StringReader(xml))
+        ManifestParser.parseManifestXml(parser, resources = null, resolveLabels = resolveLabels)
     }
 }

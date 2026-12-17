@@ -29,6 +29,7 @@ import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentOutcome
+import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
@@ -81,7 +82,15 @@ class PmBlockRecordsTest : DeviceRepositoryTestBase() {
                     val refusal = if (declaration.id in refused) ControlFailure.NotPermitted("protected", identity) else null
                     apply(request, declaration, refusal, declaration.id in unreadable)
                 }
-                outcomes.groupBy { it.key.id.packageName }.forEach { (packageName, done) -> emit(ControlEvent.PackageDone(packageName, done)) }
+                outcomes.groupBy { it.key.id.packageName }.forEach { (packageName, done) ->
+                    val writes = done.filter { outcome ->
+                        outcome.result == ControlResult.ACHIEVED &&
+                            outcome.key.id !in refused &&
+                            outcome.key.id !in unreadable &&
+                            ControlLayer.PACKAGE_MANAGER in request.components.first { it.id == outcome.key.id }.layersFor(request.layers, request.goal)
+                    }.mapTo(mutableSetOf()) { it.key.id }
+                    emit(ControlEvent.PackageDone(packageName, done, pmWrites = writes))
+                }
                 emit(ControlEvent.Finished(outcomes.count { it.result == ControlResult.ACHIEVED }, 0, outcomes.count { it.result != ControlResult.ACHIEVED }))
             }
         }
@@ -418,7 +427,8 @@ class PmBlockRecordsTest : DeviceRepositoryTestBase() {
         val keys = (found as ReadResult.Success).value.components
         repository.run(OWNER, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), *listOf(MAIN, SYNC).filter { it.key() in keys }.toTypedArray())
 
-        assertThat(found.value).isEqualTo(DisabledComponents(listOf(MAIN.key(), SYNC.key()), emptyList()))
+        assertThat(found.value.copy(claimSnapshots = emptyMap())).isEqualTo(DisabledComponents(listOf(MAIN.key(), SYNC.key()), emptyList()))
+        assertThat(found.value.claimSnapshots.keys).containsExactly(MAIN.key(), SYNC.key())
         assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DEFAULT)
         assertThat(system.settings[OWNER to SYNC.id]).isEqualTo(PmSetting.DEFAULT)
         assertThat(system.settings[OWNER to SELF_OFF.id]).isEqualTo(PmSetting.DISABLED)
@@ -432,9 +442,10 @@ class PmBlockRecordsTest : DeviceRepositoryTestBase() {
         repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN, SYNC)
         system.put(OWNER, SYNC, PmSetting.DEFAULT)
 
-        val found = repository.disabledByBlocker(OWNER)
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
 
-        assertThat(found).isEqualTo(ReadResult.Success(DisabledComponents(listOf(MAIN.key()), emptyList())))
+        assertThat(found.copy(claimSnapshots = emptyMap())).isEqualTo(DisabledComponents(listOf(MAIN.key()), emptyList()))
+        assertThat(found.claimSnapshots.keys).containsExactly(MAIN.key())
         assertThat(recorded()).containsExactly(MAIN.key())
     }
 
@@ -448,9 +459,10 @@ class PmBlockRecordsTest : DeviceRepositoryTestBase() {
         pmBlocks.record(listOf(ComponentKey(ComponentId(PKG, "$PKG.Undeclared"), OWNER)))
         system.pmFailures[OTHER_PKG] = ReadFailure.ChannelUnavailable
 
-        val found = repository.disabledByBlocker(OWNER)
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
 
-        assertThat(found).isEqualTo(ReadResult.Success(DisabledComponents(listOf(MAIN.key()), listOf(AppKey(OTHER_PKG, OWNER)), notInstalled = 2, notDeclared = 1)))
+        assertThat(found.copy(claimSnapshots = emptyMap())).isEqualTo(DisabledComponents(listOf(MAIN.key()), listOf(AppKey(OTHER_PKG, OWNER)), notInstalled = 2, notDeclared = 1))
+        assertThat(found.claimSnapshots.keys).containsExactly(MAIN.key())
         // The refresh dropped the undeclared one; the unreadable app keeps its record.
         assertThat(recorded()).containsExactly(MAIN.key(), OTHER_TRACKER.key()).inOrder()
     }
@@ -505,5 +517,447 @@ class PmBlockRecordsTest : DeviceRepositoryTestBase() {
         assertThat(system.settings[OWNER to SYNC.id]).isEqualTo(PmSetting.DISABLED)
         val next = repository.disabledByBlocker(OWNER) as ReadResult.Success
         assertThat(next.value.components).containsExactlyElementsIn(remaining.map { it.key() })
+    }
+
+    @Test
+    fun givenManifestDisabledAndExplicitlyEnabled_whenBlocked_thenPriorEnabledSettingAndTokenArePersisted() = runTest {
+        val repository = components(
+            backgroundScope,
+            readInstallationStamp = { "1000/sig-abc" },
+            nextClaimToken = { "tok-1" },
+        )
+        val hidden = ComponentDeclaration(ComponentId(PKG, "$PKG.HiddenShare"), ComponentType.ACTIVITY, exported = true, enabledInManifest = false)
+        system.install(installedApp(PKG, OWNER), hidden)
+        system.put(OWNER, hidden, PmSetting.ENABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+        controlThroughSystem()
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), hidden)
+
+        val stored = pmBlocks.recordsFor(AppKey(PKG, OWNER)).single()
+        assertThat(stored.previousSetting).isEqualTo(PmSetting.ENABLED)
+        assertThat(stored.installationStamp).isEqualTo("1000/sig-abc")
+        assertThat(stored.confirmedToken).isEqualTo("tok-1")
+        assertThat(recorded()).containsExactly(hidden.key())
+    }
+
+    @Test
+    fun givenStaleDefaultClaimAndAppSelfEnables_whenBlockedAgain_thenClaimIsReplacedWithEnabledPreviousSetting() = runTest {
+        var tokens = 0
+        val repository = components(
+            backgroundScope,
+            readInstallationStamp = { "1000/sig-abc" },
+            nextClaimToken = { "tok-${++tokens}" },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        repository.refresh(AppKey(PKG, OWNER))
+        controlThroughSystem()
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN)
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER)).single().previousSetting).isEqualTo(PmSetting.DEFAULT)
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER)).single().confirmedToken).isEqualTo("tok-1")
+
+        // App re-enables itself outside Blocker before any refresh runs.
+        system.put(OWNER, MAIN, PmSetting.ENABLED)
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN)
+
+        val updated = pmBlocks.recordsFor(AppKey(PKG, OWNER)).single()
+        assertThat(updated.previousSetting).isEqualTo(PmSetting.ENABLED)
+        assertThat(updated.confirmedToken).isEqualTo("tok-2")
+    }
+
+    @Test
+    fun givenUnconfirmedPreparedBlock_whenListingConfirmedBlocksAndResetting_thenExcludedUntilRefreshed() = runTest {
+        val repository = installed(backgroundScope)
+        controlThroughSystem(unreadable = setOf(MAIN.id))
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN)
+
+        // Prepared record survives an unreadable read-back, but stays unconfirmed.
+        val raw = pmBlocks.recordsFor(AppKey(PKG, OWNER)).single()
+        assertThat(raw.previousSetting).isEqualTo(PmSetting.DEFAULT)
+        assertThat(raw.confirmedToken).isNull()
+        assertThat(raw.isConfirmedOrLegacy).isFalse()
+        assertThat(recorded()).isEmpty()
+        assertThat((repository.disabledByBlocker(OWNER) as ReadResult.Success).value.components).isEmpty()
+
+        // Once a live refresh sees the component is actually DEFAULT, the stale prepared record is pruned.
+        system.put(OWNER, MAIN, PmSetting.DEFAULT)
+        repository.refresh(AppKey(PKG, OWNER))
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER))).isEmpty()
+    }
+
+    @Test
+    fun givenPmOnlyBlockWithConcurrentIfwChange_whenRecorded_thenOnlyPmTransitionIsRecordedInHistory() = runTest {
+        val repository = components(backgroundScope, nextClaimToken = { "tok-pm" })
+        system.install(installedApp(PKG, OWNER), MAIN)
+        repository.refresh(AppKey(PKG, OWNER))
+        componentControl.beforeIfw = mapOf(MAIN.id to IfwBlock.NOT_BLOCKED)
+        componentControl.apply = { request ->
+            flow {
+                system.put(OWNER, MAIN, PmSetting.DISABLED)
+                val outcome = ComponentOutcome(
+                    MAIN.key(),
+                    ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+                    ControlResult.ACHIEVED,
+                    emptyMap(),
+                )
+                emit(ControlEvent.PackageDone(PKG, listOf(outcome), pmWrites = setOf(MAIN.id)))
+                emit(ControlEvent.Finished(achieved = 1, partial = 0, failed = 0))
+            }
+        }
+
+        val scope = operation()
+        repository.control(ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER)), scope).toList()
+
+        val op = historyDb.operationHistoryDao().observeOperations().first().single()
+        val entry = historyDb.operationHistoryDao().getEntries(op.id).single()
+        assertThat(entry.beforePm).isEqualTo(PmSetting.DEFAULT)
+        assertThat(entry.afterPm).isEqualTo(PmSetting.DISABLED)
+        assertThat(entry.beforeIfw).isEqualTo(IfwBlock.NOT_BLOCKED)
+        assertThat(entry.afterIfw).isEqualTo(IfwBlock.NOT_BLOCKED)
+        assertThat(entry.pmClaimToken).isEqualTo("tok-pm")
+    }
+
+    @Test
+    fun givenRealControllerAndGuardRejectsA_whenAppSelfDisablesADuringWriteOfB_thenAHasNoClaimAndNoHistory() = runTest {
+        val realControl = realControl {
+            // While B is being disabled, the target app disables A on its own before read-back.
+            system.put(OWNER, MAIN, PmSetting.DISABLED)
+        }
+        val repository = components(backgroundScope, control = realControl, nextClaimToken = { "tok-b" })
+        system.install(installedApp(PKG, OWNER), MAIN, SYNC)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        val guard = object : ComponentWriteObserver {
+            override suspend fun selectPmChanges(app: AppKey, components: Set<ComponentId>) = components - MAIN.id
+
+            override fun canStart() = true
+
+            override fun onWrite(components: Collection<ComponentId>) = Unit
+        }
+        val request = ControlRequest(OWNER, listOf(MAIN, SYNC), ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER))
+        val events = repository.control(request, keepKnownState = false, writeObserver = guard, operation = operation()).toList()
+
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+        assertThat(done.outcomes.single { it.key.id == MAIN.id }.result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(done.outcomes.single { it.key.id == SYNC.id }.result).isEqualTo(ControlResult.ACHIEVED)
+        // Only B acquired a claim and an operation history entry; A's self-disable was never claimed or recorded.
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER)).map { it.className }).containsExactly(SYNC.id.className)
+        val op = historyDb.operationHistoryDao().observeOperations().first().single()
+        val entries = historyDb.operationHistoryDao().getEntries(op.id)
+        assertThat(entries.map { it.componentName }).containsExactly(SYNC.id.className)
+        assertThat(entries.single().pmClaimToken).isEqualTo("tok-b")
+    }
+
+    @Test
+    fun givenResetEnumeratesConfirmedClaim_whenClaimIsReplacedByPendingOrNewerClaim_thenResetSkipsUnderLock() = runTest {
+        val realControl = realControl()
+        var tokens = 0
+        val repository = components(backgroundScope, control = realControl, nextClaimToken = { "tok-${++tokens}" })
+        system.install(installedApp(PKG, OWNER), MAIN, SYNC)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN, SYNC)
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
+        assertThat(found.components).containsExactly(MAIN.key(), SYNC.key())
+
+        // Replace MAIN's claim with an unconfirmed prepared block, and replace SYNC's claim with a newer confirmed token.
+        pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(MAIN.id to PmSetting.DEFAULT), installationStamp = "1/s")
+        val newSync = pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(SYNC.id to PmSetting.DEFAULT), installationStamp = "1/s")
+        pmBlocks.confirm(newSync, "tok-newer")
+
+        val expected = found.claimSnapshots.mapKeys { it.key.id }
+        val events = repository.resetPmBlocks(OWNER, listOf(MAIN, SYNC), operation(), expected).toList()
+
+        val outcomes = events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes
+        assertThat(outcomes.map { it.result }).containsExactly(ControlResult.SKIPPED, ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
+        assertThat(system.settings[OWNER to SYNC.id]).isEqualTo(PmSetting.DISABLED)
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER)).single { it.className == SYNC.id.className }.confirmedToken).isEqualTo("tok-newer")
+    }
+
+    @Test
+    fun givenUnconfirmedPreparedClaim_whenCheckedByContainsAndTakenOverByWake_thenOwnershipIsConsistent() = runTest {
+        pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(MAIN.id to PmSetting.DEFAULT), installationStamp = "1/s")
+
+        assertThat(pmBlocks.contains(MAIN.key())).isFalse()
+        assertThat(pmBlocks.of(OWNER)).isEmpty()
+
+        // Legacy seeder (recordNew) must not overwrite an existing prepared row.
+        assertThat(pmBlocks.recordNew(listOf(MAIN.key()))).isEmpty()
+        assertThat(pmBlocks.contains(MAIN.key())).isFalse()
+
+        // Verified Wake takeover atomically promotes the unconfirmed row into a stamp-bound claim.
+        val promoted = pmBlocks.takeOverWakeBlocks(listOf(MAIN.key()), installationStamp = "1/s", confirmedToken = "tok-wake")
+        assertThat(promoted).hasSize(1)
+        assertThat(promoted.single().installationStamp).isEqualTo("1/s")
+        assertThat(promoted.single().confirmedToken).isEqualTo("tok-wake")
+        assertThat(pmBlocks.contains(MAIN.key())).isTrue()
+        assertThat(pmBlocks.of(OWNER)).containsExactly(MAIN.key())
+
+        // Takeover never overwrites an already confirmed claim.
+        val confirmed = pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(SYNC.id to PmSetting.ENABLED), installationStamp = "1/s").let {
+            pmBlocks.confirm(it, "tok-confirmed")
+        }
+        assertThat(pmBlocks.takeOverWakeBlocks(listOf(SYNC.key()), installationStamp = "1/s", confirmedToken = "tok-wake-2")).isEmpty()
+        assertThat(pmBlocks.recordsFor(AppKey(PKG, OWNER)).single { it.className == SYNC.id.className }).isEqualTo(confirmed.single())
+    }
+
+    @Test
+    fun givenResetWithRecordedInstallationStamp_whenAppReinstalledOrStampUnreadable_thenResetSkipsAndPreservesRecord() = runTest {
+        val realControl = realControl()
+        var currentStamp: String? = "1000/sig-old"
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { currentStamp },
+            nextClaimToken = { "tok-1" },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN)
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
+        val expected = found.claimSnapshots.mapKeys { it.key.id }
+
+        // Case 1: app was reinstalled with a different stamp
+        currentStamp = "2000/sig-new"
+        val reinstalledEvents = repository.resetPmBlocks(OWNER, listOf(MAIN), operation(), expected).toList()
+        assertThat(reinstalledEvents.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
+
+        // Case 2: live stamp temporarily unreadable -> fail closed
+        currentStamp = null
+        val unreadableEvents = repository.resetPmBlocks(OWNER, listOf(MAIN), operation(), expected).toList()
+        assertThat(unreadableEvents.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenIfwAlreadyBlockedExternally_whenIfwBlockRunsWithoutWriting_thenNoHistoryEntryIsRecorded() = runTest {
+        val realControl = realControl()
+        val repository = components(backgroundScope, control = realControl)
+        system.install(installedApp(PKG, OWNER), MAIN)
+        repository.refresh(AppKey(PKG, OWNER))
+        // External rule file adds an IFW block before setBlocked runs, without notifying cache first.
+        store.setBlocked(PKG, mapOf(MAIN to true))
+
+        repository.run(OWNER, ControlGoal.BLOCK, setOf(ControlLayer.INTENT_FIREWALL), MAIN)
+
+        assertThat(historyDb.operationHistoryDao().observeOperations().first()).isEmpty()
+    }
+
+    @Test
+    fun givenSameOperationPmUnblockThenIfwBlockWithUnknownPmReadBack_whenRecorded_thenPmUnblockIsPreserved() = runTest {
+        val realControl = realControl()
+        val repository = components(backgroundScope, control = realControl, readInstallationStamp = { "1000/sig" })
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        val scope = operation()
+        repository.control(ControlRequest(OWNER, listOf(MAIN), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)), scope).toList()
+
+        // Second request in the same operation only writes IFW; PM read-back fails with UNKNOWN.
+        system.afterPmRead = { system.pmFailures[PKG] = ReadFailure.ChannelUnavailable }
+        repository.control(ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, setOf(ControlLayer.INTENT_FIREWALL)), scope).toList()
+
+        val op = historyDb.operationHistoryDao().observeOperations().first().single()
+        val recorded = historyDb.operationHistoryDao().getEntries(op.id).single()
+        assertThat(recorded.beforePm).isEqualTo(PmSetting.DISABLED)
+        assertThat(recorded.afterPm).isEqualTo(PmSetting.DEFAULT)
+        assertThat(recorded.beforeIfw).isEqualTo(IfwBlock.NOT_BLOCKED)
+        assertThat(recorded.afterIfw).isEqualTo(IfwBlock.BLOCKED)
+        assertThat(recorded.installationStamp).isEqualTo("1000/sig")
+    }
+
+    @Test
+    fun givenV2ConfirmedClaimWithoutInstallationStamp_whenResetting_thenResetFailsClosedAndSkips() = runTest {
+        val realControl = realControl()
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { "2000/install-b" },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+        // V2 confirmed claim whose stamp was unavailable at block time.
+        pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(MAIN.id to PmSetting.DEFAULT), installationStamp = null).also {
+            pmBlocks.confirm(it, "tok-nostamp")
+        }
+
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
+        val events = repository.resetPmBlocks(OWNER, listOf(MAIN), operation(), found.claimSnapshots.mapKeys { it.key.id }).toList()
+
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenAppReinstalledMidUnblock_whenRecorded_thenInstallationStampIsNotBoundToNewInstall() = runTest {
+        var currentStamp = "1000/install-a"
+        val realControl = realControl {
+            // App gets replaced by install B between pre-write stamp capture and read-back.
+            currentStamp = "2000/install-b"
+        }
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { currentStamp },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        repository.run(OWNER, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), MAIN)
+
+        val op = historyDb.operationHistoryDao().observeOperations().first().single()
+        val entry = historyDb.operationHistoryDao().getEntries(op.id).single()
+        assertThat(entry.installationStamp).isNull()
+    }
+
+    @Test
+    fun givenAppReinstalledAfterInitialPmRead_whenUnblocking_thenSkipsWriteAndRecordsNoHistory() = runTest {
+        var currentStamp = "1000/install-a"
+        var pmWriteCalls = 0
+        var reinstalled = false
+        val realControl = realControl { pmWriteCalls++ }
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { currentStamp },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+        system.afterPmRead = {
+            if (!reinstalled) {
+                reinstalled = true
+                // Install A was just read as DISABLED; reinstall to B resets it to DEFAULT before write.
+                currentStamp = "2000/install-b"
+                system.put(OWNER, MAIN, PmSetting.DEFAULT)
+            }
+        }
+
+        val events = repository.control(
+            ControlRequest(OWNER, listOf(MAIN), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
+            operation = operation(),
+        ).toList()
+
+        assertThat(pmWriteCalls).isEqualTo(0)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(historyDb.operationHistoryDao().observeOperations().first()).isEmpty()
+    }
+
+    @Test
+    fun givenAppReinstalledAfterResetGuardCheck_whenResettingPmBlocks_thenSkipsWriteAndLeavesNewInstallUntouched() = runTest {
+        var currentStamp = "1000/install-a"
+        var stampReads = 0
+        var pmWriteCalls = 0
+        val realControl = realControl { pmWriteCalls++ }
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = {
+                val value = currentStamp
+                stampReads++
+                // Read #1: beforePackageRead (A). Read #2: resetGuard.selectPmChanges (A).
+                // Flip to install B right after selectPmChanges passes, before canCommitPmWrite (Read #3).
+                if (stampReads == 2) currentStamp = "2000/install-b"
+                value
+            },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+        pmBlocks.prepareBlock(AppKey(PKG, OWNER), mapOf(MAIN.id to PmSetting.DEFAULT), installationStamp = "1000/install-a").also {
+            pmBlocks.confirm(it, "tok-a")
+        }
+
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
+        val events = repository.resetPmBlocks(
+            OWNER,
+            listOf(MAIN),
+            operation(),
+            found.claimSnapshots.mapKeys { it.key.id },
+        ).toList()
+
+        assertThat(pmWriteCalls).isEqualTo(0)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
+        assertThat(historyDb.operationHistoryDao().observeOperations().first()).isEmpty()
+    }
+
+    @Test
+    fun givenInstallationStampUnavailable_whenBlocking_thenRefusesPmWriteAndConfirmsNoClaim() = runTest {
+        var pmWriteCalls = 0
+        val realControl = realControl { pmWriteCalls++ }
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { null },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        val events = repository.control(
+            ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
+            operation = operation(),
+        ).toList()
+
+        assertThat(pmWriteCalls).isEqualTo(0)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isNull()
+        assertThat(pmBlocks.of(OWNER)).isEmpty()
+        assertThat(historyDb.operationHistoryDao().observeOperations().first()).isEmpty()
+    }
+
+    @Test
+    fun givenWakeTakeoverClaim_whenAppReinstalled_thenResetSkipsNewInstall() = runTest {
+        var currentStamp = "1000/install-a"
+        var pmWriteCalls = 0
+        val realControl = realControl { pmWriteCalls++ }
+        val repository = components(
+            backgroundScope,
+            control = realControl,
+            readInstallationStamp = { currentStamp },
+            claimedWakeBlocks = { _, candidates -> candidates.toList() },
+        )
+        system.install(installedApp(PKG, OWNER), MAIN)
+        system.put(OWNER, MAIN, PmSetting.DISABLED)
+        repository.refresh(AppKey(PKG, OWNER))
+
+        // Taking over an already-disabled wake component must bind the claim to install A's stamp.
+        repository.control(
+            ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
+            operation = operation(),
+        ).toList()
+        val record = pmBlocks.recordsFor(AppKey(PKG, OWNER)).single()
+        assertThat(record.installationStamp).isEqualTo("1000/install-a")
+        assertThat(record.confirmedToken).isNotNull()
+
+        // App is reinstalled as B and B itself disables MAIN. Reset must NOT touch install B.
+        currentStamp = "2000/install-b"
+        val found = (repository.disabledByBlocker(OWNER) as ReadResult.Success).value
+        val events = repository.resetPmBlocks(
+            OWNER,
+            listOf(MAIN),
+            operation(),
+            found.claimSnapshots.mapKeys { it.key.id },
+        ).toList()
+
+        assertThat(pmWriteCalls).isEqualTo(0)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().outcomes.single().result)
+            .isEqualTo(ControlResult.SKIPPED)
+        assertThat(system.settings[OWNER to MAIN.id]).isEqualTo(PmSetting.DISABLED)
     }
 }

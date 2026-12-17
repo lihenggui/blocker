@@ -21,6 +21,10 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.component.IfwBlock
+import com.merxury.blocker.core.model.component.PmSetting
+import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
@@ -35,16 +39,14 @@ import java.io.File
 class OperationHistorySchemaTest {
     @get:Rule val folder = TemporaryFolder()
 
-    @Test
-    fun givenExportedVersionOneSchema_whenOpened_thenRoomValidatesTheTables() {
-        val schema = File("schemas/com.merxury.blocker.core.database.history.OperationHistoryDatabase/1.json")
-        val exported = JSONObject(schema.readText()).getJSONObject("database")
+    private val schemas = File("schemas/com.merxury.blocker.core.database.history.OperationHistoryDatabase")
+
+    private fun createVersion(version: Int, fill: (SQLiteDatabase) -> Unit = {}): Pair<File, JSONObject> {
+        val exported = JSONObject(File(schemas, "$version.json").readText()).getJSONObject("database")
         val entities = exported.getJSONArray("entities")
         val tables = List(entities.length()) { entities.getJSONObject(it) }
-        assertThat(exported.getInt("version")).isEqualTo(1)
-        assertThat(tables.map { it.getString("tableName") }).containsExactly("operation", "operation_entry")
-
-        val file = File(folder.root, OPERATION_HISTORY_DATABASE_NAME)
+        val file = folder.newFile("${OPERATION_HISTORY_DATABASE_NAME}_v$version")
+        file.delete()
         SQLiteDatabase.openOrCreateDatabase(file, null).use { database ->
             for (table in tables) {
                 val tableName = table.getString("tableName")
@@ -54,8 +56,25 @@ class OperationHistorySchemaTest {
                     database.execSQL(indices.getJSONObject(i).getString("createSql").replace("\${TABLE_NAME}", tableName))
                 }
             }
+            fill(database)
             // Leave out the Room identity table so opening the file validates its actual schema.
             database.version = exported.getInt("version")
+        }
+        return file to exported
+    }
+
+    @Test
+    fun givenExportedVersionOneSchema_whenOpened_thenMigrationPreservesEntries() = runTest {
+        val (file, _) = createVersion(1) { db ->
+            db.execSQL("INSERT INTO operation (id, timestamp, source, ref, undone_by_operation_id) VALUES (1, 1000, 'APP_DETAIL', 'com.example', NULL)")
+            db.execSQL(
+                """
+                INSERT INTO operation_entry
+                (operation_id, user_id, package_name, component_name, component_type, before_pm, after_pm, before_ifw, after_ifw)
+                VALUES (1, 0, 'com.example', 'com.example.Share', 'ACTIVITY', 'DEFAULT', 'DISABLED', 'NOT_BLOCKED', 'NOT_BLOCKED'),
+                       (1, 0, 'com.example', 'com.example.Uncertain', 'SERVICE', 'DEFAULT', 'UNKNOWN', 'NOT_BLOCKED', 'UNKNOWN')
+                """.trimIndent(),
+            )
         }
 
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), OperationHistoryDatabase::class.java, file.path)
@@ -63,8 +82,54 @@ class OperationHistorySchemaTest {
             .allowMainThreadQueries()
             .build()
         try {
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(2)
+            val entries = room.operationHistoryDao().getEntries(1)
+            assertThat(entries).containsExactly(
+                OperationEntryEntity(
+                    operationId = 1,
+                    userId = 0,
+                    packageName = "com.example",
+                    componentName = "com.example.Share",
+                    componentType = ComponentType.ACTIVITY,
+                    beforePm = PmSetting.DEFAULT,
+                    afterPm = PmSetting.DISABLED,
+                    beforeIfw = IfwBlock.NOT_BLOCKED,
+                    afterIfw = IfwBlock.NOT_BLOCKED,
+                    pmClaimToken = null,
+                    pmUncertain = false,
+                    ifwUncertain = false,
+                ),
+                OperationEntryEntity(
+                    operationId = 1,
+                    userId = 0,
+                    packageName = "com.example",
+                    componentName = "com.example.Uncertain",
+                    componentType = ComponentType.SERVICE,
+                    beforePm = PmSetting.DEFAULT,
+                    afterPm = PmSetting.UNKNOWN,
+                    beforeIfw = IfwBlock.NOT_BLOCKED,
+                    afterIfw = IfwBlock.UNKNOWN,
+                    pmClaimToken = null,
+                    pmUncertain = true,
+                    ifwUncertain = true,
+                ),
+            )
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun givenExportedVersionTwoSchema_whenOpened_thenRoomValidatesTheTables() {
+        val (file, exported) = createVersion(2)
+
+        val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), OperationHistoryDatabase::class.java, file.path)
+            .addMigrations(*OPERATION_HISTORY_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
             val database = room.openHelper.readableDatabase
-            assertThat(database.version).isEqualTo(1)
+            assertThat(database.version).isEqualTo(2)
             database.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 assertThat(cursor.moveToFirst()).isTrue()
                 assertThat(cursor.getString(0)).isEqualTo(exported.getString("identityHash"))

@@ -16,14 +16,11 @@
 
 package com.merxury.blocker.core.utils
 
-import android.content.res.AssetManager
-import android.content.res.Configuration
 import android.content.res.Resources
-import android.content.res.XmlResourceParser
-import android.util.DisplayMetrics
 import com.merxury.blocker.core.model.manifest.AndroidManifest
 import com.merxury.blocker.core.model.manifest.IntentFilterData
 import com.merxury.blocker.core.model.manifest.ManifestActivity
+import com.merxury.blocker.core.model.manifest.ManifestActivityAlias
 import com.merxury.blocker.core.model.manifest.ManifestApplication
 import com.merxury.blocker.core.model.manifest.ManifestIntentFilter
 import com.merxury.blocker.core.model.manifest.ManifestMetaData
@@ -38,7 +35,6 @@ import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import timber.log.Timber
-import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
@@ -51,30 +47,85 @@ import java.io.IOException
  */
 object ManifestParser {
 
-    private const val NAMESPACE_ANDROID = "http://schemas.android.com/apk/res/android"
+    private val KNOWN_FILTER_ATTRIBUTES = setOf(
+        "label",
+        "icon",
+        "logo",
+        "roundIcon",
+        "banner",
+        "priority",
+        "order",
+        "autoVerify",
+    )
 
-    private class ParserContext(
-        val parser: XmlResourceParser,
-        val resources: Resources,
-        val assetManager: AssetManager,
-    ) : Closeable {
-        override fun close() = assetManager.use { parser.close() }
-    }
+    private val KNOWN_NAME_ONLY_ATTRIBUTES = setOf("name")
+
+    private val KNOWN_DATA_ATTRIBUTES = setOf(
+        "scheme",
+        "host",
+        "port",
+        "path",
+        "pathPrefix",
+        "pathPattern",
+        "pathSuffix",
+        "pathAdvancedPattern",
+        "mimeType",
+        "mimeGroup",
+    )
+
+    private data class ComponentChildren(
+        val intentFilters: List<ManifestIntentFilter>,
+        val metaData: List<ManifestMetaData>,
+        val hasUnresolvedMetaData: Boolean,
+    )
 
     /**
-     * Parses an APK file and returns its complete manifest representation.
-     *
-     * @param apkFile The APK file to parse
-     * @param dispatcher The coroutine dispatcher for I/O operations
-     * @return Result containing the parsed AndroidManifest or an error
+     * Parses an APK file and returns its complete manifest representation, resolving resource
+     * labels for display.
      */
     suspend fun parseManifest(
         apkFile: File,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Result<AndroidManifest> = parseApk(
+        apkFile = apkFile,
+        extraAssetPaths = emptyList(),
+        resolveLabels = true,
+        dispatcher = dispatcher,
+    )
+
+    /**
+     * Parses an APK file for structural component, alias, intent-filter, and metadata declarations
+     * without resolving display labels from resources.
+     *
+     * Pass [extraAssetPaths] (such as the base APK when parsing a split APK) so resource-backed
+     * manifest attributes in split manifests resolve against the base resource table.
+     */
+    suspend fun parseManifestDeclarations(
+        apkFile: File,
+        extraAssetPaths: List<File> = emptyList(),
+        dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    ): Result<AndroidManifest> = parseApk(
+        apkFile = apkFile,
+        extraAssetPaths = extraAssetPaths,
+        resolveLabels = false,
+        dispatcher = dispatcher,
+    )
+
+    private suspend fun parseApk(
+        apkFile: File,
+        extraAssetPaths: List<File>,
+        resolveLabels: Boolean,
+        dispatcher: CoroutineDispatcher,
     ): Result<AndroidManifest> = withContext(dispatcher) {
         try {
-            getParserContext(apkFile).use { context ->
-                Result.success(parseManifestXml(context.parser, context.resources))
+            openManifestParserContext(apkFile, extraAssetPaths).use { context ->
+                Result.success(
+                    parseManifestXml(
+                        parser = context.parser,
+                        resources = context.resources,
+                        resolveLabels = resolveLabels,
+                    ),
+                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -90,9 +141,14 @@ object ManifestParser {
         }
     }
 
-    private fun parseManifestXml(parser: XmlResourceParser, resources: Resources): AndroidManifest {
+    internal fun parseManifestXml(
+        parser: XmlPullParser,
+        resources: Resources? = null,
+        resolveLabels: Boolean = true,
+    ): AndroidManifest {
         var packageName = ""
         var versionCode: Int? = null
+        var versionCodeMajor: Int? = null
         var versionName: String? = null
         var minSdkVersion: Int? = null
         var targetSdkVersion: Int? = null
@@ -102,53 +158,79 @@ object ManifestParser {
 
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
+            if (parser.name != "manifest") {
+                skipXmlSubtree(parser)
+                continue
+            }
 
-            when (parser.name) {
-                "manifest" -> {
-                    packageName = parser.getAttributeValue(null, "package") ?: ""
-                    versionCode = parser.getAttributeIntValue(NAMESPACE_ANDROID, "versionCode", -1)
-                        .takeIf { it != -1 }
-                    versionName = parser.getAttributeValue(NAMESPACE_ANDROID, "versionName")
+            packageName = parser.getAttributeValue(null, "package") ?: ""
+            versionCode = getAndroidIntAttr(parser, "versionCode", resources)
+            versionCodeMajor = getAndroidIntAttr(parser, "versionCodeMajor", resources)
+            versionName = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "versionName")
+
+            val manifestDepth = parser.depth
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.END_TAG && parser.depth == manifestDepth) {
+                    break
                 }
+                if (parser.eventType != XmlPullParser.START_TAG) continue
 
-                "uses-sdk" -> {
-                    minSdkVersion = parser.getAttributeIntValue(NAMESPACE_ANDROID, "minSdkVersion", -1)
-                        .takeIf { it != -1 }
-                    targetSdkVersion = parser.getAttributeIntValue(NAMESPACE_ANDROID, "targetSdkVersion", -1)
-                        .takeIf { it != -1 }
-                }
-
-                "uses-permission" -> {
-                    val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name")
-                    if (name != null) {
-                        usesPermissions.add(ManifestPermission(name = name))
+                when (parser.name) {
+                    "uses-sdk" -> {
+                        minSdkVersion = getAndroidIntAttr(parser, "minSdkVersion", resources)
+                        targetSdkVersion = getAndroidIntAttr(parser, "targetSdkVersion", resources)
+                        skipXmlSubtree(parser)
                     }
-                }
 
-                "permission" -> {
-                    val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name")
-                    val protectionLevel = parser.getAttributeValue(NAMESPACE_ANDROID, "protectionLevel")
-                    val description = parser.getAttributeValue(NAMESPACE_ANDROID, "description")
-                    if (name != null) {
-                        permissions.add(
-                            ManifestPermission(
-                                name = name,
-                                protectionLevel = protectionLevel,
-                                description = description,
-                            ),
-                        )
+                    "uses-permission" -> {
+                        val name = resolveAndroidStringAttr(parser, "name", resources).value
+                        if (name != null) {
+                            usesPermissions.add(ManifestPermission(name = name))
+                        }
+                        skipXmlSubtree(parser)
                     }
-                }
 
-                "application" -> {
-                    application = parseApplication(parser, resources, packageName)
+                    "permission" -> {
+                        val name = resolveAndroidStringAttr(parser, "name", resources).value
+                        val protectionLevel = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "protectionLevel")
+                        val description = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "description")
+                        if (name != null) {
+                            permissions.add(
+                                ManifestPermission(
+                                    name = name,
+                                    protectionLevel = protectionLevel,
+                                    description = description,
+                                ),
+                            )
+                        }
+                        skipXmlSubtree(parser)
+                    }
+
+                    "application" -> {
+                        if (application == null) {
+                            application = parseApplication(
+                                parser = parser,
+                                resources = resources,
+                                packageName = packageName,
+                                minSdkVersion = minSdkVersion,
+                                targetSdkVersion = targetSdkVersion,
+                                resolveLabels = resolveLabels,
+                            )
+                        } else {
+                            skipXmlSubtree(parser)
+                        }
+                    }
+
+                    else -> skipXmlSubtree(parser)
                 }
             }
+            break
         }
 
         return AndroidManifest(
             packageName = packageName,
             versionCode = versionCode,
+            versionCodeMajor = versionCodeMajor,
             versionName = versionName,
             minSdkVersion = minSdkVersion,
             targetSdkVersion = targetSdkVersion,
@@ -159,17 +241,21 @@ object ManifestParser {
     }
 
     private fun parseApplication(
-        parser: XmlResourceParser,
-        resources: Resources,
+        parser: XmlPullParser,
+        resources: Resources?,
         packageName: String,
+        minSdkVersion: Int?,
+        targetSdkVersion: Int?,
+        resolveLabels: Boolean,
     ): ManifestApplication {
-        val appLabel = parser.getAttributeValue(NAMESPACE_ANDROID, "label")
-        val appIcon = parser.getAttributeValue(NAMESPACE_ANDROID, "icon")
-        val appTheme = parser.getAttributeValue(NAMESPACE_ANDROID, "theme")
-        val debuggable = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "debuggable", false)
-        val allowBackup = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "allowBackup", true)
+        val appLabel = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val appIcon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val appTheme = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "theme")
+        val debuggable = resolveAndroidBooleanAttr(parser, "debuggable", resources).value ?: false
+        val allowBackup = resolveAndroidBooleanAttr(parser, "allowBackup", resources).value ?: true
 
         val activities = mutableListOf<ManifestActivity>()
+        val activityAliases = mutableListOf<ManifestActivityAlias>()
         val services = mutableListOf<ManifestService>()
         val receivers = mutableListOf<ManifestReceiver>()
         val providers = mutableListOf<ManifestProvider>()
@@ -184,21 +270,50 @@ object ManifestParser {
             if (parser.eventType != XmlPullParser.START_TAG) continue
 
             when (parser.name) {
-                "activity" -> activities.add(parseActivity(parser, resources, packageName))
-                "service" -> services.add(parseService(parser, resources, packageName))
-                "receiver" -> receivers.add(parseReceiver(parser, resources, packageName))
-                "provider" -> providers.add(parseProvider(parser, resources, packageName))
-                "meta-data" -> metaData.add(parseMetaData(parser))
+                "activity" -> activities.add(
+                    parseActivity(parser, resources, packageName, resolveLabels),
+                )
+
+                "activity-alias" -> activityAliases.add(
+                    parseActivityAlias(parser, resources, packageName, resolveLabels),
+                )
+
+                "service" -> services.add(
+                    parseService(parser, resources, packageName, resolveLabels),
+                )
+
+                "receiver" -> receivers.add(
+                    parseReceiver(parser, resources, packageName, resolveLabels),
+                )
+
+                "provider" -> providers.add(
+                    parseProvider(
+                        parser = parser,
+                        resources = resources,
+                        packageName = packageName,
+                        minSdkVersion = minSdkVersion,
+                        targetSdkVersion = targetSdkVersion,
+                        resolveLabels = resolveLabels,
+                    ),
+                )
+
+                "meta-data" -> {
+                    metaData.add(parseMetaData(parser, resources).first)
+                    skipXmlSubtree(parser)
+                }
+
+                else -> skipXmlSubtree(parser)
             }
         }
 
         return ManifestApplication(
-            label = resolveLabel(appLabel, resources, null),
+            label = maybeResolveManifestLabel(appLabel, resources, null, resolveLabels),
             icon = appIcon,
             theme = appTheme,
             debuggable = debuggable,
             allowBackup = allowBackup,
             activities = activities,
+            activityAliases = activityAliases,
             services = services,
             receivers = receivers,
             providers = providers,
@@ -207,163 +322,170 @@ object ManifestParser {
     }
 
     private fun parseActivity(
-        parser: XmlResourceParser,
-        resources: Resources,
+        parser: XmlPullParser,
+        resources: Resources?,
         packageName: String,
+        resolveLabels: Boolean,
     ): ManifestActivity {
-        val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name") ?: ""
-        val label = parser.getAttributeValue(NAMESPACE_ANDROID, "label")
-        val icon = parser.getAttributeValue(NAMESPACE_ANDROID, "icon")
-        val enabled = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "enabled", true)
-        val exported = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "exported", false)
-        val permission = parser.getAttributeValue(NAMESPACE_ANDROID, "permission")
-        val process = parser.getAttributeValue(NAMESPACE_ANDROID, "process")
-        val launchMode = parser.getAttributeValue(NAMESPACE_ANDROID, "launchMode")
-        val screenOrientation = parser.getAttributeValue(NAMESPACE_ANDROID, "screenOrientation")
-        val theme = parser.getAttributeValue(NAMESPACE_ANDROID, "theme")
-        val taskAffinity = parser.getAttributeValue(NAMESPACE_ANDROID, "taskAffinity")
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val name = if (nameAttr.unresolvedResource) "" else nameAttr.value.orEmpty()
+        val label = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val enabled = resolveAndroidBooleanAttr(parser, "enabled", resources).value ?: true
+        val exportedExplicit = resolveAndroidBooleanAttr(parser, "exported", resources).value
+        val permission = resolveAndroidStringAttr(parser, "permission", resources).value
+        val process = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "process")
+        val launchMode = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "launchMode")
+        val screenOrientation = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "screenOrientation")
+        val theme = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "theme")
+        val taskAffinity = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "taskAffinity")
 
-        val intentFilters = mutableListOf<ManifestIntentFilter>()
-        val metaData = mutableListOf<ManifestMetaData>()
-        val componentDepth = parser.depth
-
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == componentDepth) {
-                break
-            }
-            if (parser.eventType != XmlPullParser.START_TAG) continue
-
-            when (parser.name) {
-                "intent-filter" -> intentFilters.add(parseIntentFilter(parser))
-                "meta-data" -> metaData.add(parseMetaData(parser))
-            }
-        }
-
-        val simpleName = resolveComponentName(name, packageName)
+        val children = parseComponentChildren(parser, resources, resolveLabels)
+        val simpleName = resolveManifestComponentSimpleName(name, packageName)
+        val hasActionFilter = children.intentFilters.any { it.actions.isNotEmpty() }
 
         return ManifestActivity(
             name = name,
-            label = resolveLabel(label, resources, simpleName),
+            label = maybeResolveManifestLabel(label, resources, simpleName, resolveLabels),
             icon = icon,
             enabled = enabled,
-            exported = exported,
+            exported = exportedExplicit ?: hasActionFilter,
+            exportedExplicit = exportedExplicit,
             permission = permission,
             process = process,
-            metaData = metaData,
-            intentFilters = intentFilters,
+            metaData = children.metaData,
+            intentFilters = children.intentFilters,
             launchMode = launchMode,
             screenOrientation = screenOrientation,
             theme = theme,
             taskAffinity = taskAffinity,
+            hasUnresolvedMetaData = children.hasUnresolvedMetaData,
+        )
+    }
+
+    private fun parseActivityAlias(
+        parser: XmlPullParser,
+        resources: Resources?,
+        packageName: String,
+        resolveLabels: Boolean,
+    ): ManifestActivityAlias {
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val targetAttr = resolveAndroidStringAttr(parser, "targetActivity", resources)
+        val name = if (nameAttr.unresolvedResource) "" else nameAttr.value.orEmpty()
+        val targetActivity = if (targetAttr.unresolvedResource) "" else targetAttr.value.orEmpty()
+        val label = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val enabled = resolveAndroidBooleanAttr(parser, "enabled", resources).value ?: true
+        val exportedExplicit = resolveAndroidBooleanAttr(parser, "exported", resources).value
+        val permission = resolveAndroidStringAttr(parser, "permission", resources).value
+
+        val children = parseComponentChildren(parser, resources, resolveLabels)
+        val simpleName = resolveManifestComponentSimpleName(name, packageName)
+        val hasActionFilter = children.intentFilters.any { it.actions.isNotEmpty() }
+
+        return ManifestActivityAlias(
+            name = name,
+            targetActivity = targetActivity,
+            label = maybeResolveManifestLabel(label, resources, simpleName, resolveLabels),
+            icon = icon,
+            enabled = enabled,
+            exported = exportedExplicit ?: hasActionFilter,
+            exportedExplicit = exportedExplicit,
+            permission = permission,
+            metaData = children.metaData,
+            intentFilters = children.intentFilters,
+            hasUnresolvedMetaData = children.hasUnresolvedMetaData,
         )
     }
 
     private fun parseService(
-        parser: XmlResourceParser,
-        resources: Resources,
+        parser: XmlPullParser,
+        resources: Resources?,
         packageName: String,
+        resolveLabels: Boolean,
     ): ManifestService {
-        val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name") ?: ""
-        val label = parser.getAttributeValue(NAMESPACE_ANDROID, "label")
-        val icon = parser.getAttributeValue(NAMESPACE_ANDROID, "icon")
-        val enabled = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "enabled", true)
-        val exported = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "exported", false)
-        val permission = parser.getAttributeValue(NAMESPACE_ANDROID, "permission")
-        val process = parser.getAttributeValue(NAMESPACE_ANDROID, "process")
-        val foregroundServiceType = parser.getAttributeValue(NAMESPACE_ANDROID, "foregroundServiceType")
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val name = if (nameAttr.unresolvedResource) "" else nameAttr.value.orEmpty()
+        val label = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val enabled = resolveAndroidBooleanAttr(parser, "enabled", resources).value ?: true
+        val exportedExplicit = resolveAndroidBooleanAttr(parser, "exported", resources).value
+        val permission = resolveAndroidStringAttr(parser, "permission", resources).value
+        val process = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "process")
+        val foregroundServiceType = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "foregroundServiceType")
 
-        val intentFilters = mutableListOf<ManifestIntentFilter>()
-        val metaData = mutableListOf<ManifestMetaData>()
-        val componentDepth = parser.depth
-
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == componentDepth) {
-                break
-            }
-            if (parser.eventType != XmlPullParser.START_TAG) continue
-
-            when (parser.name) {
-                "intent-filter" -> intentFilters.add(parseIntentFilter(parser))
-                "meta-data" -> metaData.add(parseMetaData(parser))
-            }
-        }
-
-        val simpleName = resolveComponentName(name, packageName)
+        val children = parseComponentChildren(parser, resources, resolveLabels)
+        val simpleName = resolveManifestComponentSimpleName(name, packageName)
+        val hasActionFilter = children.intentFilters.any { it.actions.isNotEmpty() }
 
         return ManifestService(
             name = name,
-            label = resolveLabel(label, resources, simpleName),
+            label = maybeResolveManifestLabel(label, resources, simpleName, resolveLabels),
             icon = icon,
             enabled = enabled,
-            exported = exported,
+            exported = exportedExplicit ?: hasActionFilter,
+            exportedExplicit = exportedExplicit,
             permission = permission,
             process = process,
-            metaData = metaData,
-            intentFilters = intentFilters,
+            metaData = children.metaData,
+            intentFilters = children.intentFilters,
             foregroundServiceType = foregroundServiceType,
         )
     }
 
     private fun parseReceiver(
-        parser: XmlResourceParser,
-        resources: Resources,
+        parser: XmlPullParser,
+        resources: Resources?,
         packageName: String,
+        resolveLabels: Boolean,
     ): ManifestReceiver {
-        val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name") ?: ""
-        val label = parser.getAttributeValue(NAMESPACE_ANDROID, "label")
-        val icon = parser.getAttributeValue(NAMESPACE_ANDROID, "icon")
-        val enabled = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "enabled", true)
-        val exported = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "exported", false)
-        val permission = parser.getAttributeValue(NAMESPACE_ANDROID, "permission")
-        val process = parser.getAttributeValue(NAMESPACE_ANDROID, "process")
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val name = if (nameAttr.unresolvedResource) "" else nameAttr.value.orEmpty()
+        val label = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val enabled = resolveAndroidBooleanAttr(parser, "enabled", resources).value ?: true
+        val exportedExplicit = resolveAndroidBooleanAttr(parser, "exported", resources).value
+        val permission = resolveAndroidStringAttr(parser, "permission", resources).value
+        val process = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "process")
 
-        val intentFilters = mutableListOf<ManifestIntentFilter>()
-        val metaData = mutableListOf<ManifestMetaData>()
-        val componentDepth = parser.depth
-
-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == componentDepth) {
-                break
-            }
-            if (parser.eventType != XmlPullParser.START_TAG) continue
-
-            when (parser.name) {
-                "intent-filter" -> intentFilters.add(parseIntentFilter(parser))
-                "meta-data" -> metaData.add(parseMetaData(parser))
-            }
-        }
-
-        val simpleName = resolveComponentName(name, packageName)
+        val children = parseComponentChildren(parser, resources, resolveLabels)
+        val simpleName = resolveManifestComponentSimpleName(name, packageName)
+        val hasActionFilter = children.intentFilters.any { it.actions.isNotEmpty() }
 
         return ManifestReceiver(
             name = name,
-            label = resolveLabel(label, resources, simpleName),
+            label = maybeResolveManifestLabel(label, resources, simpleName, resolveLabels),
             icon = icon,
             enabled = enabled,
-            exported = exported,
+            exported = exportedExplicit ?: hasActionFilter,
+            exportedExplicit = exportedExplicit,
             permission = permission,
             process = process,
-            metaData = metaData,
-            intentFilters = intentFilters,
+            metaData = children.metaData,
+            intentFilters = children.intentFilters,
         )
     }
 
     private fun parseProvider(
-        parser: XmlResourceParser,
-        resources: Resources,
+        parser: XmlPullParser,
+        resources: Resources?,
         packageName: String,
+        minSdkVersion: Int?,
+        targetSdkVersion: Int?,
+        resolveLabels: Boolean,
     ): ManifestProvider {
-        val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name") ?: ""
-        val label = parser.getAttributeValue(NAMESPACE_ANDROID, "label")
-        val icon = parser.getAttributeValue(NAMESPACE_ANDROID, "icon")
-        val enabled = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "enabled", true)
-        val exported = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "exported", false)
-        val permission = parser.getAttributeValue(NAMESPACE_ANDROID, "permission")
-        val process = parser.getAttributeValue(NAMESPACE_ANDROID, "process")
-        val authorities = parser.getAttributeValue(NAMESPACE_ANDROID, "authorities")
-        val grantUriPermissions = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "grantUriPermissions", false)
-        val readPermission = parser.getAttributeValue(NAMESPACE_ANDROID, "readPermission")
-        val writePermission = parser.getAttributeValue(NAMESPACE_ANDROID, "writePermission")
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val name = if (nameAttr.unresolvedResource) "" else nameAttr.value.orEmpty()
+        val label = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
+        val enabled = resolveAndroidBooleanAttr(parser, "enabled", resources).value ?: true
+        val exportedExplicit = resolveAndroidBooleanAttr(parser, "exported", resources).value
+        val permission = resolveAndroidStringAttr(parser, "permission", resources).value
+        val process = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "process")
+        val authorities = resolveAndroidStringAttr(parser, "authorities", resources).value
+        val grantUriPermissions = resolveAndroidBooleanAttr(parser, "grantUriPermissions", resources).value ?: false
+        val readPermission = resolveAndroidStringAttr(parser, "readPermission", resources).value
+        val writePermission = resolveAndroidStringAttr(parser, "writePermission", resources).value
 
         val metaData = mutableListOf<ManifestMetaData>()
         val componentDepth = parser.depth
@@ -375,18 +497,22 @@ object ManifestParser {
             if (parser.eventType != XmlPullParser.START_TAG) continue
 
             if (parser.name == "meta-data") {
-                metaData.add(parseMetaData(parser))
+                metaData.add(parseMetaData(parser, resources).first)
             }
+            skipXmlSubtree(parser)
         }
 
-        val simpleName = resolveComponentName(name, packageName)
+        val simpleName = resolveManifestComponentSimpleName(name, packageName)
+        val effectiveTargetSdk = targetSdkVersion ?: minSdkVersion ?: 1
+        val defaultExported = effectiveTargetSdk < 17
 
         return ManifestProvider(
             name = name,
-            label = resolveLabel(label, resources, simpleName),
+            label = maybeResolveManifestLabel(label, resources, simpleName, resolveLabels),
             icon = icon,
             enabled = enabled,
-            exported = exported,
+            exported = exportedExplicit ?: defaultExported,
+            exportedExplicit = exportedExplicit,
             permission = permission,
             process = process,
             metaData = metaData,
@@ -397,10 +523,59 @@ object ManifestParser {
         )
     }
 
-    private fun parseIntentFilter(parser: XmlResourceParser): ManifestIntentFilter {
-        val priority = parser.getAttributeIntValue(NAMESPACE_ANDROID, "priority", Int.MIN_VALUE)
-            .takeIf { it != Int.MIN_VALUE }
-        val autoVerify = parser.getAttributeBooleanValue(NAMESPACE_ANDROID, "autoVerify", false)
+    private fun parseComponentChildren(
+        parser: XmlPullParser,
+        resources: Resources?,
+        resolveLabels: Boolean,
+    ): ComponentChildren {
+        val intentFilters = mutableListOf<ManifestIntentFilter>()
+        val metaData = mutableListOf<ManifestMetaData>()
+        var hasUnresolvedMetaData = false
+        val componentDepth = parser.depth
+
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.END_TAG && parser.depth == componentDepth) {
+                break
+            }
+            if (parser.eventType != XmlPullParser.START_TAG) continue
+
+            when (parser.name) {
+                "intent-filter" -> intentFilters.add(
+                    parseIntentFilter(parser, resources, resolveLabels),
+                )
+
+                "meta-data" -> {
+                    val (entry, unresolved) = parseMetaData(parser, resources)
+                    if (unresolved) hasUnresolvedMetaData = true
+                    metaData.add(entry)
+                    skipXmlSubtree(parser)
+                }
+
+                else -> skipXmlSubtree(parser)
+            }
+        }
+
+        return ComponentChildren(
+            intentFilters = intentFilters,
+            metaData = metaData,
+            hasUnresolvedMetaData = hasUnresolvedMetaData,
+        )
+    }
+
+    private fun parseIntentFilter(
+        parser: XmlPullParser,
+        resources: Resources?,
+        resolveLabels: Boolean,
+    ): ManifestIntentFilter {
+        var hasUnsupported = hasUnknownManifestAttributes(parser, KNOWN_FILTER_ATTRIBUTES)
+        val priority = getAndroidIntAttr(parser, "priority", resources)
+        val autoVerifyAttr = resolveAndroidBooleanAttr(parser, "autoVerify", resources)
+        if (autoVerifyAttr.unresolvedResource) {
+            hasUnsupported = true
+        }
+        val autoVerify = autoVerifyAttr.value ?: false
+        val rawLabel = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "label")
+        val icon = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "icon")
 
         val actions = mutableListOf<String>()
         val categories = mutableListOf<String>()
@@ -415,21 +590,46 @@ object ManifestParser {
 
             when (parser.name) {
                 "action" -> {
-                    val actionName = parser.getAttributeValue(NAMESPACE_ANDROID, "name")
-                    if (actionName != null) {
+                    if (hasUnknownManifestAttributes(parser, KNOWN_NAME_ONLY_ATTRIBUTES)) {
+                        hasUnsupported = true
+                    }
+                    val actionAttr = resolveAndroidStringAttr(parser, "name", resources)
+                    val actionName = actionAttr.value?.takeIf { it.isNotBlank() }
+                    if (actionAttr.unresolvedResource || actionName == null) {
+                        hasUnsupported = true
+                    } else {
                         actions.add(actionName)
                     }
+                    skipXmlSubtree(parser)
                 }
 
                 "category" -> {
-                    val categoryName = parser.getAttributeValue(NAMESPACE_ANDROID, "name")
-                    if (categoryName != null) {
+                    if (hasUnknownManifestAttributes(parser, KNOWN_NAME_ONLY_ATTRIBUTES)) {
+                        hasUnsupported = true
+                    }
+                    val categoryAttr = resolveAndroidStringAttr(parser, "name", resources)
+                    val categoryName = categoryAttr.value?.takeIf { it.isNotBlank() }
+                    if (categoryAttr.unresolvedResource || categoryName == null) {
+                        hasUnsupported = true
+                    } else {
                         categories.add(categoryName)
                     }
+                    skipXmlSubtree(parser)
                 }
 
                 "data" -> {
-                    dataList.add(parseIntentFilterData(parser))
+                    val data = parseIntentFilterData(parser, resources)
+                    if (data.hasUnsupportedAttributes) {
+                        hasUnsupported = true
+                    }
+                    dataList.add(data)
+                    skipXmlSubtree(parser)
+                }
+
+                else -> {
+                    // Unknown filter element such as Android 15 <uri-relative-filter-group>.
+                    hasUnsupported = true
+                    skipXmlSubtree(parser)
                 }
             }
         }
@@ -440,102 +640,55 @@ object ManifestParser {
             data = dataList,
             priority = priority,
             autoVerify = autoVerify,
+            label = maybeResolveManifestLabel(rawLabel, resources, null, resolveLabels),
+            icon = icon,
+            hasUnsupportedAttributes = hasUnsupported,
         )
     }
 
-    private fun parseIntentFilterData(parser: XmlResourceParser): IntentFilterData = IntentFilterData(
-        scheme = parser.getAttributeValue(NAMESPACE_ANDROID, "scheme"),
-        host = parser.getAttributeValue(NAMESPACE_ANDROID, "host"),
-        port = parser.getAttributeValue(NAMESPACE_ANDROID, "port"),
-        path = parser.getAttributeValue(NAMESPACE_ANDROID, "path"),
-        pathPrefix = parser.getAttributeValue(NAMESPACE_ANDROID, "pathPrefix"),
-        pathPattern = parser.getAttributeValue(NAMESPACE_ANDROID, "pathPattern"),
-        mimeType = parser.getAttributeValue(NAMESPACE_ANDROID, "mimeType"),
-    )
+    private fun parseIntentFilterData(
+        parser: XmlPullParser,
+        resources: Resources?,
+    ): IntentFilterData {
+        var hasUnsupported = hasUnknownManifestAttributes(parser, KNOWN_DATA_ATTRIBUTES)
+        fun read(attr: String): String? {
+            val resolved = resolveAndroidStringAttr(parser, attr, resources)
+            if (resolved.unresolvedResource) hasUnsupported = true
+            return resolved.value
+        }
+        return IntentFilterData(
+            scheme = read("scheme"),
+            host = read("host"),
+            port = read("port"),
+            path = read("path"),
+            pathPrefix = read("pathPrefix"),
+            pathPattern = read("pathPattern"),
+            pathSuffix = read("pathSuffix"),
+            pathAdvancedPattern = read("pathAdvancedPattern"),
+            mimeType = read("mimeType"),
+            mimeGroup = read("mimeGroup"),
+            hasUnsupportedAttributes = hasUnsupported,
+        )
+    }
 
-    private fun parseMetaData(parser: XmlResourceParser): ManifestMetaData {
-        val name = parser.getAttributeValue(NAMESPACE_ANDROID, "name") ?: ""
-        val value = parser.getAttributeValue(NAMESPACE_ANDROID, "value")
-        val resource = parser.getAttributeValue(NAMESPACE_ANDROID, "resource")
-
+    private fun parseMetaData(
+        parser: XmlPullParser,
+        resources: Resources?,
+    ): Pair<ManifestMetaData, Boolean> {
+        val nameAttr = resolveAndroidStringAttr(parser, "name", resources)
+        val value = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "value")
+        val resource = parser.getAttributeValue(MANIFEST_NAMESPACE_ANDROID, "resource")
+        val unresolved = nameAttr.unresolvedResource
         return ManifestMetaData(
-            name = name,
+            name = nameAttr.value ?: "",
             value = value,
             resource = resource,
-        )
+        ) to unresolved
     }
 
     internal fun resolveLabel(
         rawLabel: String?,
         resources: Resources,
         fallbackName: String?,
-    ): String? {
-        if (rawLabel == null) return fallbackName
-
-        if (!rawLabel.startsWith("@")) return rawLabel
-
-        val resourceId = try {
-            when {
-                rawLabel.startsWith("@0x", ignoreCase = true) -> rawLabel.substring(3).toLong(16).toInt()
-
-                rawLabel.contains("/") -> {
-                    val (type, name) = rawLabel.substring(1).split("/", limit = 2)
-                    resources.getIdentifier(name, type, null)
-                }
-
-                else -> {
-                    val idString = rawLabel.substring(1)
-                    if (idString.all { it.isDigit() }) {
-                        idString.toInt()
-                    } else {
-                        return fallbackName
-                    }
-                }
-            }
-        } catch (e: NumberFormatException) {
-            Timber.w(e, "Failed to parse resource reference: $rawLabel")
-            return fallbackName
-        }
-
-        if (resourceId == 0) return fallbackName
-
-        return try {
-            resources.getString(resourceId)
-        } catch (e: Resources.NotFoundException) {
-            Timber.w(e, "Failed to resolve resource: $rawLabel (id: $resourceId)")
-            fallbackName
-        }
-    }
-
-    private fun resolveComponentName(fullName: String, packageName: String): String {
-        val resolved = when {
-            fullName.startsWith(".") -> packageName + fullName
-            !fullName.contains(".") -> "$packageName.$fullName"
-            else -> fullName
-        }
-        return resolved.substringAfterLast(".")
-    }
-
-    @Throws(IOException::class)
-    @Suppress("DEPRECATION")
-    private fun getParserContext(apkFile: File): ParserContext {
-        if (!apkFile.isFile) {
-            throw IOException("APK file does not exist: ${apkFile.absolutePath}")
-        }
-        val assetManager = AssetManager::class.java.getDeclaredConstructor().newInstance()
-        try {
-            val addAssetPath = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            val cookie = addAssetPath.invoke(assetManager, apkFile.absolutePath) as Int
-            if (cookie <= 0) {
-                throw IOException("Failed to add assets for ${apkFile.absolutePath}")
-            }
-            val displayMetrics = DisplayMetrics().apply { setToDefaults() }
-            val resources = Resources(assetManager, displayMetrics, Configuration())
-            val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-            return ParserContext(parser, resources, assetManager)
-        } catch (failure: Throwable) {
-            // Preserve the acquisition error if closing the AssetManager also fails.
-            assetManager.use { throw failure }
-        }
-    }
+    ): String? = resolveManifestLabel(rawLabel, resources, fallbackName)
 }

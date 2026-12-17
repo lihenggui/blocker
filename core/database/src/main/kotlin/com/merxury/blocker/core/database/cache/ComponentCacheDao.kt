@@ -347,6 +347,7 @@ abstract class ComponentCacheDao {
         deleteAppForAllUsers(packageName)
         deleteDeclarationsOf(packageName)
         deleteScan(packageName)
+        deleteActivityManifestScan(packageName)
     }
 
     // SDK DEX scan cache
@@ -409,6 +410,7 @@ abstract class ComponentCacheDao {
         packageNames.chunked(MAX_BOUND_NAMES).forEach {
             deleteUnusedDeclarations(it)
             deleteUnusedScans(it)
+            deleteUnusedActivityManifestScans(it)
         }
     }
 
@@ -502,6 +504,18 @@ abstract class ComponentCacheDao {
             "AND NOT EXISTS (SELECT 1 FROM app WHERE app.package_name = component_scan.package_name)",
     )
     protected abstract suspend fun deleteUnusedScans(packageNames: List<String>)
+
+    @Query("DELETE FROM activity_manifest_scan WHERE package_name = :packageName")
+    protected abstract suspend fun deleteActivityManifestScan(packageName: String)
+
+    @Query(
+        "DELETE FROM activity_manifest_scan WHERE package_name IN (:packageNames) " +
+            "AND NOT EXISTS (" +
+            "SELECT 1 FROM user_activity_manifest AS u " +
+            "WHERE u.apk_set_stamp = activity_manifest_scan.apk_set_stamp" +
+            ")",
+    )
+    protected abstract suspend fun deleteUnusedActivityManifestScans(packageNames: List<String>)
 
     @Query("SELECT * FROM component_pm_setting WHERE package_name = :packageName AND user_id = :userId")
     protected abstract suspend fun pmSettingsOf(packageName: String, userId: Int): List<ComponentPmSettingEntity>

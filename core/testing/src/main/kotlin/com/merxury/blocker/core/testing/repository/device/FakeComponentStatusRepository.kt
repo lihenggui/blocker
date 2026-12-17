@@ -19,11 +19,13 @@ package com.merxury.blocker.core.testing.repository.device
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.DisabledComponents
 import com.merxury.blocker.core.data.device.FirewallRead
+import com.merxury.blocker.core.data.device.PmBlockClaimIdentity
 import com.merxury.blocker.core.data.device.RefreshProgress
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.ControlLayer
@@ -40,6 +42,7 @@ import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.control.layersFor
 import com.merxury.blocker.core.model.control.supportedLayers
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +81,12 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
 
     /** When set, [control] emits these events instead of changing the cached state. */
     var controlEvents: ((ControlRequest) -> List<ControlEvent>)? = null
+
+    /** Optional hook invoked right before `writeObserver.canCommitPmWrite(app, identity)` for each package. */
+    var beforePmCommit: ((AppKey) -> Unit)? = null
+
+    /** Supplies the live executing transport identity passed to `writeObserver.canCommitPmWrite`. */
+    var liveChannelIdentity: () -> PrivilegedIdentity? = { PrivilegedIdentity.ROOT }
 
     var protectedApp: AppKey? = null
 
@@ -144,7 +153,11 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
         it.layersFor(request.layers, request.goal)
     }
 
-    override fun restore(request: ControlRequest, operation: OperationScope): Flow<ControlEvent> = control(request, writeObserver = null) {
+    override fun restore(
+        request: ControlRequest,
+        operation: OperationScope,
+        writeObserver: ComponentWriteObserver?,
+    ): Flow<ControlEvent> = control(request, writeObserver = writeObserver) {
         it.supportedLayers(request.layers)
     }
 
@@ -165,26 +178,65 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
             }
             return@flow
         }
-        val eligible = if (request.expectedPm != null && writeObserver != null) {
+        val guarded = if (writeObserver != null && request.layers == setOf(ControlLayer.PACKAGE_MANAGER)) {
+            if (!writeObserver.canStart()) {
+                request.components.mapTo(mutableSetOf()) { it.id }
+            } else {
+                request.components.groupBy { it.id.packageName }.flatMap { (packageName, components) ->
+                    val app = AppKey(packageName, request.user)
+                    val all = components.mapTo(mutableSetOf()) { it.id }
+                    val selected = writeObserver.selectPmChanges(app, all)
+                    beforePmCommit?.invoke(app)
+                    val committed = if (selected.isNotEmpty() && !writeObserver.canCommitPmWrite(app, liveChannelIdentity())) {
+                        emptySet()
+                    } else {
+                        selected
+                    }
+                    all - committed
+                }.toSet()
+            }
+        } else {
+            emptySet()
+        }
+        val eligible = if (request.expectedPm != null && request.goal != ControlGoal.BLOCK && writeObserver != null) {
             request.components.groupBy { it.id.packageName }.flatMap { (packageName, components) ->
-                writeObserver.selectPmRestoreComponents(AppKey(packageName, request.user), components.mapTo(mutableSetOf()) { it.id })
+                val remaining = components.mapTo(mutableSetOf()) { it.id } - guarded
+                writeObserver.selectPmRestoreComponents(AppKey(packageName, request.user), remaining)
             }.toSet()
         } else {
-            request.components.mapTo(mutableSetOf()) { it.id }
+            request.components.mapTo(mutableSetOf()) { it.id } - guarded
         }
         val outcomes = request.components.distinctBy { it.id }.map { declaration ->
             val key = ComponentKey(declaration.id, request.user)
             val before = cached.value[key]?.state ?: ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED)
+            if (declaration.id in guarded) {
+                return@map ComponentOutcome(
+                    key,
+                    before,
+                    ControlResult.SKIPPED,
+                    mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                )
+            }
             if (declaration.id !in eligible) return@map ComponentOutcome(key, before, ControlResult.ACHIEVED, emptyMap())
             val expectedPm = request.expectedPm
             if (expectedPm != null && before.pm != expectedPm) {
-                val failures = if (before.pm == PmSetting.UNKNOWN) {
-                    mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed)
-                } else {
-                    emptyMap()
+                if (request.goal == ControlGoal.BLOCK) {
+                    return@map ComponentOutcome(
+                        key,
+                        before,
+                        ControlResult.SKIPPED,
+                        mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                    )
                 }
-                val result = if (failures.isEmpty()) ControlResult.ACHIEVED else ControlResult.FAILED
-                return@map ComponentOutcome(key, before, result, failures)
+                if (before.pm == PmSetting.UNKNOWN) {
+                    return@map ComponentOutcome(
+                        key,
+                        before,
+                        ControlResult.FAILED,
+                        mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                    )
+                }
+                return@map ComponentOutcome(key, before, ControlResult.ACHIEVED, emptyMap())
             }
             val layers = layersForComponent(declaration)
             val block = request.goal == ControlGoal.BLOCK
@@ -197,11 +249,36 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
             ComponentOutcome(key, state, ControlResult.ACHIEVED, emptyMap())
         }
         record(request, outcomes, before, layersForComponent)
-        outcomes.groupBy { it.key.id.packageName }.forEach { (packageName, done) -> emit(ControlEvent.PackageDone(packageName, done)) }
-        emit(ControlEvent.Finished(achieved = outcomes.size, partial = 0, failed = 0))
+        outcomes.groupBy { it.key.id.packageName }.forEach { (packageName, done) ->
+            val pmWrites = done.filter { outcome ->
+                outcome.result == ControlResult.ACHIEVED &&
+                    outcome.state.pm != (before[outcome.key]?.state?.pm ?: PmSetting.DEFAULT)
+            }.mapTo(mutableSetOf()) { it.key.id }
+            val ifwWrites = done.filter { outcome ->
+                outcome.result == ControlResult.ACHIEVED &&
+                    outcome.state.ifw != (before[outcome.key]?.state?.ifw ?: IfwBlock.NOT_BLOCKED)
+            }.mapTo(mutableSetOf()) { it.key.id }
+            emit(ControlEvent.PackageDone(packageName, done, pmWrites = pmWrites, ifwWrites = ifwWrites))
+        }
+        emit(
+            ControlEvent.Finished(
+                achieved = outcomes.count { it.result == ControlResult.ACHIEVED },
+                partial = outcomes.count { it.result == ControlResult.PARTIAL },
+                failed = outcomes.count { it.result == ControlResult.FAILED },
+                skipped = outcomes.count { it.result == ControlResult.SKIPPED },
+            ),
+        )
     }
 
-    override fun resetPmBlocks(user: UserId, components: List<ComponentDeclaration>, operation: OperationScope): Flow<ControlEvent> = control(ControlRequest(user, components, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)), operation).onEach { event ->
+    override fun resetPmBlocks(
+        user: UserId,
+        components: List<ComponentDeclaration>,
+        operation: OperationScope,
+        expectedClaims: Map<ComponentId, PmBlockClaimIdentity>,
+    ): Flow<ControlEvent> = control(
+        ControlRequest(user, components, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DISABLED),
+        operation,
+    ).onEach { event ->
         if (event is ControlEvent.PackageDone) {
             event.outcomes.forEach { outcome ->
                 val failure = outcome.failures[ControlLayer.PACKAGE_MANAGER]

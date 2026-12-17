@@ -21,6 +21,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.component.PmSetting
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Rule
@@ -74,13 +75,50 @@ class BlockerRecordsMigrationTest {
         .build()
 
     @Test
-    fun givenVersionOneFileWithRecords_whenOpened_thenTheRecordsAreRead() = runTest {
+    fun givenVersionOneFileWithRecords_whenOpened_thenTheRecordsSurviveMigrationToVersionTwo() = runTest {
         val file = createVersion(1) { it.execSQL("INSERT INTO pm_block_record VALUES ('com.example', 'com.example.Tracker', 10, 1234)") }
 
         val room = open(file)
         try {
-            assertThat(room.pmBlockRecordDao().getByUser(10)).containsExactly(PmBlockRecordEntity("com.example", "com.example.Tracker", 10, 1234))
-            assertThat(room.openHelper.readableDatabase.version).isEqualTo(1)
+            assertThat(room.pmBlockRecordDao().getByUser(10)).containsExactly(
+                PmBlockRecordEntity(
+                    packageName = "com.example",
+                    className = "com.example.Tracker",
+                    userId = 10,
+                    recordedAt = 1234,
+                    previousSetting = null,
+                    installationStamp = null,
+                    confirmedToken = null,
+                ),
+            )
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(2)
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun givenVersionTwoFileWithExactRestoreFields_whenOpened_thenAllFieldsAreRead() = runTest {
+        val file = createVersion(2) {
+            it.execSQL(
+                "INSERT INTO pm_block_record VALUES ('com.example', 'com.example.Share', 0, 5678, 'ENABLED', '100/abc', 'tok-1')",
+            )
+        }
+
+        val room = open(file)
+        try {
+            assertThat(room.pmBlockRecordDao().getByUser(0)).containsExactly(
+                PmBlockRecordEntity(
+                    packageName = "com.example",
+                    className = "com.example.Share",
+                    userId = 0,
+                    recordedAt = 5678,
+                    previousSetting = PmSetting.ENABLED,
+                    installationStamp = "100/abc",
+                    confirmedToken = "tok-1",
+                ),
+            )
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(2)
         } finally {
             room.close()
         }

@@ -34,6 +34,9 @@ import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.DeviceUser
+import com.merxury.blocker.core.model.system.InstalledApkSet
+import com.merxury.blocker.core.model.system.InstalledApkSplit
+import com.merxury.blocker.core.model.system.PlatformActivityDeclaration
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.model.system.UserKind
@@ -425,6 +428,175 @@ class PlatformSystemPackageReaderTest {
 
         assertThat(reader.pmSettings(AppKey(PKG, OWNER), listOf(ComponentId(PKG, "$PKG.Main"))))
             .isEqualTo(ReadResult.Failure(ReadFailure.ChannelUnavailable))
+    }
+
+    @Test
+    fun givenSplitPackageWithPublicAndSourceDirs_whenReadInstalledApkSet_thenPrefersPublicWithFallback() = scope.runTest {
+        platform.install(
+            WORK,
+            packageInfo(PKG) {
+                longVersionCode = 42
+                lastUpdateTime = 9_000
+                splitNames = arrayOf("feature_share", "config.arm64")
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = PKG
+                    publicSourceDir = "/data/app/pub/base.apk"
+                    sourceDir = "/data/app/src/base.apk"
+                    splitNames = arrayOf("feature_share", "config.arm64")
+                    splitPublicSourceDirs = arrayOf("/data/app/pub/split_share.apk", "/data/app/pub/split_arm64.apk")
+                    splitSourceDirs = arrayOf("/data/app/src/split_share.apk", "/data/app/pub/split_arm64.apk")
+                }
+            },
+        )
+
+        val workResult = reader.installedApkSet(AppKey(PKG, WORK))
+        assertThat(workResult).isEqualTo(
+            ReadResult.Success(
+                InstalledApkSet(
+                    packageName = PKG,
+                    versionCode = 42,
+                    lastUpdateTime = Instant.fromEpochMilliseconds(9_000),
+                    baseApkPath = "/data/app/pub/base.apk",
+                    baseFallbackPath = "/data/app/src/base.apk",
+                    splits = listOf(
+                        InstalledApkSplit(
+                            name = "feature_share",
+                            publicPath = "/data/app/pub/split_share.apk",
+                            fallbackPath = "/data/app/src/split_share.apk",
+                        ),
+                        InstalledApkSplit(
+                            name = "config.arm64",
+                            publicPath = "/data/app/pub/split_arm64.apk",
+                            fallbackPath = null,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        assertThat(reader.installedApkSet(AppKey(PKG, OWNER)))
+            .isEqualTo(ReadResult.Failure(ReadFailure.PackageNotFound(AppKey(PKG, OWNER))))
+    }
+
+    @Test
+    fun givenMismatchedSplitNamesWithoutPaths_whenReadInstalledApkSet_thenFailsClosedAsUnreadable() = scope.runTest {
+        platform.install(
+            OWNER,
+            packageInfo(PKG) {
+                splitNames = arrayOf("feature_share", "missing_split")
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = PKG
+                    sourceDir = "/data/app/base.apk"
+                    splitNames = arrayOf("feature_share", "missing_split")
+                    splitSourceDirs = arrayOf("/data/app/split_share.apk")
+                }
+            },
+        )
+
+        assertThat(reader.installedApkSet(AppKey(PKG, OWNER)))
+            .isEqualTo(ReadResult.Failure(ReadFailure.ManifestUnreadable(PKG)))
+    }
+
+    @Test
+    fun givenFewerSplitNamesThanPaths_whenReadInstalledApkSet_thenFailsClosedAndPrefersCompletePackageNames() = scope.runTest {
+        platform.install(
+            OWNER,
+            packageInfo(PKG) {
+                splitNames = arrayOf("only_one")
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = PKG
+                    sourceDir = "/data/app/base.apk"
+                    splitNames = arrayOf("only_one")
+                    splitSourceDirs = arrayOf("/data/app/s1.apk", "/data/app/s2.apk")
+                }
+            },
+        )
+        assertThat(reader.installedApkSet(AppKey(PKG, OWNER)))
+            .isEqualTo(ReadResult.Failure(ReadFailure.ManifestUnreadable(PKG)))
+
+        // When ApplicationInfo.splitNames is short but PackageInfo.splitNames matches pathCount, use PackageInfo.splitNames.
+        platform.install(
+            WORK,
+            packageInfo(PKG) {
+                splitNames = arrayOf("s1", "s2")
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = PKG
+                    sourceDir = "/data/app/base.apk"
+                    splitNames = arrayOf("s1")
+                    splitSourceDirs = arrayOf("/data/app/s1.apk", "/data/app/s2.apk")
+                }
+            },
+        )
+        val workSet = reader.installedApkSet(AppKey(PKG, WORK)).getOrNull()!!
+        assertThat(workSet.splits.map { it.name }).containsExactly("s1", "s2").inOrder()
+    }
+
+    @Test
+    fun givenActivitiesAndAliasesWithSplits_whenReadActivityDeclarations_thenMapsTargetSplitAndPermission() = scope.runTest {
+        platform.install(
+            OWNER,
+            packageInfo(PKG) {
+                activities = arrayOf(
+                    component<ActivityInfo>("$PKG.Main", exported = true, enabled = true).apply {
+                        splitName = null
+                    },
+                    component<ActivityInfo>(".ShareAlias", exported = true, enabled = false).apply {
+                        targetActivity = ".Main"
+                        permission = "com.example.PERM"
+                        splitName = "feature_share"
+                    },
+                )
+            },
+        )
+
+        val result = reader.activityDeclarations(AppKey(PKG, OWNER))
+
+        assertThat(result).isEqualTo(
+            ReadResult.Success(
+                listOf(
+                    PlatformActivityDeclaration(
+                        id = ComponentId(PKG, "$PKG.Main"),
+                        targetActivity = null,
+                        exported = true,
+                        enabledInManifest = true,
+                        permission = null,
+                        splitName = null,
+                    ),
+                    PlatformActivityDeclaration(
+                        id = ComponentId(PKG, "$PKG.ShareAlias"),
+                        targetActivity = ComponentId(PKG, "$PKG.Main"),
+                        exported = true,
+                        enabledInManifest = false,
+                        permission = "com.example.PERM",
+                        splitName = "feature_share",
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun givenBinderFailure_whenReadActivityDeclarations_thenFailsWithoutArchiveFallback() = scope.runTest {
+        platform.install(OWNER, fullPackage())
+        platform.maxTypesPerCall = 0
+        platform.archives["/data/app/example/base.apk"] = fullPackage()
+
+        val result = reader.activityDeclarations(AppKey(PKG, OWNER))
+
+        assertThat(result).isEqualTo(ReadResult.Failure(ReadFailure.ChannelUnavailable))
+        assertThat(platform.archivePathsParsed).isEmpty()
+    }
+
+    @Test
+    fun givenMalformedActivityName_whenReadActivityDeclarations_thenFailsClosedAsUnreadable() = scope.runTest {
+        platform.install(
+            OWNER,
+            packageInfo(PKG) {
+                activities = arrayOf(component<ActivityInfo>(""))
+            },
+        )
+
+        assertThat(reader.activityDeclarations(AppKey(PKG, OWNER)))
+            .isEqualTo(ReadResult.Failure(ReadFailure.ManifestUnreadable(PKG)))
     }
 
     private fun declaration(

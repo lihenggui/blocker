@@ -57,6 +57,7 @@ import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.privileged.withLocalPackageReads
+import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.SystemPackageReader
 import com.merxury.blocker.core.utils.ownAppKey
 import com.merxury.core.ifw.IfwStore
@@ -79,6 +80,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -121,6 +123,8 @@ internal class LocalComponentStatusRepository(
     private val controlActivity: PackageControlActivity,
     private val packageLocks: PackageLocks,
     private val claimedWakeBlocks: suspend (UserId, Set<ComponentId>) -> List<ComponentId>,
+    private val readInstallationStamp: suspend (AppKey) -> String? = { null },
+    private val nextClaimToken: () -> String = { UUID.randomUUID().toString() },
 ) : ComponentStatusRepository {
 
     @Inject constructor(
@@ -134,13 +138,35 @@ internal class LocalComponentStatusRepository(
         @ApplicationScope appScope: CoroutineScope,
         @AppPackageName appPackageName: String,
         reader: SystemPackageReader,
+        platformPackages: PlatformPackages,
         controlActivity: PackageControlActivity,
         packageLocks: PackageLocks,
         wakeOwnership: WakeComponentOwnership,
         wakeCatalog: ReviewedWakePaths,
     ) : this(
-        dao, installedApps, packages, componentControl, pmBlocks, channel, ifwStore, appScope, ownAppKey(appPackageName), reader, controlActivity, packageLocks,
-        { user, candidates -> wakeOwnership.claimedBlocks(user, candidates, wakeCatalog) },
+        dao = dao,
+        installedApps = installedApps,
+        packages = packages,
+        componentControl = componentControl,
+        pmBlocks = pmBlocks,
+        channel = channel,
+        ifwStore = ifwStore,
+        appScope = appScope,
+        self = ownAppKey(appPackageName),
+        reader = reader,
+        controlActivity = controlActivity,
+        packageLocks = packageLocks,
+        claimedWakeBlocks = { user, candidates -> wakeOwnership.claimedBlocks(user, candidates, wakeCatalog) },
+        readInstallationStamp = { app ->
+            try {
+                platformPackages.packageInfo(app.packageName, packageSigningFlags, app.userId).installationStamp
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Cannot read installation stamp for %s", app)
+                null
+            }
+        },
     )
 
     private val scanLocks = ConcurrentHashMap<UserId, Mutex>()
@@ -243,7 +269,7 @@ internal class LocalComponentStatusRepository(
             }
         }
         val indexed = dao.hasIndexedApps(user.value)
-        val recorded = pmBlocks.of(user).map { it.id.packageName }
+        val recorded = pmBlocks.allPackageNames(user)
         val candidates = installed.filter { (name, revision) ->
             val app = cached[name]
             packages.needsDeclarationRetry(name) ||
@@ -327,6 +353,10 @@ internal class LocalComponentStatusRepository(
 
     internal suspend fun claimedWakePmBlocks(user: UserId, candidates: Set<ComponentId>): List<ComponentId> = claimedWakeBlocks(user, candidates)
 
+    internal suspend fun pmBlockRecordsFor(app: AppKey): List<PmBlockRecordEntity> = pmBlocks.recordsFor(app)
+
+    internal suspend fun currentInstallationStamp(app: AppKey): String? = readInstallationStamp(app)
+
     override fun control(
         request: ControlRequest,
         keepKnownState: Boolean,
@@ -334,26 +364,69 @@ internal class LocalComponentStatusRepository(
         operation: OperationScope,
     ): Flow<ControlEvent> = control(request, keepKnownState, writeObserver, operation, forgetRefusedPmBlocks = false)
 
-    override fun restore(request: ControlRequest, operation: OperationScope): Flow<ControlEvent> = control(
+    override fun restore(
+        request: ControlRequest,
+        operation: OperationScope,
+        writeObserver: ComponentWriteObserver?,
+    ): Flow<ControlEvent> = control(
         request,
         keepKnownState = false,
         writeObserver = if (request.layers == setOf(ControlLayer.INTENT_FIREWALL)) {
-            (operation as? OperationScope.Recording)?.undoIfwWriteObserver(request.user)
+            writeObserver ?: (operation as? OperationScope.Recording)?.undoIfwWriteObserver(request.user)
         } else {
-            null
+            writeObserver
         },
         operation = operation,
         forgetRefusedPmBlocks = false,
         layersForComponent = { it.supportedLayers(request.layers) },
     )
 
-    override fun resetPmBlocks(user: UserId, components: List<ComponentDeclaration>, operation: OperationScope): Flow<ControlEvent> = control(
-        ControlRequest(user, components, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
-        keepKnownState = false,
-        writeObserver = null,
-        operation = operation,
-        forgetRefusedPmBlocks = true,
-    )
+    override fun resetPmBlocks(
+        user: UserId,
+        components: List<ComponentDeclaration>,
+        operation: OperationScope,
+        expectedClaims: Map<ComponentId, PmBlockClaimIdentity>,
+    ): Flow<ControlEvent> {
+        val resetGuard = object : ComponentWriteObserver {
+            override suspend fun selectPmChanges(app: AppKey, components: Set<ComponentId>): Set<ComponentId> {
+                val current = pmBlocks.recordsFor(app).associateBy { ComponentId(it.packageName, it.className) }
+                val needsStamp = components.any { id ->
+                    val row = current[id]
+                    row != null && (row.installationStamp != null || row.confirmedToken != null)
+                }
+                val liveStamp = if (needsStamp) readInstallationStamp(app) else null
+                return components.filterTo(mutableSetOf()) { id ->
+                    val record = current[id] ?: return@filterTo false
+                    if (!record.isConfirmedOrLegacy) return@filterTo false
+                    if (record.confirmedToken != null) {
+                        val recordedStamp = record.installationStamp ?: return@filterTo false
+                        if (liveStamp == null || liveStamp != recordedStamp) return@filterTo false
+                    } else {
+                        val recordedStamp = record.installationStamp
+                        if (recordedStamp != null && liveStamp != recordedStamp) return@filterTo false
+                    }
+                    if (expectedClaims.isNotEmpty()) {
+                        val expected = expectedClaims[id] ?: return@filterTo false
+                        if (record.recordedAt != expected.recordedAt || record.confirmedToken != expected.confirmedToken) {
+                            return@filterTo false
+                        }
+                    }
+                    true
+                }
+            }
+
+            override fun canStart() = true
+
+            override fun onWrite(components: Collection<ComponentId>) = Unit
+        }
+        return control(
+            ControlRequest(user, components, ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DISABLED),
+            keepKnownState = false,
+            writeObserver = resetGuard,
+            operation = operation,
+            forgetRefusedPmBlocks = true,
+        )
+    }
 
     private fun control(
         request: ControlRequest,
@@ -371,21 +444,35 @@ internal class LocalComponentStatusRepository(
             emit(ControlEvent.Finished(achieved = 0, partial = 0, failed = 0, skipped = refusedCount))
             return@flow
         }
-        val types = others.distinctBy { it.id }.associate { it.id to it.type }
+        val distinct = others.distinctBy { it.id }
+        val types = distinct.associate { it.id to it.type }
+        val resolvedLayers = distinct.associate { it.id to layersForComponent(it) }
         val packages = others.mapTo(mutableSetOf()) { it.id.packageName }
         val claimObserver = writeObserver as? PmBlockClaimObserver
-        val newClaims = mutableListOf<PmBlockRecordEntity>()
-        suspend fun recordPmBlocks(keys: Collection<ComponentKey>) {
-            val added = pmBlocks.recordNew(keys)
-            if (claimObserver != null) newClaims += added
-        }
+        val preparedByPackage = mutableMapOf<String, List<PmBlockRecordEntity>>()
+        val stampByPackage = mutableMapOf<String, String?>()
         val persistence = object : ComponentControlPersistence {
-            override suspend fun beforePmBlock(app: AppKey, components: Collection<ComponentId>) {
+            override suspend fun beforePackageRead(app: AppKey) {
+                stampByPackage[app.packageName] = readInstallationStamp(app)
+            }
+
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean {
+                val initialStamp = stampByPackage[app.packageName]
+                val preWriteStamp = readInstallationStamp(app)
+                return initialStamp != null && initialStamp == preWriteStamp
+            }
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) {
                 if (claimObserver != null) {
-                    val names = components.mapTo(mutableSetOf()) { it.className }
+                    val names = before.keys.mapTo(mutableSetOf()) { it.className }
                     claimObserver.onPmClaimsBefore(pmBlocks.recordsFor(app).filter { it.className in names })
                 }
-                recordPmBlocks(components.map { ComponentKey(it, app.userId) })
+                val stamp = if (app.packageName in stampByPackage) {
+                    stampByPackage[app.packageName]
+                } else {
+                    readInstallationStamp(app).also { stampByPackage[app.packageName] = it }
+                }
+                preparedByPackage[app.packageName] = pmBlocks.prepareBlock(app, before, stamp)
             }
 
             override suspend fun afterPackage(
@@ -393,22 +480,68 @@ internal class LocalComponentStatusRepository(
                 alreadyDisabled: Set<ComponentId>,
                 before: Map<ComponentId, ControlState>,
             ) {
-                controlActivity.recordWrites(AppKey(event.packageName, request.user), event.pmWrites)
+                val app = AppKey(event.packageName, request.user)
+                controlActivity.recordWrites(app, event.pmWrites)
+                val preparedClaims = preparedByPackage.remove(event.packageName).orEmpty()
+                val preWriteStamp = stampByPackage.remove(event.packageName)
+                val needsPostWriteStamp = preWriteStamp != null && (event.pmWrites.isNotEmpty() || alreadyDisabled.isNotEmpty())
+                val postWriteStamp = if (needsPostWriteStamp) {
+                    // Verify the installed instance did not change during the PM write/read-back.
+                    readInstallationStamp(app)
+                } else {
+                    null
+                }
+                val stampStable = event.pmWrites.isEmpty() || (preWriteStamp != null && preWriteStamp == postWriteStamp)
+                val verifiedStamp = preWriteStamp?.takeIf { it == postWriteStamp }
+                val recordedStamp = if (verifiedStamp != null && event.pmWrites.isNotEmpty() && operation !== OperationScope.Unrecorded) {
+                    verifiedStamp
+                } else {
+                    null
+                }
+                var currentPrepared = preparedClaims
+                var confirmedTokens = emptyMap<ComponentId, String>()
+                var legacyClaims = emptyList<PmBlockRecordEntity>()
+                var reportedToObserver = false
                 try {
-                    val wakeBlocks = claimedWakePmBlocks(request.user, alreadyDisabled)
-                    recordPmBlocks(wakeBlocks.map { ComponentKey(it, request.user) })
+                    val wakeBlocks = if (verifiedStamp != null) claimedWakePmBlocks(request.user, alreadyDisabled) else emptyList()
+                    legacyClaims = if (wakeBlocks.isNotEmpty() && verifiedStamp != null) {
+                        pmBlocks.takeOverWakeBlocks(wakeBlocks.map { ComponentKey(it, request.user) }, verifiedStamp, nextClaimToken())
+                    } else {
+                        emptyList()
+                    }
+                    val (confirmedPrepared, unconfirmedPrepared) = preparedClaims.partition {
+                        stampStable && ComponentId(it.packageName, it.className) in event.pmWrites
+                    }
+                    val confirmed = if (confirmedPrepared.isNotEmpty()) {
+                        val token = nextClaimToken()
+                        pmBlocks.confirm(confirmedPrepared, token).also { saved ->
+                            confirmedTokens = saved.associate { ComponentId(it.packageName, it.className) to token }
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    currentPrepared = confirmed + unconfirmedPrepared
                     // Wake's unrecorded snapshot undo removes its own claims by record identity.
                     val wakeSnapshotUndo = request.expectedPm != null && operation === OperationScope.Unrecorded
                     if (!wakeSnapshotUndo) pmBlocks.afterControl(event, forgetRefusedPmBlocks)
-                    if (newClaims.isNotEmpty()) {
+                    if (claimObserver != null) {
                         val cleared = event.outcomes.filter { it.state.pm == PmSetting.DEFAULT || it.state.pm == PmSetting.ENABLED }
                             .mapTo(mutableSetOf()) { it.key.id.className }
-                        claimObserver?.onPmClaimsAdded(newClaims.filterNot { it.className in cleared })
-                        newClaims.clear()
+                        val surviving = (legacyClaims + currentPrepared).filterNot { it.className in cleared }
+                        if (surviving.isNotEmpty()) claimObserver.onPmClaimsAdded(surviving)
+                        reportedToObserver = true
                     }
+                } catch (e: Throwable) {
+                    // If confirmation/reconciliation threw after DB already persisted prepared/confirmed/legacy
+                    // claims, report the latest persisted row states to Wake's snapshot observer so rollback matches DB.
+                    if (claimObserver != null && !reportedToObserver) {
+                        val persisted = legacyClaims + currentPrepared
+                        if (persisted.isNotEmpty()) claimObserver.onPmClaimsAdded(persisted)
+                    }
+                    throw e
                 } finally {
                     store(event, request.user, keepKnownState)
-                    operation.recordChanges(event, request.user, before, types)
+                    operation.recordChanges(event, request.user, before, types, resolvedLayers, confirmedTokens, recordedStamp)
                 }
             }
         }
@@ -443,13 +576,15 @@ internal class LocalComponentStatusRepository(
     }
 
     override suspend fun disabledByBlocker(user: UserId): ReadResult<DisabledComponents> {
-        val recordedApps = pmBlocks.of(user).groupBy { it.id.packageName }
+        val recordedRows = pmBlocks.recordsOf(user).filter { it.isConfirmedOrLegacy }
+        val recordedApps = recordedRows.groupBy { it.packageName }
         // Listing the apps also drops the records of apps gone for the user.
         val apps = when (val listed = listApps(user)) {
             is ReadResult.Success -> listed.value.associateBy { it.key.packageName }
             is ReadResult.Failure -> return listed
         }
         val disabled = mutableListOf<ComponentKey>()
+        val claimSnapshots = mutableMapOf<ComponentKey, PmBlockClaimIdentity>()
         val unreadable = mutableListOf<AppKey>()
         var notInstalled = 0
         var notDeclared = 0
@@ -468,21 +603,27 @@ internal class LocalComponentStatusRepository(
                     }
                 }
 
-                settings == null || refresh.pmFailure != null || recorded.any { settings[it.id] == PmSetting.UNKNOWN } -> {
+                settings == null || refresh.pmFailure != null || recorded.any { settings[ComponentId(it.packageName, it.className)] == PmSetting.UNKNOWN } -> {
                     Timber.w("Cannot read the PM settings of $key: ${refresh.pmFailure}")
                     unreadable += key
                 }
 
-                else -> recorded.forEach {
-                    when (settings[it.id]) {
+                else -> recorded.forEach { row ->
+                    val componentKey = ComponentKey(ComponentId(row.packageName, row.className), UserId(row.userId))
+                    when (settings[componentKey.id]) {
                         null -> notDeclared++
-                        PmSetting.DISABLED -> disabled += it
+
+                        PmSetting.DISABLED -> {
+                            disabled += componentKey
+                            claimSnapshots[componentKey] = PmBlockClaimIdentity(row.recordedAt, row.confirmedToken)
+                        }
+
                         else -> Unit
                     }
                 }
             }
         }
-        return ReadResult.Success(DisabledComponents(disabled, unreadable, notInstalled, notDeclared))
+        return ReadResult.Success(DisabledComponents(disabled, unreadable, notInstalled, notDeclared, claimSnapshots))
     }
 
     /** Refreshes the user's app list and returns the apps it stored. */

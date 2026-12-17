@@ -51,6 +51,7 @@ data class InstalledApp(
     val lastUpdateTime: Instant,
     val minSdk: Int,
     val targetSdk: Int,
+    val isSuspended: Boolean = false,
 )
 
 /**

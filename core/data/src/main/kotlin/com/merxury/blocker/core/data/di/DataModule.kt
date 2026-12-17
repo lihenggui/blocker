@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.data.di
 
+import com.merxury.blocker.core.data.device.ActivityManifestRepository
 import com.merxury.blocker.core.data.device.AppManifestReader
 import com.merxury.blocker.core.data.device.AppRestrictionRepository
 import com.merxury.blocker.core.data.device.BackgroundUsageRepository
@@ -26,6 +27,7 @@ import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InMemorySelectedUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppDbPmBlockRecordSeeder
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.LocalActivityManifestRepository
 import com.merxury.blocker.core.data.device.LocalAppManifestReader
 import com.merxury.blocker.core.data.device.LocalAppRestrictionRepository
 import com.merxury.blocker.core.data.device.LocalBackgroundUsageRepository
@@ -35,6 +37,7 @@ import com.merxury.blocker.core.data.device.LocalDebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.LocalDeviceUserRepository
 import com.merxury.blocker.core.data.device.LocalInstalledAppRepository
 import com.merxury.blocker.core.data.device.LocalSdkCodeRepository
+import com.merxury.blocker.core.data.device.LocalShareTargetRepository
 import com.merxury.blocker.core.data.device.LocalSyncAdapterRepository
 import com.merxury.blocker.core.data.device.LocalSyncBlockRepository
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
@@ -42,6 +45,7 @@ import com.merxury.blocker.core.data.device.RoomSdkDexScanCache
 import com.merxury.blocker.core.data.device.SdkCodeRepository
 import com.merxury.blocker.core.data.device.SdkDexScanCache
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.ShareTargetRepository
 import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.history.LocalOperationHistoryRepository
@@ -192,6 +196,16 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindAppManifestReader(reader: LocalAppManifestReader): AppManifestReader
+
+    @Binds
+    internal abstract fun bindActivityManifestRepository(
+        repository: LocalActivityManifestRepository,
+    ): ActivityManifestRepository
+
+    @Binds
+    internal abstract fun bindShareTargetRepository(
+        repository: LocalShareTargetRepository,
+    ): ShareTargetRepository
 
     @Binds
     internal abstract fun bindSyncAdapterRepository(repository: LocalSyncAdapterRepository): SyncAdapterRepository

@@ -7,8 +7,11 @@ import android.content.Context
 import android.content.pm.PackageManager.NameNotFoundException
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.FirewallRead
+import com.merxury.blocker.core.data.device.LocalComponentStatusRepository
 import com.merxury.blocker.core.data.device.PmBlockClaimObserver
 import com.merxury.blocker.core.data.device.PmBlockRecords
+import com.merxury.blocker.core.data.device.installationStamp
+import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.database.record.PmBlockRecordEntity
 import com.merxury.blocker.core.database.wake.WakeBlockDao
@@ -124,15 +127,51 @@ internal class LocalWakeBlockRepository @Inject constructor(
     }
 
     private suspend fun restorePmSettings(snapshot: BlockSnapshot, active: Set<ComponentId>): Map<ComponentId, WakeBlockFailure> {
-        val claims = snapshot.claims.associateBy { it.componentId }
+        val unreadableStamp = mutableSetOf<ComponentId>()
+        val unconfirmedWrite = mutableSetOf<ComponentId>()
         val guard = object : ComponentWriteObserver {
             override suspend fun selectPmRestoreComponents(app: AppKey, components: Set<ComponentId>): Set<ComponentId> {
                 val current = pmBlocks.recordsFor(app).associateBy { it.componentId }
+                val needsStamp = components.any { id ->
+                    val ref = snapshot.pm[id]?.claim ?: snapshot.priorClaims[id]
+                    ref?.installationStamp != null || ref?.confirmedToken != null ||
+                        (ref == null && this@LocalWakeBlockRepository.components is LocalComponentStatusRepository)
+                }
+                val liveStamp = if (needsStamp) currentInstallationStamp(app) else null
                 return components.filterTo(mutableSetOf()) { id ->
-                    val added = claims[id]
+                    val added = snapshot.pm[id]?.claim
                     val existing = current[id]
-                    // A batch claim must still exist. An ignored insert may only leave the old claim.
-                    if (added != null) existing == added else existing == null || existing == snapshot.priorClaims[id]
+                    // If this batch wrote PM but post-write verification could not confirm its
+                    // prepared claim (e.g., transient stamp read failure), keep the row and claim
+                    // instead of falsely reporting undo complete.
+                    if (added == null && existing != null && !existing.isConfirmedOrLegacy && existing in snapshot.claims) {
+                        unconfirmedWrite += id
+                        return@filterTo false
+                    }
+                    // A batch claim must still exist and match the exact claim from the write that
+                    // produced this restore baseline. An unconfirmed row never authorizes undo.
+                    val claimMatches = if (added != null) {
+                        added.isConfirmedOrLegacy && existing == added
+                    } else {
+                        existing == null || existing == snapshot.priorClaims[id]
+                    }
+                    if (!claimMatches) return@filterTo false
+                    val ref = added ?: snapshot.priorClaims[id]
+                    val expectedStamp = ref?.installationStamp
+                    val requiresStamp = expectedStamp != null || ref?.confirmedToken != null ||
+                        (ref == null && this@LocalWakeBlockRepository.components is LocalComponentStatusRepository)
+                    when {
+                        !requiresStamp -> true
+
+                        liveStamp == null -> {
+                            unreadableStamp += id
+                            false
+                        }
+
+                        expectedStamp != null -> liveStamp == expectedStamp
+
+                        else -> false
+                    }
                 }
             }
 
@@ -156,9 +195,23 @@ internal class LocalWakeBlockRepository @Inject constructor(
             group.forEach { write ->
                 val id = write.declaration.id
                 val outcome = outcomes[id]
-                val failure = error ?: outcome?.failures?.get(ControlLayer.PACKAGE_MANAGER)?.toWakeBlockFailure(write.pathKey)
+                val failure = error
+                    ?: WakeBlockFailure.SystemError("Installation identity unavailable").takeIf { id in unreadableStamp }
+                    ?: WakeBlockFailure.SystemError("Unconfirmed component block cannot be undone").takeIf { id in unconfirmedWrite }
+                    ?: outcome?.failures?.get(ControlLayer.PACKAGE_MANAGER)?.toWakeBlockFailure(write.pathKey)
                     ?: WakeBlockFailure.SystemError(null).takeUnless { outcome?.result == ControlResult.ACHIEVED }
                 if (failure != null) failures[id] = failure
+            }
+        }
+        // Any still-present unconfirmed prepared claim created by this batch represents an
+        // uncertain PM write (for example, channel loss mid-write) that must not be silently dropped.
+        val unconfirmedClaims = snapshot.claims.filter { !it.isConfirmedOrLegacy && it.componentId in active && it.componentId !in failures }
+        for ((packageName, packageClaims) in unconfirmedClaims.groupBy { it.packageName }) {
+            val current = pmBlocks.recordsFor(AppKey(packageName, UserId.SYSTEM)).associateBy { it.componentId }
+            packageClaims.forEach { claim ->
+                if (current[claim.componentId] == claim) {
+                    failures[claim.componentId] = WakeBlockFailure.SystemError("Unconfirmed component block cannot be undone")
+                }
             }
         }
         return failures
@@ -357,6 +410,19 @@ internal class LocalWakeBlockRepository @Inject constructor(
         return pm.getPackagesForUid(uid)?.singleOrNull() == sender
     }
 
+    private suspend fun currentInstallationStamp(app: AppKey): String? {
+        if (components is LocalComponentStatusRepository) return components.currentInstallationStamp(app)
+        return try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(app.packageName, packageSigningFlags).installationStamp
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Cannot read installation stamp for %s", app)
+            null
+        }
+    }
+
     private suspend fun blockComponent(
         block: WakeBlockEntity,
         current: MutableMap<String, WakeBlockEntity>,
@@ -367,9 +433,18 @@ internal class LocalWakeBlockRepository @Inject constructor(
         return commitChange {
             val writes = snapshot?.let(::SnapshotComponentWrites) ?: ComponentWrites()
             val result = try {
-                control(declarations, ControlGoal.BLOCK, writes).also { writes.ids += it?.pmWrites.orEmpty() }
+                control(declarations, ControlGoal.BLOCK, writes).also { done ->
+                    writes.ids += done?.pmWrites.orEmpty()
+                    done?.outcomes?.forEach { outcome ->
+                        if (outcome.state.pm == PmSetting.DEFAULT || outcome.state.pm == PmSetting.ENABLED) {
+                            writes.cleared += outcome.key.id
+                        }
+                    }
+                }
             } finally {
-                snapshot?.recordPmWrites(block.pathKey, declarations, writes)
+                if (snapshot != null && writes is SnapshotComponentWrites) {
+                    snapshot.recordPmWrites(block.pathKey, declarations, writes)
+                }
             }
             val failure = result.failureFor(declarations, block.pathKey)
             if (failure == null || writes.ids.isNotEmpty()) {
@@ -574,7 +649,12 @@ private suspend fun failureOf(operation: String, action: suspend () -> WakeBlock
 
 private data class RowChange(val before: WakeBlockEntity?, val written: WakeBlockEntity)
 
-private data class PmChange(val pathKey: String, val declaration: ComponentDeclaration, val before: PmSetting)
+private data class PmChange(
+    val pathKey: String,
+    val declaration: ComponentDeclaration,
+    val before: PmSetting,
+    val claim: PmBlockRecordEntity? = null,
+)
 
 private class BlockSnapshot : WakeBlockRepository.Snapshot {
     val rows = mutableListOf<RowChange>()
@@ -585,12 +665,28 @@ private class BlockSnapshot : WakeBlockRepository.Snapshot {
 
     override val hasChanges get() = rows.isNotEmpty() || pm.isNotEmpty() || claims.isNotEmpty()
 
-    fun recordPmWrites(pathKey: String, declarations: List<ComponentDeclaration>, writes: ComponentWrites) {
+    fun recordPmWrites(
+        pathKey: String,
+        declarations: List<ComponentDeclaration>,
+        writes: SnapshotComponentWrites,
+    ) {
         pathComponents[pathKey] = declarations.mapTo(mutableSetOf()) { it.id }
         for (declaration in declarations) {
-            val before = writes.before[declaration.id]
-            if (declaration.id in writes.ids && before != null && before != PmSetting.UNKNOWN) {
-                pm.putIfAbsent(declaration.id, PmChange(pathKey, declaration, before))
+            val id = declaration.id
+            val before = writes.before[id]
+            val addedClaim = writes.addedClaims[id]?.takeIf { it.isConfirmedOrLegacy }
+            if (id in writes.ids && id !in writes.cleared && before != null && before != PmSetting.UNKNOWN) {
+                val existing = pm[id]
+                val newStamp = addedClaim?.installationStamp
+                // Keep the first baseline within the same installation; replace it if a later write
+                // in the same batch targeted a newly reinstalled instance. Always bind to the exact
+                // confirmed claim produced inside the package lock.
+                if (existing == null || existing.claim?.installationStamp != newStamp) {
+                    pm[id] = PmChange(pathKey, declaration, before, addedClaim)
+                    if (existing != null) priorClaims.remove(id)
+                } else if (addedClaim != null) {
+                    pm[id] = existing.copy(claim = addedClaim)
+                }
             }
         }
     }
@@ -600,6 +696,7 @@ private val PmBlockRecordEntity.componentId get() = ComponentId(packageName, cla
 
 private open class ComponentWrites : ComponentWriteObserver {
     val ids = mutableSetOf<ComponentId>()
+    val cleared = mutableSetOf<ComponentId>()
     var before = emptyMap<ComponentId, PmSetting>()
         private set
 
@@ -617,12 +714,15 @@ private open class ComponentWrites : ComponentWriteObserver {
 private class SnapshotComponentWrites(private val snapshot: BlockSnapshot) :
     ComponentWrites(),
     PmBlockClaimObserver {
+    val addedClaims = mutableMapOf<ComponentId, PmBlockRecordEntity>()
+
     override fun onPmClaimsBefore(records: List<PmBlockRecordEntity>) {
         records.forEach { snapshot.priorClaims.putIfAbsent(it.componentId, it) }
     }
 
     override fun onPmClaimsAdded(records: List<PmBlockRecordEntity>) {
         snapshot.claims.addAll(records)
+        records.forEach { addedClaims[it.componentId] = it }
     }
 }
 

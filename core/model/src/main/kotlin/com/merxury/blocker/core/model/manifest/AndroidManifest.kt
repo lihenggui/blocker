@@ -28,10 +28,17 @@ import kotlinx.serialization.Serializable
 data class AndroidManifest(
     val packageName: String,
     val versionCode: Int? = null,
+    val versionCodeMajor: Int? = null,
     val versionName: String? = null,
     val minSdkVersion: Int? = null,
     val targetSdkVersion: Int? = null,
     val usesPermissions: List<ManifestPermission> = emptyList(),
     val permissions: List<ManifestPermission> = emptyList(),
     val application: ManifestApplication,
-)
+) {
+    /** 64-bit Android version code combining `versionCodeMajor` and `versionCode`. */
+    val longVersionCode: Long?
+        get() = versionCode?.let { low ->
+            ((versionCodeMajor ?: 0).toLong() shl 32) or (low.toLong() and 0xFFFF_FFFFL)
+        }
+}

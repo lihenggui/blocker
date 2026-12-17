@@ -17,6 +17,7 @@
 package com.merxury.blocker.core.privileged.di
 
 import com.merxury.blocker.core.privileged.ActivePrivilegedChannel
+import com.merxury.blocker.core.privileged.ChannelActivityResolver
 import com.merxury.blocker.core.privileged.ChannelIfwFileSystem
 import com.merxury.blocker.core.privileged.ChannelPlatformPackages
 import com.merxury.blocker.core.privileged.PrivilegedChannel
@@ -25,6 +26,7 @@ import com.merxury.blocker.core.privileged.shizuku.DefaultShizukuApi
 import com.merxury.blocker.core.privileged.shizuku.DefaultShizukuInitializer
 import com.merxury.blocker.core.privileged.shizuku.ShizukuApi
 import com.merxury.blocker.core.privileged.shizuku.ShizukuInitializer
+import com.merxury.blocker.core.system.ActivityResolver
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.core.ifw.IfwFileSystem
 import dagger.Binds
@@ -49,6 +51,9 @@ internal interface PrivilegedModule {
 
     @Binds
     fun bindsPlatformPackages(packages: ChannelPlatformPackages): PlatformPackages
+
+    @Binds
+    fun bindsActivityResolver(resolver: ChannelActivityResolver): ActivityResolver
 
     @Binds
     fun bindsPrivilegedIfwFileSystem(fileSystem: ChannelIfwFileSystem): IfwFileSystem

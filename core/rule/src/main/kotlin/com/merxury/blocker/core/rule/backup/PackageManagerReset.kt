@@ -72,7 +72,8 @@ class PackageManagerReset @Inject constructor(
             summary.skip(SkipReason.NOT_DECLARED, keys.size - declarations.size)
             if (declarations.isEmpty()) return@forEachIndexed
             val states = statuses.mapValues { it.value.state }.toMutableMap()
-            if (components.resetPmBlocks(user, declarations, operation).countControlOutcomes(ControlGoal.UNBLOCK, states, summary) > 0) summary.apps++
+            val expectedClaims = keys.mapNotNull { key -> found.claimSnapshots[key]?.let { key.id to it } }.toMap()
+            if (components.resetPmBlocks(user, declarations, operation, expectedClaims).countControlOutcomes(ControlGoal.UNBLOCK, states, summary) > 0) summary.apps++
         }
         RuleRunResult.Completed(summary.build())
     }

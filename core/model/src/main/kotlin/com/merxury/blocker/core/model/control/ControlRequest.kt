@@ -62,8 +62,10 @@ enum class ControlGoal {
  * @property layers the requested layers, which must be nonempty. Component control resolves them
  * with [layersFor] for the component type and goal. Backup restoration uses the recorded layers,
  * with the PackageManager layer for providers.
- * @property expectedPm for a PackageManager-only request, leave any different known setting alone
- * and report a failure when the current setting cannot be read
+ * @property expectedPm for a PackageManager-only request: on restore goals, leave any different
+ * known setting alone and report a failure when the current setting cannot be read; on
+ * [ControlGoal.BLOCK], skip any component whose live setting differs from [expectedPm] (including
+ * [PmSetting.UNKNOWN]) without writing
  */
 data class ControlRequest(
     val user: UserId,

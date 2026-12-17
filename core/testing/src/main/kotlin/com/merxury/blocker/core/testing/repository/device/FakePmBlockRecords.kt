@@ -56,6 +56,11 @@ private class FakePmBlockRecordDao : PmBlockRecordDao() {
         }
     }
 
+    override suspend fun upsert(records: List<PmBlockRecordEntity>) {
+        val replaced = records.mapTo(mutableSetOf()) { it.key }
+        this.records.value = this.records.value.filterNot { it.key in replaced } + records
+    }
+
     override suspend fun deleteByPackage(packageName: String, userId: Int) {
         records.value = records.value.filterNot { it.packageName == packageName && it.userId == userId }
     }
@@ -71,7 +76,68 @@ private class FakePmBlockRecordDao : PmBlockRecordDao() {
     }
 
     override suspend fun deleteMatching(packageName: String, className: String, userId: Int, recordedAt: Long) {
-        records.value -= PmBlockRecordEntity(packageName, className, userId, recordedAt)
+        records.value = records.value.filterNot {
+            it.packageName == packageName && it.className == className && it.userId == userId && it.recordedAt == recordedAt
+        }
+    }
+
+    override suspend fun confirmOne(
+        packageName: String,
+        className: String,
+        userId: Int,
+        recordedAt: Long,
+        token: String,
+    ): Int {
+        var updated = 0
+        records.value = records.value.map { row ->
+            if (
+                row.packageName == packageName &&
+                row.className == className &&
+                row.userId == userId &&
+                row.recordedAt == recordedAt &&
+                row.confirmedToken == null
+            ) {
+                updated++
+                row.copy(confirmedToken = token)
+            } else {
+                row
+            }
+        }
+        return updated
+    }
+
+    override suspend fun promoteUnconfirmedOne(
+        packageName: String,
+        className: String,
+        userId: Int,
+        recordedAt: Long,
+        installationStamp: String?,
+        confirmedToken: String?,
+    ): Int {
+        var updated = 0
+        records.value = records.value.map { row ->
+            if (
+                row.packageName == packageName &&
+                row.className == className &&
+                row.userId == userId &&
+                row.previousSetting != null &&
+                row.confirmedToken == null
+            ) {
+                updated++
+                PmBlockRecordEntity(
+                    packageName = packageName,
+                    className = className,
+                    userId = userId,
+                    recordedAt = recordedAt,
+                    previousSetting = null,
+                    installationStamp = installationStamp,
+                    confirmedToken = confirmedToken,
+                )
+            } else {
+                row
+            }
+        }
+        return updated
     }
 
     private val PmBlockRecordEntity.key get() = Triple(packageName, className, userId)

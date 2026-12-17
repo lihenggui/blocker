@@ -52,6 +52,10 @@ data class OperationEntryEntity(
     @ColumnInfo(name = "after_pm") val afterPm: PmSetting,
     @ColumnInfo(name = "before_ifw") val beforeIfw: IfwBlock,
     @ColumnInfo(name = "after_ifw") val afterIfw: IfwBlock,
+    @ColumnInfo(name = "pm_claim_token") val pmClaimToken: String? = null,
+    @ColumnInfo(name = "installation_stamp") val installationStamp: String? = null,
+    @ColumnInfo(name = "pm_uncertain", defaultValue = "0") val pmUncertain: Boolean = false,
+    @ColumnInfo(name = "ifw_uncertain", defaultValue = "0") val ifwUncertain: Boolean = false,
 )
 
 fun OperationEntryEntity.asExternalModel() = OperationEntry(
@@ -60,6 +64,10 @@ fun OperationEntryEntity.asExternalModel() = OperationEntry(
     type = componentType,
     before = ControlState(pm = beforePm, ifw = beforeIfw),
     after = ControlState(pm = afterPm, ifw = afterIfw),
+    pmClaimToken = pmClaimToken,
+    installationStamp = installationStamp,
+    pmUncertain = pmUncertain,
+    ifwUncertain = ifwUncertain,
 )
 
 fun OperationEntry.asEntity() = OperationEntryEntity(
@@ -72,4 +80,8 @@ fun OperationEntry.asEntity() = OperationEntryEntity(
     afterPm = after.pm,
     beforeIfw = before.ifw,
     afterIfw = after.ifw,
+    pmClaimToken = pmClaimToken,
+    installationStamp = installationStamp,
+    pmUncertain = pmUncertain,
+    ifwUncertain = ifwUncertain,
 )

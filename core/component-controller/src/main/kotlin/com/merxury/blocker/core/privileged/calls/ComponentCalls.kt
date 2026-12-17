@@ -77,6 +77,8 @@ internal data class SetComponentEnabledSettings(
     val newState: Int,
     val user: UserId,
 ) : PrivilegedAction {
+    override val retryable: Boolean get() = false
+
     init {
         require(newState in COMPONENT_SETTINGS) { "Not a component enabled setting: $newState" }
     }
@@ -89,6 +91,68 @@ internal data class SetComponentEnabledSettings(
         } else {
             components.forEach { pm.setComponentEnabledSetting(it, newState, 0, user.value) }
         }
+    }
+}
+
+internal object ExpectedPmWriteStatus {
+    const val WRITTEN = 0
+    const val ALREADY_AT_TARGET = 1
+    const val DRIFTED = 2
+    const val UNKNOWN_CURRENT = 3
+}
+
+/**
+ * Verifies each component's current PackageManager setting against [expectedStates] inside the
+ * privileged process right before applying [newState], returning a per-component
+ * [ExpectedPmWriteStatus] so callers can distinguish components Blocker actually wrote from those
+ * already changed externally.
+ */
+@Parcelize
+@TypeParceler<UserId, UserIdParceler>
+internal data class SetComponentEnabledIfExpected(
+    val components: List<ComponentName>,
+    val expectedStates: List<Int>,
+    val newState: Int,
+    val user: UserId,
+) : PrivilegedCall<List<Int>> {
+    override val retryable: Boolean get() = false
+
+    init {
+        require(components.size == expectedStates.size) {
+            "Expected state count ${expectedStates.size} does not match component count ${components.size}"
+        }
+        require(newState in COMPONENT_SETTINGS) { "Not a component enabled setting: $newState" }
+        require(expectedStates.all { it in COMPONENT_SETTINGS }) { "Not a component enabled setting in $expectedStates" }
+    }
+
+    override fun run(system: SystemServices): List<Int> {
+        if (components.isEmpty()) return emptyList()
+        val pm = system.packageManager
+        val statuses = IntArray(components.size)
+        val toWrite = mutableListOf<ComponentName>()
+        components.forEachIndexed { index, component ->
+            val current = pm.getComponentEnabledSetting(component, user.value)
+            statuses[index] = when {
+                current == expectedStates[index] -> {
+                    toWrite += component
+                    ExpectedPmWriteStatus.WRITTEN
+                }
+
+                current == newState -> ExpectedPmWriteStatus.ALREADY_AT_TARGET
+
+                current !in COMPONENT_SETTINGS -> ExpectedPmWriteStatus.UNKNOWN_CURRENT
+
+                else -> ExpectedPmWriteStatus.DRIFTED
+            }
+        }
+        if (toWrite.isNotEmpty()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.setComponentsEnabled(toWrite, newState, user.value, system.callerPackage)
+            } else {
+                toWrite.forEach { pm.setComponentEnabledSetting(it, newState, 0, user.value) }
+            }
+        }
+        return statuses.toList()
     }
 }
 
