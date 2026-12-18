@@ -75,4 +75,29 @@
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
         <item quantity="other">%1$d thành phần dùng chung</item>
     </plurals>
+    <string name="feature_appdetail_api_sdk_hook_install_title">Cài đặt Blocker Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_install_message">Chặn khởi tạo SDK yêu cầu cài Blocker Extension Pack và bật trong Vector hoặc LSPosed. Khi chưa cài, bạn vẫn có thể mở rộng từng SDK để tắt các thành phần.</string>
+    <string name="feature_appdetail_api_sdk_hook_download">Tải xuống</string>
+    <string name="feature_appdetail_api_sdk_hook_not_active_title">Blocker Extension Pack chưa hoạt động</string>
+    <string name="feature_appdetail_api_sdk_hook_not_active_message">Blocker Extension Pack chưa được kích hoạt. Để chặn khởi tạo SDK, hãy bật mô-đun này trong Vector hoặc LSPosed, chọn %1$s rồi thử lại.</string>
+    <string name="feature_appdetail_api_sdk_hook_out_of_scope_title">Ứng dụng chưa nằm trong phạm vi</string>
+    <string name="feature_appdetail_api_sdk_hook_out_of_scope_message">Ứng dụng này chưa thuộc phạm vi của Blocker Extension Pack. Để chặn khởi tạo SDK, hãy mở Vector hoặc LSPosed, bật Blocker Extension Pack và chọn %1$s.</string>
+    <string name="feature_appdetail_api_sdk_hook_recheck">Kiểm tra lại</string>
+    <string name="feature_appdetail_api_sdk_hook_untrusted_title">Không thể xác minh Blocker Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_untrusted_message">Chữ ký của Blocker Extension Pack đã cài không khớp với bản Blocker này. Hãy cài lại từ trang phát hành chính thức.</string>
+    <string name="feature_appdetail_api_sdk_hook_incompatible_title">Cập nhật Blocker Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_incompatible_message">Blocker Extension Pack đã cài không tương thích với phiên bản Blocker này. Hãy cập nhật từ trang phát hành chính thức.</string>
+    <string name="feature_appdetail_api_sdk_hook_remote_prefs_title">Framework không được hỗ trợ</string>
+    <string name="feature_appdetail_api_sdk_hook_remote_prefs_message">Framework Xposed hiện tại không hỗ trợ cấu hình từ xa mà Blocker Extension Pack yêu cầu. Hãy cập nhật Vector hoặc LSPosed rồi thử lại.</string>
+    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_title">Chỉ khả dụng trong hồ sơ của Blocker</string>
+    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_message">Chặn khởi tạo SDK hiện chỉ được hỗ trợ trong hồ sơ của chính Blocker. Bạn vẫn có thể mở rộng từng SDK để quản lý thành phần.</string>
+    <string name="feature_appdetail_api_sdk_hook_this_app">ứng dụng này</string>
+    <string name="feature_appdetail_api_sdk_hook_failed">Không thể cập nhật cài đặt khởi tạo SDK. Vui lòng thử lại.</string>
+    <string name="feature_appdetail_api_sdk_hook_restart_required">Khởi động lại ứng dụng để thay đổi có hiệu lực</string>
+    <string name="feature_appdetail_api_sdk_hook_force_stop">Buộc dừng</string>
+    <string name="feature_appdetail_api_sdk_hook_force_stopped">Đã dừng ứng dụng</string>
+    <string name="feature_appdetail_api_sdk_hook_force_stop_failed">Không thể dừng ứng dụng</string>
+    <string name="feature_appdetail_api_sdk_hook_allow_init">Cho phép khởi tạo</string>
+    <string name="feature_appdetail_api_sdk_components_section">Thành phần (%1$d)</string>
+    <string name="feature_appdetail_api_sdk_hook_switch_desc">Cho phép %1$s khởi tạo</string>
 </resources>
