@@ -24,6 +24,8 @@ import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.extension.getVersionCode
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
+import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.SystemPackageReader
 import com.merxury.blocker.core.system.UserNotReachableException
@@ -59,6 +61,14 @@ sealed interface SdkCodeResult {
          * or null when manifest declarations were not read or could not be read.
          */
         val declaredComponents: Set<String>? = null,
+        /** True when this scan included Dalvik call-site and automatic-startup analysis. */
+        val startupScanned: Boolean = false,
+        /** Runtime-verifiable target identity (UID + base/split APK metadata) matching the Extension Pack. */
+        val runtimeTargetIdentity: String? = null,
+        /** Sorted SHA-256 signing certificate digest string for target reinstall detection. */
+        val targetSigners: String? = null,
+        /** Target firstInstallTime epoch ms observed during this scan. */
+        val firstInstallTimeMs: Long? = null,
     ) : SdkCodeResult
 
     data class Unavailable(
@@ -160,6 +170,10 @@ internal class LocalSdkCodeRepository internal constructor(
                 fresh = snapshot.fresh,
                 reservedComponentClasses = current.index.knownComponentClasses,
                 declaredComponents = if (manifest.declarationsReadable && manifest.declaredRead) manifest.allDeclared else null,
+                startupScanned = includeStartup,
+                runtimeTargetIdentity = apks.runtimeTargetIdentity,
+                targetSigners = apks.signers.takeIf { it.isNotBlank() },
+                firstInstallTimeMs = apks.firstInstallTimeMs,
             )
         } catch (e: CancellationException) {
             throw e
@@ -186,7 +200,15 @@ internal class LocalSdkCodeRepository internal constructor(
 }
 
 /** The scanner compares this metadata before and after the scan to detect app updates. */
-internal data class SdkApks(val files: List<File>, val revision: String?, val metadata: List<String>, val enabled: Boolean)
+internal data class SdkApks(
+    val files: List<File>,
+    val revision: String?,
+    val metadata: List<String>,
+    val enabled: Boolean,
+    val runtimeTargetIdentity: String?,
+    val signers: String,
+    val firstInstallTimeMs: Long,
+)
 
 internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
     val info = packageInfo(app.key.packageName, packageSigningFlags, app.key.userId)
@@ -202,6 +224,12 @@ internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
     if (paths.size > 256 || paths.any { it.isBlank() } || paths.distinct().size != paths.size) throw IOException("Invalid split APKs")
     val files = paths.map(::File)
     val signers = info.packageSigners
+    val runtimeTargetIdentity = computeRuntimeTargetIdentity(
+        targetUid = installed.uid,
+        apkFiles = files.map { file ->
+            RuntimeApkFile(name = file.name, length = file.length(), lastModified = file.lastModified())
+        },
+    )
     val metadata = listOf(
         signers,
         app.key.packageName,
@@ -212,5 +240,13 @@ internal suspend fun PlatformPackages.sdkApks(app: InstalledApp): SdkApks {
         app.versionCode.toString(),
     ) + files.flatMap { listOf(it.name, it.length().toString(), it.lastModified().toString()) }
     val revision = if (signers.isNotBlank()) Json.encodeToString(metadata).encodeToByteArray().hexDigest() else null
-    return SdkApks(files, revision, metadata, installed.enabled)
+    return SdkApks(
+        files = files,
+        revision = revision,
+        metadata = metadata,
+        enabled = installed.enabled,
+        runtimeTargetIdentity = runtimeTargetIdentity,
+        signers = signers,
+        firstInstallTimeMs = info.firstInstallTime,
+    )
 }

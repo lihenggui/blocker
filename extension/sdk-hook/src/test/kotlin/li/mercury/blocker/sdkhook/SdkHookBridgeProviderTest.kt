@@ -1,0 +1,301 @@
+/*
+ * Copyright 2026 Blocker
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package li.mercury.blocker.sdkhook
+
+import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.ProviderInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
+import android.os.Bundle
+import android.os.Process
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
+import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
+import com.merxury.blocker.core.sdkhook.contract.buildPackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.encodePackageHookPolicy
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SdkHookBridgeProviderTest {
+    private lateinit var context: Context
+    private lateinit var connection: FrameworkConnection
+    private val ownCertBytes = byteArrayOf(1, 2, 3, 4, 5)
+    private val playCertBytes = byteArrayOf(9, 8, 7, 6, 5)
+    private val untrustedCertBytes = byteArrayOf(42, 42, 42)
+    private val apkIdentity = SdkHookContract.sha256Hex("runtime-target/1\nuid=10123\nbase.apk:123:456")
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        connection = FrameworkConnection(registerListener = { _, _ -> })
+        installSignedPackage(context.packageName, 10001, ownCertBytes)
+        installSignedPackage(SdkHookContract.BLOCKER_PACKAGE_RELEASE, 10002, playCertBytes)
+        installSignedPackage("com.attacker.app", 10003, untrustedCertBytes)
+    }
+
+    @Test
+    fun givenUntrustedCaller_whenCallingBridge_thenReturnsUntrustedStatus() {
+        val provider = createProvider(callingUid = 10003, callingPkg = "com.attacker.app")
+        val reply = provider.call(
+            SdkHookContract.METHOD_GET_STATUS,
+            null,
+            requestBundle("com.target.app"),
+        )
+        assertThat(reply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_UNTRUSTED_CALLER)
+    }
+
+    @Test
+    fun givenPlaySignedBlocker_whenServiceReadyAndInScope_thenSyncsAndClearsPolicyConsistently() {
+        val service = FakeFrameworkService(scope = setOf("com.target.app"))
+        connection.recordServiceBound(service, service)
+        val provider = createProvider(
+            callingUid = 10002,
+            callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+        )
+
+        val statusBefore = provider.call(
+            SdkHookContract.METHOD_GET_STATUS,
+            null,
+            requestBundle("com.target.app"),
+        )
+        assertThat(statusBefore.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(statusBefore.getBoolean(SdkHookContract.KEY_IN_SCOPE)).isTrue()
+        assertThat(statusBefore.getString(SdkHookContract.KEY_POLICY_REVISION)).isNull()
+        assertThat(statusBefore.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS)).isEmpty()
+
+        val policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = listOf(
+                BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V")),
+            ),
+        )
+        val syncReply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(policy))
+            },
+        )
+        assertThat(syncReply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(syncReply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        assertThat(syncReply.getString(SdkHookContract.KEY_POLICY_REVISION))
+            .isEqualTo(policy.policyRevision)
+        assertThat(syncReply.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS))
+            .containsExactly("rule-24")
+
+        val clearPolicy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = "",
+            blockedSdks = emptyList(),
+        )
+        val clearReply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(clearPolicy))
+            },
+        )
+        assertThat(clearReply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(clearReply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        assertThat(clearReply.getString(SdkHookContract.KEY_POLICY_REVISION)).isNull()
+        assertThat(clearReply.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS)).isEmpty()
+        assertThat(service.storage).isEmpty()
+    }
+
+    @Test
+    fun givenFailedRemoteCommit_whenQueryingStatus_thenDoesNotAdvertiseUncommittedPolicy() {
+        val service = FakeFrameworkService(scope = setOf("com.target.app"), commitResult = false)
+        connection.recordServiceBound(service, service)
+        val provider = createProvider(
+            callingUid = 10002,
+            callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+        )
+        val policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = listOf(BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+        )
+        val failedSync = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(policy))
+            },
+        )
+        assertThat(failedSync.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_STORAGE_FAILED)
+        assertThat(failedSync.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isFalse()
+
+        // Even though RemotePreferences mutated its local map, getStatus must report storage uncertain.
+        val statusAfterFailure = provider.call(
+            SdkHookContract.METHOD_GET_STATUS,
+            null,
+            requestBundle("com.target.app"),
+        )
+        assertThat(statusAfterFailure.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_STORAGE_FAILED)
+        assertThat(statusAfterFailure.getString(SdkHookContract.KEY_POLICY_REVISION)).isNull()
+
+        // A subsequent successful commit clears the uncertain state.
+        service.commitResult = true
+        val recoveredSync = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(policy))
+            },
+        )
+        assertThat(recoveredSync.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_READY)
+        val statusAfterRecovery = provider.call(
+            SdkHookContract.METHOD_GET_STATUS,
+            null,
+            requestBundle("com.target.app"),
+        )
+        assertThat(statusAfterRecovery.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(statusAfterRecovery.getString(SdkHookContract.KEY_POLICY_REVISION))
+            .isEqualTo(policy.policyRevision)
+    }
+
+    @Test
+    fun givenTargetOutOfScope_whenSyncingNonEmptyPolicy_thenRejectsButAllowsClear() {
+        val service = FakeFrameworkService(scope = emptySet())
+        connection.recordServiceBound(service, service)
+        val provider = createProvider(
+            callingUid = 10002,
+            callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+        )
+        val policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = listOf(BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+        )
+        val reply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(policy))
+            },
+        )
+        assertThat(reply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_OUT_OF_SCOPE)
+        assertThat(reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isFalse()
+        assertThat(service.storage).isEmpty()
+
+        val clearPolicy = buildPackageHookPolicy("com.target.app", "", emptyList())
+        val clearReply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(clearPolicy))
+            },
+        )
+        assertThat(clearReply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_OUT_OF_SCOPE)
+        assertThat(clearReply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        assertThat(clearReply.getString(SdkHookContract.KEY_POLICY_REVISION)).isNull()
+    }
+
+    @Test
+    fun givenUnsupportedApiVersion_whenGettingStatus_thenReturnsFrameworkUnavailable() {
+        val legacy = FakeFrameworkService(apiVersion = 100, scope = setOf("com.target.app"))
+        connection.recordServiceBound(legacy, legacy)
+        val provider = createProvider(
+            callingUid = 10002,
+            callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+        )
+        val reply = provider.call(
+            SdkHookContract.METHOD_GET_STATUS,
+            null,
+            requestBundle("com.target.app"),
+        )
+        assertThat(reply.getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
+    }
+
+    @Test
+    fun givenMultipleFormattedReleaseCerts_whenParsingAllowlist_thenNormalizesAllValidFingerprints() {
+        val fp1 = SdkHookContract.sha256Hex(playCertBytes)
+        val fp2 = SdkHookContract.sha256Hex(ownCertBytes)
+        val colonFormatted = fp1.chunked(2).joinToString(":").uppercase()
+        val parsed = CallerAuthenticator.parseSha256Allowlist("$colonFormatted, invalid, $fp2")
+        assertThat(parsed).containsExactly(fp1, fp2)
+    }
+
+    private fun createProvider(
+        callingUid: Int,
+        callingPkg: String,
+        trustedReleaseCerts: Set<String> = emptySet(),
+    ): SdkHookBridgeProvider {
+        val authenticator = CallerAuthenticator(
+            expectedBlockerPackage = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCertSha256s = trustedReleaseCerts,
+            isDebugBuild = false,
+            myUserHandle = { Process.myUserHandle() },
+            userHandleForUid = { Process.myUserHandle() },
+        )
+        val provider = SdkHookBridgeProvider(
+            framework = connection,
+            authenticator = authenticator,
+            waitTimeoutMs = 10L,
+            callingUidProvider = { callingUid },
+            callingPackageProvider = { callingPkg },
+            isMainThread = { false },
+        )
+        val info = ProviderInfo().apply {
+            authority = SdkHookContract.providerAuthority(context.packageName)
+            packageName = context.packageName
+        }
+        provider.attachInfo(context, info)
+        return provider
+    }
+
+    private fun requestBundle(targetPackage: String): Bundle = Bundle().apply {
+        putInt(SdkHookContract.KEY_PROTOCOL_VERSION, SdkHookContract.PROTOCOL_VERSION)
+        putString(SdkHookContract.KEY_TARGET_PACKAGE, targetPackage)
+    }
+
+    private fun installSignedPackage(packageName: String, uid: Int, certBytes: ByteArray) {
+        val pm = shadowOf(context.packageManager)
+        val pkgInfo = PackageInfo().apply {
+            this.packageName = packageName
+            this.signingInfo = SigningInfo().also {
+                shadowOf(it).setSignatures(arrayOf(Signature(certBytes)))
+            }
+        }
+        pm.installPackage(pkgInfo)
+        pm.setPackagesForUid(uid, packageName)
+    }
+}

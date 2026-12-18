@@ -29,9 +29,11 @@ import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
+import com.merxury.blocker.core.data.sdkhook.SdkHookRepository
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.DEFAULT
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
+import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
 import com.merxury.blocker.core.extension.debouncedSearchQuery
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
@@ -42,6 +44,9 @@ import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
+import com.merxury.blocker.core.model.sdk.SdkHookAppState
+import com.merxury.blocker.core.model.sdk.SdkHookToggleResult
+import com.merxury.blocker.core.model.system.AppAction
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
@@ -90,8 +95,10 @@ import timber.log.Timber
 @HiltViewModel(assistedFactory = ComponentListViewModel.Factory::class)
 class ComponentListViewModel @AssistedInject constructor(
     selectedUsers: SelectedUserRepository,
-    installedApps: InstalledAppRepository,
+    private val installedApps: InstalledAppRepository,
     private val sdkCode: SdkCodeRepository,
+    private val sdkHookRepository: SdkHookRepository,
+    private val performAppAction: PerformAppActionUseCase,
     private val componentStatuses: ComponentStatusRepository,
     private val componentActions: ComponentActions,
     private val channel: PrivilegedChannel,
@@ -116,7 +123,11 @@ class ComponentListViewModel @AssistedInject constructor(
     private val selection = MutableStateFlow(Selection())
     private val refresh = MutableStateFlow<RefreshStatus?>(null)
     private val sdkRetry = MutableStateFlow(0L)
+    private val hookRecheck = MutableStateFlow(0L)
     private val accessCheckTimedOut = MutableStateFlow(false)
+    private val sdkHookDialog = MutableStateFlow<SdkHookDialog?>(null)
+    private val latestScan = MutableStateFlow<Pair<InstalledApp, SdkCodeResult.Scanned>?>(null)
+    private var nextRestartMessageId = 0L
 
     // What the system last answered; null when it could not be read.
     private val running = MutableStateFlow<Set<ComponentId>?>(null)
@@ -182,22 +193,31 @@ class ComponentListViewModel @AssistedInject constructor(
             val installed = input.installed
             when {
                 installed == null -> flow {
-                    emit(SdkScanState.Done(SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
+                    latestScan.value = null
+                    emit(SdkScanState.Done(null, SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
                 }
 
                 input.access == Access.Unchecked && input.accessTimedOut -> flow {
-                    emit(SdkScanState.Done(SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
+                    latestScan.value = null
+                    emit(SdkScanState.Done(installed, SdkCodeResult.Unavailable(sdkCode.reservedComponentClasses())))
                 }
 
-                input.access == Access.Unchecked -> flowOf<SdkScanState>(SdkScanState.Scanning)
+                input.access == Access.Unchecked -> flow {
+                    latestScan.value = null
+                    emit(SdkScanState.Scanning)
+                }
 
                 else -> flow {
+                    latestScan.value = null
                     emit(SdkScanState.Scanning)
-                    emit(SdkScanState.Done(sdkCode.scan(installed, includeStartup = false)))
+                    val result = sdkCode.scan(installed, includeStartup = true)
+                    latestScan.value = (result as? SdkCodeResult.Scanned)?.let { installed to it }
+                    emit(SdkScanState.Done(installed, result))
                 }
             }
         }
         .onStart { emit(SdkScanState.Scanning) }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // Combines dynamic SDK detection with live component rows and optional general-rule metadata,
     // without holding back the component tabs while scanning.
@@ -227,12 +247,24 @@ class ComponentListViewModel @AssistedInject constructor(
         )
     }
 
+    private val sdkHookUi: Flow<Pair<SdkHookAppState, SdkHookDialog?>> = combine(
+        sdkHookRepository.observeAppState(app).onEach { hookState ->
+            val openDialog = sdkHookDialog.value
+            if (openDialog != null && SdkHookDialog.fromStatus(hookState.status) != openDialog) {
+                sdkHookDialog.value = null
+            }
+        },
+        sdkHookDialog,
+        ::Pair,
+    )
+
     val uiState: StateFlow<ComponentListUiState> = combine(
         lists,
         requestedTab,
         selection,
         message,
-    ) { lists, requestedTab, selection, message ->
+        sdkHookUi,
+    ) { lists, requestedTab, selection, message, (sdkHook, hookDialog) ->
         val tabs = tabsOf(lists.components, lists.matchedRules, requestedTab)
         val effectiveSelection = if (tabs.selectedItem.listsComponents) selection else Selection()
         ComponentListUiState(
@@ -245,11 +277,22 @@ class ComponentListViewModel @AssistedInject constructor(
             refreshFailure = lists.refreshFailure,
             accessCheckFailed = lists.accessCheckFailed,
             message = message,
+            sdkHook = sdkHook,
+            sdkHookDialog = hookDialog,
         )
     }
         .onEach { state ->
             if (!state.tabs.selectedItem.listsComponents && selection.value.active) {
                 selection.value = Selection()
+            }
+            // Once the initial SDK scan settles with zero matches, commit the fallback tab so
+            // subsequent refreshes do not jump back to a loading SDK tab and clear selection.
+            if (state.matchedRules is MatchedRulesUiState.Loaded &&
+                state.matchedRules.rules.isEmpty() &&
+                requestedTab.value == AppDetailTabs.Sdk &&
+                state.tabs.selectedItem != AppDetailTabs.Sdk
+            ) {
+                requestedTab.value = state.tabs.selectedItem
             }
         }
         .flowOn(cpuDispatcher)
@@ -293,6 +336,19 @@ class ComponentListViewModel @AssistedInject constructor(
                 .debounce(RUNNING_REREAD_DELAY_MILLIS)
                 .collect { readRunning() }
         }
+        launch {
+            val onSdkTab = uiState.map { it.tabs.selectedItem == AppDetailTabs.Sdk }.distinctUntilChanged()
+            combine(sdkScan, onSdkTab, hookRecheck, ::Triple)
+                .distinctUntilChanged()
+                .collect { (scanState, isSdkTab, _) ->
+                    if (isSdkTab && scanState is SdkScanState.Done && scanState.installed != null) {
+                        sdkHookRepository.refreshAndReconcile(
+                            app = scanState.installed,
+                            scan = scanState.result as? SdkCodeResult.Scanned,
+                        )
+                    }
+                }
+        }
     }
 
     /**
@@ -315,8 +371,65 @@ class ComponentListViewModel @AssistedInject constructor(
      */
     fun selectTab(tab: AppDetailTabs) {
         requestedTab.value = tab
-        if (!tab.listsComponents) selection.value = Selection()
         if (tab == AppDetailTabs.Sdk) typedQuery.value = null
+        if (!tab.listsComponents) selection.value = Selection()
+    }
+
+    /**
+     * Toggles whether [sdkId] is allowed to initialize via the Blocker Extension Pack.
+     * [allow] = true restores initialization; [allow] = false blocks initialization.
+     */
+    fun toggleSdkInit(sdkId: String, allow: Boolean) = viewModelScope.launch {
+        val (installed, scan) = latestScan.value ?: run {
+            message.value = ListMessage.SdkHookFailed
+            return@launch
+        }
+        val match = scan.matches.firstOrNull { it.sdkId == sdkId } ?: run {
+            sdkRetry.update { it + 1 }
+            message.value = ListMessage.SdkHookFailed
+            return@launch
+        }
+        when (val result = sdkHookRepository.setSdkBlocked(installed, scan, match, blocked = !allow)) {
+            SdkHookToggleResult.Applied -> {
+                message.value = ListMessage.SdkHookRestartRequired(
+                    id = ++nextRestartMessageId,
+                    canForceStop = channel.state.value is ChannelState.Ready,
+                )
+            }
+
+            is SdkHookToggleResult.BlockedByStatus -> {
+                sdkHookDialog.value = SdkHookDialog.fromStatus(result.status)
+            }
+
+            SdkHookToggleResult.StaleScan -> {
+                sdkRetry.update { it + 1 }
+                message.value = ListMessage.SdkHookFailed
+            }
+
+            SdkHookToggleResult.UnsupportedSdk,
+            SdkHookToggleResult.Failed,
+            -> {
+                message.value = ListMessage.SdkHookFailed
+            }
+        }
+    }
+
+    fun recheckHookExtension() {
+        hookRecheck.update { it + 1 }
+    }
+
+    fun dismissSdkHookDialog() {
+        sdkHookDialog.value = null
+    }
+
+    fun forceStopApp() = viewModelScope.launch {
+        val failure = performAppAction(app, AppAction.FORCE_STOP)
+        if (failure == null) {
+            readRunning()
+            message.value = ListMessage.SdkHookForceStopped
+        } else {
+            message.value = ListMessage.SdkHookForceStopFailed
+        }
     }
 
     fun setSearchMode(enabled: Boolean) {
@@ -437,7 +550,7 @@ class ComponentListViewModel @AssistedInject constructor(
 
     private sealed interface SdkScanState {
         data object Scanning : SdkScanState
-        data class Done(val result: SdkCodeResult) : SdkScanState
+        data class Done(val installed: InstalledApp?, val result: SdkCodeResult) : SdkScanState
     }
 
     private sealed interface RefreshStatus {

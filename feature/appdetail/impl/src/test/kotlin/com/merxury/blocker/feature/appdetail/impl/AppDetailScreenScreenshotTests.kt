@@ -31,6 +31,8 @@ import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlGoal
+import com.merxury.blocker.core.model.sdk.SdkHookAppState
+import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.testing.util.DefaultTestDevices
 import com.merxury.blocker.core.testing.util.captureForDevice
@@ -62,7 +64,7 @@ class AppDetailScreenScreenshotTests {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val allTabs = listOf(AppDetailTabs.Info, AppDetailTabs.Service, AppDetailTabs.Activity, AppDetailTabs.Sdk)
+    private val allTabs = listOf(AppDetailTabs.Sdk, AppDetailTabs.Service, AppDetailTabs.Activity, AppDetailTabs.Info)
     private val counts = mapOf(AppDetailTabs.Service to previewServiceRows.size, AppDetailTabs.Activity to previewActivityRows.size, AppDetailTabs.Sdk to 1)
     private val header = AppHeaderUiState(app = previewHeaderApp, launch = LaunchMode.OWN_USER, backgroundActivityAvailable = true)
 
@@ -137,6 +139,75 @@ class AppDetailScreenScreenshotTests {
 
     @Test
     fun sdkTab() = capture("AppDetailScreenSdkTab", header, list(AppDetailTabs.Sdk))
+
+    @Test
+    fun sdkTabWithHookSwitches() = capture(
+        "AppDetailScreenSdkTabHooks",
+        header,
+        list(
+            tab = AppDetailTabs.Sdk,
+            matchedRules = MatchedRulesUiState.Loaded(
+                listOf(
+                    MatchedRule(
+                        key = "sdk:com.google.firebase.analytics",
+                        ruleId = 1,
+                        title = "Firebase Analytics",
+                        icon = null,
+                        rows = previewServiceRows,
+                        sdkId = "com.google.firebase.analytics",
+                        hookSupported = true,
+                    ),
+                    MatchedRule(
+                        key = "sdk:com.google.android.gms.ads",
+                        ruleId = 2,
+                        title = "Google Mobile Ads",
+                        icon = null,
+                        rows = emptyList(),
+                        sdkId = "com.google.android.gms.ads",
+                        hookSupported = true,
+                    ),
+                    MatchedRule(
+                        key = "sdk:com.squareup.okhttp3",
+                        ruleId = null,
+                        title = "OkHttp",
+                        icon = null,
+                        rows = emptyList(),
+                        sdkId = "com.squareup.okhttp3",
+                        hookSupported = false,
+                    ),
+                ),
+            ),
+        ).copy(
+            sdkHook = SdkHookAppState(
+                status = SdkHookExtensionStatus.Ready,
+                blockedSdkIds = setOf("com.google.android.gms.ads"),
+            ),
+        ),
+    )
+
+    @Test
+    fun sdkTabOutOfScope() = capture(
+        "AppDetailScreenSdkTabOutOfScope",
+        header,
+        list(
+            tab = AppDetailTabs.Sdk,
+            matchedRules = MatchedRulesUiState.Loaded(
+                listOf(
+                    MatchedRule(
+                        key = "sdk:com.google.firebase.analytics",
+                        ruleId = 1,
+                        title = "Firebase Analytics",
+                        icon = null,
+                        rows = previewServiceRows,
+                        sdkId = "com.google.firebase.analytics",
+                        hookSupported = true,
+                    ),
+                ),
+            ),
+        ).copy(
+            sdkHook = SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope),
+        ),
+    )
 
     @Test
     fun sdkLoading() = capture("AppDetailScreenSdkLoading", header, list(AppDetailTabs.Sdk, matchedRules = MatchedRulesUiState.Loading))

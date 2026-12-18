@@ -22,6 +22,7 @@ import com.merxury.blocker.core.appcontrol.ServiceControl
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
+import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
 import com.merxury.blocker.core.domain.control.BlockWarning
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
@@ -57,6 +58,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppReposi
 import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
+import com.merxury.blocker.core.testing.repository.sdkhook.FakeSdkHookRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +126,7 @@ internal class AppDetailFixture(
     val deviceUsers = FakeDeviceUserRepository()
     val installedApps = FakeInstalledAppRepository()
     val sdkCode = FakeSdkCodeRepository()
+    val sdkHook = FakeSdkHookRepository()
     val syncAdapters = mutableSetOf<ComponentId>()
     var syncLookupDenied = false
     val review = ReviewComponentBlockUseCase({ if (syncLookupDenied) null else syncAdapters }, installedApps) { ::confirmBlock }
@@ -173,6 +176,8 @@ internal class AppDetailFixture(
             selectedUsers = selectedUsers,
             installedApps = installedApps,
             sdkCode = sdkCode,
+            sdkHookRepository = sdkHook,
+            performAppAction = PerformAppActionUseCase(installedApps, appControl, channel),
             componentStatuses = components,
             componentActions = LocalComponentActions(appControl, services ?: serviceControl),
             channel = channel,

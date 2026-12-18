@@ -85,15 +85,23 @@ internal class SdkCodeMatches(
             } else {
                 emptyList()
             }
+            val componentsReadable = manifest.declarationsReadable &&
+                identity.rule.components.none { it in manifest.unreadable } &&
+                identity.rule.sharedComponents.none { it in manifest.unreadable }
+            val hasAmbiguousStartupOwner = identity.entries.any { spec ->
+                spec.entryPoint.startupOwnerDescriptor() in evidence.ambiguousSdkTypes
+            }
+            val startupReadable = includeStartup &&
+                manifest.declarationsReadable &&
+                !hasAmbiguousStartupOwner &&
+                identity.automatic.none { it in manifest.unreadable }
             val match = SdkMatch(
                 app = app,
                 rule = identity.rule,
                 evidence = SdkEvidence.CODE,
                 initialization = observedInit,
-                metadataReadable = manifest.declarationsReadable &&
-                    identity.rule.components.none { it in manifest.unreadable } &&
-                    identity.rule.sharedComponents.none { it in manifest.unreadable } &&
-                    (!includeStartup || identity.automatic.none { it in manifest.unreadable }),
+                metadataReadable = componentsReadable,
+                startupMetadataReadable = startupReadable,
                 callers = methods.flatMap { evidence.callers[it].orEmpty() }
                     .sortedWith(compareBy({ it.caller }, { it.target }, { it.apk }, { it.dex })),
                 callersTruncated = methods.any { it in evidence.truncatedTargets },
@@ -114,6 +122,7 @@ internal class SdkCodeMatches(
                     evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
                     initialization = emptyList(),
                     metadataReadable = true,
+                    startupMetadataReadable = false,
                     callers = emptyList(),
                     callersTruncated = false,
                     apkSetRevision = apkSetRevision,
@@ -149,11 +158,21 @@ internal class SdkCodeMatches(
                 SdkDispatch.INTERFACE, SdkDispatch.VIRTUAL -> SdkEntryPoint.InstanceMethod(method.descriptor)
             }
         }
-        return SdkInitialization(spec.route, entry)
+        return SdkInitialization(
+            route = spec.route,
+            entryPoint = entry,
+            concrete = entry is SdkEntryPoint.Initializer || target in evidence.hookableSignals,
+        )
     }
 }
 
 private fun SdkInitSpec.hasAutomaticClass(evidence: SdkFacts) = route == SdkStartup.AUTOMATIC && "class:" + entryPoint.substringAfterLast(':') in evidence.present
+
+private fun String.startupOwnerDescriptor(): String = if (isMethodSignal()) {
+    substringAfter(':').substringBefore("->")
+} else {
+    "L" + substringAfterLast(':').replace('.', '/') + ";"
+}
 
 private fun SdkEntryPoint.sortKey(): String = when (this) {
     is SdkEntryPoint.Initializer -> "0:$className"

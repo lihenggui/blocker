@@ -22,6 +22,8 @@ import androidx.datastore.dataStoreFile
 import androidx.datastore.migrations.SharedPreferencesMigration
 import com.merxury.blocker.core.datastore.AppProperties
 import com.merxury.blocker.core.datastore.AppPropertiesSerializer
+import com.merxury.blocker.core.datastore.SdkHookPreferences
+import com.merxury.blocker.core.datastore.SdkHookPreferencesSerializer
 import com.merxury.blocker.core.datastore.UserPreferences
 import com.merxury.blocker.core.datastore.UserPreferencesSerializer
 import com.merxury.blocker.core.datastore.copy
@@ -68,6 +70,20 @@ object DataStoreModule {
         migrations = listOf(catalogSyncMigration(context)),
     ) {
         context.dataStoreFile("app_properties.pb")
+    }
+
+    @Provides
+    @Singleton
+    internal fun providesSdkHookPreferencesDataStore(
+        @ApplicationContext context: Context,
+        @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
+        @ApplicationScope scope: CoroutineScope,
+        sdkHookPreferencesSerializer: SdkHookPreferencesSerializer,
+    ): DataStore<SdkHookPreferences> = createSdkHookPreferencesDataStore(
+        serializer = sdkHookPreferencesSerializer,
+        scope = CoroutineScope(scope.coroutineContext + ioDispatcher),
+    ) {
+        context.dataStoreFile("sdk_hook_preferences.pb")
     }
 }
 

@@ -16,6 +16,11 @@
 
 package com.merxury.blocker.feature.appdetail.impl.sdk
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,11 +45,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerBodySmallText
+import com.merxury.blocker.core.designsystem.component.BlockerSwitch
 import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.sdk.SdkHookAppState
+import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.ui.collapseList.CollapsibleHeader
 import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.NoComponentScreen
@@ -59,12 +69,8 @@ import com.merxury.blocker.core.ui.R.string as uiString
 
 /**
  * The identified SDKs and matched general rules of the app, each expandable to its declared
- * components. Exclusive components can be toggled individually or in bulk through the same control
- * path as the component tabs; shared components stay separate so bulk actions on one SDK do not
- * disable components used by another.
- *
- * @param batchRunning whether a batch runs for the app, which disables the actions of every rule
- * @param switches the switches the user turned, see [ComponentRowItem]
+ * components. Hookable SDKs additionally expose a single initialization switch backed by the
+ * independent Blocker Extension Pack, completely orthogonal to PM/IFW component controls.
  */
 @Composable
 internal fun SdkContent(
@@ -73,10 +79,14 @@ internal fun SdkContent(
     switches: Map<ComponentId, SwitchRequest>,
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
+    sdkHook: SdkHookAppState = SdkHookAppState(),
+    appLabel: String = "",
     batchRunning: Boolean = false,
     navigateToRuleDetail: (Int) -> Unit = {},
     onBlockAll: (MatchedRule) -> Unit = {},
     onEnableAll: (MatchedRule) -> Unit = {},
+    onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },
+    onRecheckHookExtension: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val listState = rememberLazyListState()
@@ -95,11 +105,15 @@ internal fun SdkContent(
                 listState = listState,
                 inBatch = inBatch,
                 switches = switches,
+                sdkHook = sdkHook,
+                appLabel = appLabel,
                 batchRunning = batchRunning,
                 actions = actions,
                 navigateToRuleDetail = navigateToRuleDetail,
                 onBlockAll = onBlockAll,
                 onEnableAll = onEnableAll,
+                onToggleSdkInit = onToggleSdkInit,
+                onRecheckHookExtension = onRecheckHookExtension,
                 modifier = modifier,
             )
         }
@@ -115,20 +129,40 @@ private fun MatchedRuleList(
     listState: LazyListState,
     inBatch: Set<ComponentId>,
     switches: Map<ComponentId, SwitchRequest>,
+    sdkHook: SdkHookAppState,
+    appLabel: String,
     batchRunning: Boolean,
     actions: ComponentRowActions,
     navigateToRuleDetail: (Int) -> Unit,
     onBlockAll: (MatchedRule) -> Unit,
     onEnableAll: (MatchedRule) -> Unit,
+    onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit,
+    onRecheckHookExtension: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val showScopeBanner = sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
+        rules.any { it.hookSupported }
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.testTag("app:sdkList"), state = listState) {
+            item(key = "sdk-scope-banner") {
+                AnimatedVisibility(
+                    visible = showScopeBanner,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    SdkHookOutOfScopeBanner(
+                        appLabel = appLabel,
+                        onRecheck = onRecheckHookExtension,
+                        modifier = Modifier.animateExpressiveItem(this@item),
+                    )
+                }
+            }
             rules.forEach { rule ->
                 val hasExclusive = rule.rows.isNotEmpty()
                 val hasShared = rule.sharedRows.isNotEmpty()
                 val expandable = hasExclusive || hasShared
                 val isExpanded = expandable && rule.key in expanded
+                val sdkId = rule.sdkId
                 item(key = rule.key) {
                     val blockedCount = rule.rows.count { !it.enabled }
                     val enabledCount = rule.rows.count { it.enabled }
@@ -177,6 +211,24 @@ private fun MatchedRuleList(
                         expandable = expandable,
                         showNavigation = rule.ruleId != null,
                         showBatchActions = hasExclusive,
+                        trailingContent = if (rule.hookSupported && sdkId != null) {
+                            {
+                                val switchDescription = stringResource(
+                                    string.feature_appdetail_api_sdk_hook_switch_desc,
+                                    rule.title,
+                                )
+                                BlockerSwitch(
+                                    checked = sdkId !in sdkHook.blockedSdkIds,
+                                    enabled = sdkId !in sdkHook.pendingSdkIds,
+                                    onCheckedChange = { allow -> onToggleSdkInit(sdkId, allow) },
+                                    modifier = Modifier
+                                        .testTag("sdk:hookSwitch:$sdkId")
+                                        .semantics { contentDescription = switchDescription },
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     )
                     HorizontalDivider()
                 }

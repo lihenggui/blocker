@@ -18,6 +18,7 @@ package com.merxury.blocker.feature.appdetail.impl
 
 import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.sdkhook.evaluateSdkHookEligibility
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
@@ -26,6 +27,7 @@ import com.merxury.blocker.core.model.preference.ComponentShowPriority
 import com.merxury.blocker.core.model.preference.ComponentSorting
 import com.merxury.blocker.core.model.preference.SortingOrder
 import com.merxury.blocker.core.model.preference.UserPreferenceData
+import com.merxury.blocker.core.model.sdk.SdkHookEligibility
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.component.ComponentRow
@@ -133,6 +135,10 @@ internal fun matchedSdks(
     val supplementalByRuleId = supplementalRules
         .filter { it.ruleId != null && it.ruleId in readableLinkedRuleIds }
         .associateBy { checkNotNull(it.ruleId) }
+    val scanHookReady = scan.startupScanned &&
+        scan.fresh &&
+        scan.runtimeTargetIdentity != null &&
+        !scan.targetSigners.isNullOrBlank()
     val sdkItems = rawMatches.map { raw ->
         val linked = raw.match.rule.ruleId?.let(rulesById::get)
         val combinedRows = if (raw.metadataReadable) {
@@ -150,6 +156,10 @@ internal fun matchedSdks(
             rows = combinedRows,
             sharedRows = raw.shared,
             metadataReadable = raw.metadataReadable,
+            sdkId = raw.match.sdkId,
+            hookSupported = scanHookReady &&
+                raw.match.recognitionRevision != null &&
+                evaluateSdkHookEligibility(raw.match) is SdkHookEligibility.Supported,
         )
     }.sortedWith(
         compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() }
@@ -181,18 +191,19 @@ internal val AppDetailTabs.listsComponents: Boolean
     get() = this != AppDetailTabs.Info && this != AppDetailTabs.Sdk
 
 private val TAB_ORDER = listOf(
-    AppDetailTabs.Info,
+    AppDetailTabs.Sdk,
     AppDetailTabs.Receiver,
     AppDetailTabs.Service,
     AppDetailTabs.Activity,
     AppDetailTabs.Provider,
-    AppDetailTabs.Sdk,
+    AppDetailTabs.Info,
 )
 
 /**
- * The tabs to show: the app info always, a component tab while loading or when it has rows, and
- * the matched rules while loading or when there are any. [requested] is selected while shown,
- * otherwise the app info.
+ * The tabs to show: SDK first while loading or when matches exist, followed by each component tab
+ * while loading or when it has rows, and app info last (always present). [requested] is selected
+ * while shown; when [AppDetailTabs.Sdk] is requested and disappears after scanning, falls back to
+ * the first available component tab and then [AppDetailTabs.Info].
  */
 internal fun tabsOf(components: ComponentsUiState, rules: MatchedRulesUiState, requested: AppDetailTabs?): TabState<AppDetailTabs> {
     val counts = buildMap {
@@ -209,6 +220,11 @@ internal fun tabsOf(components: ComponentsUiState, rules: MatchedRulesUiState, r
             else -> components is ComponentsUiState.Loading || tab in counts
         }
     }
-    val preferred = requested ?: visible.firstOrNull { it.listsComponents }
-    return TabState(items = visible, selectedItem = preferred?.takeIf { it in visible } ?: AppDetailTabs.Info, itemCount = counts)
+    val selected = when {
+        requested == null -> visible.firstOrNull { it.listsComponents } ?: AppDetailTabs.Info
+        requested in visible -> requested
+        requested == AppDetailTabs.Sdk -> visible.firstOrNull { it.listsComponents } ?: AppDetailTabs.Info
+        else -> AppDetailTabs.Info
+    }
+    return TabState(items = visible, selectedItem = selected, itemCount = counts)
 }

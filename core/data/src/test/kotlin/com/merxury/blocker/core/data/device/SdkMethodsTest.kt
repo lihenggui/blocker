@@ -251,7 +251,10 @@ class SdkMethodsTest {
         assertThat(removed.sdkId).isEqualTo(both.sdkId)
         assertThat(removed.initialization.single().route).isEqualTo(SdkStartup.EXPLICIT)
         assertThat(removed.metadataReadable).isTrue()
-        assertThat(unreadable.metadataReadable).isFalse()
+        assertThat(removed.startupMetadataReadable).isTrue()
+        // Unreadable startup metadata must not hide component controls; only startup readability drops.
+        assertThat(unreadable.metadataReadable).isTrue()
+        assertThat(unreadable.startupMetadataReadable).isFalse()
         assertThat(unreadable.initialization).isEqualTo(removed.initialization)
     }
 
@@ -293,6 +296,65 @@ class SdkMethodsTest {
         assertThat(observed(contract, Opcode.INVOKE_VIRTUAL)).isEmpty()
         assertThat(observed(virtual, Opcode.INVOKE_VIRTUAL, callerType = "Lexample/sdk/internal/Setup;")).isEmpty()
         assertThat(observed(temp.sdkApk(sdkDefinition(access = 4)), Opcode.INVOKE_VIRTUAL)).isEmpty()
+    }
+
+    @Test
+    fun givenMethodModifiers_whenScanned_thenConcreteMatchesPhase4HookContract() = runTest {
+        val instance = route.copy(entryPoint = "instance:$descriptor")
+        val clause = SdkMatchClause(listOf("class:example.sdk.Init"), listOf(instance, route))
+        val rules = SdkRuleIndex(listOf(index.rules.single().copy(match = listOf(clause))))
+
+        suspend fun concreteFlag(definition: File, opcode: Opcode): Boolean {
+            val host = temp.sdkApk(caller("Lapp/Main;", false, opcode))
+            val facts = scanSdkFacts(listOf(host, definition), rules)
+            val match = SdkCodeMatches(rules, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
+            return match.initialization.single().concrete
+        }
+
+        // Static concrete public method -> concrete = true
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0009)), Opcode.INVOKE_STATIC)).isTrue()
+        // Open (non-final) virtual method on non-final class -> concrete = false
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0001)), Opcode.INVOKE_VIRTUAL)).isFalse()
+        // Final instance method on non-final class -> concrete = true
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0011)), Opcode.INVOKE_VIRTUAL)).isTrue()
+        // Instance method on final class -> concrete = true
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0001), classAccess = 0x0011), Opcode.INVOKE_VIRTUAL)).isTrue()
+        // Abstract method on abstract class -> concrete = false
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0401), classAccess = 0x0401), Opcode.INVOKE_VIRTUAL)).isFalse()
+        // Interface method -> concrete = false
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0401), classAccess = 0x0601), Opcode.INVOKE_INTERFACE)).isFalse()
+    }
+
+    @Test
+    fun givenProviderAncestry_whenScanned_thenRequiresContentProviderSuperclass() = runTest {
+        val providerFact = "component:provider:example.sdk.AdsProvider"
+        val rules = SdkRuleIndex(
+            listOf(
+                SdkRule(
+                    id = "rule-99",
+                    ruleId = 99,
+                    match = listOf(
+                        SdkMatchClause(
+                            allOf = listOf("class:example.sdk.AdsProvider"),
+                            initialization = listOf(SdkInitSpec(SdkStartup.AUTOMATIC, providerFact)),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val onCreate = ImmutableMethod("Lexample/sdk/AdsProvider;", "onCreate", null, "Z", 1, null, null, null)
+        val realProviderApk = temp.sdkApk(onCreate, superclass = "Landroid/content/ContentProvider;")
+        val fakeProviderApk = temp.sdkApk(onCreate, superclass = "Lexample/other/BaseThing;")
+
+        val realMatch = SdkCodeMatches(rules, scanSdkFacts(listOf(realProviderApk), rules))
+            .resolve(installedApp("sample.app").key, SdkManifest(automatic = setOf(providerFact)))
+            .single()
+        val fakeMatch = SdkCodeMatches(rules, scanSdkFacts(listOf(fakeProviderApk), rules))
+            .resolve(installedApp("sample.app").key, SdkManifest(automatic = setOf(providerFact)))
+            .single()
+
+        assertThat(realMatch.initialization.single().concrete).isTrue()
+        assertThat(fakeMatch.initialization.single().concrete).isFalse()
     }
 
     private fun caller(

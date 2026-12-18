@@ -25,7 +25,26 @@ android {
     namespace = "com.merxury.blocker.core.data"
     testOptions.unitTests.isIncludeAndroidResources = true
     // The device tests run the app's Hilt graph.
-    defaultConfig.testInstrumentationRunner = "com.merxury.blocker.core.testing.BlockerTestRunner"
+    defaultConfig {
+        testInstrumentationRunner = "com.merxury.blocker.core.testing.BlockerTestRunner"
+        val rawExtensionCerts = providers.gradleProperty("sdkHookExtensionCertSha256").orNull.orEmpty()
+        val sha256Regex = Regex("[0-9a-f]{64}")
+        val normalizedExtensionCerts = rawExtensionCerts
+            .split(',', ';')
+            .map { it.trim().lowercase().replace(":", "") }
+            .filter { it.isNotEmpty() }
+            .onEach { fp ->
+                require(sha256Regex.matches(fp)) {
+                    "Gradle property 'sdkHookExtensionCertSha256' contains invalid SHA-256 fingerprint: '$fp'"
+                }
+            }
+            .distinct()
+            .joinToString(",")
+        buildConfigField("String", "SDK_HOOK_EXTENSION_CERT_SHA256", "\"$normalizedExtensionCerts\"")
+    }
+    buildFeatures {
+        buildConfig = true
+    }
 }
 dependencies {
     api(projects.core.common)
@@ -37,6 +56,7 @@ dependencies {
     implementation(projects.core.ifwApi)
     implementation(projects.core.system)
     implementation(projects.core.wake)
+    implementation(projects.core.sdkHookContract)
     implementation(libs.smali.dexlib)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)

@@ -202,14 +202,14 @@ jobs:
       # Run local tests after screenshot tests to avoid wrong UP-TO-DATE. TODO: Ignore screenshots.
       - name: Run local tests
         if: always()
-        run: ./gradlew testDebugUnitTest :lint:test
+        run: ./gradlew testDebugUnitTest :core:sdk-hook-contract:test :lint:test
 
       - name: Verify open-source licenses
-        run: ./gradlew :app-compose:licenseeAndroidRelease
+        run: ./gradlew :app-compose:licenseeAndroidRelease :extension:sdk-hook:licenseeAndroidRelease
 
       - name: Build all build types (PR, unminified)
         if: github.event_name == 'pull_request'
-        run: ./gradlew :app-compose:assemble -PminifyWithR8=false
+        run: ./gradlew :app-compose:assemble :extension:sdk-hook:assemble -PminifyWithR8=false
 
       - name: Build all build types (main, minified)
         if: github.event_name != 'pull_request'
@@ -250,7 +250,7 @@ jobs:
           path: '**/build/test-results/test*UnitTest/**.xml'
 
       - name: Check lint
-        run: ./gradlew :app-compose:lintRelease :lint:lint
+        run: ./gradlew :app-compose:lintRelease :extension:sdk-hook:lintRelease :lint:lint
 
       - name: Upload lint reports (HTML)
         if: ${{ !cancelled() }}

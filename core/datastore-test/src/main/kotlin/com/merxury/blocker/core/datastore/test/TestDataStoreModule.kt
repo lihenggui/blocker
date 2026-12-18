@@ -20,6 +20,8 @@ package com.merxury.blocker.core.datastore.test
 import androidx.datastore.core.DataStore
 import com.merxury.blocker.core.datastore.AppProperties
 import com.merxury.blocker.core.datastore.AppPropertiesSerializer
+import com.merxury.blocker.core.datastore.SdkHookPreferences
+import com.merxury.blocker.core.datastore.SdkHookPreferencesSerializer
 import com.merxury.blocker.core.datastore.UserPreferences
 import com.merxury.blocker.core.datastore.UserPreferencesSerializer
 import com.merxury.blocker.core.datastore.di.DataStoreModule
@@ -47,4 +49,10 @@ internal object TestDataStoreModule {
     fun providesAppPropertiesDataStore(
         appPropertiesSerializer: AppPropertiesSerializer,
     ): DataStore<AppProperties> = InMemoryDataStore(appPropertiesSerializer.defaultValue)
+
+    @Provides
+    @Singleton
+    fun providesSdkHookPreferencesDataStore(
+        sdkHookPreferencesSerializer: SdkHookPreferencesSerializer,
+    ): DataStore<SdkHookPreferences> = InMemoryDataStore(sdkHookPreferencesSerializer.defaultValue)
 }

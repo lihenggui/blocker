@@ -41,10 +41,16 @@ class FakeSdkCodeRepository @Inject constructor() : SdkCodeRepository {
     /** Apps passed to [scan], in call order. */
     val scannedApps = mutableListOf<AppKey>()
 
+    /** Pairs of (app, includeStartup) passed to [scan], in call order. */
+    val scanRequests = mutableListOf<Pair<AppKey, Boolean>>()
+
     override val catalogVersion: Flow<SdkCatalogVersion?> = version
 
-    override suspend fun scan(app: InstalledApp): SdkCodeResult {
+    override suspend fun scan(app: InstalledApp): SdkCodeResult = scan(app, includeStartup = true)
+
+    override suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult {
         scannedApps += app.key
+        scanRequests += app.key to includeStartup
         return handler?.invoke(app) ?: result
     }
 

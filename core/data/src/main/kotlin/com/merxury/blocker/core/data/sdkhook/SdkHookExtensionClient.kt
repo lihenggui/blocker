@@ -1,0 +1,248 @@
+/*
+ * Copyright 2026 Blocker
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.merxury.blocker.core.data.sdkhook
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import com.merxury.blocker.core.data.BuildConfig
+import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
+import com.merxury.blocker.core.dispatchers.Dispatcher
+import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
+import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
+import com.merxury.blocker.core.sdkhook.contract.encodePackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.isValidSha256
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private const val COLD_START_RETRY_DELAY_MS = 250L
+
+/** Parsed IPC reply from the Blocker Extension Pack bridge. */
+internal data class ExtensionBridgeReply(
+    val status: SdkHookExtensionStatus,
+    val syncApplied: Boolean = false,
+    val publishedRevision: String? = null,
+    val publishedBlockedSdkIds: Set<String> = emptySet(),
+)
+
+/** Narrow IPC client for communicating with the independent Blocker Extension Pack APK. */
+internal interface SdkHookExtensionClient {
+    suspend fun getStatus(targetPackage: String): ExtensionBridgeReply
+    suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply
+}
+
+@Singleton
+internal class AndroidSdkHookExtensionClient internal constructor(
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val trustedReleaseExtensionCerts: Set<String>,
+    private val retryDelayMs: Long = COLD_START_RETRY_DELAY_MS,
+) : SdkHookExtensionClient {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        context = context,
+        ioDispatcher = ioDispatcher,
+        trustedReleaseExtensionCerts = parseSha256Allowlist(BuildConfig.SDK_HOOK_EXTENSION_CERT_SHA256),
+    )
+
+    override suspend fun getStatus(targetPackage: String): ExtensionBridgeReply = callBridge(
+        method = SdkHookContract.METHOD_GET_STATUS,
+        targetPackage = targetPackage,
+        policyJson = null,
+    )
+
+    override suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply {
+        val encoded = try {
+            encodePackageHookPolicy(policy)
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Refusing to send invalid SDK hook policy for %s", policy.targetPackage)
+            return ExtensionBridgeReply(status = SdkHookExtensionStatus.Incompatible)
+        }
+        return callBridge(
+            method = SdkHookContract.METHOD_SYNC_POLICY,
+            targetPackage = policy.targetPackage,
+            policyJson = encoded,
+        )
+    }
+
+    private suspend fun callBridge(
+        method: String,
+        targetPackage: String,
+        policyJson: String?,
+    ): ExtensionBridgeReply = withContext(ioDispatcher) {
+        val isDebugBlocker = when (context.packageName) {
+            SdkHookContract.BLOCKER_PACKAGE_DEBUG -> true
+            SdkHookContract.BLOCKER_PACKAGE_RELEASE -> false
+            else -> return@withContext ExtensionBridgeReply(SdkHookExtensionStatus.Untrusted)
+        }
+        val expectedExtPackage = SdkHookContract.extensionPackage(isDebugBlocker)
+        val authority = SdkHookContract.providerAuthority(expectedExtPackage)
+
+        val resolved = resolveAndVerifyExtension(expectedExtPackage, authority, isDebugBlocker)
+        if (resolved != null) return@withContext ExtensionBridgeReply(resolved)
+
+        val first = invokeProvider(authority, method, targetPackage, policyJson)
+        if (first.status == SdkHookExtensionStatus.NotActive && retryDelayMs > 0L) {
+            delay(retryDelayMs)
+            return@withContext invokeProvider(authority, method, targetPackage, policyJson)
+        }
+        first
+    }
+
+    private fun resolveAndVerifyExtension(
+        expectedExtPackage: String,
+        authority: String,
+        isDebugBlocker: Boolean,
+    ): SdkHookExtensionStatus? {
+        val pm = context.packageManager
+        val providerInfo = try {
+            pm.resolveContentProvider(authority, 0)
+        } catch (_: SecurityException) {
+            null
+        } ?: return SdkHookExtensionStatus.NotInstalled
+
+        if (providerInfo.packageName != expectedExtPackage) {
+            Timber.w("Extension bridge authority %s resolved to unexpected package %s", authority, providerInfo.packageName)
+            return SdkHookExtensionStatus.Untrusted
+        }
+        if (!isDebugBlocker && providerInfo.packageName.endsWith(".debug")) {
+            return SdkHookExtensionStatus.Untrusted
+        }
+
+        val extCerts = signingCertSha256s(pm, expectedExtPackage)
+        if (extCerts.isEmpty()) return SdkHookExtensionStatus.Untrusted
+
+        val ownCerts = signingCertSha256s(pm, context.packageName)
+        val trustedBySameSigner = ownCerts.isNotEmpty() && extCerts.any { it in ownCerts }
+        val trustedByReleaseAnchor = !isDebugBlocker &&
+            trustedReleaseExtensionCerts.isNotEmpty() &&
+            extCerts.any { it in trustedReleaseExtensionCerts }
+
+        return if (trustedBySameSigner || trustedByReleaseAnchor) {
+            null
+        } else {
+            Timber.w("Extension package %s failed signing certificate verification", expectedExtPackage)
+            SdkHookExtensionStatus.Untrusted
+        }
+    }
+
+    private fun invokeProvider(
+        authority: String,
+        method: String,
+        targetPackage: String,
+        policyJson: String?,
+    ): ExtensionBridgeReply {
+        val extras = Bundle().apply {
+            putInt(SdkHookContract.KEY_PROTOCOL_VERSION, SdkHookContract.PROTOCOL_VERSION)
+            putString(SdkHookContract.KEY_TARGET_PACKAGE, targetPackage)
+            if (policyJson != null) {
+                putString(SdkHookContract.KEY_POLICY_JSON, policyJson)
+            }
+        }
+        val authorityUri = Uri.Builder()
+            .scheme("content")
+            .authority(authority)
+            .build()
+        val reply = try {
+            context.contentResolver.call(authorityUri, method, null, extras)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            Timber.w(e, "Extension bridge rejected IPC call %s", method)
+            return ExtensionBridgeReply(SdkHookExtensionStatus.Untrusted)
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Extension bridge authority %s unavailable", authority)
+            return ExtensionBridgeReply(SdkHookExtensionStatus.NotInstalled)
+        } catch (e: RuntimeException) {
+            Timber.w(e, "Extension bridge IPC call %s failed", method)
+            return ExtensionBridgeReply(SdkHookExtensionStatus.StorageFailed)
+        } ?: return ExtensionBridgeReply(SdkHookExtensionStatus.Incompatible)
+
+        val version = reply.getInt(SdkHookContract.KEY_PROTOCOL_VERSION, -1)
+        if (version != SdkHookContract.PROTOCOL_VERSION) {
+            return ExtensionBridgeReply(SdkHookExtensionStatus.Incompatible)
+        }
+        val status = when (reply.getInt(SdkHookContract.KEY_STATUS_CODE, -1)) {
+            SdkHookContract.STATUS_READY -> SdkHookExtensionStatus.Ready
+
+            SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE -> SdkHookExtensionStatus.NotActive
+
+            SdkHookContract.STATUS_OUT_OF_SCOPE -> SdkHookExtensionStatus.OutOfScope
+
+            SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE -> SdkHookExtensionStatus.RemotePrefsUnavailable
+
+            SdkHookContract.STATUS_UNTRUSTED_CALLER -> SdkHookExtensionStatus.Untrusted
+
+            SdkHookContract.STATUS_INCOMPATIBLE_PROTOCOL,
+            SdkHookContract.STATUS_INVALID_REQUEST,
+            -> SdkHookExtensionStatus.Incompatible
+
+            SdkHookContract.STATUS_STORAGE_FAILED -> SdkHookExtensionStatus.StorageFailed
+
+            else -> SdkHookExtensionStatus.Incompatible
+        }
+        val blockedIds = reply.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS).orEmpty().toSet()
+        return ExtensionBridgeReply(
+            status = status,
+            syncApplied = reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED, false),
+            publishedRevision = reply.getString(SdkHookContract.KEY_POLICY_REVISION),
+            publishedBlockedSdkIds = blockedIds,
+        )
+    }
+
+    internal companion object {
+        fun parseSha256Allowlist(raw: String): Set<String> = raw
+            .split(',', ';', ' ', '\n', '\t')
+            .asSequence()
+            .map { it.trim().lowercase().replace(":", "") }
+            .filter(::isValidSha256)
+            .toCollection(linkedSetOf())
+
+        @Suppress("DEPRECATION")
+        fun signingCertSha256s(pm: PackageManager, packageName: String): Set<String> {
+            val info = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                } else {
+                    pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                }
+            } catch (_: PackageManager.NameNotFoundException) {
+                return emptySet()
+            } catch (_: SecurityException) {
+                return emptySet()
+            }
+            val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                info.signatures
+            }.orEmpty()
+            return signatures.mapTo(linkedSetOf()) { SdkHookContract.sha256Hex(it.toByteArray()) }
+        }
+    }
+}

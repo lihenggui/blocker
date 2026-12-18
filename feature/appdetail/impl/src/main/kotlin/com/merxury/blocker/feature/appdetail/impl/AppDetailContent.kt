@@ -32,7 +32,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -60,7 +63,6 @@ import com.merxury.blocker.feature.appdetail.impl.ui.AppDetailPinnedTopBar
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentTabContent
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.text
-import kotlinx.coroutines.launch
 import com.merxury.blocker.core.ui.R.string as uiString
 
 /** What the app info tab and the matched rules can ask for, apart from the rows. */
@@ -78,6 +80,8 @@ class AppDetailActions(
     val navigateToRuleDetail: (Int) -> Unit = {},
     val onBlockAllInRule: (MatchedRule) -> Unit = {},
     val onEnableAllInRule: (MatchedRule) -> Unit = {},
+    val onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },
+    val onRecheckHookExtension: () -> Unit = {},
 )
 
 /**
@@ -143,9 +147,24 @@ internal fun AppDetailContent(
                 }
             } else {
                 val pagerState = rememberPagerState(initialPage = tabState.currentIndex) { tabState.items.size }
-                LaunchedEffect(tabState) { pagerState.animateScrollToPage(tabState.currentIndex) }
-                LaunchedEffect(pagerState.targetPage) {
-                    val target = tabState.items.getOrNull(pagerState.targetPage)
+                // Track which tab list the pager is currently synchronized with. Starts null so
+                // process-restored numeric indices snap to the authoritative selected tab before
+                // pager settled-page callbacks can emit selection changes.
+                var syncedItems by remember { mutableStateOf<List<AppDetailTabs>?>(null) }
+                LaunchedEffect(tabState.items, tabState.selectedItem) {
+                    val targetIndex = tabState.currentIndex
+                    if (syncedItems != tabState.items) {
+                        if (pagerState.currentPage != targetIndex) {
+                            pagerState.scrollToPage(targetIndex)
+                        }
+                        syncedItems = tabState.items
+                    } else if (pagerState.currentPage != targetIndex) {
+                        pagerState.animateScrollToPage(targetIndex)
+                    }
+                }
+                LaunchedEffect(pagerState.settledPage) {
+                    if (syncedItems != tabState.items) return@LaunchedEffect
+                    val target = tabState.items.getOrNull(pagerState.settledPage)
                     if (target != null && target != tabState.selectedItem) {
                         actions.onSelectTab(target)
                     }
@@ -179,7 +198,11 @@ internal fun AppDetailContent(
                         )
                     },
                 ) {
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                    HorizontalPager(
+                        state = pagerState,
+                        key = { page -> tabState.items[page].routeName },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
                         AppDetailTabPage(
                             tab = tabState.items[page],
                             app = app,
@@ -219,7 +242,6 @@ private fun AppDetailStickyTabs(
     pagerState: PagerState,
     onSelectTab: (AppDetailTabs) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     BlockerScrollableTabRow(
         selectedTabIndex = tabState.currentIndex,
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -227,10 +249,7 @@ private fun AppDetailStickyTabs(
         tabState.items.forEachIndexed { index, tab ->
             BlockerTab(
                 selected = index == pagerState.currentPage,
-                onClick = {
-                    onSelectTab(tab)
-                    scope.launch { pagerState.animateScrollToPage(index) }
-                },
+                onClick = { onSelectTab(tab) },
                 text = { Text(text = stringResource(id = tab.titleRes, tabState.itemCount[tab] ?: 0)) },
             )
         }
@@ -265,11 +284,15 @@ private fun AppDetailTabPage(
             data = list.matchedRules,
             inBatch = control.inBatch,
             switches = control.switches,
+            sdkHook = list.sdkHook,
+            appLabel = app.label,
             batchRunning = !control.batchActionsEnabled,
             actions = rowActions,
             navigateToRuleDetail = actions.navigateToRuleDetail,
             onBlockAll = actions.onBlockAllInRule,
             onEnableAll = actions.onEnableAllInRule,
+            onToggleSdkInit = actions.onToggleSdkInit,
+            onRecheckHookExtension = actions.onRecheckHookExtension,
         )
 
         else -> when (val components = list.components) {

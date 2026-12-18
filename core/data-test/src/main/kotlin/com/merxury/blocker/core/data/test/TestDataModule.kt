@@ -39,6 +39,7 @@ import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailR
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.data.repository.licenses.LicensesRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
+import com.merxury.blocker.core.data.sdkhook.SdkHookRepository
 import com.merxury.blocker.core.data.test.repository.FakeComponentDetailRepository
 import com.merxury.blocker.core.data.test.repository.FakeGeneralRuleRepository
 import com.merxury.blocker.core.data.test.repository.FakeLicensesRepository
@@ -64,6 +65,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppReposi
 import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecordSeeder
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSyncBlockRepository
+import com.merxury.blocker.core.testing.repository.sdkhook.FakeSdkHookRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeBlockRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeWakeTrustedAppRepository
@@ -144,6 +146,10 @@ internal interface TestDataModule {
         @Provides
         @Singleton
         fun sdkCodeRepository(): SdkCodeRepository = SdkCodeRepository { SdkCodeResult.Unavailable() }
+
+        @Provides
+        @Singleton
+        fun sdkHookRepository(): SdkHookRepository = FakeSdkHookRepository()
 
         @Provides
         @Singleton

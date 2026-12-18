@@ -149,7 +149,7 @@ private fun rememberSearchActions(
         fun keyword() = listOf(currentState.keyword)
         SearchActions(
             onSelectTab = viewModel::selectTab,
-            onOpenApp = { app -> openApp(app.key.packageName, userIdOf(app.key.userId), AppDetailTabs.Info, emptyList()) },
+            onOpenApp = { app -> openApp(app.key.packageName, userIdOf(app.key.userId), AppDetailTabs.Sdk, emptyList()) },
             onAppAction = { app, action -> viewModel.perform(action, app) },
             countServices = viewModel::countServices,
             onOpenGroup = { group ->
