@@ -85,14 +85,10 @@ class AppDetailScreenTest {
 
     private val switched = mutableListOf<Pair<String, Boolean>>()
     private val settled = mutableListOf<Pair<String, SwitchRequest>>()
-    private val opened = mutableListOf<String>()
-    private val edited = mutableListOf<String>()
     private val toggled = mutableListOf<String>()
     private val actions = ComponentRowActions(
         onSwitch = { row, enabled -> switched += row.id.simpleName to enabled },
         onSwitchSettled = { row, request -> settled += row.id.simpleName to request },
-        onClick = { opened += it.id.simpleName },
-        onEditDescription = { edited += it.id.simpleName },
         onToggleSelected = { toggled += it.id.simpleName },
     )
 
@@ -272,37 +268,15 @@ class AppDetailScreenTest {
 
         composeTestRule.onNodeWithText(text(uiString.core_ui_blocking_effect)).assertIsDisplayed()
         composeTestRule.onNodeWithText("The app can no longer be opened from the launcher.").assertIsDisplayed()
-        assertThat(opened).isEmpty()
     }
 
     @Test
-    fun givenComponentWithoutNotes_whenTapped_thenItsEditorOpens() {
-        show("AdActivity")
-
-        composeTestRule.onNodeWithText("AdActivity").performClick()
-
-        assertThat(opened).containsExactly("AdActivity")
-    }
-
-    @Test
-    fun givenComponent_whenEditDescriptionChosen_thenItsEditorOpens() {
-        show("MainActivity")
-
-        composeTestRule.onNodeWithText("MainActivity").performTouchInput { longClick() }
-        composeTestRule.onNodeWithText(text(uiString.core_ui_edit_description)).performClick()
-
-        assertThat(edited).containsExactly("MainActivity")
-        assertThat(opened).isEmpty()
-    }
-
-    @Test
-    fun givenSelectionMode_whenRowTapped_thenItIsSelectedInsteadOfOpened() {
+    fun givenSelectionMode_whenRowTapped_thenItIsSelected() {
         show("MainActivity", isSelectionMode = true)
 
         composeTestRule.onNodeWithText("MainActivity").performClick()
 
         assertThat(toggled).containsExactly("MainActivity")
-        assertThat(opened).isEmpty()
     }
 
     @Test

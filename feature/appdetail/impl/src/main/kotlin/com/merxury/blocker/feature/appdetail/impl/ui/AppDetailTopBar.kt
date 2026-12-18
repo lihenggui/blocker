@@ -64,8 +64,6 @@ class TopBarActions(
     val onSelectAll: () -> Unit = {},
     val onBlockSelected: () -> Unit = {},
     val onEnableSelected: () -> Unit = {},
-    val onShareAppRules: () -> Unit = {},
-    val onShareAllRules: () -> Unit = {},
 )
 
 /**
@@ -146,7 +144,6 @@ internal fun AppDetailPinnedTopBar(
                     TopBarActionIcons(
                         tab = tab,
                         isSearching = isSearching,
-                        hasCustomizedRules = header.hasCustomizedRules,
                         actions = actions,
                         batchActionsEnabled = !batchRunning && hasBatchTargets,
                     )
@@ -202,22 +199,17 @@ internal fun AppDetailHeaderHero(
 
 /**
  * Search icon and overflow menus for the pinned top bar: on component tabs both search and the
- * menu; on the matched rules tab only the menu; nothing on the app info tab (except Share when
- * customized rules exist).
+ * menu; on the matched rules tab only the menu; nothing on the app info tab.
  */
 @Composable
 private fun RowScope.TopBarActionIcons(
     tab: AppDetailTabs,
     isSearching: Boolean,
-    hasCustomizedRules: Boolean,
     actions: TopBarActions,
     batchActionsEnabled: Boolean,
 ) {
     if (tab.listsComponents && !isSearching) {
         SearchActionMenu(onSearchModeChange = actions.onSearchModeChange)
-    }
-    if (hasCustomizedRules) {
-        ShareAction(shareAppRule = actions.onShareAppRules, shareAllRules = actions.onShareAllRules)
     }
     if (tab != AppDetailTabs.Info) {
         MoreActionMenu(

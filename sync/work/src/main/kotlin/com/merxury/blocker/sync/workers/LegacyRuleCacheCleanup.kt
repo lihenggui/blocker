@@ -29,10 +29,12 @@ class LegacyRuleCacheCleanup @Inject constructor(
 
         try {
             preferences.clearLegacyRuleCursor()
-            deleteCheckout(filesDir.canonicalFile.resolve("blocker-general-rules"))
+            val canonicalFilesDir = filesDir.canonicalFile
+            deleteCheckout(canonicalFilesDir.resolve("blocker-general-rules"))
+            deleteCheckout(canonicalFilesDir.resolve("user-generated-rules"))
             true
         } catch (e: IOException) {
-            Timber.w(e, "Failed to clean up the legacy rule checkout")
+            Timber.w(e, "Failed to clean up the legacy rule files")
             false
         }
     }

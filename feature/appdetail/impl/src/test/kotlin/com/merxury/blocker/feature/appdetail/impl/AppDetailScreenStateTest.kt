@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.testing.TestLifecycleOwner
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
-import com.merxury.blocker.core.domain.model.ZippedRule
 import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
@@ -104,7 +103,6 @@ class AppDetailScreenStateTest {
                     consumed++
                     header = header.copy(ruleWork = null)
                 },
-                onShareConsume = {},
             )
         }
 
@@ -115,31 +113,6 @@ class AppDetailScreenStateTest {
 
         assertThat(consumed).isEqualTo(1)
         assertThat(shownMessage()).isNull()
-    }
-
-    @Test
-    fun givenRulesThatCannotBeShared_whenShared_thenTheErrorStaysAfterTheShareIsConsumed() {
-        var header by mutableStateOf(AppHeaderUiState(sharedRules = ZippedRule.EMPTY))
-        var consumed = 0
-        composeTestRule.setContent {
-            ScreenMessages(
-                header = header,
-                list = list,
-                control = ControlUiState(),
-                snackbarHostState = snackbar,
-                onListMessageConsume = {},
-                onControlMessageConsume = {},
-                onGrantAccess = {},
-                onRuleWorkConsume = {},
-                onShareConsume = {
-                    consumed++
-                    header = header.copy(sharedRules = null)
-                },
-            )
-        }
-
-        assertThat(consumed).isEqualTo(1)
-        assertThat(shownMessage()).isEqualTo(text(string.feature_appdetail_api_cannot_share_rule_report_issue))
     }
 
     @Test
@@ -161,7 +134,6 @@ class AppDetailScreenStateTest {
                 },
                 onGrantAccess = { granted++ },
                 onRuleWorkConsume = {},
-                onShareConsume = {},
             )
         }
         val failureText = text(uiString.core_ui_block_component_failed, "AdActivity") + "\n" + text(uiString.core_ui_reason_no_access)
@@ -346,21 +318,21 @@ class AppDetailScreenStateTest {
     fun givenScreenRecomposing_whenRowActionsAreTaken_thenTheSameObjectCallsTheLatestCallbacks() {
         val fixture = AppDetailFixture(UnconfinedTestDispatcher())
         val taken = mutableListOf<ComponentRowActions>()
-        val opened = mutableListOf<Int>()
+        val copied = mutableListOf<Int>()
         var tick by mutableIntStateOf(0)
         composeTestRule.setContent {
             val current = tick
             Text("$current")
-            taken += rememberRowActions(fixture.list, fixture.control, { opened += current }, {})
+            taken += rememberRowActions(fixture.list, fixture.control) { copied += current }
         }
 
         composeTestRule.runOnIdle { tick++ }
         composeTestRule.runOnIdle { tick++ }
-        composeTestRule.runOnIdle { taken.last().onClick(previewActivityRows.first()) }
+        composeTestRule.runOnIdle { taken.last().onCopyName(previewActivityRows.first()) }
 
         assertThat(taken.size).isAtLeast(3)
         assertThat(taken.distinct()).hasSize(1)
-        assertThat(opened).containsExactly(2)
+        assertThat(copied).containsExactly(2)
     }
 
     private fun showContent(

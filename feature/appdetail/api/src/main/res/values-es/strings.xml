@@ -31,9 +31,7 @@
     <string name="feature_appdetail_api_data_dir">Directorio de datos</string>
     <string name="feature_appdetail_api_block_all_of_this_page">Bloquear la página</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">Activar la página</string>
-    <string name="feature_appdetail_api_recommended_blocking">Bloqueo recomendado</string>
     <string name="feature_appdetail_api_belonging_sdk">SDK propio</string>
-    <string name="feature_appdetail_api_save">Guardar</string>
     <string name="feature_appdetail_api_search_components">Buscar componentes</string>
     <string name="feature_appdetail_api_select_mutiple">Seleccione Múltiple</string>
     <plurals name="feature_appdetail_api_selected_component_count">
@@ -41,14 +39,6 @@
         <item quantity="many">%1$d componentes seleccionados</item>
         <item quantity="other">%1$d componentes seleccionados</item>
     </plurals>
-    <string name="feature_appdetail_api_share_your_rules">Comparte tus reglas</string>
-    <string name="feature_appdetail_api_share_all_rules">Compartir todas las reglas</string>
-    <string name="feature_appdetail_api_share_rules_of_this_app">Comparte las reglas de esta app</string>
-    <string name="feature_appdetail_api_cannot_share_rule_report_issue">Si no puede compartir las reglas, háganoslo saber.</string>
-    <string name="feature_appdetail_api_cannot_share_rule_no_apps_found">No se pueden compartir reglas, no se encontró ninguna aplicación para compartir.</string>
-    <string name="feature_appdetail_api_rules_sharing_title">Reglas de intercambio: %1$s</string>
-    <string name="feature_appdetail_api_provide_additional_details">(Proporcione más detalles sobre sus políticas).\n</string>
-    <string name="feature_appdetail_api_all_rules">Todas las reglas</string>
     <string name="feature_appdetail_api_app_info">Información de la aplicación</string>
     <string name="feature_appdetail_api_app_info_with_libchecker_summary">Use LibChecker para ver los detalles de la aplicación</string>
     <string name="feature_appdetail_api_sort_options">Opciones de orden</string>

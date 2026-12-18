@@ -139,7 +139,7 @@ class RuleMatchedAppListTest {
     }
 
     @Test
-    fun givenRowWithNotes_whenTappedAndPressedLong_thenTheNotesOpenAndNoEditorIsOffered() {
+    fun givenRowWithNotes_whenTappedAndPressedLong_thenTheNotesOpenAndMenuOpens() {
         val row = ComponentRow(component, ComponentType.RECEIVER, enabled = true, description = "Receives pushes", disableEffect = "Pushes stop")
         composeTestRule.setContent {
             BlockerTheme {
@@ -153,7 +153,6 @@ class RuleMatchedAppListTest {
         composeTestRule.onNodeWithText(component.simpleName).performTouchInput { longClick() }
 
         composeTestRule.onNodeWithText(text(uiString.core_ui_copy_name)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(uiString.core_ui_edit_description)).assertDoesNotExist()
     }
 
     @Test

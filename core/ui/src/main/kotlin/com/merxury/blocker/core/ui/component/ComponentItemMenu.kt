@@ -36,7 +36,6 @@ fun ComponentItemMenu(
     onLaunchActivityClick: () -> Unit = {},
     onCopyNameClick: () -> Unit = {},
     onCopyPackageNameClick: () -> Unit = {},
-    onEditDescriptionClick: (() -> Unit)? = null,
     onDismissRequest: () -> Unit = {},
 ) {
     val items = buildList {
@@ -65,14 +64,6 @@ fun ComponentItemMenu(
                 DropDownMenuItem(
                     textRes = R.string.core_ui_launch_activity,
                     onClick = onLaunchActivityClick,
-                ),
-            )
-        }
-        if (onEditDescriptionClick != null) {
-            add(
-                DropDownMenuItem(
-                    textRes = R.string.core_ui_edit_description,
-                    onClick = onEditDescriptionClick,
                 ),
             )
         }
