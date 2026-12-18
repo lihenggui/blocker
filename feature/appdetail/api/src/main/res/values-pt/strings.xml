@@ -58,7 +58,6 @@
     <string name="feature_appdetail_api_profile_personal">Perfil pessoal</string>
     <string name="feature_appdetail_api_profile_work">Perfil de trabalho</string>
     <string name="feature_appdetail_api_profile_user">Usuário %1$d</string>
-    <string name="feature_appdetail_api_sdk_no_matching_components">Nenhum componente correspondente</string>
     <string name="feature_appdetail_api_sdk_metadata_unreadable">Lista de componentes ilegível</string>
     <string name="feature_appdetail_api_sdk_shared_components">Componentes compartilhados</string>
     <plurals name="feature_appdetail_api_sdk_shared_components_count">

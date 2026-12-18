@@ -33,7 +33,9 @@ import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
 import com.merxury.blocker.core.sdkhook.contract.buildPackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
 import com.merxury.blocker.core.system.PlatformPackages
 import com.merxury.blocker.core.system.UserNotReachableException
 import com.merxury.blocker.core.utils.currentUserId
@@ -51,6 +53,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -80,6 +83,7 @@ internal data class LiveInstallIdentity(
     val signers: String,
     val firstInstallTimeMs: Long,
     val versionCode: Long,
+    val runtimeTargetIdentity: String? = null,
 )
 
 @Singleton
@@ -185,12 +189,13 @@ internal class LocalSdkHookRepository internal constructor(
                 return@withLock effectiveStatus
             }
 
-            // Reconcile remote policy only when we have a fresh, full startup scan matching the
+            // Reconcile remote policy only when we have a full startup scan matching the
             // live installation, and never overwrite remote state during partial/lightweight scans.
+            // Note: scan.fresh tracks whether the catalog was refreshed online in this process;
+            // an already-installed SHA-256 verified catalog on cold start/offline is still valid.
             val scanMatchesLive = scan != null &&
                 live != null &&
                 scan.startupScanned &&
-                scan.fresh &&
                 scanMatchesInstall(scan, app, live)
 
             if (scanMatchesLive && canMutateRemote(effectiveStatus)) {
@@ -238,10 +243,10 @@ internal class LocalSdkHookRepository internal constructor(
         if (app.key.userId != ownUserIdProvider()) {
             return SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.UnsupportedProfile)
         }
-        if (!scan.startupScanned || !scan.fresh || scan.runtimeTargetIdentity == null || scan.targetSigners.isNullOrBlank()) {
+        if (!scan.startupScanned || scan.runtimeTargetIdentity == null || scan.targetSigners.isNullOrBlank()) {
             return SdkHookToggleResult.StaleScan
         }
-        if (match.app != app.key || match.recognitionRevision == null || scan.matches.none { it == match }) {
+        if (match.app != app.key || scan.matches.none { it == match }) {
             return SdkHookToggleResult.StaleScan
         }
         val eligibility = evaluateSdkHookEligibility(match)
@@ -424,10 +429,13 @@ internal class LocalSdkHookRepository internal constructor(
     ): Boolean {
         val scanInstallTime = scan.firstInstallTimeMs ?: return false
         val scanSigners = scan.targetSigners?.takeIf { it.isNotBlank() } ?: return false
+        val scanRuntimeIdentity = scan.runtimeTargetIdentity?.takeIf { it.isNotBlank() } ?: return false
+        val liveRuntimeIdentity = live.runtimeTargetIdentity?.takeIf { it.isNotBlank() } ?: return false
         return scanInstallTime == live.firstInstallTimeMs &&
             app.firstInstallTime.toEpochMilliseconds() == live.firstInstallTimeMs &&
             app.versionCode == live.versionCode &&
-            scanSigners == live.signers
+            scanSigners == live.signers &&
+            scanRuntimeIdentity == liveRuntimeIdentity
     }
 
     private fun isReinstalled(
@@ -472,10 +480,29 @@ private suspend fun readLiveInstallIdentity(
     if (signers.isBlank()) {
         null
     } else {
+        val installed = info.applicationInfo
+        val base = installed?.sourceDir?.takeIf { it.isNotBlank() }
+        val runtimeIdentity = if (installed != null && base != null) {
+            val paths = listOf(base) + installed.splitSourceDirs.orEmpty().sorted()
+            if (paths.size <= 256 && paths.none { it.isBlank() } && paths.distinct().size == paths.size) {
+                computeRuntimeTargetIdentity(
+                    targetUid = installed.uid,
+                    apkFiles = paths.map { path ->
+                        val file = File(path)
+                        RuntimeApkFile(name = file.name, length = file.length(), lastModified = file.lastModified())
+                    },
+                )
+            } else {
+                null
+            }
+        } else {
+            null
+        }
         LiveInstallIdentity(
             signers = signers,
             firstInstallTimeMs = info.firstInstallTime,
             versionCode = info.getVersionCode(),
+            runtimeTargetIdentity = runtimeIdentity,
         )
     }
 } catch (e: CancellationException) {

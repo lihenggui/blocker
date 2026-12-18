@@ -54,8 +54,17 @@ class SdkHookUiTest {
     private fun text(id: Int, vararg args: Any) = composeTestRule.activity.getString(id, *args)
 
     @Test
-    fun givenHookableAndNonHookableSdks_whenRendered_thenOnlyHookableShowsSwitchAndBannerOnlyOutOfScope() {
+    fun givenHookableAndNonHookableSdks_whenExpanded_thenInitSwitchAndComponentsShowOnlyWhereSupported() {
         val rules = listOf(
+            MatchedRule(
+                key = "sdk:com.example.firebase",
+                ruleId = null,
+                title = "Firebase Analytics",
+                icon = null,
+                rows = previewServiceRows.take(1),
+                sdkId = "com.example.firebase",
+                hookSupported = true,
+            ),
             MatchedRule(
                 key = "sdk:com.example.ads",
                 ruleId = null,
@@ -96,15 +105,41 @@ class SdkHookUiTest {
             }
         }
 
-        // NotInstalled -> no top banner, hookable switch ON, non-hookable has no switch.
+        // Collapsed rows never show initialization switches; NotInstalled hides top banner.
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsDisplayed().assertIsOn()
+        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.firebase").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertDoesNotExist()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.plain").assertDoesNotExist()
 
+        // Expanding a component+hook SDK reveals Allow initialization + Components (1) + component row.
+        composeTestRule.onNodeWithText("Firebase Analytics").performClick()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.firebase").assertIsDisplayed().assertIsOn()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_components_section, 1)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(previewServiceRows.first().id.simpleName).assertIsDisplayed()
+
+        // Collapse Firebase so we can assert a 0-component hookable SDK shows only Allow initialization.
+        composeTestRule.onNodeWithText("Firebase Analytics").performClick()
+        composeTestRule.onNodeWithText("Example Ads").performClick()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsDisplayed().assertIsOn()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_components_section, 0)).assertDoesNotExist()
+
+        // Non-hookable 0-component SDK does not expand or render a switch.
+        composeTestRule.onNodeWithText("Plain SDK").performClick()
+        composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.plain").assertDoesNotExist()
+
+        // Tapping anywhere on the Allow initialization row toggles once.
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).performClick()
+        assertThat(toggles).containsExactly("com.example.ads" to false)
+
+        // Pending row rejects taps.
+        hookState = hookState.copy(pendingSdkIds = setOf("com.example.ads"))
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
-        // OutOfScope -> tonal banner appears with Recheck action.
+        // OutOfScope -> tonal banner appears with Recheck action, switch reflects blocked state.
         hookState = SdkHookAppState(
             status = SdkHookExtensionStatus.OutOfScope,
             blockedSdkIds = setOf("com.example.ads"),

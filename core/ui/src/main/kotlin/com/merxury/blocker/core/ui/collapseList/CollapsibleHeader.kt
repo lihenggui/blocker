@@ -20,7 +20,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -78,7 +77,6 @@ fun CollapsibleHeader(
     expandable: Boolean = true,
     showNavigation: Boolean = true,
     showBatchActions: Boolean = true,
-    trailingContent: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val expandIcon = if (expanded) {
         BlockerIcons.ExpandLess
@@ -133,22 +131,15 @@ fun CollapsibleHeader(
                 blockedCount,
                 enabledCount,
             ),
-            modifier = if (trailingContent != null) Modifier.weight(1f) else Modifier.fillMaxWidth(0.8f),
+            modifier = Modifier.fillMaxWidth(0.8f),
         )
-        if (trailingContent != null) {
-            Spacer(modifier = Modifier.width(8.dp))
-            trailingContent()
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
-        }
+        Spacer(modifier = Modifier.weight(1f))
         if (items.isNotEmpty()) {
             BlockerAppTopBarMenu(
                 menuIcon = BlockerIcons.MoreVert,
                 menuIconDesc = string.core_ui_more_menu,
                 menuList = items,
             )
-        } else if (trailingContent != null) {
-            Spacer(modifier = Modifier.width(16.dp))
         }
     }
 }
@@ -163,9 +154,11 @@ private fun MatchedAppInfo(
         BlockerBodyLargeText(
             text = label,
         )
-        BlockerBodyMediumText(
-            text = subtitle,
-        )
+        if (subtitle.isNotEmpty()) {
+            BlockerBodyMediumText(
+                text = subtitle,
+            )
+        }
     }
 }
 

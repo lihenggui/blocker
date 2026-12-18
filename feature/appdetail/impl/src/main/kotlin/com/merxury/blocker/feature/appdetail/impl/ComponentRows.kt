@@ -136,7 +136,6 @@ internal fun matchedSdks(
         .filter { it.ruleId != null && it.ruleId in readableLinkedRuleIds }
         .associateBy { checkNotNull(it.ruleId) }
     val scanHookReady = scan.startupScanned &&
-        scan.fresh &&
         scan.runtimeTargetIdentity != null &&
         !scan.targetSigners.isNullOrBlank()
     val sdkItems = rawMatches.map { raw ->
@@ -158,11 +157,10 @@ internal fun matchedSdks(
             metadataReadable = raw.metadataReadable,
             sdkId = raw.match.sdkId,
             hookSupported = scanHookReady &&
-                raw.match.recognitionRevision != null &&
                 evaluateSdkHookEligibility(raw.match) is SdkHookEligibility.Supported,
         )
     }.sortedWith(
-        compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() }
+        compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() || it.hookSupported }
             .thenBy { it.title.lowercase() }
             .thenBy { it.key },
     )

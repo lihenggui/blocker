@@ -70,7 +70,6 @@
     <string name="feature_appdetail_api_profile_personal">个人资料</string>
     <string name="feature_appdetail_api_profile_work">工作资料</string>
     <string name="feature_appdetail_api_profile_user">用户 %1$d</string>
-    <string name="feature_appdetail_api_sdk_no_matching_components">未匹配到组件</string>
     <string name="feature_appdetail_api_sdk_metadata_unreadable">无法读取组件信息</string>
     <string name="feature_appdetail_api_sdk_shared_components">共享组件</string>
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
@@ -98,5 +97,7 @@
     <string name="feature_appdetail_api_sdk_hook_force_stop">强行停止</string>
     <string name="feature_appdetail_api_sdk_hook_force_stopped">已强行停止应用</string>
     <string name="feature_appdetail_api_sdk_hook_force_stop_failed">无法强行停止应用</string>
+    <string name="feature_appdetail_api_sdk_hook_allow_init">允许初始化</string>
+    <string name="feature_appdetail_api_sdk_components_section">组件 (%1$d)</string>
     <string name="feature_appdetail_api_sdk_hook_switch_desc">允许 %1$s 初始化</string>
 </resources>

@@ -72,7 +72,6 @@
     <string name="feature_appdetail_api_profile_personal">Личный профиль</string>
     <string name="feature_appdetail_api_profile_work">Рабочий профиль</string>
     <string name="feature_appdetail_api_profile_user">Пользователь %1$d</string>
-    <string name="feature_appdetail_api_sdk_no_matching_components">Совпадающие компоненты не найдены</string>
     <string name="feature_appdetail_api_sdk_metadata_unreadable">Не удалось прочитать список компонентов</string>
     <string name="feature_appdetail_api_sdk_shared_components">Общие компоненты</string>
     <plurals name="feature_appdetail_api_sdk_shared_components_count">

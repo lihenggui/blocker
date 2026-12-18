@@ -131,16 +131,51 @@ class SdkHookViewModelTest {
     }
 
     @Test
-    fun givenStaleCatalogScan_whenLoaded_thenWithholdsHookSwitch() = runTest {
+    fun givenOfflineVerifiedCatalogScan_whenLoaded_thenShowsHookSwitchAndWithholdsWithoutStartupScan() = runTest {
         val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         fixture.sendComponents(component("Main"))
-        fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch()), fresh = false)
+        // Cold-start / offline installed catalog has fresh=false and recognitionRevision=null,
+        // yet full startup scan is still hookable.
+        fixture.sdkCode.result = fullScan(
+            listOf(hookableSdkMatch().copy(recognitionRevision = null)),
+            fresh = false,
+        )
+
+        show(fixture)
+
+        val offlineLoaded = (fixture.list.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(offlineLoaded.single { it.sdkId == "com.example.ads" }.hookSupported).isTrue()
+
+        // Without startup scan metadata, hook switch must be withheld.
+        val lightFixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        lightFixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        lightFixture.sendComponents(component("Main"))
+        lightFixture.sdkCode.result = fullScan(listOf(hookableSdkMatch())).copy(startupScanned = false)
+
+        show(lightFixture)
+
+        val lightLoaded = (lightFixture.list.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
+        assertThat(lightLoaded.single { it.sdkId == "com.example.ads" }.hookSupported).isFalse()
+    }
+
+    @Test
+    fun givenZeroComponentSdks_whenLoaded_thenHookableSortsAboveNonHookable() = runTest {
+        val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        val alphaNonHookable = nonHookableSdkMatch().let {
+            it.copy(rule = it.rule.copy(name = "Alpha Plain SDK"))
+        }
+        val zetaHookable = hookableSdkMatch().let {
+            it.copy(rule = it.rule.copy(name = "Zeta Ads SDK"))
+        }
+        fixture.sdkCode.result = fullScan(listOf(alphaNonHookable, zetaHookable))
 
         show(fixture)
 
         val loaded = (fixture.list.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
-        assertThat(loaded.single { it.sdkId == "com.example.ads" }.hookSupported).isFalse()
+        assertThat(loaded.map { it.sdkId }).containsExactly("com.example.ads", "com.example.nonhook").inOrder()
     }
 
     @Test

@@ -636,7 +636,7 @@ class AppDetailScreenTest {
             "${text(uiString.core_ui_matched, 1, 1, 0)} · ${plural(plurals.feature_appdetail_api_sdk_shared_components_count, 1)}",
         ).assertIsDisplayed()
         composeTestRule.onNodeWithText("Example Analytics").assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_no_matching_components)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_metadata_unreadable)).assertDoesNotExist()
 
         composeTestRule.onNodeWithText("Example Ads SDK").performClick()
         composeTestRule.onNodeWithText("AdActivity").assertIsDisplayed()
@@ -674,7 +674,6 @@ class AppDetailScreenTest {
 
         composeTestRule.onNodeWithText("Unreadable SDK").assertIsDisplayed()
         composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_metadata_unreadable)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_no_matching_components)).assertDoesNotExist()
     }
 
     private fun plural(id: Int, count: Int) = composeTestRule.activity.resources.getQuantityString(id, count, count)

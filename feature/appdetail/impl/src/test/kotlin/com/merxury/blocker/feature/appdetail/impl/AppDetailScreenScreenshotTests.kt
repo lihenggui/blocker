@@ -43,6 +43,7 @@ import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.profile.ProfileLabel
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
+import com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent
 import com.merxury.blocker.feature.appdetail.impl.ui.ComponentRowItem
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Before
@@ -141,49 +142,70 @@ class AppDetailScreenScreenshotTests {
     fun sdkTab() = capture("AppDetailScreenSdkTab", header, list(AppDetailTabs.Sdk))
 
     @Test
-    fun sdkTabWithHookSwitches() = capture(
-        "AppDetailScreenSdkTabHooks",
-        header,
-        list(
-            tab = AppDetailTabs.Sdk,
-            matchedRules = MatchedRulesUiState.Loaded(
-                listOf(
-                    MatchedRule(
-                        key = "sdk:com.google.firebase.analytics",
-                        ruleId = 1,
-                        title = "Firebase Analytics",
-                        icon = null,
-                        rows = previewServiceRows,
-                        sdkId = "com.google.firebase.analytics",
-                        hookSupported = true,
-                    ),
-                    MatchedRule(
-                        key = "sdk:com.google.android.gms.ads",
-                        ruleId = 2,
-                        title = "Google Mobile Ads",
-                        icon = null,
-                        rows = emptyList(),
-                        sdkId = "com.google.android.gms.ads",
-                        hookSupported = true,
-                    ),
-                    MatchedRule(
-                        key = "sdk:com.squareup.okhttp3",
-                        ruleId = null,
-                        title = "OkHttp",
-                        icon = null,
-                        rows = emptyList(),
-                        sdkId = "com.squareup.okhttp3",
-                        hookSupported = false,
-                    ),
-                ),
+    fun sdkTabWithHookSwitches() {
+        val rules = listOf(
+            MatchedRule(
+                key = "sdk:com.google.firebase.analytics",
+                ruleId = 1,
+                title = "Firebase Analytics",
+                icon = null,
+                rows = previewServiceRows.take(1),
+                sdkId = "com.google.firebase.analytics",
+                hookSupported = true,
             ),
-        ).copy(
-            sdkHook = SdkHookAppState(
-                status = SdkHookExtensionStatus.Ready,
-                blockedSdkIds = setOf("com.google.android.gms.ads"),
+            MatchedRule(
+                key = "sdk:com.google.android.gms.ads",
+                ruleId = 2,
+                title = "Google Mobile Ads",
+                icon = null,
+                rows = emptyList(),
+                sdkId = "com.google.android.gms.ads",
+                hookSupported = true,
             ),
-        ),
-    )
+            MatchedRule(
+                key = "sdk:com.squareup.okhttp3",
+                ruleId = null,
+                title = "OkHttp",
+                icon = null,
+                rows = emptyList(),
+                sdkId = "com.squareup.okhttp3",
+                hookSupported = false,
+            ),
+        )
+        val sdkHook = SdkHookAppState(
+            status = SdkHookExtensionStatus.Ready,
+            blockedSdkIds = setOf("com.google.android.gms.ads"),
+        )
+        val content = @Composable {
+            BlockerTheme {
+                Surface {
+                    SdkContent(
+                        data = MatchedRulesUiState.Loaded(rules),
+                        inBatch = emptySet(),
+                        switches = emptyMap(),
+                        actions = ComponentRowActions(),
+                        sdkHook = sdkHook,
+                        appLabel = previewHeaderApp.label,
+                        initialExpandedKeys = setOf(
+                            "sdk:com.google.firebase.analytics",
+                            "sdk:com.google.android.gms.ads",
+                        ),
+                    )
+                }
+            }
+        }
+        composeTestRule.captureMultiDevice(
+            screenshotName = "AppDetailScreenSdkTabHooks",
+            accessibilitySuppressions = viewportEdgeClippedScrollItemSuppression(),
+        ) { content() }
+        composeTestRule.captureForDevice(
+            deviceName = "phone_dark",
+            deviceSpec = DefaultTestDevices.PHONE.spec,
+            screenshotName = "AppDetailScreenSdkTabHooks",
+            accessibilitySuppressions = viewportEdgeClippedScrollItemSuppression(),
+            darkMode = true,
+        ) { content() }
+    }
 
     @Test
     fun sdkTabOutOfScope() = capture(

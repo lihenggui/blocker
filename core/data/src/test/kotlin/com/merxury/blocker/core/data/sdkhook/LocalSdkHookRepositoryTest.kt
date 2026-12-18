@@ -55,16 +55,16 @@ class LocalSdkHookRepositoryTest {
     private lateinit var prefs: SdkHookPreferencesDataSource
     private lateinit var client: FakeExtensionClient
     private lateinit var repository: LocalSdkHookRepository
-    private var liveInstall: LiveInstallIdentity? = LiveInstallIdentity(
-        signers = "signer-a",
-        firstInstallTimeMs = 1_000L,
-        versionCode = 1L,
-    )
-
     private val ownerApp = installedApp(packageName = "com.example.target", userId = UserId.SYSTEM, firstInstallMs = 1_000L)
     private val workApp = installedApp(packageName = "com.example.target", userId = UserId(10), firstInstallMs = 1_000L)
     private val runtimeIdentity = checkNotNull(
         computeRuntimeTargetIdentity(10123, listOf(RuntimeApkFile("base.apk", 1024L, 2_000L))),
+    )
+    private var liveInstall: LiveInstallIdentity? = LiveInstallIdentity(
+        signers = "signer-a",
+        firstInstallTimeMs = 1_000L,
+        versionCode = 1L,
+        runtimeTargetIdentity = runtimeIdentity,
     )
     private val adsMatch = sdkMatch("com.example.ads", "Lcom/example/ads/AdsSdk;->init()V")
     private val trackerMatch = sdkMatch("com.example.tracker", "Lcom/example/tracker/Tracker;->init()V")
@@ -110,9 +110,9 @@ class LocalSdkHookRepositoryTest {
         assertThat(repository.setSdkBlocked(ownerApp, emptyScan, adsMatch, blocked = true))
             .isEqualTo(SdkHookToggleResult.StaleScan)
 
-        // Stale catalog / missing signers / lightweight scan
-        val staleScan = scanResult(matches = listOf(adsMatch), fresh = false)
-        assertThat(repository.setSdkBlocked(ownerApp, staleScan, adsMatch, blocked = true))
+        // Missing signers / lightweight scan must be rejected as stale.
+        val missingSignersScan = scanResult(matches = listOf(adsMatch), signers = "")
+        assertThat(repository.setSdkBlocked(ownerApp, missingSignersScan, adsMatch, blocked = true))
             .isEqualTo(SdkHookToggleResult.StaleScan)
 
         val lightScan = scanResult(matches = listOf(adsMatch), startupScanned = false)
@@ -122,6 +122,13 @@ class LocalSdkHookRepositoryTest {
         // Stored intent and remote policy remain untouched.
         assertThat(prefs.getIntent(ownerApp.key)?.blockedSdkIds).containsExactly("com.example.ads")
         assertThat(client.syncedPolicies).hasSize(1)
+
+        // Cold-start / offline verified catalog (fresh=false, recognitionRevision=null) still works.
+        val offlineMatch = adsMatch.copy(recognitionRevision = null)
+        val offlineScan = scanResult(matches = listOf(offlineMatch), fresh = false)
+        assertThat(repository.setSdkBlocked(ownerApp, offlineScan, offlineMatch, blocked = false))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(prefs.getIntent(ownerApp.key)).isNull()
     }
 
     @Test
@@ -131,7 +138,12 @@ class LocalSdkHookRepositoryTest {
 
         // Reinstall app and block SDK on the new installation.
         val newApp = installedApp("com.example.target", UserId.SYSTEM, firstInstallMs = 9_999L)
-        liveInstall = LiveInstallIdentity(signers = "signer-b", firstInstallTimeMs = 9_999L, versionCode = 1L)
+        liveInstall = LiveInstallIdentity(
+            signers = "signer-b",
+            firstInstallTimeMs = 9_999L,
+            versionCode = 1L,
+            runtimeTargetIdentity = runtimeIdentity,
+        )
         val newScan = scanResult(matches = listOf(adsMatch), signers = "signer-b", firstInstallMs = 9_999L)
         assertThat(repository.setSdkBlocked(newApp, newScan, adsMatch, blocked = true))
             .isEqualTo(SdkHookToggleResult.Applied)
@@ -243,7 +255,12 @@ class LocalSdkHookRepositoryTest {
             .isEqualTo(SdkHookToggleResult.Applied)
 
         val reinstalledApp = installedApp("com.example.target", UserId.SYSTEM, firstInstallMs = 9_999L)
-        liveInstall = LiveInstallIdentity(signers = "signer-b", firstInstallTimeMs = 9_999L, versionCode = 1L)
+        liveInstall = LiveInstallIdentity(
+            signers = "signer-b",
+            firstInstallTimeMs = 9_999L,
+            versionCode = 1L,
+            runtimeTargetIdentity = runtimeIdentity,
+        )
         val reinstalledScan = scanResult(matches = listOf(adsMatch), signers = "signer-b", firstInstallMs = 9_999L)
 
         val status = repository.refreshAndReconcile(reinstalledApp, reinstalledScan)
@@ -267,6 +284,46 @@ class LocalSdkHookRepositoryTest {
         assertThat(status).isEqualTo(SdkHookExtensionStatus.Ready)
         assertThat(client.syncedPolicies).hasSize(2)
         assertThat(client.syncedPolicies.last().blockedSdks.map { it.sdkId }).containsExactly("com.example.ads")
+    }
+
+    @Test
+    fun givenSameVersionApkUpdate_whenDelayedOfflineScanArrives_thenDoesNotOverwriteNewRemotePolicy() = runTest {
+        val updatedIdentity = checkNotNull(
+            computeRuntimeTargetIdentity(10123, listOf(RuntimeApkFile("base.apk", 2048L, 3_000L))),
+        )
+        val offlineMatch = adsMatch.copy(recognitionRevision = null)
+        val oldScan = scanResult(matches = listOf(offlineMatch), fresh = false)
+        val updatedScan = scanResult(matches = listOf(offlineMatch), fresh = false).copy(
+            runtimeTargetIdentity = updatedIdentity,
+        )
+        liveInstall = LiveInstallIdentity(
+            signers = "signer-a",
+            firstInstallTimeMs = 1_000L,
+            versionCode = 1L,
+            runtimeTargetIdentity = updatedIdentity,
+        )
+        assertThat(repository.setSdkBlocked(ownerApp, updatedScan, offlineMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+
+        // Delayed scan from the old same-version APK must not overwrite the newer remote policy.
+        assertThat(repository.refreshAndReconcile(ownerApp, oldScan)).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.syncedPolicies).hasSize(1)
+        assertThat(client.syncedPolicies.single().targetApkIdentity).isEqualTo(updatedIdentity)
+        // Manual toggle with the stale same-version scan must also be rejected.
+        assertThat(repository.setSdkBlocked(ownerApp, oldScan, offlineMatch, blocked = false))
+            .isEqualTo(SdkHookToggleResult.StaleScan)
+    }
+
+    @Test
+    fun givenOfflineScanWithoutRuntimeIdentity_whenRemotePolicyPresent_thenDoesNotClearRemotePolicy() = runTest {
+        client.publishedRevision = "remote-rev-1"
+        client.publishedBlockedSdkIds = setOf("com.example.ads")
+        val missingIdentityScan = scanResult(matches = listOf(adsMatch.copy(recognitionRevision = null)), fresh = false)
+            .copy(runtimeTargetIdentity = null)
+
+        assertThat(repository.refreshAndReconcile(ownerApp, missingIdentityScan))
+            .isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.syncedPolicies).isEmpty()
     }
 
     private fun sdkMatch(sdkId: String, descriptor: String) = SdkMatch(

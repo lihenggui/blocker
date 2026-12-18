@@ -56,7 +56,6 @@
     <string name="feature_appdetail_api_profile_personal">Profil pribadi</string>
     <string name="feature_appdetail_api_profile_work">Profil kerja</string>
     <string name="feature_appdetail_api_profile_user">Pengguna %1$d</string>
-    <string name="feature_appdetail_api_sdk_no_matching_components">Tidak ada komponen yang cocok</string>
     <string name="feature_appdetail_api_sdk_metadata_unreadable">Daftar komponen tidak dapat dibaca</string>
     <string name="feature_appdetail_api_sdk_shared_components">Komponen bersama</string>
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
