@@ -30,9 +30,6 @@ enum class OperationSource {
     /** A change made from a rule detail screen. */
     RULE_DETAIL,
 
-    /** A change made from the debloater. */
-    DEBLOATER,
-
     /** A change made from the share cleaner. */
     SHARE_CLEANER,
 

@@ -89,8 +89,6 @@ dependencies {
     implementation(projects.feature.appdetail.impl)
     implementation(projects.feature.applist.api)
     implementation(projects.feature.applist.impl)
-    implementation(projects.feature.debloater.api)
-    implementation(projects.feature.debloater.impl)
     implementation(projects.feature.wake.api)
     implementation(projects.feature.wake.impl)
     implementation(projects.feature.generalrule.api)

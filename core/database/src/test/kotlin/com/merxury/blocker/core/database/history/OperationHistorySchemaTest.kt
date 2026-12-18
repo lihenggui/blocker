@@ -24,6 +24,8 @@ import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
+import com.merxury.blocker.core.model.history.OperationSource
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Rule
@@ -66,7 +68,7 @@ class OperationHistorySchemaTest {
     @Test
     fun givenExportedVersionOneSchema_whenOpened_thenMigrationPreservesEntries() = runTest {
         val (file, _) = createVersion(1) { db ->
-            db.execSQL("INSERT INTO operation (id, timestamp, source, ref, undone_by_operation_id) VALUES (1, 1000, 'APP_DETAIL', 'com.example', NULL)")
+            db.execSQL("INSERT INTO operation (id, timestamp, source, ref, undone_by_operation_id) VALUES (1, 1000, 'DEBLOATER', 'com.example', NULL)")
             db.execSQL(
                 """
                 INSERT INTO operation_entry
@@ -82,7 +84,10 @@ class OperationHistorySchemaTest {
             .allowMainThreadQueries()
             .build()
         try {
-            assertThat(room.openHelper.readableDatabase.version).isEqualTo(2)
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(3)
+            val operations = room.operationHistoryDao().observeOperations().first()
+            assertThat(operations.single().source).isEqualTo(OperationSource.APP_DETAIL)
+            assertThat(operations.single().ref).isEqualTo("com.example")
             val entries = room.operationHistoryDao().getEntries(1)
             assertThat(entries).containsExactly(
                 OperationEntryEntity(
@@ -120,8 +125,30 @@ class OperationHistorySchemaTest {
     }
 
     @Test
-    fun givenExportedVersionTwoSchema_whenOpened_thenRoomValidatesTheTables() {
-        val (file, exported) = createVersion(2)
+    fun givenExportedVersionTwoSchema_whenOpened_thenMigrationRewritesDebloaterSourceToAppDetail() = runTest {
+        val (file, _) = createVersion(2) { db ->
+            db.execSQL("INSERT INTO operation (id, timestamp, source, ref, undone_by_operation_id) VALUES (1, 1000, 'DEBLOATER', 'com.example', NULL)")
+            db.execSQL("INSERT INTO operation (id, timestamp, source, ref, undone_by_operation_id) VALUES (2, 2000, 'SHARE_CLEANER', NULL, NULL)")
+        }
+
+        val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), OperationHistoryDatabase::class.java, file.path)
+            .addMigrations(*OPERATION_HISTORY_MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            assertThat(room.openHelper.readableDatabase.version).isEqualTo(3)
+            val byId = room.operationHistoryDao().observeOperations().first().associateBy { it.id }
+            assertThat(byId.getValue(1).source).isEqualTo(OperationSource.APP_DETAIL)
+            assertThat(byId.getValue(1).ref).isEqualTo("com.example")
+            assertThat(byId.getValue(2).source).isEqualTo(OperationSource.SHARE_CLEANER)
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun givenExportedVersionThreeSchema_whenOpened_thenRoomValidatesTheTables() {
+        val (file, exported) = createVersion(3)
 
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext<Context>(), OperationHistoryDatabase::class.java, file.path)
             .addMigrations(*OPERATION_HISTORY_MIGRATIONS)
@@ -129,7 +156,7 @@ class OperationHistorySchemaTest {
             .build()
         try {
             val database = room.openHelper.readableDatabase
-            assertThat(database.version).isEqualTo(2)
+            assertThat(database.version).isEqualTo(3)
             database.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 assertThat(cursor.moveToFirst()).isTrue()
                 assertThat(cursor.getString(0)).isEqualTo(exported.getString("identityHash"))

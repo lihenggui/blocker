@@ -36,7 +36,7 @@ internal const val OPERATION_HISTORY_DATABASE_NAME = "operation_history"
  */
 @Database(
     entities = [OperationEntity::class, OperationEntryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(InstantConverter::class)
@@ -55,5 +55,11 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE operation SET source = 'APP_DETAIL' WHERE source = 'DEBLOATER'")
+    }
+}
+
 /** Migrations in version order. */
-internal val OPERATION_HISTORY_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+internal val OPERATION_HISTORY_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

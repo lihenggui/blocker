@@ -22,7 +22,6 @@ import com.merxury.blocker.core.data.device.AppRestrictionRepository
 import com.merxury.blocker.core.data.device.BackgroundUsageRepository
 import com.merxury.blocker.core.data.device.ComponentActions
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
-import com.merxury.blocker.core.data.device.DebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InMemorySelectedUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppDbPmBlockRecordSeeder
@@ -33,7 +32,6 @@ import com.merxury.blocker.core.data.device.LocalAppRestrictionRepository
 import com.merxury.blocker.core.data.device.LocalBackgroundUsageRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.LocalComponentStatusRepository
-import com.merxury.blocker.core.data.device.LocalDebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.LocalDeviceUserRepository
 import com.merxury.blocker.core.data.device.LocalInstalledAppRepository
 import com.merxury.blocker.core.data.device.LocalSdkCodeRepository
@@ -181,9 +179,6 @@ abstract class DataModule {
     internal abstract fun bindLicensesRepository(
         licensesRepository: LocalLicensesRepository,
     ): LicensesRepository
-
-    @Binds
-    internal abstract fun bindDebloaterMetadataRepository(repository: LocalDebloaterMetadataRepository): DebloaterMetadataRepository
 
     @Binds
     internal abstract fun bindDeviceUserRepository(repository: LocalDeviceUserRepository): DeviceUserRepository
