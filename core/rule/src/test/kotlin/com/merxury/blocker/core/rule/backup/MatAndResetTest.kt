@@ -197,8 +197,8 @@ class MatAndResetTest {
         val result = reset.reset(OWNER)
 
         assertThat(components.requests).containsExactly(
-            ControlRequest(OWNER, listOf(BOOT), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
-            ControlRequest(OWNER, listOf(locked, other), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
+            ControlRequest(OWNER, listOf(BOOT), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DISABLED),
+            ControlRequest(OWNER, listOf(locked, other), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DISABLED),
         ).inOrder()
         assertThat(result.summary.applied).isEqualTo(2)
         assertThat(result.summary.failed).containsExactly(reason, 1)
@@ -216,7 +216,9 @@ class MatAndResetTest {
 
         val result = reset.reset(OWNER)
 
-        assertThat(components.requests).containsExactly(ControlRequest(OWNER, listOf(BOOT), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER)))
+        assertThat(components.requests).containsExactly(
+            ControlRequest(OWNER, listOf(BOOT), ControlGoal.UNBLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DISABLED),
+        )
         assertThat(result.summary.applied).isEqualTo(1)
         assertThat(components.allComponents(OWNER).first().map { it.declaration to it.state.pm }).containsExactly(
             BOOT to PmSetting.DEFAULT,
@@ -277,5 +279,32 @@ class MatAndResetTest {
         components.refreshFailure = ReadFailure.UserNotReachable(WORK)
 
         assertThat(reset.reset(WORK)).isEqualTo(RuleRunResult.Failed(FailureReason.NO_PRIVILEGE))
+    }
+
+    @Test
+    fun givenResetOutcomeSkippedWithStateNotConfirmed_whenResettingPm_thenCountsAsFailureNotProtectedComponent() = runTest {
+        components.sendComponents(OWNER, listOf(status(BOOT, pm = PmSetting.DISABLED)))
+        components.recorded += ComponentKey(BOOT.id, OWNER)
+        components.controlEvents = {
+            listOf(
+                ControlEvent.PackageDone(
+                    APP,
+                    listOf(
+                        ComponentOutcome(
+                            ComponentKey(BOOT.id, OWNER),
+                            ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+                            ControlResult.SKIPPED,
+                            mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                        ),
+                    ),
+                ),
+                ControlEvent.Finished(achieved = 0, partial = 0, failed = 0, skipped = 1),
+            )
+        }
+
+        val result = reset.reset(OWNER)
+
+        assertThat(result.summary.failed).containsExactly(FailureReason.SYSTEM_ERROR, 1)
+        assertThat(result.summary.skipped).isEmpty()
     }
 }

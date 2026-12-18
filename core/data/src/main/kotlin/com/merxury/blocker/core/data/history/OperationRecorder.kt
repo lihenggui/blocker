@@ -22,10 +22,14 @@ import com.merxury.blocker.core.database.history.asEntity
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
+import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.component.ControlState
+import com.merxury.blocker.core.model.component.IfwBlock
+import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.history.OperationEntry
 import com.merxury.blocker.core.model.history.OperationSource
 import dagger.Lazy
@@ -37,6 +41,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
@@ -74,6 +79,13 @@ sealed class OperationScope {
 
         // History restores run sequentially. The observer reports only components whose IFW rules changed.
         private val ifwWrites = mutableSetOf<ComponentKey>()
+        private val writtenLayers = ConcurrentHashMap<ComponentKey, MutableSet<ControlLayer>>()
+
+        internal fun hasWritten(key: ComponentKey, layer: ControlLayer): Boolean = writtenLayers[key]?.contains(layer) == true
+
+        internal fun markWritten(key: ComponentKey, layer: ControlLayer) {
+            writtenLayers.computeIfAbsent(key) { ConcurrentHashMap.newKeySet() }.add(layer)
+        }
 
         /** Creates the header even when undo found all its targets already restored. */
         internal suspend fun ensureHeader(): Long = lock.withLock { id ?: insertOperation(emptyList()) }
@@ -122,18 +134,72 @@ internal suspend fun OperationScope.recordChanges(
     user: UserId,
     before: Map<ComponentId, ControlState>,
     types: Map<ComponentId, ComponentType>,
+    layers: Map<ComponentId, Set<ControlLayer>> = emptyMap(),
+    pmClaimTokens: Map<ComponentId, String> = emptyMap(),
+    installationStamp: String? = null,
 ) {
     if (this === OperationScope.Unrecorded) return
+    val recording = this as? OperationScope.Recording
     val entries = event.outcomes.mapNotNull { outcome ->
+        if (outcome.result == ControlResult.SKIPPED) return@mapNotNull null
         val id = outcome.key.id
         val previous = before[id] ?: return@mapNotNull null
-        if (previous == outcome.state) return@mapNotNull null
+        val requested = layers[id]
+        val pmOwnedChange: Boolean
+        val ifwOwnedChange: Boolean
+        val pmUncertain: Boolean
+        val ifwUncertain: Boolean
+        val recordedAfter = if (requested != null) {
+            val pmWritten = ControlLayer.PACKAGE_MANAGER in requested && id in event.pmWrites
+            val pmUnconfirmedDisable = pmWritten && outcome.state.pm == PmSetting.DISABLED && id !in pmClaimTokens
+            pmUncertain = ControlLayer.PACKAGE_MANAGER in requested &&
+                (pmUnconfirmedDisable || (id in event.pmUncertainWrites && (outcome.state.pm != previous.pm || outcome.state.pm == PmSetting.UNKNOWN)))
+            ifwUncertain = ControlLayer.INTENT_FIREWALL in requested &&
+                (id in event.ifwUncertainWrites || (id in event.ifwWrites && outcome.state.ifw == IfwBlock.UNKNOWN))
+            pmOwnedChange = pmWritten &&
+                outcome.state.pm != previous.pm &&
+                !pmUncertain
+            ifwOwnedChange = ControlLayer.INTENT_FIREWALL in requested &&
+                id in event.ifwWrites &&
+                outcome.state.ifw != previous.ifw &&
+                !ifwUncertain
+            if (!pmOwnedChange && !ifwOwnedChange && !pmUncertain && !ifwUncertain) return@mapNotNull null
+            val preservePriorPm = !pmOwnedChange && !pmUncertain && recording?.hasWritten(outcome.key, ControlLayer.PACKAGE_MANAGER) == true
+            val preservePriorIfw = !ifwOwnedChange && !ifwUncertain && recording?.hasWritten(outcome.key, ControlLayer.INTENT_FIREWALL) == true
+            ControlState(
+                pm = when {
+                    pmUncertain -> PmSetting.UNKNOWN
+                    pmOwnedChange || (outcome.state.pm == PmSetting.UNKNOWN && !preservePriorPm) -> outcome.state.pm
+                    else -> previous.pm
+                },
+                ifw = when {
+                    ifwUncertain -> IfwBlock.UNKNOWN
+                    ifwOwnedChange || (outcome.state.ifw == IfwBlock.UNKNOWN && !preservePriorIfw) -> outcome.state.ifw
+                    else -> previous.ifw
+                },
+            )
+        } else {
+            pmUncertain = false
+            ifwUncertain = false
+            pmOwnedChange = outcome.state.pm != previous.pm
+            ifwOwnedChange = outcome.state.ifw != previous.ifw
+            outcome.state
+        }
+        if (previous == recordedAfter && !pmUncertain && !ifwUncertain) return@mapNotNull null
+        if (pmOwnedChange || pmUncertain) recording?.markWritten(outcome.key, ControlLayer.PACKAGE_MANAGER)
+        if (ifwOwnedChange || ifwUncertain) recording?.markWritten(outcome.key, ControlLayer.INTENT_FIREWALL)
+        val token = pmClaimTokens[id].takeIf { pmOwnedChange && recordedAfter.pm == PmSetting.DISABLED }
+        val stamp = installationStamp.takeIf { pmOwnedChange }
         OperationEntry(
             operationId = 0,
             key = outcome.key,
             type = types.getValue(id),
             before = previous,
-            after = outcome.state,
+            after = recordedAfter,
+            pmClaimToken = token,
+            installationStamp = stamp,
+            pmUncertain = pmUncertain,
+            ifwUncertain = ifwUncertain,
         )
     }
     append(event.packageName, user, entries)

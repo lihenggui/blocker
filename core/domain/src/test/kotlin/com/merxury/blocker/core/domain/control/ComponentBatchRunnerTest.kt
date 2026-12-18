@@ -32,6 +32,7 @@ import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentOutcome
+import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
@@ -306,6 +307,44 @@ class ComponentBatchRunnerTest {
 
         assertThat(runCatching { run.outcomes.await() }.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
         assertThat(runner.current(key)).isNull()
+    }
+
+    @Test
+    fun givenExpectedPmAndWriteObserver_whenBatchIsChunked_thenEveryChunkPreservesExpectedPmAndObserver() = runTest {
+        val repository = FakeComponentStatusRepository()
+        val chunkLimit = ComponentBatchRunner.BATCH_LIMIT
+        val components = List(chunkLimit + 5) { index ->
+            ComponentDeclaration(
+                ComponentId(receiver.packageName, "${receiver.packageName}.Share$index"),
+                ComponentType.ACTIVITY,
+                exported = true,
+                enabledInManifest = true,
+            )
+        }
+        val skippedId = components.last().id
+        val seenByObserver = mutableSetOf<ComponentId>()
+        val observer = object : ComponentWriteObserver {
+            override suspend fun selectPmChanges(app: AppKey, components: Set<ComponentId>): Set<ComponentId> {
+                seenByObserver += components
+                return components - skippedId
+            }
+
+            override fun canStart() = true
+            override fun onWrite(components: Collection<ComponentId>) = Unit
+        }
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
+        val run = checkNotNull(runner.reserve(BatchKey.Search(owner), ControlGoal.BLOCK, components.map { it.id }))
+        runner.start(run, writeObserver = observer) {
+            ControlRequest(owner, components, ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER), expectedPm = PmSetting.DEFAULT)
+        }
+        runCurrent()
+
+        val outcomes = run.outcomes.await()
+        assertThat(repository.requests).hasSize(2)
+        assertThat(repository.requests.map { it.expectedPm }).containsExactly(PmSetting.DEFAULT, PmSetting.DEFAULT)
+        assertThat(seenByObserver).containsExactlyElementsIn(components.map { it.id })
+        assertThat(outcomes.single { it.key.id == skippedId }.result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(outcomes.count { it.result == ControlResult.ACHIEVED }).isEqualTo(components.size - 1)
     }
 
     private fun request() = ControlRequest(

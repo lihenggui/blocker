@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.database
 
+import com.merxury.blocker.core.database.cache.ActivityManifestDao
 import com.merxury.blocker.core.database.cache.ComponentCacheDao
 import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
 import com.merxury.blocker.core.database.catalog.CatalogDao
@@ -37,6 +38,9 @@ internal object DaosModule {
 
     @Provides
     fun provideComponentCacheDao(database: ComponentCacheDatabase): ComponentCacheDao = database.componentCacheDao()
+
+    @Provides
+    fun provideActivityManifestDao(database: ComponentCacheDatabase): ActivityManifestDao = database.activityManifestDao()
 
     @Provides
     fun providePmBlockRecordDao(database: BlockerRecordsDatabase): PmBlockRecordDao = database.pmBlockRecordDao()

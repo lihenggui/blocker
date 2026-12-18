@@ -146,8 +146,25 @@ interface ComponentControl {
 
 /** Persists each package under its control lock, before progress reaches the collector. */
 interface ComponentControlPersistence {
-    /** Journals PM disables before the system call, so a process restart can verify them. */
-    suspend fun beforePmBlock(app: AppKey, components: Collection<ComponentId>)
+    /**
+     * Called under the package lock immediately before the initial state read of [app], so callers
+     * can capture pre-read package identity for continuity checks across the control cycle.
+     */
+    suspend fun beforePackageRead(app: AppKey) = Unit
+
+    /**
+     * Called under the package lock immediately before sending PackageManager writes for [app].
+     * Returning `false` aborts the PackageManager writes (for example when the installed package
+     * identity changed between the initial read and the write).
+     */
+    suspend fun canCommitPmWrite(app: AppKey): Boolean = true
+
+    /**
+     * Journals PM disables before the system call with the live setting read under the package
+     * lock for each component that is about to be disabled, so a process restart can verify them
+     * and exact restore knows the prior override.
+     */
+    suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>)
 
     /**
      * Stores read-back and reconciles the journal. Runs to completion once writes begin.

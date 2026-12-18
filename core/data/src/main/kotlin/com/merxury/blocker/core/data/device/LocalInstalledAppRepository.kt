@@ -77,7 +77,7 @@ internal class LocalInstalledAppRepository @Inject constructor(
         return when (read) {
             is ReadResult.Success -> {
                 val visible = read.value.mapTo(mutableSetOf()) { it.key.packageName }
-                val missing = pmBlocks.of(user).map { it.id.packageName }.toSet() - visible
+                val missing = pmBlocks.allPackageNames(user) - visible
                 for (packageName in missing) {
                     packageLocks.withLock(packageName) { forgetIfUninstalled(AppKey(packageName, user)) }
                 }

@@ -33,6 +33,9 @@ enum class OperationSource {
     /** A change made from the debloater. */
     DEBLOATER,
 
+    /** A change made from the share cleaner. */
+    SHARE_CLEANER,
+
     /** A request from another app through the content provider. */
     EXTERNAL_PROVIDER,
 

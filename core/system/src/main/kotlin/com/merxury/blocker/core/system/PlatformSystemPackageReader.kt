@@ -16,11 +16,13 @@
 
 package com.merxury.blocker.core.system
 
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.NameNotFoundException
+import android.os.Build
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.extension.MATCH_ALL_DIRECT_BOOT_COMPONENTS
@@ -32,7 +34,10 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.DeviceUser
+import com.merxury.blocker.core.model.system.InstalledApkSet
+import com.merxury.blocker.core.model.system.InstalledApkSplit
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.model.system.PlatformActivityDeclaration
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import kotlinx.coroutines.CancellationException
@@ -104,6 +109,37 @@ class PlatformSystemPackageReader @Inject constructor(
             } else {
                 ReadResult.Success(info.declarations(app.packageName))
             }
+        } catch (e: NameNotFoundException) {
+            ReadResult.Failure(ReadFailure.PackageNotFound(app))
+        }
+    }
+
+    override suspend fun installedApkSet(app: AppKey): ReadResult<InstalledApkSet> = read("APK set of $app") {
+        try {
+            val info = platform.packageInfo(app.packageName, MATCH_ALL_DIRECT_BOOT_COMPONENTS, app.userId)
+            val apkSet = info.toInstalledApkSet(app.packageName)
+                ?: return@read ReadResult.Failure(ReadFailure.ManifestUnreadable(app.packageName))
+            ReadResult.Success(apkSet)
+        } catch (e: NameNotFoundException) {
+            ReadResult.Failure(ReadFailure.PackageNotFound(app))
+        }
+    }
+
+    override suspend fun installedApkSets(user: UserId): ReadResult<Map<String, InstalledApkSet?>> = read("APK sets of user ${user.value}") {
+        ReadResult.Success(
+            platform.installedPackages(user).associate { info ->
+                coroutineContext.ensureActive()
+                info.packageName to info.toInstalledApkSet(info.packageName)
+            },
+        )
+    }
+
+    override suspend fun activityDeclarations(app: AppKey): ReadResult<List<PlatformActivityDeclaration>> = read("activity declarations of $app") {
+        try {
+            val info = platform.packageInfo(app.packageName, GET_ACTIVITIES, app.userId)
+            val declarations = info.activities.toPlatformActivityDeclarations(app.packageName)
+                ?: return@read ReadResult.Failure(ReadFailure.ManifestUnreadable(app.packageName))
+            ReadResult.Success(declarations)
         } catch (e: NameNotFoundException) {
             ReadResult.Failure(ReadFailure.PackageNotFound(app))
         }
@@ -218,6 +254,7 @@ class PlatformSystemPackageReader @Inject constructor(
             lastUpdateTime = Instant.fromEpochMilliseconds(lastUpdateTime),
             minSdk = application?.minSdkVersion ?: 0,
             targetSdk = application?.targetSdkVersion ?: 0,
+            isSuspended = application != null && (application.flags and ApplicationInfo.FLAG_SUSPENDED) != 0,
         )
     }
 
@@ -238,6 +275,72 @@ class PlatformSystemPackageReader @Inject constructor(
             return@mapNotNull null
         }
         ComponentDeclaration(id = id, type = type, exported = info.exported, enabledInManifest = info.enabled)
+    }
+
+    private fun PackageInfo.toInstalledApkSet(packageName: String): InstalledApkSet? {
+        val application = applicationInfo ?: return null
+        val basePublic = application.publicSourceDir?.takeIf { it.isNotBlank() }
+        val baseSource = application.sourceDir?.takeIf { it.isNotBlank() }
+        val baseApkPath = basePublic ?: baseSource ?: return null
+        val baseFallbackPath = baseSource?.takeIf { it != baseApkPath }
+
+        val publicSplits = application.splitPublicSourceDirs.orEmpty()
+        val sourceSplits = application.splitSourceDirs.orEmpty()
+        val pathCount = maxOf(publicSplits.size, sourceSplits.size)
+        val appSplitNames = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) application.splitNames else null
+        val pkgSplitNames = this.splitNames
+        val resolvedSplitNames: Array<String>? = when {
+            appSplitNames != null && appSplitNames.size == pathCount -> appSplitNames
+            pkgSplitNames != null && pkgSplitNames.size == pathCount -> pkgSplitNames
+            appSplitNames != null -> appSplitNames
+            else -> pkgSplitNames
+        }
+        if (resolvedSplitNames != null && resolvedSplitNames.size != pathCount) return null
+
+        val splits = buildList(pathCount) {
+            for (index in 0 until pathCount) {
+                val publicPath = publicSplits.getOrNull(index)?.takeIf { it.isNotBlank() }
+                val sourcePath = sourceSplits.getOrNull(index)?.takeIf { it.isNotBlank() }
+                val primary = publicPath ?: sourcePath ?: return null
+                val fallback = sourcePath?.takeIf { it != primary }
+                val name = resolvedSplitNames?.getOrNull(index)?.takeIf { it.isNotBlank() }
+                add(InstalledApkSplit(name = name, publicPath = primary, fallbackPath = fallback))
+            }
+        }
+
+        return InstalledApkSet(
+            packageName = packageName,
+            versionCode = getVersionCode(),
+            lastUpdateTime = Instant.fromEpochMilliseconds(lastUpdateTime),
+            baseApkPath = baseApkPath,
+            baseFallbackPath = baseFallbackPath,
+            splits = splits,
+        )
+    }
+
+    private fun Array<out ActivityInfo>?.toPlatformActivityDeclarations(
+        packageName: String,
+    ): List<PlatformActivityDeclaration>? = orEmpty().map { info ->
+        val id = ComponentId.resolve(packageName, info.name ?: "") ?: return null
+        val rawTarget = info.targetActivity
+        val target = if (rawTarget != null) {
+            ComponentId.resolve(packageName, rawTarget) ?: return null
+        } else {
+            null
+        }
+        val splitName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            info.splitName?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        PlatformActivityDeclaration(
+            id = id,
+            targetActivity = target,
+            exported = info.exported,
+            enabledInManifest = info.enabled,
+            permission = info.permission?.takeIf { it.isNotBlank() },
+            splitName = splitName,
+        )
     }
 
     private companion object {

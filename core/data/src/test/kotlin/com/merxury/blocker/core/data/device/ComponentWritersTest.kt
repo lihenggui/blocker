@@ -179,7 +179,7 @@ class ComponentWritersTest : DeviceRepositoryTestBase() {
             flow {
                 val setting = if (request.goal == ControlGoal.BLOCK) PmSetting.DISABLED else PmSetting.DEFAULT
                 system.put(OWNER, MAIN, setting)
-                emit(ControlEvent.PackageDone(PKG, listOf(outcome(MAIN, setting, IfwBlock.NOT_BLOCKED))))
+                emit(ControlEvent.PackageDone(PKG, listOf(outcome(MAIN, setting, IfwBlock.NOT_BLOCKED)), pmWrites = setOf(MAIN.id)))
                 emit(ControlEvent.Finished(achieved = 1, partial = 0, failed = 0))
             }
         }

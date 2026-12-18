@@ -23,6 +23,7 @@ import androidx.room.TypeConverters
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
+import com.merxury.blocker.core.model.manifest.DeclarationCoverage
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.UserKind
 import kotlin.time.Instant
@@ -47,13 +48,18 @@ internal const val COMPONENT_CACHE_DATABASE_NAME = "component_cache"
         ComponentPmSettingEntity::class,
         ComponentIfwBlockEntity::class,
         SdkDexScanCacheEntity::class,
+        ActivityManifestScanEntity::class,
+        UserActivityManifestEntity::class,
+        ActivityIntentIndexEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(CacheConverters::class)
 abstract class ComponentCacheDatabase : RoomDatabase() {
     abstract fun componentCacheDao(): ComponentCacheDao
+
+    abstract fun activityManifestDao(): ActivityManifestDao
 }
 
 /** Stores enums by name, so reordering or adding constants cannot change what a row means. */
@@ -81,4 +87,8 @@ internal class CacheConverters {
     @TypeConverter fun ifwBlockToName(value: IfwBlock): String = value.name
 
     @TypeConverter fun nameToIfwBlock(value: String): IfwBlock = IfwBlock.valueOf(value)
+
+    @TypeConverter fun declarationCoverageToName(value: DeclarationCoverage): String = value.name
+
+    @TypeConverter fun nameToDeclarationCoverage(value: String): DeclarationCoverage = DeclarationCoverage.valueOf(value)
 }

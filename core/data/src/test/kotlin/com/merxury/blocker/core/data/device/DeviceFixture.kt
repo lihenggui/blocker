@@ -41,19 +41,25 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.component.ControlState
+import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UIDS_PER_USER
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.control.ComponentOutcome
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
+import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.history.OperationSource
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.DeviceUser
+import com.merxury.blocker.core.model.system.InstalledApkSet
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.model.system.PlatformActivityDeclaration
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.model.system.UserKind
@@ -72,6 +78,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import org.junit.After
 import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import kotlin.time.Clock
@@ -154,8 +161,38 @@ abstract class DeviceRepositoryTestBase(queryExecutor: Executor? = null) {
     internal fun components(
         scope: CoroutineScope,
         control: ComponentControl = componentControl,
+        readInstallationStamp: suspend (AppKey) -> String? = { app ->
+            system.apps[app]?.let { "${it.firstInstallTime.toEpochMilliseconds()}/test-sig" }
+        },
+        nextClaimToken: () -> String = { UUID.randomUUID().toString() },
         claimedWakeBlocks: suspend (UserId, Set<ComponentId>) -> List<ComponentId> = { _, _ -> emptyList() },
-    ) = LocalComponentStatusRepository(dao, apps, PackageStateReader(dao, system, store, channel, apps), control, pmBlocks, channel, store, scope, AppKey(SELF_PKG, OWNER), system, controlActivity, packageLocks, claimedWakeBlocks)
+    ) = LocalComponentStatusRepository(
+        dao,
+        apps,
+        PackageStateReader(dao, system, store, channel, apps),
+        control,
+        pmBlocks,
+        channel,
+        store,
+        scope,
+        AppKey(SELF_PKG, OWNER),
+        system,
+        controlActivity,
+        packageLocks,
+        claimedWakeBlocks,
+        readInstallationStamp,
+        nextClaimToken,
+    )
+
+    internal fun realControl(
+        beforeWrite: () -> Unit = {},
+    ): ComponentControl = InMemoryComponentControl(
+        channel = channel,
+        system = system,
+        store = store,
+        locks = packageLocks,
+        beforeWrite = beforeWrite,
+    )
 
     private val historyDatabase = lazy {
         Room.inMemoryDatabaseBuilder(applicationContext, OperationHistoryDatabase::class.java).build()
@@ -183,6 +220,10 @@ internal class FakeSystem : SystemPackageReader {
     val hidden = ConcurrentHashMap.newKeySet<AppKey>()
     val declarations = ConcurrentHashMap<String, List<ComponentDeclaration>>()
     val declarationsByUser = ConcurrentHashMap<AppKey, List<ComponentDeclaration>>()
+    val apkSets = ConcurrentHashMap<AppKey, InstalledApkSet>()
+    val activityDeclarations = ConcurrentHashMap<AppKey, List<PlatformActivityDeclaration>>()
+    val apkSetFailures = ConcurrentHashMap<AppKey, ReadFailure>()
+    val activityDeclarationFailures = ConcurrentHashMap<AppKey, ReadFailure>()
     val settings = ConcurrentHashMap<Pair<UserId, ComponentId>, PmSetting>()
 
     /** Each read as `users`, `apps <user>`, `app <key>`, `declarations <package>` or `pm <key>`. */
@@ -251,6 +292,63 @@ internal class FakeSystem : SystemPackageReader {
         return ReadResult.Success(declarationsByUser[app] ?: declarations[app.packageName].orEmpty())
     }
 
+    override suspend fun installedApkSet(app: AppKey): ReadResult<InstalledApkSet> {
+        log += "apkSet $app"
+        apkSetFailures[app]?.let { return ReadResult.Failure(it) }
+        appsFailures[app.userId]?.let { return ReadResult.Failure(it) }
+        apkSets[app]?.let { return ReadResult.Success(it) }
+        val installed = apps[app] ?: return ReadResult.Failure(ReadFailure.PackageNotFound(app))
+        val path = installed.apkPath ?: return ReadResult.Failure(ReadFailure.ManifestUnreadable(app.packageName))
+        return ReadResult.Success(
+            InstalledApkSet(
+                packageName = app.packageName,
+                versionCode = installed.versionCode,
+                lastUpdateTime = installed.lastUpdateTime,
+                baseApkPath = path,
+            ),
+        )
+    }
+
+    override suspend fun installedApkSets(user: UserId): ReadResult<Map<String, InstalledApkSet?>> {
+        log += "apkSets ${user.value}"
+        appsFailures[user]?.let { return ReadResult.Failure(it) }
+        val map = apps.values
+            .filter { it.key.userId == user && it.key !in hidden }
+            .associate { installed ->
+                val set = apkSets[installed.key] ?: installed.apkPath?.let { path ->
+                    InstalledApkSet(
+                        packageName = installed.key.packageName,
+                        versionCode = installed.versionCode,
+                        lastUpdateTime = installed.lastUpdateTime,
+                        baseApkPath = path,
+                    )
+                }
+                installed.key.packageName to set
+            }
+        return ReadResult.Success(map)
+    }
+
+    override suspend fun activityDeclarations(app: AppKey): ReadResult<List<PlatformActivityDeclaration>> {
+        log += "activityDeclarations $app"
+        activityDeclarationFailures[app]?.let { return ReadResult.Failure(it) }
+        appsFailures[app.userId]?.let { return ReadResult.Failure(it) }
+        if (!apps.containsKey(app)) return ReadResult.Failure(ReadFailure.PackageNotFound(app))
+        activityDeclarations[app]?.let { return ReadResult.Success(it) }
+        val comps = (declarationsByUser[app] ?: declarations[app.packageName].orEmpty())
+            .filter { it.type == ComponentType.ACTIVITY }
+            .map {
+                PlatformActivityDeclaration(
+                    id = it.id,
+                    targetActivity = null,
+                    exported = it.exported,
+                    enabledInManifest = it.enabledInManifest,
+                    permission = null,
+                    splitName = null,
+                )
+            }
+        return ReadResult.Success(comps)
+    }
+
     override suspend fun pmSettings(app: AppKey, components: Collection<ComponentId>): ReadResult<Map<ComponentId, PmSetting>> {
         log += "pm $app"
         beforePmRead(app)
@@ -265,6 +363,7 @@ internal class FakeSystem : SystemPackageReader {
 /** Answers each request with [apply]; [state] is not used by the repositories. */
 internal class FakeComponentControl(private val locks: PackageLocks, private val system: FakeSystem) : ComponentControl {
     var apply: (ControlRequest) -> Flow<ControlEvent> = { error("No control expected: $it") }
+    var beforeIfw: Map<ComponentId, IfwBlock> = emptyMap()
 
     override suspend fun state(app: AppKey, components: Collection<ComponentDeclaration>): Map<ComponentId, ControlState> = error("Not used")
 
@@ -275,39 +374,105 @@ internal class FakeComponentControl(private val locks: PackageLocks, private val
         layersForComponent: (ComponentDeclaration) -> Set<ControlLayer>,
     ): Flow<ControlEvent> = flow {
         val before = system.settings.toMap()
-        apply.invoke(request).collect { event ->
-            if (event is ControlEvent.PackageDone && persistence != null) {
-                locks.withLock(event.packageName) {
-                    val app = AppKey(event.packageName, request.user)
-                    val components = request.components.associateBy { it.id }
-                    val intended = event.outcomes.mapNotNull { outcome ->
-                        val id = outcome.key.id
-                        val declaration = components.getValue(id)
-                        id.takeIf {
-                            request.goal == ControlGoal.BLOCK &&
-                                ControlLayer.PACKAGE_MANAGER in layersForComponent(declaration) &&
-                                before[request.user to id] != PmSetting.DISABLED
-                        }
+        val guardedOut = mutableSetOf<ComponentId>()
+        if (writeObserver != null && request.layers == setOf(ControlLayer.PACKAGE_MANAGER)) {
+            request.components.groupBy { it.id.packageName }.forEach { (packageName, declarations) ->
+                val all = declarations.mapTo(mutableSetOf()) { it.id }
+                val allowed = locks.withLock(packageName) { writeObserver.selectPmChanges(AppKey(packageName, request.user), all) }
+                guardedOut += all - allowed
+            }
+        }
+        val filtered = request.components.filterNot { it.id in guardedOut }
+        val emittedPackages = mutableSetOf<String>()
+        if (filtered.isNotEmpty()) {
+            apply.invoke(request.copy(components = filtered)).collect { event ->
+                if (event is ControlEvent.PackageDone) {
+                    emittedPackages += event.packageName
+                    val skippedOutcomes = request.components.filter { it.id.packageName == event.packageName && it.id in guardedOut }.map { declaration ->
+                        val pm = before[request.user to declaration.id] ?: PmSetting.DEFAULT
+                        val ifw = beforeIfw[declaration.id] ?: IfwBlock.NOT_BLOCKED
+                        ComponentOutcome(
+                            ComponentKey(declaration.id, request.user),
+                            ControlState(pm, ifw),
+                            ControlResult.SKIPPED,
+                            mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                        )
                     }
-                    withContext(NonCancellable) {
-                        if (intended.isNotEmpty()) persistence.beforePmBlock(app, intended)
-                        val alreadyDisabled = event.outcomes.mapNotNullTo(mutableSetOf()) { outcome ->
-                            val id = outcome.key.id
-                            id.takeIf {
-                                request.goal == ControlGoal.BLOCK &&
-                                    ControlLayer.PACKAGE_MANAGER in layersForComponent(components.getValue(id)) &&
-                                    before[request.user to id] == PmSetting.DISABLED
-                            }
-                        }
-                        val beforeStates = event.outcomes.associate { outcome ->
-                            val id = outcome.key.id
-                            id to ControlState(before[request.user to id] ?: PmSetting.DEFAULT, outcome.state.ifw)
-                        }
-                        persistence.afterPackage(event, alreadyDisabled, beforeStates)
+                    val combined = event.copy(outcomes = event.outcomes + skippedOutcomes)
+                    if (persistence != null) {
+                        persistPackage(request, combined, before, layersForComponent, persistence)
                     }
+                    emit(combined)
+                } else {
+                    emit(event)
                 }
             }
-            emit(event)
+        }
+        request.components.filter { it.id in guardedOut && it.id.packageName !in emittedPackages }
+            .groupBy { it.id.packageName }
+            .forEach { (packageName, declarations) ->
+                val outcomes = declarations.map { declaration ->
+                    val pm = before[request.user to declaration.id] ?: PmSetting.DEFAULT
+                    val ifw = beforeIfw[declaration.id] ?: IfwBlock.NOT_BLOCKED
+                    ComponentOutcome(
+                        ComponentKey(declaration.id, request.user),
+                        ControlState(pm, ifw),
+                        ControlResult.SKIPPED,
+                        mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                    )
+                }
+                val done = ControlEvent.PackageDone(packageName, outcomes)
+                if (persistence != null) persistPackage(request, done, before, layersForComponent, persistence)
+                emit(done)
+            }
+        if (filtered.isEmpty()) {
+            emit(ControlEvent.Finished(achieved = 0, partial = 0, failed = 0, skipped = guardedOut.size))
+        }
+    }
+
+    private suspend fun persistPackage(
+        request: ControlRequest,
+        event: ControlEvent.PackageDone,
+        before: Map<Pair<UserId, ComponentId>, PmSetting>,
+        layersForComponent: (ComponentDeclaration) -> Set<ControlLayer>,
+        persistence: ComponentControlPersistence,
+    ) {
+        locks.withLock(event.packageName) {
+            val app = AppKey(event.packageName, request.user)
+            val components = request.components.associateBy { it.id }
+            val intended = event.outcomes.mapNotNull { outcome ->
+                val id = outcome.key.id
+                val declaration = components.getValue(id)
+                val prior = before[request.user to id] ?: PmSetting.DEFAULT
+                if (
+                    outcome.result != ControlResult.SKIPPED &&
+                    request.goal == ControlGoal.BLOCK &&
+                    ControlLayer.PACKAGE_MANAGER in layersForComponent(declaration) &&
+                    prior != PmSetting.DISABLED
+                ) {
+                    id to prior
+                } else {
+                    null
+                }
+            }.toMap()
+            withContext(NonCancellable) {
+                persistence.beforePackageRead(app)
+                if (intended.isNotEmpty()) persistence.beforePmBlock(app, intended)
+                val alreadyDisabled = event.outcomes.mapNotNullTo(mutableSetOf()) { outcome ->
+                    val id = outcome.key.id
+                    id.takeIf {
+                        outcome.result != ControlResult.SKIPPED &&
+                            request.goal == ControlGoal.BLOCK &&
+                            ControlLayer.PACKAGE_MANAGER in layersForComponent(components.getValue(id)) &&
+                            before[request.user to id] == PmSetting.DISABLED
+                    }
+                }
+                val beforeStates = event.outcomes.associate { outcome ->
+                    val id = outcome.key.id
+                    id to ControlState(before[request.user to id] ?: PmSetting.DEFAULT, beforeIfw[id] ?: outcome.state.ifw)
+                }
+                persistence.afterPackage(event, alreadyDisabled, beforeStates)
+            }
         }
     }
 }

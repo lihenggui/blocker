@@ -31,6 +31,7 @@ data class ManifestApplication(
     val debuggable: Boolean = false,
     val allowBackup: Boolean = true,
     val activities: List<ManifestActivity> = emptyList(),
+    val activityAliases: List<ManifestActivityAlias> = emptyList(),
     val services: List<ManifestService> = emptyList(),
     val receivers: List<ManifestReceiver> = emptyList(),
     val providers: List<ManifestProvider> = emptyList(),

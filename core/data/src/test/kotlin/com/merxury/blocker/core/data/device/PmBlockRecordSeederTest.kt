@@ -274,9 +274,10 @@ class PmBlockRecordSeederTest : DeviceRepositoryTestBase() {
         system.put(own, TRACKER, PmSetting.DISABLED)
         assertThat(seeder.seedOnce()).isTrue()
 
-        val found = components(backgroundScope).disabledByBlocker(own)
+        val found = (components(backgroundScope).disabledByBlocker(own) as ReadResult.Success).value
 
-        assertThat(found).isEqualTo(ReadResult.Success(DisabledComponents(listOf(TRACKER.key()), emptyList())))
+        assertThat(found.copy(claimSnapshots = emptyMap())).isEqualTo(DisabledComponents(listOf(TRACKER.key()), emptyList()))
+        assertThat(found.claimSnapshots.keys).containsExactly(TRACKER.key())
         assertThat(pmBlocks.of(own)).containsExactly(TRACKER.key())
     }
 

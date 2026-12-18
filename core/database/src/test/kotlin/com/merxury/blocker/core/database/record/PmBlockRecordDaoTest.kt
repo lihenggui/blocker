@@ -21,6 +21,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.component.PmSetting
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -93,5 +94,29 @@ class PmBlockRecordDaoTest {
             assertThat(awaitItem()).isEmpty()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun givenStaleRecord_whenUpsertedAndConfirmed_thenPreviousSettingAndTokenAreUpdatedOnlyForMatchingTimestamp() = runTest {
+        val stale = PmBlockRecordEntity("a", "a.X", 0, recordedAt = 1, previousSetting = PmSetting.DEFAULT, installationStamp = "1/s", confirmedToken = "old")
+        dao.insertOrIgnore(listOf(stale))
+
+        val fresh = PmBlockRecordEntity("a", "a.X", 0, recordedAt = 2, previousSetting = PmSetting.ENABLED, installationStamp = "1/s", confirmedToken = null)
+        dao.upsert(listOf(fresh))
+        assertThat(dao.getByUser(0)).containsExactly(fresh)
+        assertThat(fresh.isConfirmedOrLegacy).isFalse()
+
+        // Confirming with the stale timestamp must not match the replaced row.
+        assertThat(dao.confirm(listOf(stale), "wrong-token")).isEmpty()
+        assertThat(dao.getByUser(0)).containsExactly(fresh)
+
+        val confirmed = dao.confirm(listOf(fresh), "tok-2")
+        assertThat(confirmed).containsExactly(fresh.copy(confirmedToken = "tok-2"))
+        assertThat(dao.getByUser(0)).containsExactly(fresh.copy(confirmedToken = "tok-2"))
+        assertThat(confirmed.single().isConfirmedOrLegacy).isTrue()
+
+        // A late confirm with the same timestamp must not overwrite an already-confirmed token.
+        assertThat(dao.confirm(listOf(fresh), "tok-late")).isEmpty()
+        assertThat(dao.getByUser(0)).containsExactly(fresh.copy(confirmedToken = "tok-2"))
     }
 }

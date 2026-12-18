@@ -75,7 +75,11 @@ sealed interface ControlMessage {
 fun ComponentOutcome?.toMessage(component: ComponentId, goal: ControlGoal): ControlMessage? = when (this?.result) {
     ControlResult.ACHIEVED -> null
 
-    ControlResult.SKIPPED -> if (firewallSelfBlockRefused()) ControlMessage.FirewallSelfBlockRefused else null
+    ControlResult.SKIPPED -> when {
+        firewallSelfBlockRefused() -> ControlMessage.FirewallSelfBlockRefused
+        stateNotConfirmed() -> ControlMessage.ComponentNotChanged(name = component.simpleName, goal = goal)
+        else -> null
+    }
 
     ControlResult.PARTIAL -> ControlMessage.ComponentPartlyChanged(component.simpleName, needsAccess(), needsRoot())
 
@@ -94,7 +98,9 @@ fun ComponentOutcome?.toMessage(component: ComponentId, goal: ControlGoal): Cont
  * nothing was sent for them; they count as not changed
  */
 fun batchSummary(outcomes: List<ComponentOutcome>, vanished: Collection<ComponentKey> = emptyList()): ControlMessage.BatchDone = ControlMessage.BatchDone(
-    notChanged = outcomes.count { it.result == ControlResult.FAILED } + vanished.size,
+    notChanged = outcomes.count {
+        it.result == ControlResult.FAILED || (it.result == ControlResult.SKIPPED && it.stateNotConfirmed())
+    } + vanished.size,
     needsAccess = outcomes.any { it.needsAccess() },
     partlyChanged = outcomes.count { it.result == ControlResult.PARTIAL },
     needsRoot = outcomes.any { it.needsRoot() },
@@ -106,3 +112,5 @@ private fun ComponentOutcome.needsAccess(): Boolean = failures.values.any { it =
 private fun ComponentOutcome.needsRoot(): Boolean = failures.values.any { it is ControlFailure.NotPermitted && it.identity == PrivilegedIdentity.SHELL }
 
 private fun ComponentOutcome.firewallSelfBlockRefused(): Boolean = failures.values.any { it == ControlFailure.FirewallProtectedComponent }
+
+private fun ComponentOutcome.stateNotConfirmed(): Boolean = failures.values.any { it == ControlFailure.StateNotConfirmed }

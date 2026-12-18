@@ -31,6 +31,7 @@ import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentOutcome
+import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
@@ -171,9 +172,13 @@ class ComponentBatchRunner @Inject constructor(
     }
 
     /** Prepares and sends a reserved batch in the application scope. */
-    fun start(run: BatchRun, prepare: suspend () -> ControlRequest) {
+    fun start(
+        run: BatchRun,
+        writeObserver: ComponentWriteObserver? = null,
+        prepare: suspend () -> ControlRequest,
+    ) {
         if (!run.claim()) return
-        launch(run) {
+        launch(run, writeObserver) {
             val request = prepare()
             require(request.user == run.key.user && request.goal == run.goal)
             updatePending(run, request.components)
@@ -190,7 +195,11 @@ class ComponentBatchRunner @Inject constructor(
         )
     }
 
-    private fun launch(run: BatchRun, prepare: suspend () -> ControlRequest) {
+    private fun launch(
+        run: BatchRun,
+        writeObserver: ComponentWriteObserver? = null,
+        prepare: suspend () -> ControlRequest,
+    ) {
         scope.launch {
             val outcomes = mutableListOf<ComponentOutcome>()
             try {
@@ -200,7 +209,7 @@ class ComponentBatchRunner @Inject constructor(
                 val (source, ref) = run.key.historyOrigin()
                 operationRecorder.withOperation(source, ref) { operation ->
                     val packages = request.components.mapTo(mutableSetOf()) { it.id.packageName }
-                    controlActivity.duringControl(packages) { send(run, request, outcomes, operation) }
+                    controlActivity.duringControl(packages) { send(run, request, outcomes, operation, writeObserver) }
                 }
                 run.result.complete(outcomes)
             } catch (e: CancellationException) {
@@ -225,10 +234,17 @@ class ComponentBatchRunner @Inject constructor(
         request: ControlRequest,
         outcomes: MutableList<ComponentOutcome>,
         operation: OperationScope,
+        writeObserver: ComponentWriteObserver?,
     ) {
         chunkByPackage(request.components, BATCH_LIMIT).forEachIndexed { index, step ->
             try {
-                componentStatuses.control(ControlRequest(run.key.user, step, run.goal, request.layers), operation).collect { event ->
+                val stepRequest = request.copy(components = step)
+                val flow = if (writeObserver == null) {
+                    componentStatuses.control(stepRequest, operation)
+                } else {
+                    componentStatuses.control(stepRequest, keepKnownState = false, writeObserver = writeObserver, operation = operation)
+                }
+                flow.collect { event ->
                     if (event is ControlEvent.PackageDone) outcomes += event.outcomes
                 }
             } catch (e: CancellationException) {

@@ -39,27 +39,48 @@ internal data class ComponentUndoPlan(
     val requests: List<UndoRequest>,
     val outcome: UndoOutcome,
     val ifwTarget: IfwBlock? = null,
+    val pmClaimToken: String? = null,
+    val installationStamp: String? = null,
 ) {
     companion object {
         fun skipped(key: ComponentKey) = ComponentUndoPlan(key, null, emptyList(), UndoOutcome.SKIPPED)
     }
 }
 
-internal data class UndoTarget(val before: ControlState, val after: ControlState) {
-    fun plan(key: ComponentKey, status: ComponentStatus, wakeOwned: Boolean): ComponentUndoPlan {
-        val pm = planPm(key.userId, status.state.pm, wakeOwned)
+internal data class UndoTarget(
+    val before: ControlState,
+    val after: ControlState,
+    val pmClaimToken: String? = null,
+    val installationStamp: String? = null,
+    val pmUnresolved: Boolean = false,
+    val ifwUnresolved: Boolean = false,
+) {
+    fun plan(
+        key: ComponentKey,
+        status: ComponentStatus,
+        wakeOwned: Boolean,
+        pmInstallVerified: Boolean = true,
+    ): ComponentUndoPlan {
+        val pm = planPm(key.userId, status.state.pm, wakeOwned, pmInstallVerified)
         val ifwTarget = before.ifw.takeIf { it != after.ifw && status.declaration.type.isFilteredByIntentFirewall }
-        val ifw = if (ifwTarget != null) planIfw(key.userId, status.state.ifw) else LayerPlan.AtTarget
+        val ifw = when {
+            ifwUnresolved -> LayerPlan.Skip
+            ifwTarget != null -> planIfw(key.userId, status.state.ifw)
+            else -> LayerPlan.AtTarget
+        }
         val outcome = if (LayerPlan.Skip in listOf(pm, ifw)) UndoOutcome.SKIPPED else UndoOutcome.ALREADY_AT_TARGET
         val requests = listOf(pm, ifw).filterIsInstance<LayerPlan.Write>().map { it.request }
-        return ComponentUndoPlan(key, status.declaration, requests, outcome, ifwTarget)
+        return ComponentUndoPlan(key, status.declaration, requests, outcome, ifwTarget, pmClaimToken, installationStamp)
     }
 
-    private fun planPm(user: UserId, current: PmSetting, wakeOwned: Boolean): LayerPlan {
+    private fun planPm(user: UserId, current: PmSetting, wakeOwned: Boolean, installVerified: Boolean): LayerPlan {
+        if (pmUnresolved) return LayerPlan.Skip
         val target = before.pm
         val expected = after.pm
         if (target == expected) return LayerPlan.AtTarget
-        if (wakeOwned || current == PmSetting.UNKNOWN || target == PmSetting.UNKNOWN) return LayerPlan.Skip
+        if (!installVerified || wakeOwned || current == PmSetting.UNKNOWN || target == PmSetting.UNKNOWN || expected == PmSetting.UNKNOWN) {
+            return LayerPlan.Skip
+        }
         if (current == target) return LayerPlan.AtTarget
         if (current != expected || (target == PmSetting.DEFAULT && expected == PmSetting.ENABLED)) return LayerPlan.Skip
         val goal = when (target) {
@@ -74,7 +95,7 @@ internal data class UndoTarget(val before: ControlState, val after: ControlState
     private fun planIfw(user: UserId, current: IfwBlock): LayerPlan {
         val target = before.ifw
         val expected = after.ifw
-        if (current == IfwBlock.UNKNOWN || current == IfwBlock.CONDITIONAL) return LayerPlan.Skip
+        if (current == IfwBlock.UNKNOWN || current == IfwBlock.CONDITIONAL || expected == IfwBlock.UNKNOWN) return LayerPlan.Skip
         val goal = when (target) {
             IfwBlock.BLOCKED -> ControlGoal.BLOCK
             IfwBlock.NOT_BLOCKED -> ControlGoal.UNBLOCK
@@ -96,7 +117,8 @@ internal data class UndoTarget(val before: ControlState, val after: ControlState
 internal data class UndoRequest(val user: UserId, val goal: ControlGoal, val layer: ControlLayer, val expectedPm: PmSetting? = null) {
     fun controlRequest(declarations: List<ComponentDeclaration>) = ControlRequest(user, declarations, goal, setOf(layer), expectedPm)
 
-    fun outcome(outcome: ComponentOutcome, written: Boolean): UndoOutcome {
+    fun outcome(outcome: ComponentOutcome, written: Boolean, uncertain: Boolean = false): UndoOutcome {
+        if (uncertain) return UndoOutcome.FAILED
         if (outcome.result == ControlResult.SKIPPED) return UndoOutcome.SKIPPED
         if (layer in outcome.failures || !reachedTarget(outcome.state)) return UndoOutcome.FAILED
         return if (written) UndoOutcome.RESTORED else UndoOutcome.ALREADY_AT_TARGET

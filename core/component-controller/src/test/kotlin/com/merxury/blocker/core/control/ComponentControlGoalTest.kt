@@ -31,6 +31,7 @@ import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.control.ComponentOutcome
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
@@ -381,6 +382,91 @@ class ComponentControlGoalTest {
         assertThat(events.outcomeOf(MAIN).state.pm).isEqualTo(PmSetting.DEFAULT)
         assertThat(events.outcomeOf(BOOT).state.pm).isEqualTo(PmSetting.DISABLED)
         assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().pmWrites).containsExactly(MAIN.id)
+    }
+
+    @Test
+    fun givenPmOnlyBlock_whenSelectPmChangesExcludesOne_thenExcludedIsSkippedWithoutWriting() = runTest {
+        val request = ControlRequest(OWNER, listOf(MAIN, BOOT), ControlGoal.BLOCK, PM_ONLY)
+        val observer = object : ComponentWriteObserver {
+            override suspend fun selectPmChanges(app: AppKey, components: Set<ComponentId>) = components - BOOT.id
+
+            override fun canStart() = true
+            override fun onWrite(components: Collection<ComponentId>) = Unit
+        }
+
+        val events = fixture.control.apply(request, writeObserver = observer).toList()
+
+        assertThat(events.outcomeOf(MAIN).result).isEqualTo(ControlResult.ACHIEVED)
+        assertThat(events.outcomeOf(MAIN).state.pm).isEqualTo(PmSetting.DISABLED)
+        assertThat(events.outcomeOf(BOOT).result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(events.outcomeOf(BOOT).state.pm).isEqualTo(PmSetting.DEFAULT)
+        assertThat(events.outcomeOf(BOOT).failures).containsExactly(ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().pmWrites).containsExactly(MAIN.id)
+        assertThat(events.filterIsInstance<ControlEvent.Finished>().single().skipped).isEqualTo(1)
+    }
+
+    @Test
+    fun givenGuardedBlock_whenLivePmDiffersFromExpected_thenMismatchIsSkippedRatherThanAchieved() = runTest {
+        fixture.system.put(OWNER, BOOT.id, PmSetting.ENABLED)
+        val request = ControlRequest(OWNER, listOf(MAIN, BOOT), ControlGoal.BLOCK, PM_ONLY, expectedPm = PmSetting.DEFAULT)
+
+        val events = fixture.run(request)
+
+        assertThat(events.outcomeOf(MAIN).result).isEqualTo(ControlResult.ACHIEVED)
+        assertThat(events.outcomeOf(MAIN).state.pm).isEqualTo(PmSetting.DISABLED)
+        assertThat(events.outcomeOf(BOOT).result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(events.outcomeOf(BOOT).state.pm).isEqualTo(PmSetting.ENABLED)
+        assertThat(events.outcomeOf(BOOT).failures).containsExactly(ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+        assertThat(events.filterIsInstance<ControlEvent.PackageDone>().single().pmWrites).containsExactly(MAIN.id)
+    }
+
+    @Test
+    fun givenGuardedBlockWithUnknownFirstReadAndDisabledSecondRead_whenApplied_thenUnknownComponentStaysSkipped() = runTest {
+        fixture.system.put(OWNER, BOOT.id, PmSetting.UNKNOWN)
+        fixture.system.beforeSet = {
+            // Simulate another writer disabling BOOT while MAIN is being disabled.
+            fixture.system.put(OWNER, BOOT.id, PmSetting.DISABLED)
+        }
+        val journaled = mutableMapOf<ComponentId, PmSetting>()
+        var seenAlreadyDisabled = emptySet<ComponentId>()
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) {
+                journaled += before
+            }
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) {
+                seenAlreadyDisabled = alreadyDisabled
+            }
+        }
+        val request = ControlRequest(OWNER, listOf(MAIN, BOOT), ControlGoal.BLOCK, PM_ONLY, expectedPm = PmSetting.DEFAULT)
+
+        val events = fixture.control.apply(request, persistence = persistence).toList()
+
+        assertThat(events.outcomeOf(MAIN).result).isEqualTo(ControlResult.ACHIEVED)
+        assertThat(events.outcomeOf(BOOT).result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(events.outcomeOf(BOOT).failures).containsExactly(ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+        assertThat(journaled).containsExactly(MAIN.id, PmSetting.DEFAULT)
+        assertThat(seenAlreadyDisabled).isEmpty()
+    }
+
+    @Test
+    fun givenGuardedBlock_whenRestoreObserverExcludesAll_thenSelectPmRestoreComponentsIsNotUsedForBlock() = runTest {
+        val observer = object : ComponentWriteObserver {
+            override suspend fun selectPmRestoreComponents(app: AppKey, components: Set<ComponentId>): Set<ComponentId> = emptySet()
+
+            override fun canStart() = true
+            override fun onWrite(components: Collection<ComponentId>) = Unit
+        }
+        val request = ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, PM_ONLY, expectedPm = PmSetting.DEFAULT)
+
+        val events = fixture.control.apply(request, writeObserver = observer).toList()
+
+        assertThat(events.outcomeOf(MAIN).result).isEqualTo(ControlResult.ACHIEVED)
+        assertThat(events.outcomeOf(MAIN).state.pm).isEqualTo(PmSetting.DISABLED)
     }
 
     @Test

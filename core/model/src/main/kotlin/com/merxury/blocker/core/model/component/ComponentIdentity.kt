@@ -63,6 +63,32 @@ data class ComponentId(
 
     companion object {
         /**
+         * Resolves a manifest component or target class name against [packageName] using Android's
+         * rules: `.Foo` becomes `packageName.Foo`, a bare `Foo` without dots becomes
+         * `packageName.Foo`, and a dotted name is kept as-is. Returns null when blank or invalid.
+         */
+        fun resolve(packageName: String, rawClassName: String): ComponentId? {
+            if (packageName.isBlank() || '/' in packageName || packageName.any { it.isWhitespace() }) return null
+            val trimmed = rawClassName.trim()
+            if (
+                trimmed.isEmpty() ||
+                '/' in trimmed ||
+                '@' in trimmed ||
+                '?' in trimmed ||
+                trimmed.any { it.isWhitespace() || it.isISOControl() }
+            ) {
+                return null
+            }
+            val resolved = when {
+                trimmed.startsWith('.') -> packageName + trimmed
+                '.' !in trimmed -> "$packageName.$trimmed"
+                else -> trimmed
+            }
+            if (resolved.startsWith('.') || resolved.endsWith('.') || ".." in resolved) return null
+            return ComponentId(packageName, resolved)
+        }
+
+        /**
          * Parses `package/class`, resolving a class that starts with `.` against the package as
          * Android does. Returns null when [flattened] is not in that form.
          */

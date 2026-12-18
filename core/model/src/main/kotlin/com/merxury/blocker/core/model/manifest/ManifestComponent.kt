@@ -31,6 +31,7 @@ sealed class ManifestComponent {
     abstract val icon: String?
     abstract val enabled: Boolean
     abstract val exported: Boolean
+    abstract val exportedExplicit: Boolean?
     abstract val permission: String?
     abstract val process: String?
     abstract val metaData: List<ManifestMetaData>
