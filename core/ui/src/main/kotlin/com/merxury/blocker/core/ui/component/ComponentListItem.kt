@@ -81,9 +81,9 @@ import com.merxury.blocker.core.ui.TouchPointHolder
  * One component in a segmented list: its name, the package of its class, the catalog's notes and
  * a switch that is on while the component can run.
  *
- * A tap opens the notes in full, with what stops working once the component is blocked; a row
- * without notes asks for [ComponentRowActions.onClick] instead. A long press opens the menu. In
- * selection mode a check box takes the place of the switch and a tap selects the row.
+ * A tap opens the notes in full, with what stops working once the component is blocked. A long
+ * press opens the menu. In selection mode a check box takes the place of the switch and a tap
+ * selects the row.
  *
  * @param shapes the segment's place in its list, see [ListItemDefaults.segmentedShapes]
  * @param request the switch the user turned, shown in place of the cached state
@@ -123,7 +123,6 @@ fun ComponentListItem(
                 when {
                     isSelectionMode -> actions.onToggleSelected(row)
                     hasNotes -> toggleNotes()
-                    else -> actions.onClick(row)
                 }
             },
             shapes = animatedOpenShapes(shapes, open = open || selected),
@@ -176,7 +175,6 @@ fun ComponentListItem(
             onLaunchActivityClick = { actions.onLaunchActivity(row) },
             onCopyNameClick = { actions.onCopyName(row) },
             onCopyPackageNameClick = { actions.onCopyFullName(row) },
-            onEditDescriptionClick = actions.onEditDescription?.let { edit -> { edit(row) } },
             onDismissRequest = { menuExpanded = false },
         )
     }

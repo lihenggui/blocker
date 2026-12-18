@@ -193,7 +193,6 @@ class SdkHookUiTest {
                 onGrantAccess = {},
                 onForceStopApp = { forceStopped++ },
                 onRuleWorkConsume = {},
-                onShareConsume = {},
             )
         }
 

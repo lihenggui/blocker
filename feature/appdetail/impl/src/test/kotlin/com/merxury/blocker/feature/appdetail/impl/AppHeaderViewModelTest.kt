@@ -22,12 +22,9 @@ import androidx.work.WorkInfo
 import androidx.work.workDataOf
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
-import com.merxury.blocker.core.domain.ZipAllRuleUseCase
-import com.merxury.blocker.core.domain.ZipAppRuleUseCase
 import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
-import com.merxury.blocker.core.model.data.ComponentDetail
 import com.merxury.blocker.core.model.system.DeviceUser
 import com.merxury.blocker.core.model.system.UserKind
 import com.merxury.blocker.core.model.wake.WakeAvailability
@@ -47,7 +44,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -65,25 +61,18 @@ class AppHeaderViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
-    val tempFolder = TemporaryFolder()
-
     private lateinit var fixture: AppDetailFixture
     private val wakeAvailability = MutableStateFlow<WakeAvailability?>(null)
 
     private fun viewModel(userId: Int? = null): AppHeaderViewModel {
         fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, userId = userId)
-        val dispatcher = mainDispatcherRule.testDispatcher
         return AppHeaderViewModel(
             selectedUsers = fixture.selectedUsers,
             deviceUsers = fixture.deviceUsers,
             installedApps = fixture.installedApps,
-            componentDetails = fixture.details,
             observeWakeAvailability = mock<ObserveWakeAvailabilityUseCase> { on { invoke() } doReturn wakeAvailability.filterNotNull() },
             userDataRepository = fixture.userData,
             workManager = fixture.workManager,
-            zipAppRule = ZipAppRuleUseCase(fixture.components, fixture.userData, tempFolder.newFolder(), tempFolder.newFolder(), "generated", dispatcher),
-            zipAllRule = ZipAllRuleUseCase(fixture.userData, tempFolder.newFolder(), tempFolder.newFolder(), "generated", dispatcher),
             packageName = PACKAGE,
             userId = userId,
         )
@@ -263,28 +252,5 @@ class AppHeaderViewModelTest {
 
         verify(fixture.workManager).enqueueUniqueWork(eq("ResetIfw:$PACKAGE:10"), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
         assertThat(capturedInput()).doesNotContainKey("param_target_user")
-    }
-
-    @Test
-    fun givenNoDescriptionsWritten_whenTheFirstIsSaved_thenSharingIsOffered() = runTest {
-        val viewModel = viewModel()
-        collect(viewModel)
-        assertThat(viewModel.uiState.value.hasCustomizedRules).isFalse()
-
-        fixture.details.saveComponentDetail(ComponentDetail(name = id("Main").className, description = "The first screen")).collect()
-
-        assertThat(viewModel.uiState.value.hasCustomizedRules).isTrue()
-    }
-
-    @Test
-    fun givenNoRulesWritten_whenSharingTheAppsRules_thenAnEmptyZipIsHandedOver() = runTest {
-        val viewModel = viewModel()
-        collect(viewModel)
-
-        viewModel.shareAppRules()
-
-        assertThat(viewModel.uiState.value.sharedRules?.zippedFile).isNull()
-        viewModel.onShareHandled()
-        assertThat(viewModel.uiState.value.sharedRules).isNull()
     }
 }

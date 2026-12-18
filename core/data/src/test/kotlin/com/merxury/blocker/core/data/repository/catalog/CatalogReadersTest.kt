@@ -12,18 +12,15 @@ import app.cash.turbine.turbineScope
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.componentdetail.LocalComponentDetailRepository
 import com.merxury.blocker.core.data.repository.componentdetail.datasource.CatalogComponentDetailDataSource
-import com.merxury.blocker.core.data.repository.componentdetail.datasource.UserGeneratedComponentDetailDataSource
 import com.merxury.blocker.core.data.repository.generalrule.CatalogGeneralRuleRepository
 import com.merxury.blocker.core.database.catalog.CatalogDatabase
 import com.merxury.blocker.core.model.data.ComponentDetail
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
-import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -65,15 +62,7 @@ class CatalogReadersTest {
             },
         )
         rules = CatalogGeneralRuleRepository(dao, catalog, userData)
-        val userDetails = UserGeneratedComponentDetailDataSource(
-            userData,
-            FakeComponentStatusRepository(),
-            folder.root,
-            "generated",
-            Json,
-            Dispatchers.IO,
-        )
-        details = LocalComponentDetailRepository(CatalogComponentDetailDataSource(dao), userDetails, catalog, userData, Dispatchers.IO)
+        details = LocalComponentDetailRepository(CatalogComponentDetailDataSource(dao), catalog, userData, Dispatchers.IO)
     }
 
     @After
@@ -241,23 +230,6 @@ class CatalogReadersTest {
         assertThat(result.keys).containsExactlyElementsIn(names)
         assertThat(result[names.last()]?.description).isEqualTo(names.last())
         assertThat(result[names.last()]?.sdkName).isEqualTo("Second SDK")
-    }
-
-    @Test
-    fun givenAComponentInTheCatalog_whenTheUserSavesAnEmptyDescription_thenItTakesPrecedence() = runTest {
-        install()
-        userData.setLibDisplayLanguage("en")
-        val name = FIXTURE_COMPONENT_NAME
-
-        details.getLocalComponentDetails(setOf(name)).test {
-            assertThat(awaitItem()[name]?.description).isEqualTo("English component")
-
-            val saved = ComponentDetail(name = name, description = "")
-            assertThat(details.saveComponentDetail(saved).first()).isTrue()
-
-            assertThat(awaitItem()).containsExactly(name, saved)
-            assertThat(details.getLocalComponentDetail(name).first()).isEqualTo(saved)
-        }
     }
 
     private suspend fun install(

@@ -16,7 +16,6 @@
 
 package com.merxury.blocker.feature.appdetail.impl
 
-import com.merxury.blocker.core.domain.model.ZippedRule
 import com.merxury.blocker.core.rule.entity.RuleWorkEvent
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.profile.ProfileLabel
@@ -32,20 +31,15 @@ import kotlin.time.Instant
  * @property backgroundActivityAvailable whether background activity has results to show
  * @property showLibChecker whether LibChecker can show the app: it is installed, and so is the app,
  * for the user Blocker runs in
- * @property hasCustomizedRules whether the user wrote descriptions for components of the app, which
- * can be shared
  * @property ruleWork what a rule work started here last reported; see [AppHeaderViewModel.onRuleWorkShown]
- * @property sharedRules the rules zipped to share; see [AppHeaderViewModel.onShareHandled]
  */
 data class AppHeaderUiState(
     val app: HeaderApp? = null,
     val profile: ProfileLabel? = null,
     val launch: LaunchMode = LaunchMode.NONE,
     val showLibChecker: Boolean = false,
-    val hasCustomizedRules: Boolean = false,
     val useDynamicColor: Boolean = false,
     val ruleWork: RuleWorkEvent? = null,
-    val sharedRules: ZippedRule? = null,
     val backgroundActivityAvailable: Boolean = false,
 )
 

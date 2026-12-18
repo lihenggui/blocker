@@ -16,18 +16,14 @@
 
 package com.merxury.blocker.core.model.data
 
-import kotlinx.serialization.Serializable
 import kotlin.time.Instant
 
-@Serializable
 data class ComponentDetail(
     val name: String,
     val sdkName: String? = null,
     val description: String? = null,
     val disableEffect: String? = null,
     val contributor: String? = null,
-    val addedVersion: String? = null,
-    val removedVersion: String? = null,
     val recommendToBlock: Boolean = false,
     val lastUpdateTime: Instant? = null,
 )

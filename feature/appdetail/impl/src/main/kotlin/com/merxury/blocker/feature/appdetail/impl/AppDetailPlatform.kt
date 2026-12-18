@@ -16,16 +16,11 @@
 
 package com.merxury.blocker.feature.appdetail.impl
 
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
-import androidx.core.content.FileProvider
-import com.merxury.blocker.core.domain.model.ZippedRule
-import com.merxury.blocker.feature.appdetail.api.R.string
 import timber.log.Timber
 
 /*
@@ -79,30 +74,4 @@ internal fun Context.showInLibChecker(packageName: String) {
     } catch (e: ActivityNotFoundException) {
         Timber.e(e, "LibChecker is not installed")
     }
-}
-
-/**
- * Offers [rule] to the apps that can send it by mail.
- *
- * @return the message to show when it cannot be shared, or null once the chooser opened
- */
-@SuppressLint("WrongConstant", "QueryPermissionsNeeded")
-internal fun Context.shareRules(rule: ZippedRule): String? {
-    val zippedFile = rule.zippedFile ?: return getString(string.feature_appdetail_api_cannot_share_rule_report_issue)
-    val uri = FileProvider.getUriForFile(this, "$packageName.FileProvider", zippedFile)
-    val appPackageName = rule.packageName ?: getString(string.feature_appdetail_api_all_rules)
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "application/zip"
-        clipData = ClipData.newRawUri("", uri)
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, getString(string.feature_appdetail_api_rules_sharing_title, appPackageName))
-        putExtra(Intent.EXTRA_TEXT, getString(string.feature_appdetail_api_provide_additional_details))
-        putExtra(Intent.EXTRA_EMAIL, arrayOf("mercuryleee@gmail.com"))
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val chooserIntent = Intent.createChooser(intent, null).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-    chooserIntent.resolveActivityInfo(packageManager, intent.flags)
-        ?: return getString(string.feature_appdetail_api_cannot_share_rule_no_apps_found)
-    startActivity(chooserIntent)
-    return null
 }

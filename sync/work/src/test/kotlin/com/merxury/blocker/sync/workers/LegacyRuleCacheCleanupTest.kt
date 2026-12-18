@@ -30,17 +30,19 @@ class LegacyRuleCacheCleanupTest {
     private val checkout: File get() = filesDir.root.resolve("blocker-general-rules")
 
     @Test
-    fun givenACheckoutAndAnInstalledCatalog_whenCleaningUp_thenOnlyTheCheckoutAndCursorAreRemoved() = runTest {
+    fun givenLegacyRuleDirsAndAnInstalledCatalog_whenCleaningUp_thenBothLegacyDirsAndCursorAreRemoved() = runTest {
         val cleanup = cleanup()
         checkout.resolve(".git").mkdirs()
         checkout.resolve(".git/HEAD").writeText("old-cursor")
-        val userRules = filesDir.newFolder("user-generated-rules").resolve("rule.json")
-        userRules.writeText("user rule")
+        val userRulesDir = filesDir.newFolder("user-generated-rules")
+        userRulesDir.resolve("en").apply { mkdirs() }.resolve("rule.json").writeText("user rule")
+        val unrelated = filesDir.newFolder("catalog").resolve("keep.txt").apply { writeText("keep") }
 
         assertThat(cleanup.run()).isTrue()
 
         assertThat(checkout.exists()).isFalse()
-        assertThat(userRules.readText()).isEqualTo("user rule")
+        assertThat(userRulesDir.exists()).isFalse()
+        assertThat(unrelated.readText()).isEqualTo("keep")
         assertThat(store.data.first()).isEqualTo(oldPreferences(withCursor = false))
 
         assertThat(cleanup.run()).isTrue()
@@ -79,15 +81,15 @@ class LegacyRuleCacheCleanupTest {
     @Test
     fun givenACheckoutSymlink_whenCleaningUp_thenTheTargetIsRetained() = runTest {
         assumeFalse(System.getProperty("os.name", "").orEmpty().startsWith("Windows"))
-        val userRules = filesDir.newFolder("user-generated-rules")
-        val rule = userRules.resolve("rule.json").apply { writeText("user rule") }
+        val keptDir = filesDir.newFolder("catalog")
+        val keptFile = keptDir.resolve("data.json").apply { writeText("keep") }
         checkout.mkdir()
-        val link = ProcessBuilder("ln", "-s", userRules.path, checkout.resolve("link").path).start()
+        val link = ProcessBuilder("ln", "-s", keptDir.path, checkout.resolve("link").path).start()
         assertThat(link.waitFor()).isEqualTo(0)
 
         assertThat(cleanup().run()).isTrue()
         assertThat(checkout.exists()).isFalse()
-        assertThat(rule.readText()).isEqualTo("user rule")
+        assertThat(keptFile.readText()).isEqualTo("keep")
     }
 
     private fun cleanup(dataStore: DataStore<UserPreferences> = store) = LegacyRuleCacheCleanup(

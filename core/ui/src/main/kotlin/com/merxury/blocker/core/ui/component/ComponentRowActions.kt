@@ -25,10 +25,6 @@ class ComponentRowActions(
     val onSwitch: (ComponentRow, Boolean) -> Unit = { _, _ -> },
     /** The row no longer needs its ended switch request, see [SwitchRequests.settle]. */
     val onSwitchSettled: (ComponentRow, SwitchRequest) -> Unit = { _, _ -> },
-    /** A row without catalog notes was tapped outside selection mode. */
-    val onClick: (ComponentRow) -> Unit = {},
-    /** Opens the editor of the row's description; null leaves the item out of the menu. */
-    val onEditDescription: ((ComponentRow) -> Unit)? = null,
     /** The row was tapped in selection mode. */
     val onToggleSelected: (ComponentRow) -> Unit = {},
     val onStopService: (ComponentRow) -> Unit = {},
