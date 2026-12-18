@@ -174,8 +174,12 @@ class ComponentListViewModel @AssistedInject constructor(
     }.distinctUntilChanged()
 
     private val keywords = searchQuery.debouncedSearchQuery().map(::keywordsOf).distinctUntilChanged()
-    private val components: Flow<ComponentsUiState> = combine(sorted, keywords, loading) { sorted, keywords, loading ->
-        if (loading) ComponentsUiState.Loading else ComponentsUiState.Loaded(sorted.matching(keywords))
+    private val filteredComponents: Flow<Pair<ComponentsUiState, Set<AppDetailTabs>>> = combine(sorted, keywords, loading) { sorted, keywords, loading ->
+        if (loading) {
+            ComponentsUiState.Loading to emptySet()
+        } else {
+            ComponentsUiState.Loaded(sorted.matching(keywords)) to sorted.declaredTabs()
+        }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -237,9 +241,10 @@ class ComponentListViewModel @AssistedInject constructor(
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)
 
-    private val lists: Flow<Lists> = combine(components, matchedRules, refresh, loading) { components, matched, refresh, loading ->
+    private val lists: Flow<Lists> = combine(filteredComponents, matchedRules, refresh, loading) { (components, declaredTabs), matched, refresh, loading ->
         Lists(
             components = components,
+            declaredComponentTabs = declaredTabs,
             matchedRules = matched,
             isRefreshing = !loading && refresh == RefreshStatus.Running,
             refreshFailure = (refresh as? RefreshStatus.Failed)?.reason,
@@ -265,7 +270,7 @@ class ComponentListViewModel @AssistedInject constructor(
         message,
         sdkHookUi,
     ) { lists, requestedTab, selection, message, (sdkHook, hookDialog) ->
-        val tabs = tabsOf(lists.components, lists.matchedRules, requestedTab)
+        val tabs = tabsOf(lists.components, lists.matchedRules, requestedTab, lists.declaredComponentTabs)
         val effectiveSelection = if (tabs.selectedItem.listsComponents) selection else Selection()
         ComponentListUiState(
             tabs = tabs,
@@ -534,6 +539,7 @@ class ComponentListViewModel @AssistedInject constructor(
 
     private data class Lists(
         val components: ComponentsUiState,
+        val declaredComponentTabs: Set<AppDetailTabs>,
         val matchedRules: MatchedRulesUiState,
         val isRefreshing: Boolean,
         val refreshFailure: ReadFailure?,

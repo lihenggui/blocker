@@ -424,6 +424,103 @@ class AppDetailScreenTest {
     }
 
     @Test
+    fun givenSearchOnComponentTab_whenFilteredToZeroMatches_thenSearchFieldStaysDisplayedAndNoTabChangeReported() {
+        val selectedTabs = mutableListOf<AppDetailTabs>()
+        var searchQuery by mutableStateOf("")
+        var listState by mutableStateOf(
+            ComponentListUiState(
+                tabs = TabState(
+                    items = listOf(AppDetailTabs.Info, AppDetailTabs.Service, AppDetailTabs.Activity, AppDetailTabs.Sdk),
+                    selectedItem = AppDetailTabs.Service,
+                    itemCount = mapOf(
+                        AppDetailTabs.Info to 1,
+                        AppDetailTabs.Service to previewServiceRows.size,
+                        AppDetailTabs.Activity to previewActivityRows.size,
+                        AppDetailTabs.Sdk to 1,
+                    ),
+                ),
+                components = ComponentsUiState.Loaded(previewComponents),
+                matchedRules = MatchedRulesUiState.Loaded(previewMatchedRules),
+            ),
+        )
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = previewHeaderApp),
+                    list = listState,
+                    control = ControlUiState(),
+                    searchQuery = searchQuery,
+                    actions = AppDetailActions(onSelectTab = { selectedTabs += it }),
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            searchQuery = "p'u's'h"
+            listState = listState.copy(
+                tabs = listState.tabs.copy(
+                    itemCount = mapOf(
+                        AppDetailTabs.Info to 1,
+                        AppDetailTabs.Service to 0,
+                        AppDetailTabs.Activity to 0,
+                        AppDetailTabs.Sdk to 1,
+                    ),
+                ),
+                components = ComponentsUiState.Loaded(AppComponents()),
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("BlockerSearchTextField").assertIsDisplayed()
+        assertThat(selectedTabs).isEmpty()
+    }
+
+    @Test
+    fun givenComponentTab_whenTabsShrinkToInfoAndSdk_thenDoesNotReportSpuriousSdkSelection() {
+        val selectedTabs = mutableListOf<AppDetailTabs>()
+        var listState by mutableStateOf(
+            ComponentListUiState(
+                tabs = TabState(
+                    items = listOf(AppDetailTabs.Info, AppDetailTabs.Service, AppDetailTabs.Activity, AppDetailTabs.Sdk),
+                    selectedItem = AppDetailTabs.Activity,
+                    itemCount = mapOf(
+                        AppDetailTabs.Info to 1,
+                        AppDetailTabs.Service to previewServiceRows.size,
+                        AppDetailTabs.Activity to previewActivityRows.size,
+                        AppDetailTabs.Sdk to 1,
+                    ),
+                ),
+                components = ComponentsUiState.Loaded(previewComponents),
+                matchedRules = MatchedRulesUiState.Loaded(previewMatchedRules),
+            ),
+        )
+        composeTestRule.setContent {
+            BlockerTheme {
+                AppDetailContent(
+                    header = AppHeaderUiState(app = previewHeaderApp),
+                    list = listState,
+                    control = ControlUiState(),
+                    actions = AppDetailActions(onSelectTab = { selectedTabs += it }),
+                )
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            listState = listState.copy(
+                tabs = TabState(
+                    items = listOf(AppDetailTabs.Info, AppDetailTabs.Sdk),
+                    selectedItem = AppDetailTabs.Info,
+                    itemCount = mapOf(AppDetailTabs.Info to 1, AppDetailTabs.Sdk to 1),
+                ),
+                components = ComponentsUiState.Loaded(AppComponents()),
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(selectedTabs).isEmpty()
+    }
+
+    @Test
     fun givenDataDirectory_whenAppInfoShown_thenItIsListed() {
         composeTestRule.setContent {
             BlockerTheme {

@@ -548,6 +548,78 @@ class ComponentListViewModelTest {
     }
 
     @Test
+    fun givenSearchOnComponentTab_whenQueryMatchesNothingInCurrentTab_thenTabStaysVisibleAndSelected() = runTest {
+        fixture.rules.sendRuleList(listOf(GeneralRule(id = 7, name = "Firebase", searchKeyword = listOf("firebase"))))
+        fixture.sendComponents(
+            component("BootReceiver", type = ComponentType.RECEIVER),
+            component("firebase.SyncService", type = ComponentType.SERVICE),
+            component("MainActivity", type = ComponentType.ACTIVITY),
+        )
+        show()
+        viewModel.selectTab(AppDetailTabs.Receiver)
+        viewModel.setSearchMode(true)
+
+        // Simulates Chinese IME composing text that matches no Java component class name.
+        viewModel.search("p'u's'h")
+        advanceTimeBy(300)
+        runCurrent()
+
+        val emptyMatchTabs = viewModel.uiState.value.tabs
+        assertThat(emptyMatchTabs.items).containsExactly(
+            AppDetailTabs.Sdk,
+            AppDetailTabs.Receiver,
+            AppDetailTabs.Service,
+            AppDetailTabs.Activity,
+            AppDetailTabs.Info,
+        ).inOrder()
+        assertThat(emptyMatchTabs.selectedItem).isEqualTo(AppDetailTabs.Receiver)
+        assertThat(emptyMatchTabs.itemCount[AppDetailTabs.Receiver]).isEqualTo(0)
+        assertThat(emptyMatchTabs.itemCount[AppDetailTabs.Service]).isEqualTo(0)
+        assertThat(emptyMatchTabs.itemCount[AppDetailTabs.Activity]).isEqualTo(0)
+        assertThat(viewModel.searchQuery.value).isEqualTo("p'u's'h")
+
+        // Matching another component tab keeps the current tab selected while showing the match count on the other tab.
+        viewModel.search("Main")
+        advanceTimeBy(300)
+        runCurrent()
+
+        val partialMatchTabs = viewModel.uiState.value.tabs
+        assertThat(partialMatchTabs.items).containsExactly(
+            AppDetailTabs.Sdk,
+            AppDetailTabs.Receiver,
+            AppDetailTabs.Service,
+            AppDetailTabs.Activity,
+            AppDetailTabs.Info,
+        ).inOrder()
+        assertThat(partialMatchTabs.selectedItem).isEqualTo(AppDetailTabs.Receiver)
+        assertThat(partialMatchTabs.itemCount[AppDetailTabs.Receiver]).isEqualTo(0)
+        assertThat(partialMatchTabs.itemCount[AppDetailTabs.Activity]).isEqualTo(1)
+        assertThat(fixture.loaded().receivers).isEmpty()
+        assertThat(fixture.loaded().activities.map { it.id.simpleName }).containsExactly("MainActivity")
+    }
+
+    @Test
+    fun givenFirstComponentTabWithSearchKeyword_whenShown_thenPrefersTabWithMatches() = runTest {
+        fixture = AppDetailFixture(
+            mainDispatcherRule.testDispatcher,
+            tab = FIRST_COMPONENT_TAB,
+            searchKeyword = listOf("Main"),
+        )
+        fixture.sendComponents(
+            component("BootReceiver", type = ComponentType.RECEIVER),
+            component("MainActivity", type = ComponentType.ACTIVITY),
+        )
+
+        show()
+
+        val tabs = viewModel.uiState.value.tabs
+        assertThat(tabs.items).containsExactly(AppDetailTabs.Receiver, AppDetailTabs.Activity, AppDetailTabs.Info).inOrder()
+        assertThat(tabs.selectedItem).isEqualTo(AppDetailTabs.Activity)
+        assertThat(tabs.itemCount[AppDetailTabs.Receiver]).isEqualTo(0)
+        assertThat(tabs.itemCount[AppDetailTabs.Activity]).isEqualTo(1)
+    }
+
+    @Test
     fun givenSortPreferences_whenShown_thenRowsFollowThem() = runTest {
         fixture.sendComponents(component("a.Zed"), component("b.Alpha", pm = PmSetting.DISABLED), component("c.Mid"))
         show()
