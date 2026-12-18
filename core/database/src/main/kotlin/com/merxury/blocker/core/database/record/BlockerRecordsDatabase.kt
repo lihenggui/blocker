@@ -19,6 +19,7 @@ package com.merxury.blocker.core.database.record
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** The file name of [BlockerRecordsDatabase]. */
 internal const val BLOCKER_RECORDS_DATABASE_NAME = "blocker_records"
@@ -35,12 +36,20 @@ internal const val BLOCKER_RECORDS_DATABASE_NAME = "blocker_records"
  */
 @Database(
     entities = [PmBlockRecordEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class BlockerRecordsDatabase : RoomDatabase() {
     abstract fun pmBlockRecordDao(): PmBlockRecordDao
 }
 
-/** Every migration of [BlockerRecordsDatabase], oldest first. Version 1 is the first schema, so there is none yet. */
-val BLOCKER_RECORDS_MIGRATIONS: Array<Migration> = emptyArray()
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE pm_block_record ADD COLUMN previous_setting TEXT")
+        db.execSQL("ALTER TABLE pm_block_record ADD COLUMN installation_stamp TEXT")
+        db.execSQL("ALTER TABLE pm_block_record ADD COLUMN confirmed_token TEXT")
+    }
+}
+
+/** Every migration of [BlockerRecordsDatabase], oldest first. */
+val BLOCKER_RECORDS_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)

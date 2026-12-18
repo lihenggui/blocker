@@ -44,6 +44,8 @@ import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.privileged.PrivilegedExecutor
+import com.merxury.blocker.core.privileged.calls.ExpectedPmWriteStatus
+import com.merxury.blocker.core.privileged.calls.SetComponentEnabledIfExpected
 import com.merxury.blocker.core.privileged.calls.SetComponentEnabledSettings
 import com.merxury.blocker.core.privileged.permissionPromptsAllowed
 import com.merxury.blocker.core.system.SystemPackageReader
@@ -133,19 +135,30 @@ internal class PrivilegedComponentControl @Inject constructor(
             component.id to requested
         }
         var pmReadFailure: ReadFailure? = null
+        persistence?.beforePackageRead(app)
         val before = readState(app, components) { pmReadFailure = it }
         writeObserver?.onPmRead(before.mapValues { it.value.pm })
         val expectedPm = request.expectedPm
         val skippedRestore = mutableSetOf<ComponentId>()
-        if (expectedPm != null && writeObserver != null) {
-            skippedRestore += before.keys - writeObserver.selectPmRestoreComponents(app, before.keys)
+        val skippedByGuard = mutableSetOf<ComponentId>()
+        val skippedExternalChange = mutableSetOf<ComponentId>()
+        val attemptedPmWrites = mutableSetOf<ComponentId>()
+        val attemptedIfwWrites = mutableSetOf<ComponentId>()
+        if (writeObserver != null && request.layers == setOf(ControlLayer.PACKAGE_MANAGER)) {
+            skippedByGuard += before.keys - writeObserver.selectPmChanges(app, before.keys)
+        }
+        if (expectedPm != null && request.goal != ControlGoal.BLOCK && writeObserver != null) {
+            val remaining = before.keys - skippedByGuard
+            skippedRestore += remaining - writeObserver.selectPmRestoreComponents(app, remaining)
         }
         val pmChanges = components.mapNotNull { component ->
             val id = component.id
             val current = before.getValue(id).pm
-            if (id in skippedRestore) return@mapNotNull null
+            if (id in skippedByGuard || id in skippedRestore) return@mapNotNull null
             if (expectedPm != null && current != expectedPm) {
-                if (current == PmSetting.UNKNOWN) {
+                if (request.goal == ControlGoal.BLOCK) {
+                    skippedByGuard += id
+                } else if (current == PmSetting.UNKNOWN) {
                     failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
                 } else {
                     skippedRestore += id
@@ -177,14 +190,28 @@ internal class PrivilegedComponentControl @Inject constructor(
         val identityAtWrite = if (hasChanges) (executor.checkedState() as? ChannelState.Ready)?.identity else null
         val alreadyDisabled = if (request.goal == ControlGoal.BLOCK) {
             before.keys.filterTo(mutableSetOf()) { id ->
-                ControlLayer.PACKAGE_MANAGER in layers.getValue(id) && before.getValue(id).pm == PmSetting.DISABLED
+                id !in skippedByGuard &&
+                    ControlLayer.PACKAGE_MANAGER in layers.getValue(id) &&
+                    before.getValue(id).pm == PmSetting.DISABLED
             }
         } else {
             emptySet()
         }
-        fun outcome(after: Map<ComponentId, ControlState>, sentPm: Boolean): ControlEvent.PackageDone {
+        fun outcome(
+            after: Map<ComponentId, ControlState>,
+            sentPm: Boolean,
+            writtenIfw: Set<ComponentId> = emptySet(),
+        ): ControlEvent.PackageDone {
             val outcomes = components.map { component ->
                 val id = component.id
+                if (id in skippedByGuard) {
+                    return@map ComponentOutcome(
+                        ComponentKey(id, app.userId),
+                        after.getValue(id),
+                        ControlResult.SKIPPED,
+                        mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.StateNotConfirmed),
+                    )
+                }
                 if (id in skippedRestore) return@map ComponentOutcome(ComponentKey(id, app.userId), after.getValue(id), ControlResult.ACHIEVED, emptyMap())
                 judge(
                     component,
@@ -199,12 +226,47 @@ internal class PrivilegedComponentControl @Inject constructor(
             }
             val pmWrites = if (sentPm) {
                 pmChanges.filter { (id, setting) ->
-                    ControlLayer.PACKAGE_MANAGER !in failures[id].orEmpty() && after.getValue(id).pm == setting
+                    id !in skippedByGuard &&
+                        id !in skippedRestore &&
+                        id !in skippedExternalChange &&
+                        ControlLayer.PACKAGE_MANAGER !in failures[id].orEmpty() &&
+                        after.getValue(id).pm == setting
                 }.mapTo(mutableSetOf()) { (id, _) -> id }
             } else {
                 emptySet()
             }
-            return ControlEvent.PackageDone(app.packageName, outcomes, pmWrites)
+            val ifwWrites = writtenIfw.filterTo(mutableSetOf()) { id ->
+                ControlLayer.INTENT_FIREWALL !in failures[id].orEmpty()
+            }
+            val pmUncertainWrites = attemptedPmWrites.filterTo(mutableSetOf()) { id ->
+                id !in pmWrites &&
+                    id !in skippedByGuard &&
+                    id !in skippedRestore &&
+                    id !in skippedExternalChange &&
+                    when (failures[id]?.get(ControlLayer.PACKAGE_MANAGER)) {
+                        ControlFailure.ChannelUnavailable,
+                        is ControlFailure.SystemError,
+                        -> true
+
+                        null -> after.getValue(id).pm == PmSetting.UNKNOWN
+
+                        else -> false
+                    }
+            }
+            val ifwUncertainWrites = attemptedIfwWrites.filterTo(mutableSetOf()) { id ->
+                id !in ifwWrites &&
+                    when (failures[id]?.get(ControlLayer.INTENT_FIREWALL)) {
+                        ControlFailure.ChannelUnavailable,
+                        is ControlFailure.WriteFailed,
+                        is ControlFailure.SystemError,
+                        -> true
+
+                        null -> after.getValue(id).ifw == IfwBlock.UNKNOWN
+
+                        else -> false
+                    }
+            }
+            return ControlEvent.PackageDone(app.packageName, outcomes, pmWrites, ifwWrites, pmUncertainWrites, ifwUncertainWrites)
         }
         if (writeObserver?.canStart() == false) {
             return outcome(before, sentPm = false).also { persistence?.afterPackage(it, emptySet(), before) }
@@ -212,37 +274,131 @@ internal class PrivilegedComponentControl @Inject constructor(
         if (!hasChanges) {
             return outcome(before, sentPm = false).also { persistence?.afterPackage(it, alreadyDisabled, before) }
         }
+        val pmAbortedByIdentity = identityAtWrite != null && pmChanges.isNotEmpty() && persistence?.canCommitPmWrite(app) == false
+        val activePmChanges = if (pmAbortedByIdentity) {
+            pmChanges.forEach { (id, _) ->
+                if (request.layers == setOf(ControlLayer.PACKAGE_MANAGER)) {
+                    skippedByGuard += id
+                } else {
+                    failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+                }
+            }
+            emptyList()
+        } else {
+            pmChanges
+        }
+        if (activePmChanges.isEmpty() && ifwChanges.isEmpty()) {
+            return outcome(before, sentPm = false).also { persistence?.afterPackage(it, emptySet(), before) }
+        }
         currentCoroutineContext().ensureActive()
-        Timber.i("${request.goal} ${components.size} components of $app: ${pmChanges.size} PM and ${ifwChanges.size} IFW changes")
+        Timber.i("${request.goal} ${components.size} components of $app: ${activePmChanges.size} PM and ${ifwChanges.size} IFW changes")
         return withContext(NonCancellable) {
             val onWrite = writeObserver?.let { it::onWrite }
-            if (request.goal == ControlGoal.BLOCK && identityAtWrite != null && pmChanges.isNotEmpty()) {
-                persistence?.beforePmBlock(app, pmChanges.map { it.first })
+            val writtenIfw = mutableSetOf<ComponentId>()
+            val onIfwWrite: (Collection<ComponentId>) -> Unit = { ids ->
+                writtenIfw += ids
+                onWrite?.invoke(ids)
             }
-            changePm(app, pmChanges, identityAtWrite, failures, onWrite)
-            changeIfw(app.packageName, ifwChanges, identityAtWrite, failures, onWrite)
-            outcome(readState(app, components), sentPm = true).also { persistence?.afterPackage(it, alreadyDisabled, before) }
+            if (identityAtWrite != null && activePmChanges.isNotEmpty() && request.goal == ControlGoal.BLOCK) {
+                persistence?.beforePmBlock(app, activePmChanges.associate { (id, _) -> id to before.getValue(id).pm })
+            }
+            val pmOnly = request.layers == setOf(ControlLayer.PACKAGE_MANAGER)
+            val pmIdentityIntact = changePm(
+                app = app,
+                changes = activePmChanges,
+                goal = request.goal,
+                expectedPm = expectedPm,
+                beforePm = before.mapValues { it.value.pm },
+                identity = identityAtWrite,
+                failures = failures,
+                skippedByGuard = skippedByGuard,
+                skippedRestore = skippedRestore,
+                skippedExternalChange = skippedExternalChange,
+                attemptedPmWrites = attemptedPmWrites,
+                pmOnly = pmOnly,
+                canCommitPmWrite = {
+                    val liveIdentity = (executor.checkedState() as? ChannelState.Ready)?.identity
+                    (persistence?.canCommitPmWrite(app) ?: true) &&
+                        (writeObserver?.canCommitPmWrite(app, liveIdentity) ?: true)
+                },
+                onWrite = onWrite,
+            )
+            changeIfw(app.packageName, ifwChanges, identityAtWrite, failures, attemptedIfwWrites, onIfwWrite)
+            outcome(readState(app, components), sentPm = activePmChanges.isNotEmpty(), writtenIfw = writtenIfw).also {
+                persistence?.afterPackage(it, if (pmAbortedByIdentity || !pmIdentityIntact) emptySet() else alreadyDisabled, before)
+            }
         }
     }
 
     /**
      * Sends the changes. A failure is recorded only for a layer of a component whose change was
      * attempted and did not complete: a call or a store that throws fails only what it was sent.
+     * Re-checks [canCommitPmWrite] right before each system call, and delegates expected-state
+     * verification to [SetComponentEnabledIfExpected] inside the privileged call so an external PM
+     * change cannot be misattributed to Blocker.
      */
     private suspend fun changePm(
         app: AppKey,
         changes: List<Pair<ComponentId, PmSetting>>,
+        goal: ControlGoal,
+        expectedPm: PmSetting?,
+        beforePm: Map<ComponentId, PmSetting>,
         identity: PrivilegedIdentity?,
         failures: Failures,
+        skippedByGuard: MutableSet<ComponentId>,
+        skippedRestore: MutableSet<ComponentId>,
+        skippedExternalChange: MutableSet<ComponentId>,
+        attemptedPmWrites: MutableSet<ComponentId>,
+        pmOnly: Boolean,
+        canCommitPmWrite: suspend () -> Boolean,
         onWrite: ((Collection<ComponentId>) -> Unit)?,
-    ) {
-        if (changes.isEmpty()) return
+    ): Boolean {
+        if (changes.isEmpty()) return true
         if (identity == null) {
             Timber.w("Cannot change ${changes.size} PM settings of $app: no channel")
             changes.forEach { (id, _) -> failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.ChannelUnavailable) }
-            return
+            return true
         }
-        changes.groupBy({ it.second }, { it.first }).forEach { (setting, ids) -> setPm(app, setting, ids, identity, failures, onWrite) }
+        fun abortRemaining(remaining: List<ComponentId>) {
+            remaining.forEach { id ->
+                if (pmOnly) {
+                    skippedByGuard += id
+                } else {
+                    failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+                }
+            }
+        }
+        val groups = changes.groupBy(
+            keySelector = { (id, setting) -> setting to (expectedPm != null || beforePm.getValue(id) != PmSetting.UNKNOWN) },
+            valueTransform = { (id, _) -> id },
+        ).entries.toList()
+        for ((groupIndex, entry) in groups.withIndex()) {
+            val (groupKey, ids) = entry
+            val (setting, checkExpected) = groupKey
+            val intact = setPm(
+                app = app,
+                setting = setting,
+                ids = ids,
+                goal = goal,
+                expectedPm = expectedPm,
+                beforePm = beforePm,
+                checkExpected = checkExpected,
+                identity = identity,
+                failures = failures,
+                skippedByGuard = skippedByGuard,
+                skippedRestore = skippedRestore,
+                skippedExternalChange = skippedExternalChange,
+                attemptedPmWrites = attemptedPmWrites,
+                abortRemaining = ::abortRemaining,
+                canCommitPmWrite = canCommitPmWrite,
+                onWrite = onWrite,
+            )
+            if (!intact) {
+                groups.drop(groupIndex + 1).forEach { (_, remainingIds) -> abortRemaining(remainingIds) }
+                return false
+            }
+        }
+        return true
     }
 
     /**
@@ -256,45 +412,169 @@ internal class PrivilegedComponentControl @Inject constructor(
         app: AppKey,
         setting: PmSetting,
         ids: List<ComponentId>,
+        goal: ControlGoal,
+        expectedPm: PmSetting?,
+        beforePm: Map<ComponentId, PmSetting>,
+        checkExpected: Boolean,
         identity: PrivilegedIdentity,
         failures: Failures,
+        skippedByGuard: MutableSet<ComponentId>,
+        skippedRestore: MutableSet<ComponentId>,
+        skippedExternalChange: MutableSet<ComponentId>,
+        attemptedPmWrites: MutableSet<ComponentId>,
+        abortRemaining: (List<ComponentId>) -> Unit,
+        canCommitPmWrite: suspend () -> Boolean,
         onWrite: ((Collection<ComponentId>) -> Unit)?,
-    ) {
-        fun refuseAll(failure: ControlFailure) = ids.forEach { failures.addIfAbsent(it, ControlLayer.PACKAGE_MANAGER, failure) }
+    ): Boolean {
+        fun refuseAll(targets: List<ComponentId>, failure: ControlFailure) = targets.forEach {
+            failures.addIfAbsent(it, ControlLayer.PACKAGE_MANAGER, failure)
+        }
         if (ids.size > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val batch = sendPm(app, setting, ids, onWrite)
+            if (!canCommitPmWrite()) {
+                abortRemaining(ids)
+                return false
+            }
+            val batch = sendPmGroup(
+                app,
+                setting,
+                ids,
+                goal,
+                expectedPm,
+                beforePm,
+                checkExpected,
+                failures,
+                skippedByGuard,
+                skippedRestore,
+                skippedExternalChange,
+                attemptedPmWrites,
+                onWrite,
+            )
             val failure = (batch as? CallResult.Failure)?.reason?.toControlFailure(identity)
             when {
-                batch is CallResult.Success -> return
+                batch is CallResult.Success -> return true
 
                 failure == ControlFailure.ChannelUnavailable -> {
                     Timber.w("Channel lost while setting ${ids.size} components of $app to $setting")
-                    refuseAll(ControlFailure.ChannelUnavailable)
-                    return
+                    refuseAll(ids, ControlFailure.ChannelUnavailable)
+                    return true
+                }
+
+                failure is ControlFailure.SystemError -> {
+                    Timber.w("System error while setting ${ids.size} components of $app to $setting: $failure")
+                    refuseAll(ids, failure)
+                    return true
                 }
 
                 failure is ControlFailure.NotPermitted && failure.identity == PrivilegedIdentity.SHELL -> {
                     Timber.w("The shell may not change components of $app: $failure")
-                    refuseAll(failure)
-                    return
+                    refuseAll(ids, failure)
+                    return true
                 }
 
                 else -> Timber.w("The system refused to set ${ids.size} components of $app to $setting at once: $batch")
             }
         }
-        for (id in ids) {
-            val result = sendPm(app, setting, listOf(id), onWrite)
+        for ((index, id) in ids.withIndex()) {
+            if (!canCommitPmWrite()) {
+                abortRemaining(ids.subList(index, ids.size))
+                return false
+            }
+            val result = sendPmGroup(
+                app,
+                setting,
+                listOf(id),
+                goal,
+                expectedPm,
+                beforePm,
+                checkExpected,
+                failures,
+                skippedByGuard,
+                skippedRestore,
+                skippedExternalChange,
+                attemptedPmWrites,
+                onWrite,
+            )
             if (result is CallResult.Failure) {
                 val reason = result.reason
                 Timber.w("Cannot set $id of user ${app.userId.value} to $setting: $reason")
                 val failure = reason.toControlFailure(identity)
                 if (failure is ControlFailure.NotPermitted && failure.identity == PrivilegedIdentity.SHELL) {
-                    refuseAll(failure)
-                    return
+                    refuseAll(ids.subList(index, ids.size), failure)
+                    return true
                 }
                 failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, failure)
             }
         }
+        return true
+    }
+
+    private suspend fun sendPmGroup(
+        app: AppKey,
+        setting: PmSetting,
+        ids: List<ComponentId>,
+        goal: ControlGoal,
+        expectedPm: PmSetting?,
+        beforePm: Map<ComponentId, PmSetting>,
+        checkExpected: Boolean,
+        failures: Failures,
+        skippedByGuard: MutableSet<ComponentId>,
+        skippedRestore: MutableSet<ComponentId>,
+        skippedExternalChange: MutableSet<ComponentId>,
+        attemptedPmWrites: MutableSet<ComponentId>,
+        onWrite: ((Collection<ComponentId>) -> Unit)?,
+    ): CallResult<Unit> {
+        attemptedPmWrites += ids
+        if (!checkExpected) return sendPm(app, setting, ids, onWrite)
+        val expectedStates = ids.map { id -> (expectedPm ?: beforePm.getValue(id)).toComponentState() }
+        val result = sendPmExpected(app, setting, ids, expectedStates)
+        if (result is CallResult.Failure) return result
+        val statuses = (result as CallResult.Success).value
+        val written = mutableListOf<ComponentId>()
+        ids.forEachIndexed { index, id ->
+            when (statuses.getOrElse(index) { ExpectedPmWriteStatus.UNKNOWN_CURRENT }) {
+                ExpectedPmWriteStatus.WRITTEN -> written += id
+
+                ExpectedPmWriteStatus.ALREADY_AT_TARGET -> when {
+                    expectedPm != null && goal == ControlGoal.BLOCK -> skippedByGuard += id
+                    expectedPm != null -> skippedRestore += id
+                    else -> skippedExternalChange += id
+                }
+
+                ExpectedPmWriteStatus.UNKNOWN_CURRENT -> when {
+                    expectedPm != null && goal == ControlGoal.BLOCK -> skippedByGuard += id
+                    else -> failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+                }
+
+                else -> when {
+                    expectedPm != null && goal == ControlGoal.BLOCK -> skippedByGuard += id
+                    expectedPm != null -> skippedRestore += id
+                    else -> failures.addIfAbsent(id, ControlLayer.PACKAGE_MANAGER, ControlFailure.StateNotConfirmed)
+                }
+            }
+        }
+        if (written.isNotEmpty()) onWrite?.invoke(written)
+        return CallResult.Success(Unit)
+    }
+
+    private suspend fun sendPmExpected(
+        app: AppKey,
+        setting: PmSetting,
+        ids: List<ComponentId>,
+        expectedStates: List<Int>,
+    ): CallResult<List<Int>> = try {
+        executor.executeIfReady(
+            SetComponentEnabledIfExpected(
+                components = ids.map { ComponentName(it.packageName, it.className) },
+                expectedStates = expectedStates,
+                newState = setting.toComponentState(),
+                user = app.userId,
+            ),
+        )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.e(e, "Cannot set ${ids.size} components of $app to $setting")
+        CallResult.Failure(CallFailure.SystemError(e.toString()))
     }
 
     // The channel was connected when the request started; a channel lost since then is not
@@ -321,6 +601,7 @@ internal class PrivilegedComponentControl @Inject constructor(
         changes: Map<ComponentDeclaration, Boolean>,
         identity: PrivilegedIdentity?,
         failures: Failures,
+        attemptedIfwWrites: MutableSet<ComponentId>,
         onWrite: ((Collection<ComponentId>) -> Unit)?,
     ) {
         if (changes.isEmpty()) return
@@ -330,6 +611,7 @@ internal class PrivilegedComponentControl @Inject constructor(
             !identity.canWriteSystemFiles -> ControlFailure.NotPermitted("$identity may not write the Intent Firewall rules", identity)
 
             else -> try {
+                attemptedIfwWrites += changes.keys.map { it.id }
                 when (val result = ifwStore.setBlocked(packageName, changes, onWrite)) {
                     is IfwResult.Success -> return
                     is IfwResult.Failure -> result.reason.toControlFailure()

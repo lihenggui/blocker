@@ -30,6 +30,7 @@ data class ManifestActivity(
     override val icon: String? = null,
     override val enabled: Boolean = true,
     override val exported: Boolean = false,
+    override val exportedExplicit: Boolean? = null,
     override val permission: String? = null,
     override val process: String? = null,
     override val metaData: List<ManifestMetaData> = emptyList(),
@@ -38,4 +39,5 @@ data class ManifestActivity(
     val screenOrientation: String? = null,
     val theme: String? = null,
     val taskAffinity: String? = null,
+    val hasUnresolvedMetaData: Boolean = false,
 ) : ManifestComponent()

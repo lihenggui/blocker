@@ -31,14 +31,12 @@ import com.merxury.blocker.feature.settings.api.navigation.navigateToSupportAndF
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.appListEntry(
     navigator: Navigator,
-    navigateToAppSlimming: () -> Unit,
 ) {
     entry<AppListNavKey>(
         metadata = ListDetailSceneStrategy.listPane(),
     ) {
         AppListScreen(
             navigateToAppDetail = { packageName, userId -> navigator.navigateToAppDetail(packageName, userId = userId) },
-            navigateToAppSlimming = navigateToAppSlimming,
             navigateToSettings = navigator::navigateToSettings,
             navigateToSupportAndFeedback = navigator::navigateToSupportAndFeedback,
             snackbarHostState = LocalSnackbarHostState.current,

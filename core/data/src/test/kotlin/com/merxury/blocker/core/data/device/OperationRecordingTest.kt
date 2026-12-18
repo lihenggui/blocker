@@ -146,7 +146,6 @@ class OperationRecordingTest : DeviceRepositoryTestBase() {
             BatchKey.Search(OWNER) to (OperationSource.SEARCH to null),
             BatchKey.GeneralRules(OWNER) to (OperationSource.GENERAL_RULE to null),
             BatchKey.Rule(42, OWNER) to (OperationSource.RULE_DETAIL to "42"),
-            BatchKey.Debloater(app) to (OperationSource.DEBLOATER to PKG),
         )
 
         cases.forEachIndexed { index, (key, _) ->
@@ -159,20 +158,19 @@ class OperationRecordingTest : DeviceRepositoryTestBase() {
     }
 
     @Test
-    fun givenSameComponentTwiceInOneScope_whenRecorded_thenFirstBeforeAndLastAfterAreKept() = runTest {
+    fun givenSameComponentTwiceInOneScope_whenRecorded_thenOnlyOwnedLayerChangesAreMerged() = runTest {
         val repository = repository()
 
         recorder.withOperation(OperationSource.EXTERNAL_PROVIDER) {
             repository.control(request(), it).toList()
-            // PM changed outside Blocker between requests. The second request clears the IFW block.
+            // PM changed outside Blocker between IFW-only requests. The second request clears the IFW block.
             system.put(OWNER, service, PmSetting.ENABLED)
             repository.control(request(ControlGoal.UNBLOCK), it).toList()
         }
 
+        // Net IFW change returned to NOT_BLOCKED and the bystander PM change must not be absorbed.
         val operation = history.observeOperations().first().single()
-        assertThat(entries(operation.id)).containsExactly(
-            OperationEntry(operation.id, key, service.type, clear, clear.copy(pm = PmSetting.ENABLED)),
-        )
+        assertThat(entries(operation.id)).isEmpty()
     }
 
     @Test

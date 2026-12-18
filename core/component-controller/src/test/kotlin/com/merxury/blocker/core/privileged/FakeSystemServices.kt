@@ -29,6 +29,7 @@ import android.content.pm.IPackageManager
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ParceledListSlice
+import android.content.pm.ResolveInfo
 import android.content.pm.UserInfo
 import android.os.Bundle
 import android.os.IBinder
@@ -68,6 +69,9 @@ internal class FakePackageManager : IPackageManager {
     /** Each system call that changed something, by method name. */
     val changes = mutableListOf<String>()
     val flagsSeen = mutableListOf<Long>()
+    val queryResults = mutableMapOf<Int, List<ResolveInfo>>()
+    var failFirstLongQueryIntentActivities = false
+    var lastQueryWasLongFlags: Boolean? = null
 
     fun install(user: Int, packageName: String) {
         installed.getOrPut(user) { mutableListOf() } += PackageInfo().apply { this.packageName = packageName }
@@ -97,6 +101,34 @@ internal class FakePackageManager : IPackageManager {
         check()
         flagsSeen += flags
         return find(packageName, userId)
+    }
+
+    override fun queryIntentActivities(
+        intent: Intent,
+        resolvedType: String?,
+        flags: Int,
+        userId: Int,
+    ): ParceledListSlice<ResolveInfo> {
+        check()
+        lastQueryWasLongFlags = false
+        flagsSeen += flags.toLong()
+        return ParceledListSlice(queryResults[userId].orEmpty())
+    }
+
+    override fun queryIntentActivities(
+        intent: Intent,
+        resolvedType: String?,
+        flags: Long,
+        userId: Int,
+    ): ParceledListSlice<ResolveInfo> {
+        if (failFirstLongQueryIntentActivities) {
+            failFirstLongQueryIntentActivities = false
+            throw NoSuchMethodError("queryIntentActivities(Landroid/content/Intent;Ljava/lang/String;JI)Landroid/content/pm/ParceledListSlice;")
+        }
+        check()
+        lastQueryWasLongFlags = true
+        flagsSeen += flags
+        return ParceledListSlice(queryResults[userId].orEmpty())
     }
 
     override fun getComponentEnabledSetting(componentName: ComponentName, userId: Int): Int {

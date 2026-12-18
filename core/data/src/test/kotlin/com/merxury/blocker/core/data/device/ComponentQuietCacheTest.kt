@@ -18,6 +18,7 @@ package com.merxury.blocker.core.data.device
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ControlLayer.INTENT_FIREWALL
 import com.merxury.blocker.core.model.component.ControlLayer.PACKAGE_MANAGER
@@ -128,7 +129,8 @@ class ComponentQuietCacheTest : DeviceRepositoryTestBase() {
             assertThat(refresh.isCompleted).isFalse()
             assertThat(control.isCompleted).isFalse()
             assertThat(system.log).containsExactlyElementsIn(reads).inOrder()
-            assertThat(pmBlocks.of(OWNER)).containsExactly(key)
+            assertThat(pmBlocks.recordsOf(OWNER).map { ComponentKey(ComponentId(it.packageName, it.className), OWNER) })
+                .containsExactly(key)
             allowPersistence.complete(Unit)
 
             assertThat(control.await()).isInstanceOf(ControlEvent.PackageDone::class.java)

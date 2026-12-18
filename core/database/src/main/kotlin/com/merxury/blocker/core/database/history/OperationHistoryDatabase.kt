@@ -20,6 +20,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.merxury.blocker.core.database.util.InstantConverter
 
 internal const val OPERATION_HISTORY_DATABASE_NAME = "operation_history"
@@ -35,7 +36,7 @@ internal const val OPERATION_HISTORY_DATABASE_NAME = "operation_history"
  */
 @Database(
     entities = [OperationEntity::class, OperationEntryEntity::class],
-    version = 1,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(InstantConverter::class)
@@ -43,5 +44,22 @@ abstract class OperationHistoryDatabase : RoomDatabase() {
     abstract fun operationHistoryDao(): OperationHistoryDao
 }
 
-/** Migrations in version order. Version 1 is the initial schema. */
-internal val OPERATION_HISTORY_MIGRATIONS: Array<Migration> = emptyArray()
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE operation_entry ADD COLUMN pm_claim_token TEXT")
+        db.execSQL("ALTER TABLE operation_entry ADD COLUMN installation_stamp TEXT")
+        db.execSQL("ALTER TABLE operation_entry ADD COLUMN pm_uncertain INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE operation_entry ADD COLUMN ifw_uncertain INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE operation_entry SET pm_uncertain = 1 WHERE before_pm != after_pm AND after_pm = 'UNKNOWN'")
+        db.execSQL("UPDATE operation_entry SET ifw_uncertain = 1 WHERE before_ifw != after_ifw AND after_ifw = 'UNKNOWN'")
+    }
+}
+
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE operation SET source = 'APP_DETAIL' WHERE source = 'DEBLOATER'")
+    }
+}
+
+/** Migrations in version order. */
+internal val OPERATION_HISTORY_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

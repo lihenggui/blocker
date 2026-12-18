@@ -31,5 +31,9 @@ data class IntentFilterData(
     val path: String? = null,
     val pathPrefix: String? = null,
     val pathPattern: String? = null,
+    val pathSuffix: String? = null,
+    val pathAdvancedPattern: String? = null,
     val mimeType: String? = null,
+    val mimeGroup: String? = null,
+    val hasUnsupportedAttributes: Boolean = false,
 )

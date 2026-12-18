@@ -28,6 +28,10 @@ import com.merxury.blocker.core.model.component.ControlState
  * @property type the kind of component declared in the app manifest
  * @property before the PackageManager and Intent Firewall state before the change
  * @property after the PackageManager and Intent Firewall state after the change
+ * @property pmClaimToken confirmation token of the PM block claim written by this entry, if any
+ * @property installationStamp compact installation identity when this PM change was recorded, if any
+ * @property pmUncertain true when this entry attempted a PM write whose outcome or ownership could not be confirmed
+ * @property ifwUncertain true when this entry attempted an IFW write whose outcome could not be confirmed
  */
 data class OperationEntry(
     val operationId: Long,
@@ -35,4 +39,8 @@ data class OperationEntry(
     val type: ComponentType,
     val before: ControlState,
     val after: ControlState,
+    val pmClaimToken: String? = null,
+    val installationStamp: String? = null,
+    val pmUncertain: Boolean = false,
+    val ifwUncertain: Boolean = false,
 )

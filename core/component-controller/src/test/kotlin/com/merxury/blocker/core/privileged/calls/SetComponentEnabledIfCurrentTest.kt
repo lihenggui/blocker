@@ -97,6 +97,44 @@ class SetComponentEnabledIfCurrentTest {
     }
 
     @Test
+    fun givenMixedLiveStates_whenSetComponentEnabledIfExpectedRuns_thenWritesOnlyMatchingAndClassifiesStatuses() {
+        val written = ComponentName("com.example", "com.example.Written")
+        val already = ComponentName("com.example", "com.example.Already")
+        val drifted = ComponentName("com.example", "com.example.Drifted")
+        val unknown = ComponentName("com.example", "com.example.Unknown")
+        pm.componentSettings[written to WORK.value] = COMPONENT_ENABLED_STATE_DEFAULT
+        pm.componentSettings[already to WORK.value] = COMPONENT_ENABLED_STATE_DISABLED
+        pm.componentSettings[drifted to WORK.value] = COMPONENT_ENABLED_STATE_ENABLED
+        pm.componentSettings[unknown to WORK.value] = COMPONENT_ENABLED_STATE_DISABLED_USER
+
+        val call = SetComponentEnabledIfExpected(
+            components = listOf(written, already, drifted, unknown),
+            expectedStates = listOf(
+                COMPONENT_ENABLED_STATE_DEFAULT,
+                COMPONENT_ENABLED_STATE_DEFAULT,
+                COMPONENT_ENABLED_STATE_DEFAULT,
+                COMPONENT_ENABLED_STATE_DEFAULT,
+            ),
+            newState = COMPONENT_ENABLED_STATE_DISABLED,
+            user = WORK,
+        )
+        val roundTripped = unmarshallCall(marshallCall(call)) as SetComponentEnabledIfExpected
+        assertThat(roundTripped.retryable).isFalse()
+        assertThat(SetComponentEnabledSettings(listOf(written), COMPONENT_ENABLED_STATE_DISABLED, WORK).retryable).isFalse()
+        val statuses = roundTripped.run(system)
+
+        assertThat(statuses).containsExactly(
+            ExpectedPmWriteStatus.WRITTEN,
+            ExpectedPmWriteStatus.ALREADY_AT_TARGET,
+            ExpectedPmWriteStatus.DRIFTED,
+            ExpectedPmWriteStatus.UNKNOWN_CURRENT,
+        ).inOrder()
+        assertThat(pm.componentSettings[written to WORK.value]).isEqualTo(COMPONENT_ENABLED_STATE_DISABLED)
+        assertThat(pm.componentSettings[drifted to WORK.value]).isEqualTo(COMPONENT_ENABLED_STATE_ENABLED)
+        assertThat(pm.componentSettings[unknown to WORK.value]).isEqualTo(COMPONENT_ENABLED_STATE_DISABLED_USER)
+    }
+
+    @Test
     fun givenNotAComponentSetting_whenCreated_thenRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             SetComponentEnabledIfCurrent(COMPONENT, WORK, COMPONENT_ENABLED_STATE_DISABLED_USER, COMPONENT_ENABLED_STATE_DEFAULT)

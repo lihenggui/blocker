@@ -30,6 +30,7 @@ data class ManifestReceiver(
     override val icon: String? = null,
     override val enabled: Boolean = true,
     override val exported: Boolean = false,
+    override val exportedExplicit: Boolean? = null,
     override val permission: String? = null,
     override val process: String? = null,
     override val metaData: List<ManifestMetaData> = emptyList(),

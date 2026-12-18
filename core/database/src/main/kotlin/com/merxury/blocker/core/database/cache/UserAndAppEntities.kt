@@ -37,6 +37,7 @@ data class DeviceUserEntity(
     val kind: UserKind,
     @ColumnInfo(name = "parent_id") val parentId: Int?,
     val running: Boolean,
+    val unlocked: Boolean? = null,
 )
 
 fun DeviceUserEntity.asExternalModel() = DeviceUser(
@@ -45,6 +46,7 @@ fun DeviceUserEntity.asExternalModel() = DeviceUser(
     kind = kind,
     parent = parentId?.let(::UserId),
     running = running,
+    unlocked = unlocked,
 )
 
 fun DeviceUser.asEntity() = DeviceUserEntity(
@@ -53,6 +55,7 @@ fun DeviceUser.asEntity() = DeviceUserEntity(
     kind = kind,
     parentId = parent?.value,
     running = running,
+    unlocked = unlocked,
 )
 
 /**
@@ -93,6 +96,7 @@ data class AppEntity(
     @ColumnInfo(name = "last_update_time") val lastUpdateTime: Instant,
     @ColumnInfo(name = "min_sdk") val minSdk: Int,
     @ColumnInfo(name = "target_sdk") val targetSdk: Int,
+    @ColumnInfo(name = "is_suspended", defaultValue = "0") val isSuspended: Boolean = false,
 )
 
 fun AppEntity.asExternalModel() = InstalledApp(
@@ -110,6 +114,7 @@ fun AppEntity.asExternalModel() = InstalledApp(
     lastUpdateTime = lastUpdateTime,
     minSdk = minSdk,
     targetSdk = targetSdk,
+    isSuspended = isSuspended,
 )
 
 fun InstalledApp.asEntity() = AppEntity(
@@ -128,4 +133,5 @@ fun InstalledApp.asEntity() = AppEntity(
     lastUpdateTime = lastUpdateTime,
     minSdk = minSdk,
     targetSdk = targetSdk,
+    isSuspended = isSuspended,
 )

@@ -27,6 +27,7 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlFailure
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
@@ -38,7 +39,13 @@ import javax.inject.Inject
  * the app itself or of the system, and what a reset of the PackageManager settings undoes.
  *
  * ## Who writes
- * - Component control journals each intended PM disable before sending it under the package lock.
+ * - Component control prepares each intended PM disable with its live prior setting and
+ *   installation stamp before sending it under the package lock, replacing any stale record when
+ *   the live setting is no longer [PmSetting.DISABLED].
+ * - Once read-back confirms [PmSetting.DISABLED], component control writes a confirmation token.
+ *   Unconfirmed prepared records (non-null [PmBlockRecordEntity.previousSetting] with null
+ *   [PmBlockRecordEntity.confirmedToken]) are excluded from [observe] and [of] so Reset PM never
+ *   acts on an interrupted write whose outcome is uncertain.
  * - [afterControl] prunes the journal from read-back under the same lock. A reset also drops
  *   blocks the system refuses to clear even under root or the system UID.
  * - Component control can take over an existing block verified as belonging to wake protection.
@@ -55,27 +62,109 @@ import javax.inject.Inject
 class PmBlockRecords @Inject constructor(
     private val dao: PmBlockRecordDao,
 ) {
-    /** Observes Blocker's PackageManager blocks of [user]. */
-    internal fun observe(user: UserId) = dao.observeByUser(user.value).map { rows -> rows.map { it.asKey() }.toSet() }
+    /** Observes confirmed or legacy PackageManager blocks of [user]. */
+    internal fun observe(user: UserId): Flow<Set<ComponentKey>> = dao.observeByUser(user.value).map { rows ->
+        rows.filter { it.isConfirmedOrLegacy }.map { it.asKey() }.toSet()
+    }
 
-    /** The recorded components of [user], by package and class name. */
-    suspend fun of(user: UserId): List<ComponentKey> = dao.getByUser(user.value).map { it.asKey() }
+    /** Observes every stored PM block record of [user], including unconfirmed prepared writes. */
+    fun observeRecords(user: UserId): Flow<List<PmBlockRecordEntity>> = dao.observeByUser(user.value)
 
-    /** Journals [keys] as Blocker claims the PM block; a recorded key keeps its time. */
+    /** Confirmed or legacy recorded components of [user], by package and class name. */
+    suspend fun of(user: UserId): List<ComponentKey> = dao.getByUser(user.value).filter { it.isConfirmedOrLegacy }.map { it.asKey() }
+
+    /** Every stored PM block record of [user], including unconfirmed prepared writes. */
+    suspend fun recordsOf(user: UserId): List<PmBlockRecordEntity> = dao.getByUser(user.value)
+
+    /** Every package that has any PM block record (including unconfirmed) for [user]. */
+    internal suspend fun allPackageNames(user: UserId): Set<String> = dao.getByUser(user.value).mapTo(mutableSetOf()) { it.packageName }
+
+    /** Journals [keys] as Blocker claims an existing/legacy PM block; a recorded key keeps its time. */
     suspend fun record(keys: Collection<ComponentKey>) {
         recordNew(keys)
     }
 
+    /** Inserts legacy PM block claims without modifying any existing row (confirmed, legacy or prepared). */
     internal suspend fun recordNew(keys: Collection<ComponentKey>): List<PmBlockRecordEntity> {
         if (keys.isEmpty()) return emptyList()
-        // Two claims in the same clock tick must still be distinguishable by snapshot undo.
-        val now = lastRecordedAt.updateAndGet { maxOf(System.currentTimeMillis(), it + 1) }
-        val records = keys.map { PmBlockRecordEntity(it.id.packageName, it.id.className, it.userId.value, now) }
+        val now = nextTimestamp()
+        val records = keys.distinct().map { PmBlockRecordEntity(it.id.packageName, it.id.className, it.userId.value, now) }
         val inserted = dao.insertOrIgnore(records)
         return records.filterIndexed { index, _ -> inserted[index] != -1L }
     }
 
+    /**
+     * Claims verified Wake-owned blocks under the package lock, binding each record to
+     * [installationStamp] and [confirmedToken]: inserts when absent, or atomically promotes an
+     * unconfirmed prepared row (`previous_setting IS NOT NULL AND confirmed_token IS NULL`)
+     * without ever overwriting a confirmed or existing legacy claim.
+     */
+    internal suspend fun takeOverWakeBlocks(
+        keys: Collection<ComponentKey>,
+        installationStamp: String,
+        confirmedToken: String,
+    ): List<PmBlockRecordEntity> {
+        if (keys.isEmpty()) return emptyList()
+        val now = nextTimestamp()
+        val candidates = keys.distinct().map {
+            PmBlockRecordEntity(
+                packageName = it.id.packageName,
+                className = it.id.className,
+                userId = it.userId.value,
+                recordedAt = now,
+                previousSetting = null,
+                installationStamp = installationStamp,
+                confirmedToken = confirmedToken,
+            )
+        }
+        val inserted = dao.insertOrIgnore(candidates)
+        val added = mutableListOf<PmBlockRecordEntity>()
+        val existing = mutableListOf<PmBlockRecordEntity>()
+        candidates.forEachIndexed { index, candidate ->
+            if (inserted[index] != -1L) added += candidate else existing += candidate
+        }
+        if (existing.isNotEmpty()) added += dao.promoteUnconfirmedForTakeover(existing)
+        return added
+    }
+
+    /**
+     * Journals a new PM disable before the system call, recording the live prior [PmSetting] and
+     * [installationStamp] with a null confirmation token. Because every component in [before] was
+     * verified under the package lock to be not currently disabled, any older claim for that
+     * component is stale and is replaced atomically.
+     */
+    internal suspend fun prepareBlock(
+        app: AppKey,
+        before: Map<ComponentId, PmSetting>,
+        installationStamp: String?,
+    ): List<PmBlockRecordEntity> {
+        val eligible = before.filterValues { it == PmSetting.DEFAULT || it == PmSetting.ENABLED }
+        if (eligible.isEmpty()) return emptyList()
+        val now = nextTimestamp()
+        val records = eligible.map { (id, previous) ->
+            PmBlockRecordEntity(
+                packageName = app.packageName,
+                className = id.className,
+                userId = app.userId.value,
+                recordedAt = now,
+                previousSetting = previous,
+                installationStamp = installationStamp,
+                confirmedToken = null,
+            )
+        }
+        dao.upsert(records)
+        return records
+    }
+
+    /** Confirms prepared [records] with [token] once read-back verifies [PmSetting.DISABLED]. */
+    internal suspend fun confirm(records: List<PmBlockRecordEntity>, token: String): List<PmBlockRecordEntity> {
+        if (records.isEmpty()) return emptyList()
+        return dao.confirm(records, token)
+    }
+
     internal suspend fun recordsFor(app: AppKey): List<PmBlockRecordEntity> = dao.getByPackage(app.packageName, app.userId.value)
+
+    private fun nextTimestamp(): Long = lastRecordedAt.updateAndGet { maxOf(System.currentTimeMillis(), it + 1) }
 
     /** Drops only claims still matching those made by the operation being undone. */
     internal suspend fun forgetIfUnchanged(records: Collection<PmBlockRecordEntity>) {
@@ -93,8 +182,9 @@ class PmBlockRecords @Inject constructor(
 
     suspend fun forgetUser(user: UserId) = dao.deleteByUser(user.value)
 
-    /** Checks whether Blocker owns this block. Call under the package lock. */
-    suspend fun contains(key: ComponentKey): Boolean = dao.getByPackage(key.id.packageName, key.userId.value).any { it.className == key.id.className }
+    /** Checks whether Blocker holds a confirmed or legacy block for [key]. Call under the package lock. */
+    suspend fun contains(key: ComponentKey): Boolean = dao.getByPackage(key.id.packageName, key.userId.value)
+        .any { it.className == key.id.className && it.isConfirmedOrLegacy }
 
     /** Drops confirmed clears, and permanently refused clears during Reset PM. */
     suspend fun afterControl(event: ControlEvent.PackageDone, forgetRefusedPmBlocks: Boolean) {

@@ -270,6 +270,157 @@ class OperationHistoryDaoTest {
         }
     }
 
+    @Test
+    fun givenSameOperationWritesIfwThenPmBlock_whenMerged_thenPmClaimTokenIsPersistedAndUpdatedOnReblock() = runTest {
+        val ifwBlock = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED),
+        )
+        val id = dao.insertOperation(operation(100), listOf(ifwBlock.asEntity()))
+
+        val pmBlock = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+        ).copy(operationId = id, pmClaimToken = "tok-1")
+        dao.insertEntries(listOf(pmBlock.asEntity()))
+        assertThat(dao.getEntries(id).single().asExternalModel()).isEqualTo(
+            pmBlock.copy(before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED)),
+        )
+
+        // Subsequent IFW-only change in the same operation preserves tok-1.
+        val ifwUnblock = entry(
+            before = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(operationId = id, pmClaimToken = null)
+        dao.insertEntries(listOf(ifwUnblock.asEntity()))
+        assertThat(dao.getEntries(id).single().asExternalModel()).isEqualTo(
+            entry(
+                before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+                after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+            ).copy(operationId = id, pmClaimToken = "tok-1"),
+        )
+
+        // A later PM re-block replaces the token with tok-2.
+        val pmUnblock = entry(
+            before = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(operationId = id, pmClaimToken = null)
+        val pmReblock = entry(
+            before = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(operationId = id, pmClaimToken = "tok-2")
+        dao.insertEntries(listOf(pmUnblock.asEntity(), pmReblock.asEntity()))
+        assertThat(dao.getEntries(id).single().asExternalModel().pmClaimToken).isEqualTo("tok-2")
+    }
+
+    @Test
+    fun givenSameOperationOnlyChangesIfwWhilePmDiffersExternally_whenMerged_thenUntouchedPmIsNotAbsorbed() = runTest {
+        val first = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED),
+        )
+        val id = dao.insertOperation(operation(100), listOf(first.asEntity()))
+        val second = entry(
+            before = ControlState(PmSetting.ENABLED, IfwBlock.BLOCKED),
+            after = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(operationId = id)
+
+        dao.insertEntries(listOf(second.asEntity()))
+
+        // Net IFW change returned to NOT_BLOCKED and PM was never changed by this operation.
+        assertThat(dao.getEntries(id)).isEmpty()
+    }
+
+    @Test
+    fun givenSameOperationIfwThenExternalPmEnableThenPmBlock_whenMerged_thenFirstPmBeforeIsEnabled() = runTest {
+        val ifwBlock = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED),
+        )
+        val id = dao.insertOperation(operation(100), listOf(ifwBlock.asEntity()))
+
+        // External app changed PM to ENABLED before the same operation disables PM.
+        val pmBlock = entry(
+            before = ControlState(PmSetting.ENABLED, IfwBlock.BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+        ).copy(operationId = id, pmClaimToken = "tok-1")
+        dao.insertEntries(listOf(pmBlock.asEntity()))
+
+        assertThat(dao.getEntries(id).single().asExternalModel()).isEqualTo(
+            entry(
+                before = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+                after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+            ).copy(operationId = id, pmClaimToken = "tok-1"),
+        )
+    }
+
+    @Test
+    fun givenSameOperationPmBlockThenIfwBlockWithUnknownPmReadBack_whenMerged_thenPmStateAndTokenArePreserved() = runTest {
+        val pmBlock = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(pmClaimToken = "tok-keep")
+        val id = dao.insertOperation(operation(100), listOf(pmBlock.asEntity()))
+
+        // Subsequent IFW block in the same operation observes PM=UNKNOWN on read-back and IFW=CONDITIONAL->BLOCKED.
+        val ifwBlock = entry(
+            before = ControlState(PmSetting.DISABLED, IfwBlock.CONDITIONAL),
+            after = ControlState(PmSetting.UNKNOWN, IfwBlock.BLOCKED),
+        ).copy(operationId = id, pmClaimToken = null)
+        dao.insertEntries(listOf(ifwBlock.asEntity()))
+
+        assertThat(dao.getEntries(id).single().asExternalModel()).isEqualTo(
+            entry(
+                before = ControlState(PmSetting.DEFAULT, IfwBlock.CONDITIONAL),
+                after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+            ).copy(operationId = id, pmClaimToken = "tok-keep"),
+        )
+    }
+
+    @Test
+    fun givenSameOperationIfwWithUnknownPmThenPmBlock_whenMerged_thenBaselineBeforePmIsReplaced() = runTest {
+        val ifwBlock = entry(
+            before = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.UNKNOWN, IfwBlock.BLOCKED),
+        )
+        val id = dao.insertOperation(operation(100), listOf(ifwBlock.asEntity()))
+
+        // External app changed PM to DEFAULT before the same operation disables PM.
+        val pmBlock = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+        ).copy(operationId = id, pmClaimToken = "tok-2", installationStamp = "2000/sig")
+        dao.insertEntries(listOf(pmBlock.asEntity()))
+
+        assertThat(dao.getEntries(id).single().asExternalModel()).isEqualTo(
+            entry(
+                before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+                after = ControlState(PmSetting.DISABLED, IfwBlock.BLOCKED),
+            ).copy(operationId = id, pmClaimToken = "tok-2", installationStamp = "2000/sig"),
+        )
+    }
+
+    @Test
+    fun givenSameOperationWritesPmBlocksAcrossTwoInstallations_whenMerged_thenBaselineAndClaimAreInvalidated() = runTest {
+        val installA = entry(
+            before = ControlState(PmSetting.ENABLED, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(pmClaimToken = "tok-a", installationStamp = "1000/install-a")
+        val id = dao.insertOperation(operation(100), listOf(installA.asEntity()))
+
+        val installB = entry(
+            before = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+            after = ControlState(PmSetting.DISABLED, IfwBlock.NOT_BLOCKED),
+        ).copy(operationId = id, pmClaimToken = "tok-b", installationStamp = "2000/install-b")
+        dao.insertEntries(listOf(installB.asEntity()))
+
+        val merged = dao.getEntries(id).single().asExternalModel()
+        assertThat(merged.before.pm).isEqualTo(PmSetting.UNKNOWN)
+        assertThat(merged.after.pm).isEqualTo(PmSetting.DISABLED)
+        assertThat(merged.pmClaimToken).isNull()
+        assertThat(merged.installationStamp).isNull()
+    }
+
     private fun operation(timestamp: Long, source: OperationSource = OperationSource.APP_DETAIL, ref: String? = null) = OperationEntity(timestamp = Instant.fromEpochMilliseconds(timestamp), source = source, ref = ref)
 
     private fun entry(

@@ -22,7 +22,9 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.system.DeviceUser
+import com.merxury.blocker.core.model.system.InstalledApkSet
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.model.system.PlatformActivityDeclaration
 import com.merxury.blocker.core.model.system.ReadResult
 import kotlin.time.Instant
 
@@ -52,6 +54,25 @@ interface SystemPackageReader {
      * is the same for every user that has the app; the user only says where to look it up.
      */
     suspend fun declarations(app: AppKey): ReadResult<List<ComponentDeclaration>>
+
+    /**
+     * The installed base and split APK paths of [app] for [app.userId], together with its package
+     * revision. Reads strictly for [app.userId] and never substitutes another user's paths.
+     */
+    suspend fun installedApkSet(app: AppKey): ReadResult<InstalledApkSet>
+
+    /**
+     * The installed APK sets of every package installed for [user], keyed by package name. A null
+     * value indicates the package is installed for [user] but its APK paths could not be read.
+     */
+    suspend fun installedApkSets(user: UserId): ReadResult<Map<String, InstalledApkSet?>>
+
+    /**
+     * Activity and `<activity-alias>` declarations reported by PackageManager's `GET_ACTIVITIES`
+     * for [app], including [PlatformActivityDeclaration.splitName] (API 26+) and
+     * [PlatformActivityDeclaration.targetActivity]. Never falls back to base-APK-only parsing.
+     */
+    suspend fun activityDeclarations(app: AppKey): ReadResult<List<PlatformActivityDeclaration>>
 
     /**
      * The PackageManager setting of each of [components] for the user of [app]. A component whose

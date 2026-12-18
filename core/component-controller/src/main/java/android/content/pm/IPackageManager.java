@@ -17,6 +17,7 @@
 package android.content.pm;
 
 import android.content.ComponentName;
+import android.content.Intent;
 import android.os.*;
 import androidx.annotation.RequiresApi;
 import java.util.List;
@@ -39,6 +40,15 @@ public interface IPackageManager extends IInterface {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     PackageInfo getPackageInfo(String packageName, long flags, int userId)
+            throws RemoteException;
+
+    ParceledListSlice<ResolveInfo> queryIntentActivities(
+            Intent intent, String resolvedType, int flags, int userId)
+            throws RemoteException;
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    ParceledListSlice<ResolveInfo> queryIntentActivities(
+            Intent intent, String resolvedType, long flags, int userId)
             throws RemoteException;
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

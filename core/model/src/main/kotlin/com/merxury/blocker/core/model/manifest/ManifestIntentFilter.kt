@@ -31,4 +31,7 @@ data class ManifestIntentFilter(
     val data: List<IntentFilterData> = emptyList(),
     val priority: Int? = null,
     val autoVerify: Boolean = false,
+    val label: String? = null,
+    val icon: String? = null,
+    val hasUnsupportedAttributes: Boolean = false,
 )

@@ -22,14 +22,18 @@ import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlResult
+import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
+import com.merxury.blocker.core.model.system.ReadFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -241,8 +245,8 @@ class ComponentControlOrderTest {
         val persisted = mutableListOf<ControlEvent.PackageDone>()
         val journal = mutableSetOf<ComponentId>()
         val persistence = object : ComponentControlPersistence {
-            override suspend fun beforePmBlock(app: AppKey, components: Collection<ComponentId>) {
-                journal += components
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) {
+                journal += before.keys
             }
 
             override suspend fun afterPackage(event: ControlEvent.PackageDone, alreadyDisabled: Set<ComponentId>, before: Map<ComponentId, ControlState>) {
@@ -314,13 +318,289 @@ class ComponentControlOrderTest {
         assertThat(fixture.executor.calls.flatMap { call -> call.components.map { it.className } }).containsExactly(MAIN.id.className)
         assertThat(fixture.pm(SYNC)).isEqualTo(PmSetting.DEFAULT)
     }
+
+    @Test
+    fun givenIdentityChangesDuringBeforePmBlock_whenBlocking_thenSkipsPmWrite() = runTest {
+        var identityIntact = true
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean = identityIntact
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) {
+                // Reinstall happens while persisting prepared block records.
+                identityIntact = false
+            }
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) = Unit
+        }
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN), persistence = persistence).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(fixture.executor.calls).isEmpty()
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(done.outcomes.single().result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(fixture.pm(MAIN)).isEqualTo(PmSetting.DEFAULT)
+    }
+
+    @Test
+    fun givenIdentityChangesBetweenPerComponentPmWrites_whenBlocking_thenStopsBeforeMutatingRemainingComponents() = runTest {
+        var identityIntact = true
+        val protected = declaration("Protected")
+        fixture.system.protected += protected.id
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean = identityIntact
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) = Unit
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) = Unit
+        }
+        fixture.system.beforeSet = { call ->
+            if (call.components.singleOrNull()?.className == MAIN.id.className) {
+                // Package is reinstalled immediately after the first per-component PM call.
+                identityIntact = false
+            }
+        }
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN, SYNC, protected), persistence = persistence).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+        val byId = done.outcomes.associateBy { it.key.id }
+
+        val singleCalls = fixture.executor.calls.filter { it.components.size == 1 }.map { it.components.single().className }
+        assertThat(singleCalls).containsExactly(MAIN.id.className)
+        assertThat(byId.getValue(SYNC.id).result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(done.pmWrites).doesNotContain(SYNC.id)
+        assertThat(fixture.pm(SYNC)).isEqualTo(PmSetting.DEFAULT)
+    }
+
+    @Test
+    fun givenComponentChangesDuringPerComponentGuardedBlock_whenBlocking_thenRecheckSkipsChangedComponent() = runTest {
+        val protected = declaration("Protected")
+        fixture.system.protected += protected.id
+        fixture.system.beforeSet = { call ->
+            if (call.components.singleOrNull()?.className == MAIN.id.className) {
+                // App itself disables SYNC while MAIN is being written.
+                fixture.system.settings[OWNER to SYNC.id] = PmSetting.DISABLED
+            }
+        }
+
+        val request = block(PM_ONLY, MAIN, SYNC, protected).copy(expectedPm = PmSetting.DEFAULT)
+        val events = fixture.control.apply(request).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+        val byId = done.outcomes.associateBy { it.key.id }
+
+        val singleCalls = fixture.executor.calls.filter { it.components.size == 1 }.map { it.components.single().className }
+        assertThat(singleCalls).containsExactly(MAIN.id.className, protected.id.className)
+        assertThat(byId.getValue(SYNC.id).result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(done.pmWrites).doesNotContain(SYNC.id)
+        assertThat(fixture.pm(SYNC)).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenAppSelfDisablesDuringCanCommitPmWrite_whenBlocking_thenPrivilegedCallSkipsWriteAndExcludesFromPmWrites() = runTest {
+        var commitChecks = 0
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean {
+                commitChecks++
+                // During the final identity check right before the privileged write, the app disables MAIN itself.
+                if (commitChecks == 2) {
+                    fixture.system.settings[OWNER to MAIN.id] = PmSetting.DISABLED
+                }
+                return true
+            }
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) = Unit
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) = Unit
+        }
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN), persistence = persistence).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(commitChecks).isEqualTo(2)
+        assertThat(fixture.executor.calls).isEmpty()
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(fixture.pm(MAIN)).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenAppSelfDisablesComponentDuringUnguardedPerComponentBlock_whenBlocking_thenSkipsWriteAndExcludesFromPmWrites() = runTest {
+        val protected = declaration("Protected")
+        fixture.system.protected += protected.id
+        fixture.system.beforeSet = { call ->
+            if (call.components.singleOrNull()?.className == MAIN.id.className) {
+                // App itself disables SYNC before Blocker's unguarded BLOCK reaches it.
+                fixture.system.settings[OWNER to SYNC.id] = PmSetting.DISABLED
+            }
+        }
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN, SYNC, protected)).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        val singleCalls = fixture.executor.calls.filter { it.components.size == 1 }.map { it.components.single().className }
+        assertThat(singleCalls).containsExactly(MAIN.id.className, protected.id.className)
+        assertThat(done.pmWrites).containsExactly(MAIN.id)
+        assertThat(fixture.pm(SYNC)).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenAppChangesDisabledToEnabledDuringCanCommitPmWrite_whenUnblocking_thenPrivilegedCallPreservesEnabled() = runTest {
+        val shippedOff = declaration("ShippedOff", enabledInManifest = false)
+        fixture.system.settings[OWNER to shippedOff.id] = PmSetting.DISABLED
+        var commitChecks = 0
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean {
+                commitChecks++
+                // During the final identity check right before UNBLOCK, the app explicitly enables the component.
+                if (commitChecks == 2) {
+                    fixture.system.settings[OWNER to shippedOff.id] = PmSetting.ENABLED
+                }
+                return true
+            }
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) = Unit
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) = Unit
+        }
+
+        val events = fixture.control.apply(unblock(shippedOff, layers = PM_ONLY), persistence = persistence).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(commitChecks).isEqualTo(2)
+        assertThat(fixture.executor.calls).isEmpty()
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(fixture.pm(shippedOff)).isEqualTo(PmSetting.ENABLED)
+    }
+
+    @Test
+    fun givenMixedKnownAndUnknownUnblock_whenUnknownProtectedOrIdentityChanges_thenKnownWritePreservedAndGroupsIsolated() = runTest {
+        fixture.system.settings[OWNER to MAIN.id] = PmSetting.DISABLED
+        fixture.system.settings[OWNER to SYNC.id] = PmSetting.UNKNOWN
+        fixture.system.protected += SYNC.id
+        var identityIntact = true
+        val persistence = object : ComponentControlPersistence {
+            override suspend fun canCommitPmWrite(app: AppKey): Boolean = identityIntact
+
+            override suspend fun beforePmBlock(app: AppKey, before: Map<ComponentId, PmSetting>) = Unit
+
+            override suspend fun afterPackage(
+                event: ControlEvent.PackageDone,
+                alreadyDisabled: Set<ComponentId>,
+                before: Map<ComponentId, ControlState>,
+            ) = Unit
+        }
+        fixture.system.beforeSet = { call ->
+            if (call.components.singleOrNull()?.className == MAIN.id.className) {
+                // Reinstall happens between the known group and the unknown group.
+                identityIntact = false
+            }
+        }
+
+        val events = fixture.control.apply(unblock(MAIN, SYNC, layers = PM_ONLY), persistence = persistence).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+        val byId = done.outcomes.associateBy { it.key.id }
+
+        assertThat(fixture.executor.calls.flatMap { call -> call.components.map { it.className } })
+            .containsExactly(MAIN.id.className)
+        assertThat(done.pmWrites).containsExactly(MAIN.id)
+        assertThat(byId.getValue(SYNC.id).result).isEqualTo(ControlResult.SKIPPED)
+    }
+
+    @Test
+    fun givenDispatchedPmWriteFailsWithChannelUnavailableAfterApplying_whenBlockingWithBoth_thenReportsPmUncertainWrite() = runTest {
+        fixture.system.beforeSet = {
+            // Simulate root daemon applying DISABLED and crashing before returning the reply.
+            fixture.system.put(OWNER, SYNC.id, PmSetting.DISABLED)
+            fixture.system.callFailure = CallFailure.ChannelUnavailable
+        }
+
+        val events = fixture.control.apply(block(BOTH, SYNC)).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(done.pmUncertainWrites).containsExactly(SYNC.id)
+        assertThat(done.ifwWrites).containsExactly(SYNC.id)
+    }
+
+    @Test
+    fun givenBatchPmWriteFailsWithSystemErrorAfterApplying_whenBlocking_thenDoesNotRetryPerComponentAndReportsPmUncertainWrites() = runTest {
+        fixture.system.beforeSet = { call ->
+            // Simulate batch applying DISABLED to both components and failing with SystemError before reply.
+            call.components.forEach { fixture.system.put(OWNER, ComponentId(it.packageName, it.className), PmSetting.DISABLED) }
+            fixture.system.callFailure = CallFailure.SystemError("Reply lost")
+        }
+
+        val events = fixture.control.apply(block(BOTH, MAIN, SYNC)).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(fixture.executor.calls).hasSize(1)
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(done.pmUncertainWrites).containsExactly(MAIN.id, SYNC.id)
+        assertThat(done.ifwWrites).containsExactly(MAIN.id, SYNC.id)
+    }
+
+    @Test
+    fun givenPmWriteSucceedsButReadBackIsUnknown_whenBlocking_thenReportsPmUncertainWrite() = runTest {
+        var reads = 0
+        fixture.system.beforeRead = {
+            reads++
+            if (reads == 2) {
+                fixture.system.readFailure = ReadFailure.ChannelUnavailable
+            }
+        }
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN)).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(done.pmWrites).isEmpty()
+        assertThat(done.pmUncertainWrites).containsExactly(MAIN.id)
+    }
+
+    @Test
+    fun givenWriteObserverRejectsCanCommitPmWrite_whenBlockingPmOnly_thenAbortsBeforePmDispatchAndSkips() = runTest {
+        val seenIdentities = mutableListOf<PrivilegedIdentity?>()
+        val observer = WriteObserver().apply {
+            onCanCommit = { identity ->
+                seenIdentities += identity
+                identity == PrivilegedIdentity.ROOT
+            }
+        }
+        fixture.channel.mutableState.value = ChannelState.Ready(PrivilegedIdentity.SHELL)
+
+        val events = fixture.control.apply(block(PM_ONLY, MAIN), observer).toList()
+        val done = events.filterIsInstance<ControlEvent.PackageDone>().single()
+
+        assertThat(seenIdentities).containsExactly(PrivilegedIdentity.SHELL)
+        assertThat(fixture.executor.calls).isEmpty()
+        assertThat(observer.writes).isEmpty()
+        assertThat(done.outcomes.single().result).isEqualTo(ControlResult.SKIPPED)
+        assertThat(done.outcomes.single().failures[ControlLayer.PACKAGE_MANAGER]).isEqualTo(ControlFailure.StateNotConfirmed)
+    }
 }
 
 private class WriteObserver : ComponentWriteObserver {
     var allowed = true
+    var onCanCommit: (PrivilegedIdentity?) -> Boolean = { true }
     val writes = mutableListOf<List<ComponentId>>()
 
     override fun canStart(): Boolean = allowed
+
+    override suspend fun canCommitPmWrite(app: AppKey, identity: PrivilegedIdentity?): Boolean = onCanCommit(identity)
 
     override fun onWrite(components: Collection<ComponentId>) {
         writes += components.toList()

@@ -69,14 +69,31 @@ abstract class OperationHistoryDao {
         return id
     }
 
-    /** Keep the first before-state and the latest after-state for each component and user. */
+    /** Keep the first per-layer before-state and the latest per-layer after-state for each component and user. */
     @Transaction
     open suspend fun insertEntries(entries: List<OperationEntryEntity>) {
         val rowIds = insertNewEntries(entries)
         entries.forEachIndexed { index, entry ->
             // Room returns -1 for rows skipped on a primary key conflict.
             if (rowIds[index] == -1L) {
-                updateAfterState(entry.operationId, entry.userId, entry.packageName, entry.componentName, entry.afterPm, entry.afterIfw)
+                val pmChanged = entry.beforePm != entry.afterPm || entry.pmUncertain
+                val ifwChanged = entry.beforeIfw != entry.afterIfw || entry.ifwUncertain
+                updateAfterState(
+                    operationId = entry.operationId,
+                    userId = entry.userId,
+                    packageName = entry.packageName,
+                    componentName = entry.componentName,
+                    pmChanged = pmChanged,
+                    beforePm = entry.beforePm,
+                    afterPm = entry.afterPm,
+                    pmClaimToken = entry.pmClaimToken,
+                    installationStamp = entry.installationStamp,
+                    pmUncertain = entry.pmUncertain,
+                    ifwChanged = ifwChanged,
+                    beforeIfw = entry.beforeIfw,
+                    afterIfw = entry.afterIfw,
+                    ifwUncertain = entry.ifwUncertain,
+                )
             }
         }
         entries.map { it.operationId }.distinct().forEach { deleteUnchangedEntries(it) }
@@ -99,7 +116,46 @@ abstract class OperationHistoryDao {
 
     @Query(
         """
-        UPDATE operation_entry SET after_pm = :afterPm, after_ifw = :afterIfw
+        UPDATE operation_entry
+        SET before_pm = CASE
+                WHEN :pmChanged AND NOT (:afterPm = 'UNKNOWN' AND pm_claim_token IS NOT NULL) THEN
+                    CASE
+                        WHEN before_pm = after_pm OR after_pm = 'UNKNOWN' THEN :beforePm
+                        WHEN (installation_stamp IS NOT NULL OR :installationStamp IS NOT NULL)
+                            AND (installation_stamp IS NULL OR :installationStamp IS NULL OR installation_stamp != :installationStamp)
+                            THEN 'UNKNOWN'
+                        ELSE before_pm
+                    END
+                ELSE before_pm
+            END,
+            after_pm = CASE WHEN :pmChanged AND NOT (:afterPm = 'UNKNOWN' AND pm_claim_token IS NOT NULL) THEN :afterPm ELSE after_pm END,
+            before_ifw = CASE WHEN :ifwChanged AND (before_ifw = after_ifw OR after_ifw = 'UNKNOWN') THEN :beforeIfw ELSE before_ifw END,
+            after_ifw = CASE WHEN :ifwChanged THEN :afterIfw ELSE after_ifw END,
+            pm_claim_token = CASE
+                WHEN :pmChanged AND NOT (:afterPm = 'UNKNOWN' AND pm_claim_token IS NOT NULL) THEN
+                    CASE
+                        WHEN before_pm != after_pm AND after_pm != 'UNKNOWN'
+                            AND (installation_stamp IS NOT NULL OR :installationStamp IS NOT NULL)
+                            AND (installation_stamp IS NULL OR :installationStamp IS NULL OR installation_stamp != :installationStamp)
+                            THEN NULL
+                        WHEN :afterPm = 'DISABLED' THEN :pmClaimToken
+                        ELSE NULL
+                    END
+                ELSE pm_claim_token
+            END,
+            installation_stamp = CASE
+                WHEN :pmChanged AND NOT (:afterPm = 'UNKNOWN' AND pm_claim_token IS NOT NULL) AND :afterPm != 'UNKNOWN' THEN
+                    CASE
+                        WHEN before_pm != after_pm AND after_pm != 'UNKNOWN'
+                            AND (installation_stamp IS NOT NULL OR :installationStamp IS NOT NULL)
+                            AND (installation_stamp IS NULL OR :installationStamp IS NULL OR installation_stamp != :installationStamp)
+                            THEN NULL
+                        ELSE :installationStamp
+                    END
+                ELSE installation_stamp
+            END,
+            pm_uncertain = CASE WHEN :pmUncertain THEN 1 ELSE pm_uncertain END,
+            ifw_uncertain = CASE WHEN :ifwUncertain THEN 1 ELSE ifw_uncertain END
         WHERE operation_id = :operationId AND user_id = :userId AND package_name = :packageName AND component_name = :componentName
         """,
     )
@@ -108,11 +164,19 @@ abstract class OperationHistoryDao {
         userId: Int,
         packageName: String,
         componentName: String,
+        pmChanged: Boolean,
+        beforePm: PmSetting,
         afterPm: PmSetting,
+        pmClaimToken: String?,
+        installationStamp: String?,
+        pmUncertain: Boolean,
+        ifwChanged: Boolean,
+        beforeIfw: IfwBlock,
         afterIfw: IfwBlock,
+        ifwUncertain: Boolean,
     )
 
-    @Query("DELETE FROM operation_entry WHERE operation_id = :operationId AND before_pm = after_pm AND before_ifw = after_ifw")
+    @Query("DELETE FROM operation_entry WHERE operation_id = :operationId AND before_pm = after_pm AND before_ifw = after_ifw AND pm_uncertain = 0 AND ifw_uncertain = 0")
     protected abstract suspend fun deleteUnchangedEntries(operationId: Long)
 
     @Query("UPDATE operation SET undone_by_operation_id = :undoOperationId WHERE id IN (:operationIds)")

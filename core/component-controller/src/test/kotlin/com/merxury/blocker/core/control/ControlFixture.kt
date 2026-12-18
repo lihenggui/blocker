@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.control
 
+import android.content.ComponentName
 import android.content.pm.PackageManager
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -33,12 +34,16 @@ import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.system.DeviceUser
+import com.merxury.blocker.core.model.system.InstalledApkSet
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.model.system.PlatformActivityDeclaration
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedCall
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.privileged.PrivilegedExecutor
+import com.merxury.blocker.core.privileged.calls.ExpectedPmWriteStatus
+import com.merxury.blocker.core.privileged.calls.SetComponentEnabledIfExpected
 import com.merxury.blocker.core.privileged.calls.SetComponentEnabledSettings
 import com.merxury.blocker.core.system.PackageRevision
 import com.merxury.blocker.core.system.SystemPackageReader
@@ -192,7 +197,38 @@ internal class FakeExecutor(private val system: FakePmSystem, private val channe
     @Suppress("UNCHECKED_CAST")
     override suspend fun <R> executeIfReady(call: PrivilegedCall<R>): CallResult<R> {
         val ready = channel.state.value as? ChannelState.Ready ?: return CallResult.Failure(CallFailure.ChannelUnavailable)
+        if (call is SetComponentEnabledIfExpected) {
+            val statuses = IntArray(call.components.size)
+            val toWrite = mutableListOf<ComponentName>()
+            call.components.forEachIndexed { index, component ->
+                val id = ComponentId(component.packageName, component.className)
+                val current = system.setting(call.user, id)
+                val expected = call.expectedStates[index].toPmSetting()
+                val target = call.newState.toPmSetting()
+                statuses[index] = when (current) {
+                    expected -> {
+                        toWrite += component
+                        ExpectedPmWriteStatus.WRITTEN
+                    }
+
+                    target -> ExpectedPmWriteStatus.ALREADY_AT_TARGET
+
+                    PmSetting.UNKNOWN -> ExpectedPmWriteStatus.UNKNOWN_CURRENT
+
+                    else -> ExpectedPmWriteStatus.DRIFTED
+                }
+            }
+            if (toWrite.isNotEmpty()) {
+                val writeResult = applySettings(ready, SetComponentEnabledSettings(toWrite, call.newState, call.user))
+                if (writeResult is CallResult.Failure) return writeResult
+            }
+            return CallResult.Success(statuses.toList()) as CallResult<R>
+        }
         val set = call as? SetComponentEnabledSettings ?: error("Unexpected call $call")
+        return applySettings(ready, set) as CallResult<R>
+    }
+
+    private suspend fun applySettings(ready: ChannelState.Ready, set: SetComponentEnabledSettings): CallResult<Unit> {
         calls += set
         val ids = set.components.map { ComponentId(it.packageName, it.className) }
         val setting = set.newState.toPmSetting()
@@ -207,7 +243,7 @@ internal class FakeExecutor(private val system: FakePmSystem, private val channe
         }
         if (failure != null) return CallResult.Failure(failure)
         if (!system.ignoreWrites) ids.forEach { system.put(set.user, it, setting) }
-        return CallResult.Success(Unit) as CallResult<R>
+        return CallResult.Success(Unit)
     }
 
     private fun Int.toPmSetting() = when (this) {
@@ -239,4 +275,10 @@ internal class FakeReader(private val system: FakePmSystem) : SystemPackageReade
     override suspend fun app(key: AppKey): ReadResult<InstalledApp> = error("Not used")
 
     override suspend fun declarations(app: AppKey): ReadResult<List<ComponentDeclaration>> = error("Not used")
+
+    override suspend fun installedApkSet(app: AppKey): ReadResult<InstalledApkSet> = error("Not used")
+
+    override suspend fun installedApkSets(user: UserId): ReadResult<Map<String, InstalledApkSet?>> = error("Not used")
+
+    override suspend fun activityDeclarations(app: AppKey): ReadResult<List<PlatformActivityDeclaration>> = error("Not used")
 }

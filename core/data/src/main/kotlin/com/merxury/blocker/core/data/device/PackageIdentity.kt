@@ -14,6 +14,13 @@ internal val packageSigningFlags get() = if (Build.VERSION.SDK_INT >= 28) Packag
 
 internal val PackageInfo.packageRevision get() = "${getVersionCode()}/$lastUpdateTime/$firstInstallTime"
 
+/**
+ * Compact installation identity combining install time and signing certificates, or null when
+ * signing certificates could not be read.
+ */
+internal val PackageInfo.installationStamp: String?
+    get() = packageSigners.takeIf { it.isNotEmpty() }?.let { "$firstInstallTime/$it" }
+
 @Suppress("DEPRECATION")
 internal val PackageInfo.packageSigners: String
     get() {

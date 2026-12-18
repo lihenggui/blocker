@@ -23,7 +23,7 @@
     <string name="feature_history_impl_source_search">Buscar</string>
     <string name="feature_history_impl_source_general_rule">Reglas generales</string>
     <string name="feature_history_impl_source_rule_detail">Detalles de la regla</string>
-    <string name="feature_history_impl_source_debloater">Simplificación de aplicaciones</string>
+    <string name="feature_history_impl_source_share_cleaner">Limpiador de compartir</string>
     <string name="feature_history_impl_source_provider">Otra aplicación</string>
     <string name="feature_history_impl_source_import_blocker">Importar reglas de Blocker</string>
     <string name="feature_history_impl_source_import_mat">Importar reglas de MyAndroidTools</string>

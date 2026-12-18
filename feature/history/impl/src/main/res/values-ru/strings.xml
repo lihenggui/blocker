@@ -23,7 +23,7 @@
     <string name="feature_history_impl_source_search">Поиск</string>
     <string name="feature_history_impl_source_general_rule">Общие правила</string>
     <string name="feature_history_impl_source_rule_detail">Сведения о правиле</string>
-    <string name="feature_history_impl_source_debloater">Оптимизация приложений</string>
+    <string name="feature_history_impl_source_share_cleaner">Очистка меню «Поделиться»</string>
     <string name="feature_history_impl_source_provider">Другое приложение</string>
     <string name="feature_history_impl_source_import_blocker">Импорт правил Blocker</string>
     <string name="feature_history_impl_source_import_mat">Импорт правил MyAndroidTools</string>

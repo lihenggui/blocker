@@ -23,7 +23,7 @@
     <string name="feature_history_impl_source_search">Tìm kiếm</string>
     <string name="feature_history_impl_source_general_rule">Quy tắc chung</string>
     <string name="feature_history_impl_source_rule_detail">Chi tiết quy tắc</string>
-    <string name="feature_history_impl_source_debloater">Tinh gọn ứng dụng</string>
+    <string name="feature_history_impl_source_share_cleaner">Dọn dẹp chia sẻ</string>
     <string name="feature_history_impl_source_provider">Ứng dụng khác</string>
     <string name="feature_history_impl_source_import_blocker">Nhập quy tắc Blocker</string>
     <string name="feature_history_impl_source_import_mat">Nhập quy tắc MyAndroidTools</string>

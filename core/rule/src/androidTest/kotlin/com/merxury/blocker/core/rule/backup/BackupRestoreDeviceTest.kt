@@ -20,6 +20,7 @@ import android.os.Build
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
+import com.merxury.blocker.core.data.device.PmBlockClaimIdentity
 import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
 import com.merxury.blocker.core.data.history.OperationRecorder
 import com.merxury.blocker.core.data.history.OperationScope
@@ -394,9 +395,14 @@ private class BeforeReset(
     private val delegate: ComponentStatusRepository,
     private val beforeReset: (List<ComponentDeclaration>) -> Unit,
 ) : ComponentStatusRepository by delegate {
-    override fun resetPmBlocks(user: UserId, components: List<ComponentDeclaration>, operation: OperationScope): Flow<ControlEvent> {
+    override fun resetPmBlocks(
+        user: UserId,
+        components: List<ComponentDeclaration>,
+        operation: OperationScope,
+        expectedClaims: Map<ComponentId, PmBlockClaimIdentity>,
+    ): Flow<ControlEvent> {
         beforeReset(components)
-        return delegate.resetPmBlocks(user, components, operation)
+        return delegate.resetPmBlocks(user, components, operation, expectedClaims)
     }
 }
 

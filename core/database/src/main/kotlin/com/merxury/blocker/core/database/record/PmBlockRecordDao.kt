@@ -45,6 +45,35 @@ abstract class PmBlockRecordDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertOrIgnore(records: List<PmBlockRecordEntity>): List<Long>
 
+    /** Stores [records], replacing any stale row for the same component and user. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsert(records: List<PmBlockRecordEntity>)
+
+    /** Marks the still-matching prepared [records] as confirmed with [token] in one transaction. */
+    @Transaction
+    open suspend fun confirm(records: List<PmBlockRecordEntity>, token: String): List<PmBlockRecordEntity> = records.mapNotNull { record ->
+        val updated = confirmOne(record.packageName, record.className, record.userId, record.recordedAt, token)
+        if (updated > 0) record.copy(confirmedToken = token) else null
+    }
+
+    /**
+     * Atomically promotes unconfirmed prepared rows (`previous_setting IS NOT NULL AND
+     * confirmed_token IS NULL`) into verified takeover claims bound to the installation stamp and
+     * confirmation token on each record. Never touches confirmed or already-legacy rows.
+     */
+    @Transaction
+    open suspend fun promoteUnconfirmedForTakeover(records: List<PmBlockRecordEntity>): List<PmBlockRecordEntity> = records.mapNotNull { record ->
+        val updated = promoteUnconfirmedOne(
+            record.packageName,
+            record.className,
+            record.userId,
+            record.recordedAt,
+            record.installationStamp,
+            record.confirmedToken,
+        )
+        if (updated > 0) record else null
+    }
+
     /** Removes the records with the keys of [records], whatever their time, in one transaction. */
     @Transaction
     open suspend fun delete(records: List<PmBlockRecordEntity>) {
@@ -73,4 +102,43 @@ abstract class PmBlockRecordDao {
 
     @Query("DELETE FROM pm_block_record WHERE package_name = :packageName AND class_name = :className AND user_id = :userId AND recorded_at = :recordedAt")
     protected abstract suspend fun deleteMatching(packageName: String, className: String, userId: Int, recordedAt: Long)
+
+    @Query(
+        """
+        UPDATE pm_block_record
+        SET confirmed_token = :token
+        WHERE package_name = :packageName
+            AND class_name = :className
+            AND user_id = :userId
+            AND recorded_at = :recordedAt
+            AND confirmed_token IS NULL
+        """,
+    )
+    protected abstract suspend fun confirmOne(
+        packageName: String,
+        className: String,
+        userId: Int,
+        recordedAt: Long,
+        token: String,
+    ): Int
+
+    @Query(
+        """
+        UPDATE pm_block_record
+        SET recorded_at = :recordedAt, previous_setting = NULL, installation_stamp = :installationStamp, confirmed_token = :confirmedToken
+        WHERE package_name = :packageName
+            AND class_name = :className
+            AND user_id = :userId
+            AND previous_setting IS NOT NULL
+            AND confirmed_token IS NULL
+        """,
+    )
+    protected abstract suspend fun promoteUnconfirmedOne(
+        packageName: String,
+        className: String,
+        userId: Int,
+        recordedAt: Long,
+        installationStamp: String?,
+        confirmedToken: String?,
+    ): Int
 }

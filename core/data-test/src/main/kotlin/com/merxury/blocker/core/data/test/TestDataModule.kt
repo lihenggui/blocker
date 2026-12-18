@@ -16,13 +16,12 @@
 
 package com.merxury.blocker.core.data.test
 
+import com.merxury.blocker.core.data.device.ActivityManifestRepository
 import com.merxury.blocker.core.data.device.AppManifestReader
 import com.merxury.blocker.core.data.device.AppRestrictionRepository
 import com.merxury.blocker.core.data.device.BackgroundUsageRepository
 import com.merxury.blocker.core.data.device.ComponentActions
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
-import com.merxury.blocker.core.data.device.DebloaterApk
-import com.merxury.blocker.core.data.device.DebloaterMetadataRepository
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
@@ -30,6 +29,7 @@ import com.merxury.blocker.core.data.device.PmBlockRecordSeeder
 import com.merxury.blocker.core.data.device.SdkCodeRepository
 import com.merxury.blocker.core.data.device.SdkCodeResult
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.device.ShareTargetRepository
 import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.di.DataModule
@@ -52,10 +52,8 @@ import com.merxury.blocker.core.data.wake.AutomaticWakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeReceiverResolver
 import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
-import com.merxury.blocker.core.model.component.AppKey
-import com.merxury.blocker.core.model.component.UserId
-import com.merxury.blocker.core.model.manifest.AndroidManifest
 import com.merxury.blocker.core.testing.repository.TestCatalogRepository
+import com.merxury.blocker.core.testing.repository.device.FakeActivityManifestRepository
 import com.merxury.blocker.core.testing.repository.device.FakeAppManifestReader
 import com.merxury.blocker.core.testing.repository.device.FakeAppRestrictionRepository
 import com.merxury.blocker.core.testing.repository.device.FakeBackgroundUsageRepository
@@ -64,6 +62,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserReposito
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakePmBlockRecordSeeder
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
+import com.merxury.blocker.core.testing.repository.device.FakeShareTargetRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSyncBlockRepository
 import com.merxury.blocker.core.testing.repository.sdkhook.FakeSdkHookRepository
 import com.merxury.blocker.core.testing.repository.wake.FakeAutomaticWakeBlockRepository
@@ -142,6 +141,12 @@ internal interface TestDataModule {
     @Binds
     fun bindsPmBlockRecordSeeder(seeder: FakePmBlockRecordSeeder): PmBlockRecordSeeder
 
+    @Binds
+    fun bindsActivityManifestRepository(repository: FakeActivityManifestRepository): ActivityManifestRepository
+
+    @Binds
+    fun bindsShareTargetRepository(repository: FakeShareTargetRepository): ShareTargetRepository
+
     companion object {
         @Provides
         @Singleton
@@ -179,12 +184,5 @@ internal interface TestDataModule {
 
         @Provides
         fun wakeReceiverResolver(): WakeReceiverResolver = WakeReceiverResolver { _, _ -> emptyList() }
-
-        @Provides
-        fun debloaterMetadataRepository(): DebloaterMetadataRepository = object : DebloaterMetadataRepository {
-            override suspend fun packageOrder(user: UserId): List<String> = emptyList()
-            override suspend fun apk(app: AppKey): DebloaterApk? = null
-            override suspend fun read(apk: DebloaterApk): AndroidManifest? = null
-        }
     }
 }
