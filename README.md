@@ -30,6 +30,17 @@ has the potential to be extended in the future.
 2. Easy to use
 3. Supports multiple control types
 
+## SDK and component catalog
+
+Blocker identifies third-party SDKs and displays component descriptions using data from
+[blocker-catalog](https://github.com/lihenggui/blocker-catalog). The app downloads catalog updates
+automatically, so newly added SDKs and component descriptions arrive without an app update.
+
+If an SDK is not recognized yet or a component description is missing or inaccurate, you can open
+an issue or contribute rules directly in
+[blocker-catalog](https://github.com/lihenggui/blocker-catalog) (manually or with an AI coding
+agent; see its [contributing guide](https://github.com/lihenggui/blocker-catalog/blob/main/CONTRIBUTING.md)).
+
 ## Introduction to different component controllers
 ### Package Manager
 

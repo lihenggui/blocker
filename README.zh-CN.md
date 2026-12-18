@@ -25,6 +25,12 @@ https://t.me/blockerandroid
 2. 易于使用，界面直观。
 3. 兼容多种方法禁用。
 
+## 规则与组件库
+
+Blocker 通过 [blocker-catalog](https://github.com/lihenggui/blocker-catalog) 识别应用内包含的第三方 SDK，并展示组件说明与禁用建议。规则库会在应用内自动更新，新增 SDK 支持或组件说明时无需升级客户端。
+
+如果你发现尚未收录的 SDK，或希望补充、修正组件说明，可以直接前往 [blocker-catalog](https://github.com/lihenggui/blocker-catalog) 提交 Issue 或 Pull Request（支持手动编辑，也支持使用 AI 编程助手辅助分析，详见仓库内的[贡献指南](https://github.com/lihenggui/blocker-catalog/blob/main/CONTRIBUTING.md)）。
+
 ## 三种控制模式介绍
 ### PM模式
 PM是Package Manager的简写，译为软件包管理器。其由Android操作系统提供，主要用于查询手机上已安装的应用详细信息、进行管理操作。其提供一个```setComponentEnabledSetting(ComponentName, int, int)```的接口，应用程序可以调用此接口来对自身组件进行状态控制。在正常模式下，调用此接口无法对第三方应用进行操控，对非本应用进行组件控制需要有signature等级的权限。
