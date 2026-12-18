@@ -33,6 +33,7 @@ graph TB
     :core:model[model]:::android-library
     :core:navigation[navigation]:::android-library
     :core:network[network]:::android-library
+    :core:sdk-hook-contract[sdk-hook-contract]:::jvm-library
     :core:system[system]:::android-library
     :core:ui[ui]:::android-library
     :core:wake[wake]:::android-library
@@ -52,6 +53,7 @@ graph TB
   :core:data -.-> :core:ifw-api
   :core:data --> :core:model
   :core:data -.-> :core:network
+  :core:data -.-> :core:sdk-hook-contract
   :core:data -.-> :core:system
   :core:data -.-> :core:wake
   :core:database --> :core:model
