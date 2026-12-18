@@ -90,7 +90,10 @@ fun AppDetailScreen(
 ) {
     val header by headerViewModel.uiState.collectAsStateWithLifecycle()
     val list by listViewModel.uiState.collectAsStateWithLifecycle()
-    val searchQuery by listViewModel.searchQuery.collectAsStateWithLifecycle()
+    val vmSearchQuery by listViewModel.searchQuery.collectAsStateWithLifecycle()
+    // Keep typing synchronous in Compose state so CJK IME composition never lags behind StateFlow.
+    val isSearchOpen = vmSearchQuery != null
+    var searchQuery by remember(listViewModel, isSearchOpen) { mutableStateOf(vmSearchQuery) }
     val control by controlViewModel.uiState.collectAsStateWithLifecycle()
     KeepFreshWhileStarted(keepFresh = listViewModel::keepFresh, refresh = listViewModel::refresh)
     var detailOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -112,7 +115,17 @@ fun AppDetailScreen(
         onForceStopApp = listViewModel::forceStopApp,
     )
     SeedColor(icon = header.app?.icon.takeIf { header.useDynamicColor }, updateIconThemingState = updateIconThemingState)
-    val topBarActions = rememberTopBarActions(headerViewModel, listViewModel, controlViewModel, onBackClick, { showSortSheet = true }) {
+    val topBarActions = rememberTopBarActions(
+        headerViewModel = headerViewModel,
+        listViewModel = listViewModel,
+        controlViewModel = controlViewModel,
+        onBackClick = onBackClick,
+        onSearch = { query ->
+            searchQuery = query
+            listViewModel.search(query)
+        },
+        onSortClick = { showSortSheet = true },
+    ) {
         val app = header.app
         if (app == null || !context.launchApp(app, header.launch)) {
             scope.launch { snackbarHostState.showSnackbar(cannotLaunch, duration = SnackbarDuration.Short, withDismissAction = true) }
@@ -198,10 +211,12 @@ private fun rememberTopBarActions(
     listViewModel: ComponentListViewModel,
     controlViewModel: ComponentControlViewModel,
     onBackClick: () -> Unit,
+    onSearch: (String) -> Unit,
     onSortClick: () -> Unit,
     onLaunchApp: () -> Unit,
 ): TopBarActions {
     val currentBack by rememberUpdatedState(onBackClick)
+    val currentSearch by rememberUpdatedState(onSearch)
     val currentSort by rememberUpdatedState(onSortClick)
     val currentLaunch by rememberUpdatedState(onLaunchApp)
     return remember(headerViewModel, listViewModel, controlViewModel) {
@@ -211,7 +226,7 @@ private fun rememberTopBarActions(
             onBack = { currentBack() },
             onLaunchApp = { currentLaunch() },
             onSearchModeChange = listViewModel::setSearchMode,
-            onSearch = listViewModel::search,
+            onSearch = { currentSearch(it) },
             onBlockAllInTab = { controlViewModel.blockAll(page()) },
             onEnableAllInTab = { controlViewModel.enableAll(page()) },
             onSortClick = { currentSort() },

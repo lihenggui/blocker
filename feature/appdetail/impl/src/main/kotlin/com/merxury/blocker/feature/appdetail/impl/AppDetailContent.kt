@@ -153,12 +153,13 @@ internal fun AppDetailContent(
                 var syncedItems by remember { mutableStateOf<List<AppDetailTabs>?>(null) }
                 LaunchedEffect(tabState.items, tabState.selectedItem) {
                     val targetIndex = tabState.currentIndex
+                    val needsMove = pagerState.currentPage != targetIndex || pagerState.currentPageOffsetFraction != 0f
                     if (syncedItems != tabState.items) {
-                        if (pagerState.currentPage != targetIndex) {
+                        if (needsMove) {
                             pagerState.scrollToPage(targetIndex)
                         }
                         syncedItems = tabState.items
-                    } else if (pagerState.currentPage != targetIndex) {
+                    } else if (needsMove) {
                         pagerState.animateScrollToPage(targetIndex)
                     }
                 }

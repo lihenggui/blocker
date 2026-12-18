@@ -197,17 +197,33 @@ private val TAB_ORDER = listOf(
     AppDetailTabs.Info,
 )
 
+private val COMPONENT_TABS = TAB_ORDER.filter { it.listsComponents }
+
+/** Component tabs that have at least one declared component in this unfiltered set. */
+internal fun AppComponents.declaredTabs(): Set<AppDetailTabs> = COMPONENT_TABS.filterTo(mutableSetOf()) { of(it).isNotEmpty() }
+
 /**
  * The tabs to show: SDK first while loading or when matches exist, followed by each component tab
- * while loading or when it has rows, and app info last (always present). [requested] is selected
- * while shown; when [AppDetailTabs.Sdk] is requested and disappears after scanning, falls back to
- * the first available component tab and then [AppDetailTabs.Info].
+ * while loading or when the app declares components of that type (even when an active search
+ * filters its rows to zero), and app info last (always present). [requested] is selected while
+ * shown; when [requested] is null, prefers the first component tab with matching rows; when
+ * [AppDetailTabs.Sdk] disappears after scanning, falls back to the first available component tab
+ * and then [AppDetailTabs.Info].
  */
-internal fun tabsOf(components: ComponentsUiState, rules: MatchedRulesUiState, requested: AppDetailTabs?): TabState<AppDetailTabs> {
+internal fun tabsOf(
+    components: ComponentsUiState,
+    rules: MatchedRulesUiState,
+    requested: AppDetailTabs?,
+    declaredComponentTabs: Set<AppDetailTabs>? = null,
+): TabState<AppDetailTabs> {
     val counts = buildMap {
         put(AppDetailTabs.Info, 1)
         if (components is ComponentsUiState.Loaded) {
-            TAB_ORDER.forEach { tab -> components.components.of(tab).size.takeIf { it > 0 }?.let { put(tab, it) } }
+            COMPONENT_TABS.forEach { tab ->
+                val size = components.components.of(tab).size
+                val exists = declaredComponentTabs?.let { tab in it } ?: (size > 0)
+                if (exists) put(tab, size)
+            }
         }
         if (rules is MatchedRulesUiState.Loaded && rules.rules.isNotEmpty()) put(AppDetailTabs.Sdk, rules.rules.size)
     }
@@ -218,10 +234,12 @@ internal fun tabsOf(components: ComponentsUiState, rules: MatchedRulesUiState, r
             else -> components is ComponentsUiState.Loading || tab in counts
         }
     }
+    val firstComponentWithMatches = visible.firstOrNull { it.listsComponents && (counts[it] ?: 0) > 0 }
+    val firstComponent = firstComponentWithMatches ?: visible.firstOrNull { it.listsComponents }
     val selected = when {
-        requested == null -> visible.firstOrNull { it.listsComponents } ?: AppDetailTabs.Info
+        requested == null -> firstComponent ?: AppDetailTabs.Info
         requested in visible -> requested
-        requested == AppDetailTabs.Sdk -> visible.firstOrNull { it.listsComponents } ?: AppDetailTabs.Info
+        requested == AppDetailTabs.Sdk -> firstComponent ?: AppDetailTabs.Info
         else -> AppDetailTabs.Info
     }
     return TabState(items = visible, selectedItem = selected, itemCount = counts)
