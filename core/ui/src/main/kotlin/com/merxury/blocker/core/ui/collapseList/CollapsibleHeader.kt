@@ -154,9 +154,11 @@ private fun MatchedAppInfo(
         BlockerBodyLargeText(
             text = label,
         )
-        BlockerBodyMediumText(
-            text = subtitle,
-        )
+        if (subtitle.isNotEmpty()) {
+            BlockerBodyMediumText(
+                text = subtitle,
+            )
+        }
     }
 }
 

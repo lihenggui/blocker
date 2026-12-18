@@ -56,6 +56,7 @@ internal class SdkRuleIndex private constructor(
     records: List<ByteArray>,
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
+    val providerOwners: Set<String>,
     private val exclusiveComponents: Map<String, Int>,
     val exclusiveComponentRuleIds: Map<String, Int?>,
     val sharedComponentClasses: Set<String>,
@@ -75,6 +76,7 @@ internal class SdkRuleIndex private constructor(
     val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
         declarations.keys.estimatedKeyBytes() +
         methodOwners.estimatedKeyBytes() +
+        providerOwners.estimatedKeyBytes() +
         exclusiveComponents.keys.estimatedKeyBytes() +
         exclusiveComponentRuleIds.keys.estimatedKeyBytes() +
         sharedComponentClasses.estimatedKeyBytes()
@@ -114,6 +116,7 @@ internal class SdkRuleIndex private constructor(
         private var previousId: String? = null
         private val declarations = HashMap<String, Int>()
         private val exclusiveClasses = HashMap<String, Int>()
+        private val providerOwners = hashSetOf<String>()
         private val exclusiveComponentClasses = hashSetOf<String>()
         private val exclusiveComponents = HashMap<String, Int>()
         private val exclusiveComponentRuleIds = HashMap<String, Int?>()
@@ -229,6 +232,9 @@ internal class SdkRuleIndex private constructor(
                         require(target.startsWith("initializer:") || target.startsWith("component:provider:")) {
                             "$sdkId: unsupported automatic entry point $target"
                         }
+                        if (target.startsWith("component:provider:")) {
+                            providerOwners.add(owner)
+                        }
                         claim(owner)
                     }
 
@@ -272,6 +278,7 @@ internal class SdkRuleIndex private constructor(
                 records = records,
                 declarations = declarations,
                 methodOwners = methodOwners,
+                providerOwners = providerOwners,
                 exclusiveComponents = exclusiveComponents,
                 exclusiveComponentRuleIds = exclusiveComponentRuleIds,
                 sharedComponentClasses = sharedComponentClassNames,

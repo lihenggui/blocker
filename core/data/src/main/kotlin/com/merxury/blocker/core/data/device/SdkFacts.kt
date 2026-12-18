@@ -40,11 +40,14 @@ private const val MAX_CALLERS_PER_METHOD = 128
 private const val MAX_TRACKED_CLASSES = 200_000
 private const val MAX_TRUNCATED_SOURCES_PER_TARGET = 128
 private const val OVERFLOW_SOURCE = "*"
+private const val CONTENT_PROVIDER_DESCRIPTOR = "Landroid/content/ContentProvider;"
 
 /** A method can be called in one APK and declared in another. */
 internal class SdkFacts {
     val present = mutableSetOf<String>()
     val methods = mutableMapOf<String, SdkMethod>()
+    val hookableSignals = mutableSetOf<String>()
+    val ambiguousSdkTypes = mutableSetOf<String>()
     val callers = mutableMapOf<SdkMethod, MutableSet<SdkCaller>>()
     val truncatedTargets = mutableSetOf<SdkMethod>()
 }
@@ -100,8 +103,11 @@ private class DexScanner(
     private val includeCallers: Boolean,
 ) {
     private val owners = index.methodOwners
+    private val providers = index.providerOwners
     private val seen = mutableSetOf<String>()
     private val ambiguous = mutableSetOf<String>()
+    private val superclasses = HashMap<String, String>()
+    private val candidateProviders = mutableSetOf<String>()
     private val truncatedSources = mutableMapOf<SdkMethod, MutableSet<String>>()
     private var callerCount = 0
 
@@ -121,17 +127,32 @@ private class DexScanner(
                 }
                 if (seen.size >= MAX_TRACKED_CLASSES) throw IOException("Too many classes in APK")
                 seen.add(cls.type)
+                if (!AccessFlags.INTERFACE.isSet(cls.accessFlags)) {
+                    cls.superclass?.takeIf { it != "Ljava/lang/Object;" }?.let { superclasses[cls.type] = it }
+                }
             }
             if (isSdkClass) {
                 if (cls.type in index) facts.present.add("class:" + cls.type.removeSurrounding("L", ";").replace('/', '.'))
                 if (cls.type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectMethods(cls)
+                if (cls.type in providers && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectProviderOnCreate(cls)
             }
             if (referencesSdk) findCalls(cls, apk, name)
         }
     }
 
     fun finalizeAmbiguous() {
+        for (providerType in candidateProviders) {
+            if (providerType !in ambiguous && extendsContentProvider(providerType)) {
+                val className = providerType.removeSurrounding("L", ";").replace('/', '.')
+                facts.hookableSignals.add("component:provider:$className")
+            }
+        }
         if (ambiguous.isEmpty()) return
+        for (type in ambiguous) {
+            if (type in index || type in owners || type in providers) {
+                facts.ambiguousSdkTypes.add(type)
+            }
+        }
         val ambiguousClassNames = ambiguous.mapTo(HashSet(ambiguous.size)) {
             it.removeSurrounding("L", ";").replace('/', '.')
         }
@@ -144,6 +165,13 @@ private class DexScanner(
         }
         facts.methods.keys.removeAll { signal ->
             signal.substringAfter(':').substringBefore("->") in ambiguous
+        }
+        facts.hookableSignals.removeAll { signal ->
+            when {
+                signal.startsWith("component:provider:") -> signal.substringAfterLast(':') in ambiguousClassNames
+                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguous
+                else -> false
+            }
         }
         if (facts.callers.isNotEmpty()) {
             val iterator = facts.callers.entries.iterator()
@@ -174,7 +202,9 @@ private class DexScanner(
     }
 
     private fun collectMethods(cls: ClassDef) {
-        val instanceDispatch = if (AccessFlags.INTERFACE.isSet(cls.accessFlags)) SdkDispatch.INTERFACE else SdkDispatch.VIRTUAL
+        val isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags)
+        val classIsFinal = AccessFlags.FINAL.isSet(cls.accessFlags)
+        val instanceDispatch = if (isInterface) SdkDispatch.INTERFACE else SdkDispatch.VIRTUAL
         for (method in cls.methods) {
             if (method.definingClass != cls.type || !AccessFlags.PUBLIC.isSet(method.accessFlags)) continue
             val descriptor = method.descriptor()
@@ -183,7 +213,49 @@ private class DexScanner(
             val signal = if (static) "method:$descriptor" else "instance:$descriptor"
             facts.present.add(signal)
             facts.methods[signal] = SdkMethod(descriptor, if (static) SdkDispatch.STATIC else instanceDispatch)
+            val concreteMethod = !isInterface &&
+                !AccessFlags.ABSTRACT.isSet(method.accessFlags) &&
+                !AccessFlags.NATIVE.isSet(method.accessFlags) &&
+                !AccessFlags.SYNTHETIC.isSet(method.accessFlags) &&
+                !AccessFlags.BRIDGE.isSet(method.accessFlags)
+            if (concreteMethod && (static || classIsFinal || AccessFlags.FINAL.isSet(method.accessFlags))) {
+                facts.hookableSignals.add(signal)
+            }
         }
+    }
+
+    private fun collectProviderOnCreate(cls: ClassDef) {
+        if (AccessFlags.INTERFACE.isSet(cls.accessFlags) || AccessFlags.ABSTRACT.isSet(cls.accessFlags)) return
+        val superclass = cls.superclass
+        if (superclass == null || superclass == "Ljava/lang/Object;") return
+        val hasConcreteOnCreate = cls.methods.any { method ->
+            method.definingClass == cls.type &&
+                method.name == "onCreate" &&
+                method.parameterTypes.isEmpty() &&
+                method.returnType == "Z" &&
+                AccessFlags.PUBLIC.isSet(method.accessFlags) &&
+                !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                !AccessFlags.ABSTRACT.isSet(method.accessFlags) &&
+                !AccessFlags.NATIVE.isSet(method.accessFlags) &&
+                !AccessFlags.SYNTHETIC.isSet(method.accessFlags) &&
+                !AccessFlags.BRIDGE.isSet(method.accessFlags)
+        }
+        if (hasConcreteOnCreate) {
+            candidateProviders.add(cls.type)
+        }
+    }
+
+    private fun extendsContentProvider(providerType: String): Boolean {
+        var current: String? = superclasses[providerType]
+        var depth = 0
+        val visited = hashSetOf(providerType)
+        while (current != null && depth < 32) {
+            if (current == CONTENT_PROVIDER_DESCRIPTOR) return true
+            if (current in ambiguous || !visited.add(current)) return false
+            current = superclasses[current]
+            depth++
+        }
+        return false
     }
 
     private suspend fun findCalls(cls: ClassDef, apk: String, dex: String) {

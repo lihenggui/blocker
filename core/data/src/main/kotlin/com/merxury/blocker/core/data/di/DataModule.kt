@@ -64,6 +64,10 @@ import com.merxury.blocker.core.data.repository.licenses.LicensesRepository
 import com.merxury.blocker.core.data.repository.licenses.LocalLicensesRepository
 import com.merxury.blocker.core.data.repository.userdata.LocalUserDataRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
+import com.merxury.blocker.core.data.sdkhook.AndroidSdkHookExtensionClient
+import com.merxury.blocker.core.data.sdkhook.LocalSdkHookRepository
+import com.merxury.blocker.core.data.sdkhook.SdkHookExtensionClient
+import com.merxury.blocker.core.data.sdkhook.SdkHookRepository
 import com.merxury.blocker.core.data.util.AppPermissionMonitor
 import com.merxury.blocker.core.data.util.ConnectivityManagerNetworkMonitor
 import com.merxury.blocker.core.data.util.NetworkMonitor
@@ -219,4 +223,10 @@ abstract class DataModule {
 
     @Binds
     internal abstract fun bindPmBlockRecordSeeder(seeder: InstalledAppDbPmBlockRecordSeeder): PmBlockRecordSeeder
+
+    @Binds
+    internal abstract fun bindSdkHookExtensionClient(client: AndroidSdkHookExtensionClient): SdkHookExtensionClient
+
+    @Binds
+    internal abstract fun bindSdkHookRepository(repository: LocalSdkHookRepository): SdkHookRepository
 }

@@ -16,6 +16,11 @@
 
 package com.merxury.blocker.feature.appdetail.impl.sdk
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +36,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +47,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerBodySmallText
+import com.merxury.blocker.core.designsystem.component.BlockerListItemDefaults
+import com.merxury.blocker.core.designsystem.component.BlockerSwitch
 import com.merxury.blocker.core.designsystem.component.segmentPadding
 import com.merxury.blocker.core.designsystem.theme.animateExpressiveItem
 import com.merxury.blocker.core.model.component.ComponentId
+import com.merxury.blocker.core.model.sdk.SdkHookAppState
+import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.ui.collapseList.CollapsibleHeader
 import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.NoComponentScreen
@@ -59,12 +76,8 @@ import com.merxury.blocker.core.ui.R.string as uiString
 
 /**
  * The identified SDKs and matched general rules of the app, each expandable to its declared
- * components. Exclusive components can be toggled individually or in bulk through the same control
- * path as the component tabs; shared components stay separate so bulk actions on one SDK do not
- * disable components used by another.
- *
- * @param batchRunning whether a batch runs for the app, which disables the actions of every rule
- * @param switches the switches the user turned, see [ComponentRowItem]
+ * components. Hookable SDKs additionally expose a single initialization switch backed by the
+ * independent Blocker Extension Pack, completely orthogonal to PM/IFW component controls.
  */
 @Composable
 internal fun SdkContent(
@@ -73,12 +86,17 @@ internal fun SdkContent(
     switches: Map<ComponentId, SwitchRequest>,
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
+    sdkHook: SdkHookAppState = SdkHookAppState(),
+    appLabel: String = "",
     batchRunning: Boolean = false,
     navigateToRuleDetail: (Int) -> Unit = {},
     onBlockAll: (MatchedRule) -> Unit = {},
     onEnableAll: (MatchedRule) -> Unit = {},
+    onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },
+    onRecheckHookExtension: () -> Unit = {},
+    initialExpandedKeys: Set<String> = emptySet(),
 ) {
-    var expanded by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    var expanded by rememberSaveable { mutableStateOf(initialExpandedKeys) }
     val listState = rememberLazyListState()
     when (data) {
         MatchedRulesUiState.Loading -> LoadingScreen()
@@ -95,11 +113,15 @@ internal fun SdkContent(
                 listState = listState,
                 inBatch = inBatch,
                 switches = switches,
+                sdkHook = sdkHook,
+                appLabel = appLabel,
                 batchRunning = batchRunning,
                 actions = actions,
                 navigateToRuleDetail = navigateToRuleDetail,
                 onBlockAll = onBlockAll,
                 onEnableAll = onEnableAll,
+                onToggleSdkInit = onToggleSdkInit,
+                onRecheckHookExtension = onRecheckHookExtension,
                 modifier = modifier,
             )
         }
@@ -115,19 +137,40 @@ private fun MatchedRuleList(
     listState: LazyListState,
     inBatch: Set<ComponentId>,
     switches: Map<ComponentId, SwitchRequest>,
+    sdkHook: SdkHookAppState,
+    appLabel: String,
     batchRunning: Boolean,
     actions: ComponentRowActions,
     navigateToRuleDetail: (Int) -> Unit,
     onBlockAll: (MatchedRule) -> Unit,
     onEnableAll: (MatchedRule) -> Unit,
+    onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit,
+    onRecheckHookExtension: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val showScopeBanner = sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
+        rules.any { it.hookSupported }
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.testTag("app:sdkList"), state = listState) {
+            item(key = "sdk-scope-banner") {
+                AnimatedVisibility(
+                    visible = showScopeBanner,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    SdkHookOutOfScopeBanner(
+                        appLabel = appLabel,
+                        onRecheck = onRecheckHookExtension,
+                        modifier = Modifier.animateExpressiveItem(this@item),
+                    )
+                }
+            }
             rules.forEach { rule ->
                 val hasExclusive = rule.rows.isNotEmpty()
                 val hasShared = rule.sharedRows.isNotEmpty()
-                val expandable = hasExclusive || hasShared
+                val sdkId = rule.sdkId
+                val hasHook = rule.hookSupported && sdkId != null
+                val expandable = hasExclusive || hasShared || hasHook
                 val isExpanded = expandable && rule.key in expanded
                 item(key = rule.key) {
                     val blockedCount = rule.rows.count { !it.enabled }
@@ -155,7 +198,7 @@ private fun MatchedRuleList(
 
                         !rule.metadataReadable -> stringResource(string.feature_appdetail_api_sdk_metadata_unreadable)
 
-                        else -> stringResource(string.feature_appdetail_api_sdk_no_matching_components)
+                        else -> ""
                     }
                     CollapsibleHeader(
                         modifier = Modifier.animateExpressiveItem(this),
@@ -181,15 +224,58 @@ private fun MatchedRuleList(
                     HorizontalDivider()
                 }
                 if (isExpanded) {
+                    if (hasHook) {
+                        item(key = "${rule.key}/init-hook") {
+                            SdkInitToggleItem(
+                                sdkId = sdkId,
+                                sdkTitle = rule.title,
+                                checked = sdkId !in sdkHook.blockedSdkIds,
+                                enabled = sdkId !in sdkHook.pendingSdkIds,
+                                onToggle = { allow -> onToggleSdkInit(sdkId, allow) },
+                                modifier = Modifier
+                                    .animateExpressiveItem(this)
+                                    .padding(
+                                        start = BlockerListItemDefaults.SegmentedListMargin,
+                                        end = BlockerListItemDefaults.SegmentedListMargin,
+                                        top = 12.dp,
+                                        bottom = if (hasExclusive || hasShared) 0.dp else 12.dp,
+                                    ),
+                            )
+                        }
+                    }
+                    if (hasExclusive && hasHook) {
+                        item(key = "${rule.key}/components-header") {
+                            BlockerBodySmallText(
+                                text = stringResource(
+                                    string.feature_appdetail_api_sdk_components_section,
+                                    rule.rows.size,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .animateExpressiveItem(this)
+                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                            )
+                        }
+                    }
                     val count = rule.rows.size
                     itemsIndexed(items = rule.rows, key = { _, row -> "${rule.key}/${row.id.className}" }) { index, row ->
+                        val rowPadding = if (hasHook && index == 0) {
+                            Modifier.padding(
+                                start = BlockerListItemDefaults.SegmentedListMargin,
+                                end = BlockerListItemDefaults.SegmentedListMargin,
+                                top = 8.dp,
+                                bottom = if (count == 1) BlockerListItemDefaults.SegmentedListMargin else 0.dp,
+                            )
+                        } else {
+                            Modifier.segmentPadding(index, count)
+                        }
                         ComponentRowItem(
                             row = row,
                             shapes = ListItemDefaults.segmentedShapes(index, count),
                             request = switches[row.id],
                             inBatch = row.id in inBatch,
                             actions = actions,
-                            modifier = Modifier.animateExpressiveItem(this).segmentPadding(index, count),
+                            modifier = Modifier.animateExpressiveItem(this).then(rowPadding),
                         )
                     }
                     if (hasShared) {
@@ -223,5 +309,44 @@ private fun MatchedRuleList(
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SdkInitToggleItem(
+    sdkId: String,
+    sdkTitle: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(string.feature_appdetail_api_sdk_hook_allow_init)
+    val switchDescription = stringResource(
+        string.feature_appdetail_api_sdk_hook_switch_desc,
+        sdkTitle,
+    )
+    SegmentedListItem(
+        onClick = { onToggle(!checked) },
+        enabled = enabled,
+        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+        colors = BlockerListItemDefaults.segmentedColors(),
+        modifier = modifier
+            .testTag("sdk:hookSwitch:$sdkId")
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+                contentDescription = switchDescription
+            },
+        trailingContent = {
+            BlockerSwitch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = null,
+            )
+        },
+    ) {
+        Text(text = label)
     }
 }

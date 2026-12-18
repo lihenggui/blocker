@@ -33,6 +33,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.domain)
     implementation(projects.core.rule)
+    implementation(projects.core.sdkHookContract)
     implementation(libs.androidx.compose.material3.adaptive.navigation3)
     implementation(libs.androidx.work.ktx)
     implementation(libs.coil.kt)

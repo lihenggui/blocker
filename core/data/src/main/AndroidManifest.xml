@@ -24,5 +24,7 @@
         <intent>
             <action android:name="android.intent.action.SEND_MULTIPLE" />
         </intent>
+        <package android:name="li.mercury.blocker.sdkhook" />
+        <package android:name="li.mercury.blocker.sdkhook.debug" />
     </queries>
 </manifest>

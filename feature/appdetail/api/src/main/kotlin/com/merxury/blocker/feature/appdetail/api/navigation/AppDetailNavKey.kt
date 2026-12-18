@@ -32,14 +32,14 @@ const val FIRST_COMPONENT_TAB = "first-component"
 @Serializable
 data class AppDetailNavKey(
     val packageName: String,
-    val tab: String = AppDetailTabs.Info.routeName,
+    val tab: String = AppDetailTabs.Sdk.routeName,
     val searchKeyword: List<String> = listOf(),
     val userId: Int? = null,
 ) : NavKey
 
 fun Navigator.navigateToAppDetail(
     packageName: String,
-    tab: String = AppDetailTabs.Info.routeName,
+    tab: String = AppDetailTabs.Sdk.routeName,
     searchKeyword: List<String> = listOf(),
     userId: Int? = null,
 ) {

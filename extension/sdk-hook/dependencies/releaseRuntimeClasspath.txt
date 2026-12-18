@@ -1,0 +1,12 @@
+io.github.libxposed:interface:102.0.0
+io.github.libxposed:service:102.0.0
+org.jetbrains.kotlin:kotlin-stdlib:2.4.21
+org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.11.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
+org.jetbrains.kotlinx:kotlinx-serialization-bom:1.12.0
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.12.0
+org.jetbrains.kotlinx:kotlinx-serialization-core:1.12.0
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.12.0
+org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0
+org.jetbrains:annotations:23.0.0

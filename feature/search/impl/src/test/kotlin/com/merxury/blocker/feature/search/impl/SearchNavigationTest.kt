@@ -51,7 +51,7 @@ class SearchNavigationTest {
 
     @Test
     fun givenOwnAndWorkApps_whenOpenedFromTheSearch_thenEachIsItsOwnDetailOnTheSearchStack() {
-        openApp("com.example", null, AppDetailTabs.Info, emptyList())
+        openApp("com.example", null, AppDetailTabs.Sdk, emptyList())
         openApp("com.example", 10, AppDetailTabs.Receiver, listOf("push"))
 
         assertThat(state.currentSubStack).containsExactly(
@@ -73,7 +73,7 @@ class SearchNavigationTest {
 
     @Test
     fun givenWorkAppOpened_whenGoingBackTwice_thenTheOwnAppAndThenTheSearchAreShown() {
-        openApp("com.example", null, AppDetailTabs.Info, emptyList())
+        openApp("com.example", null, AppDetailTabs.Sdk, emptyList())
         openApp("com.example", 10, AppDetailTabs.Service, listOf("push"))
 
         navigator.goBack()

@@ -22,6 +22,8 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.merxury.blocker.core.datastore.AppProperties
 import com.merxury.blocker.core.datastore.AppPropertiesSerializer
+import com.merxury.blocker.core.datastore.SdkHookPreferences
+import com.merxury.blocker.core.datastore.SdkHookPreferencesSerializer
 import com.merxury.blocker.core.datastore.UserPreferences
 import com.merxury.blocker.core.datastore.UserPreferencesSerializer
 import com.merxury.blocker.core.datastore.copy
@@ -73,6 +75,23 @@ internal fun createAppPropertiesDataStore(
         replacement = serializer.defaultValue,
     ),
     migrations = listOf(RemoveObsoleteAppProperties) + migrations,
+    scope = scope,
+    produceFile = produceFile,
+)
+
+/**
+ * Builds the SDK hook preferences store. Shared by [DataStoreModule] and tests.
+ */
+internal fun createSdkHookPreferencesDataStore(
+    serializer: SdkHookPreferencesSerializer,
+    scope: CoroutineScope,
+    produceFile: () -> File,
+): DataStore<SdkHookPreferences> = DataStoreFactory.create(
+    serializer = serializer,
+    corruptionHandler = replaceCorruptFileWithDefault(
+        storeName = "SDK hook preferences",
+        replacement = serializer.defaultValue,
+    ),
     scope = scope,
     produceFile = produceFile,
 )

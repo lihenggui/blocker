@@ -74,8 +74,10 @@ data class SdkMatch(
     val evidence: SdkEvidence = SdkEvidence.CODE,
     /** Observed startup paths across matched recognition clauses. */
     val initialization: List<SdkInitialization>,
-    /** False when some component or startup information could not be read. */
+    /** False when some component declarations could not be read. */
     val metadataReadable: Boolean,
+    /** False when automatic startup metadata was not read or could not be read. */
+    val startupMetadataReadable: Boolean = metadataReadable,
     val callers: List<SdkCaller>,
     val callersTruncated: Boolean,
     /** Identifies the installed APK set. Null if the signing information was unavailable. */
@@ -90,7 +92,12 @@ data class SdkMatch(
 }
 
 /** An enabled manifest path or an observed call site. Neither proves execution. */
-data class SdkInitialization(val route: SdkStartup, val entryPoint: SdkEntryPoint)
+data class SdkInitialization(
+    val route: SdkStartup,
+    val entryPoint: SdkEntryPoint,
+    /** True when the observed bytecode target satisfies the concrete Phase 4 hookability contract. */
+    val concrete: Boolean = true,
+)
 
 sealed interface SdkEntryPoint {
     data class StaticMethod(val descriptor: String) : SdkEntryPoint

@@ -153,6 +153,8 @@ internal class RoomSdkDexScanCache @Inject constructor(
 private data class CachedSdkFacts(
     val present: List<String>,
     val methods: Map<String, CachedSdkMethod>,
+    val hookableSignals: List<String> = emptyList(),
+    val ambiguousSdkTypes: List<String> = emptyList(),
     val callers: List<CachedSdkCallerGroup>,
     val truncatedTargets: List<CachedSdkMethod>,
 )
@@ -182,6 +184,8 @@ private fun SdkFacts.toCached(): CachedSdkFacts = CachedSdkFacts(
     methods = methods.entries.sortedBy { it.key }.associate { (key, method) ->
         key to method.toCached()
     },
+    hookableSignals = hookableSignals.sorted(),
+    ambiguousSdkTypes = ambiguousSdkTypes.sorted(),
     callers = callers.entries
         .sortedWith(compareBy({ it.key.descriptor }, { it.key.dispatch.name }))
         .map { (method, sites) ->
@@ -222,6 +226,23 @@ private fun CachedSdkFacts.toFacts(apkNames: Set<String>): SdkFacts = SdkFacts()
         } else {
             require(signal.startsWith("class:")) { "Invalid cached signal: $signal" }
         }
+    }
+    for (signal in this@toFacts.hookableSignals) {
+        when {
+            signal.isMethodSignal() -> require(signal in methods) { "Cached hookable method missing metadata: $signal" }
+
+            signal.startsWith("component:provider:") -> {
+                val classSignal = "class:${signal.substringAfterLast(':')}"
+                require(classSignal in present) { "Cached hookable provider missing class: $signal" }
+            }
+
+            else -> throw IllegalArgumentException("Invalid cached hookable signal: $signal")
+        }
+        hookableSignals.add(signal)
+    }
+    for (type in this@toFacts.ambiguousSdkTypes) {
+        require(type.startsWith("L") && type.endsWith(";")) { "Invalid cached ambiguous SDK type: $type" }
+        ambiguousSdkTypes.add(type)
     }
     for (group in this@toFacts.callers) {
         require(group.sites.isNotEmpty()) { "Cached caller group must not be empty" }

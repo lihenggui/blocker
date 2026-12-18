@@ -573,7 +573,7 @@ class ComponentListViewModelTest {
         fixture.sendComponents(component("Main"))
 
         val tabs = viewModel.uiState.value.tabs
-        assertThat(tabs.items).containsExactly(AppDetailTabs.Info, AppDetailTabs.Activity).inOrder()
+        assertThat(tabs.items).containsExactly(AppDetailTabs.Activity, AppDetailTabs.Info).inOrder()
         assertThat(tabs.selectedItem).isEqualTo(AppDetailTabs.Info)
     }
 

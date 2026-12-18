@@ -15,6 +15,8 @@
         <exclude domain="file" path="catalog" />
         <exclude domain="file" path="datastore/app_properties.pb" />
         <exclude domain="file" path="datastore/app_properties.pb.tmp" />
+        <exclude domain="file" path="datastore/sdk_hook_preferences.pb" />
+        <exclude domain="file" path="datastore/sdk_hook_preferences.pb.tmp" />
         <exclude domain="file" path="logs" />
         <exclude domain="file" path="sdk-catalog-v1" />
         <exclude domain="file" path="sdk-catalog-v2" />
@@ -46,6 +48,8 @@
         <exclude domain="file" path="catalog" />
         <exclude domain="file" path="datastore/app_properties.pb" />
         <exclude domain="file" path="datastore/app_properties.pb.tmp" />
+        <exclude domain="file" path="datastore/sdk_hook_preferences.pb" />
+        <exclude domain="file" path="datastore/sdk_hook_preferences.pb.tmp" />
         <exclude domain="file" path="logs" />
         <exclude domain="file" path="sdk-catalog-v1" />
         <exclude domain="file" path="sdk-catalog-v2" />
