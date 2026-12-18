@@ -82,7 +82,6 @@ class AppListScreenTest {
         show(AppListUiState(OWNER, OWNER, apps = AppsUiState.Loaded(emptyList())))
 
         composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
-        composeTestRule.onNodeWithText(text(string.feature_applist_api_app_slimming)).assertIsDisplayed()
         composeTestRule.onNodeWithText(text(string.feature_applist_api_settings)).assertIsDisplayed()
         composeTestRule.onNodeWithText(text(string.feature_applist_api_support_and_feedback)).assertIsDisplayed()
     }

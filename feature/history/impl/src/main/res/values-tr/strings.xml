@@ -23,7 +23,6 @@
     <string name="feature_history_impl_source_search">Ara</string>
     <string name="feature_history_impl_source_general_rule">Genel kurallar</string>
     <string name="feature_history_impl_source_rule_detail">Kural ayrıntıları</string>
-    <string name="feature_history_impl_source_debloater">Uygulama sadeleştirme</string>
     <string name="feature_history_impl_source_share_cleaner">Paylaşım temizleyici</string>
     <string name="feature_history_impl_source_provider">Başka bir uygulama</string>
     <string name="feature_history_impl_source_import_blocker">Blocker Kurallarını İçe Aktar</string>

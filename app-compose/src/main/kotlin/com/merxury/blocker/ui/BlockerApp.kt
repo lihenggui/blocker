@@ -84,8 +84,6 @@ import com.merxury.blocker.core.navigation.toEntries
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
 import com.merxury.blocker.feature.appdetail.impl.navigation.appDetailEntry
 import com.merxury.blocker.feature.applist.impl.navigation.appListEntry
-import com.merxury.blocker.feature.debloater.impl.navigation.debloaterEntry
-import com.merxury.blocker.feature.debloator.api.navigation.navigateToDebloater
 import com.merxury.blocker.feature.history.api.navigation.navigateToHistory
 import com.merxury.blocker.feature.history.impl.navigation.historyEntry
 import com.merxury.blocker.feature.impl.helpandfeedback.navigation.supportAndFeedbackEntry
@@ -170,17 +168,13 @@ internal fun BlockerApp(
 
     val entryProvider = remember(navigator, updateIconThemingState) {
         entryProvider {
-            appListEntry(
-                navigator = navigator,
-                navigateToAppSlimming = navigator::navigateToDebloater,
-            )
+            appListEntry(navigator)
             appDetailEntry(
                 navigator = navigator,
                 updateIconThemingState = updateIconThemingState,
             )
             rulesEntry(navigator)
             ruleDetailEntry(navigator)
-            debloaterEntry(navigator)
             wakeOverviewEntry(navigator)
             wakeAppEntry(navigator)
             searchEntry(navigator)

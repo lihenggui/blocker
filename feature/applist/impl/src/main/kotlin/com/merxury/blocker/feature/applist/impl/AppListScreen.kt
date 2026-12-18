@@ -75,7 +75,6 @@ import com.merxury.blocker.core.ui.R.string as uiString
 @Composable
 fun AppListScreen(
     navigateToAppDetail: (packageName: String, userId: Int?) -> Unit,
-    navigateToAppSlimming: () -> Unit,
     navigateToSettings: () -> Unit,
     navigateToSupportAndFeedback: () -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -109,7 +108,6 @@ fun AppListScreen(
         onUnblockSync = viewModel::unblockSyncServices,
         onAction = { app, action -> viewModel.perform(action, app) },
         countServices = viewModel::countServices,
-        navigateToAppSlimming = navigateToAppSlimming,
         navigateToSettings = navigateToSettings,
         navigateToSupportAndFeedback = navigateToSupportAndFeedback,
         modifier = modifier,
@@ -141,7 +139,6 @@ fun AppListScreen(
     onUnblockSync: (Map<String, SyncAdapterBlocks>) -> Unit = {},
     onAction: (AppKey, AppAction) -> Unit = { _, _ -> },
     countServices: suspend (AppKey) -> Unit = {},
-    navigateToAppSlimming: () -> Unit = {},
     navigateToSettings: () -> Unit = {},
     navigateToSupportAndFeedback: () -> Unit = {},
 ) {
@@ -169,7 +166,6 @@ fun AppListScreen(
         AppListTopBar(
             showSort = uiState.apps is AppsUiState.Loaded,
             onSortClick = { showSortSheet = true },
-            navigateToAppSlimming = navigateToAppSlimming,
             navigateToSettings = navigateToSettings,
             navigateToSupportAndFeedback = navigateToSupportAndFeedback,
         )
@@ -211,7 +207,6 @@ fun AppListScreen(
 private fun AppListTopBar(
     showSort: Boolean,
     onSortClick: () -> Unit,
-    navigateToAppSlimming: () -> Unit,
     navigateToSettings: () -> Unit,
     navigateToSupportAndFeedback: () -> Unit,
 ) {
@@ -228,7 +223,6 @@ private fun AppListTopBar(
                 }
             }
             TopAppBarMoreMenu(
-                navigateToAppSlimming = navigateToAppSlimming,
                 navigateToSettings = navigateToSettings,
                 navigateToFeedback = navigateToSupportAndFeedback,
             )

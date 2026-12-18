@@ -81,11 +81,6 @@ sealed interface BatchKey {
 
     /** Components the general rule [ruleId] matches in apps of [user], as its detail screen changes them. */
     data class Rule(val ruleId: Int, override val user: UserId) : BatchKey
-
-    /** The debloater actions for one app. */
-    data class Debloater(val app: AppKey) : BatchKey {
-        override val user: UserId get() = app.userId
-    }
 }
 
 /**
@@ -295,7 +290,6 @@ class ComponentBatchRunner @Inject constructor(
         is BatchKey.Search -> OperationSource.SEARCH to null
         is BatchKey.GeneralRules -> OperationSource.GENERAL_RULE to null
         is BatchKey.Rule -> OperationSource.RULE_DETAIL to ruleId.toString()
-        is BatchKey.Debloater -> OperationSource.DEBLOATER to app.packageName
     }
 
     private fun ComponentDeclaration.failedWith(run: BatchRun, layers: Set<ControlLayer>, e: Exception) = ComponentOutcome(
