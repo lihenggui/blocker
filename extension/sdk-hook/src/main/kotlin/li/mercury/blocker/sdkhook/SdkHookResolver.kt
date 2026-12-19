@@ -98,7 +98,7 @@ private fun resolveMethod(
     parsed: ParsedEntryPoint.Method,
     classLoader: ClassLoader,
 ): ResolvedHookTarget? {
-    val strategy = methodReturnStrategy(parsed.descriptor.returnDescriptor) ?: return null
+    val strategy = methodReturnStrategy(parsed.descriptor, parsed.isStatic) ?: return null
     val clazz = loadOwnedNonInterfaceClass(parsed.descriptor.ownerClassName, classLoader) ?: return null
     val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
         Modifier.isPublic(candidate.modifiers) &&
@@ -112,7 +112,7 @@ private fun resolveMethod(
             candidate.parameterTypes.matchesDescriptors(parsed.descriptor.parameterDescriptors)
     } ?: return null
     val replacement = when (strategy) {
-        HookReturnStrategy.VOID -> null
+        HookReturnStrategy.VOID, HookReturnStrategy.RETURN_THIS -> null
         HookReturnStrategy.BOOLEAN_FALSE -> java.lang.Boolean.FALSE
         HookReturnStrategy.PROVIDER_FALSE, HookReturnStrategy.INITIALIZER_NULL -> return null
     }

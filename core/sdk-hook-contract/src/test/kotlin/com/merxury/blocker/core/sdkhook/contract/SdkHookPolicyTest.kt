@@ -68,6 +68,24 @@ class SdkHookPolicyTest {
 
         val initializer = parseHookableEntryPoint("initializer:com.example.ads.AdsInitializer")
         assertThat(initializer).isEqualTo(ParsedEntryPoint.Initializer("com.example.ads.AdsInitializer"))
+
+        val fluentInstance = parseHookableEntryPoint(
+            "instance:Lcom/appsflyer/AppsFlyerLib;->init(Ljava/lang/String;)Lcom/appsflyer/AppsFlyerLib;",
+        )
+        assertThat(fluentInstance).isEqualTo(
+            ParsedEntryPoint.Method(
+                descriptor = ParsedMethodDescriptor(
+                    ownerClassName = "com.appsflyer.AppsFlyerLib",
+                    methodName = "init",
+                    parameterDescriptors = listOf("Ljava/lang/String;"),
+                    returnDescriptor = "Lcom/appsflyer/AppsFlyerLib;",
+                ),
+                isStatic = false,
+            ),
+        )
+        assertThat(
+            methodReturnStrategy((fluentInstance as ParsedEntryPoint.Method).descriptor, isStatic = false),
+        ).isEqualTo(HookReturnStrategy.RETURN_THIS)
     }
 
     @Test
@@ -75,6 +93,8 @@ class SdkHookPolicyTest {
         val rejected = listOf(
             "method:Lcom/example/ads/AdsSdk;->init()Lkotlin/Unit;",
             "method:Lcom/example/ads/AdsSdk;->init()Ljava/lang/Object;",
+            "method:Lcom/example/ads/AdsSdk;->getInstance()Lcom/example/ads/AdsSdk;",
+            "instance:Lcom/example/ads/AdsSdk;->init()Lcom/example/ads/Other;",
             "method:Lcom/example/ads/AdsSdk;->init()I",
             "method:Lcom/example/ads/AdsSdk;-><init>()V",
             "method:Lcom/example/ads/AdsSdk;-><clinit>()V",

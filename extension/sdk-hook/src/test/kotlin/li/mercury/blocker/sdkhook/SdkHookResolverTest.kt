@@ -88,15 +88,22 @@ class SdkHookResolverTest {
     }
 
     @Test
-    fun givenOpenConcreteBooleanAndInitializerEntries_whenResolving_thenReturnsTargetsAndRejectsAbstract() {
-        val openInstance = "instance:L${SampleOpenSdk::class.java.name.replace('.', '/')};->startOpen()V"
+    fun givenOpenConcreteBooleanFluentAndInitializerEntries_whenResolving_thenReturnsTargetsAndRejectsAbstract() {
+        val openOwner = SampleOpenSdk::class.java.name.replace('.', '/')
+        val openInstance = "instance:L$openOwner;->startOpen()V"
+        val fluentInstance = "instance:L$openOwner;->fluentInit()L$openOwner;"
         val boolStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->initWithBool()Z"
         val initializer = "initializer:${SampleRealInitializer::class.java.name}"
         val abstractMethod = "instance:L${SampleAbstractSdk::class.java.name.replace('.', '/')};->init()V"
 
-        val openTargets = resolveSingleSdk(BlockedSdkPolicy("sdk.open", listOf(openInstance, boolStatic, initializer)), loader)
+        val openTargets = resolveSingleSdk(
+            BlockedSdkPolicy("sdk.open", listOf(openInstance, fluentInstance, boolStatic, initializer)),
+            loader,
+        )
         assertThat(openTargets).isNotNull()
-        assertThat(openTargets!!.single { it.entryPoint == boolStatic }.strategy).isEqualTo(HookReturnStrategy.BOOLEAN_FALSE)
+        assertThat(openTargets!!.single { it.entryPoint == fluentInstance }.strategy)
+            .isEqualTo(HookReturnStrategy.RETURN_THIS)
+        assertThat(openTargets.single { it.entryPoint == boolStatic }.strategy).isEqualTo(HookReturnStrategy.BOOLEAN_FALSE)
         assertThat(openTargets.single { it.entryPoint == boolStatic }.replacementValue).isEqualTo(false)
         assertThat(openTargets.single { it.entryPoint == initializer }.strategy).isEqualTo(HookReturnStrategy.INITIALIZER_NULL)
         assertThat(openTargets.single { it.entryPoint == initializer }.replacementValue).isNull()
@@ -187,6 +194,7 @@ class SampleRealInitializer {
 open class SampleOpenSdk {
     open fun startOpen() = Unit
     fun startFinal() = Unit
+    fun fluentInit(): SampleOpenSdk = this
 }
 
 abstract class SampleAbstractSdk {

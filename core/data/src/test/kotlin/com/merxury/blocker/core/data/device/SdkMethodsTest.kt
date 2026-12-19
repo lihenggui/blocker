@@ -19,6 +19,7 @@ package com.merxury.blocker.core.data.device
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
@@ -355,6 +356,22 @@ class SdkMethodsTest {
 
         assertThat(realMatch.initialization.single().concrete).isTrue()
         assertThat(fakeMatch.initialization.single().concrete).isFalse()
+    }
+
+    @Test
+    fun givenSdkInitMethodWithoutExternalCaller_whenScanned_thenPopulatesDefinedInitialization() = runTest {
+        val definition = temp.sdkApk(sdkDefinition(access = 0x0009))
+        val facts = scanSdkFacts(listOf(definition), index)
+        val match = SdkCodeMatches(index, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
+
+        assertThat(match.initialization).isEmpty()
+        assertThat(match.definedInitialization).containsExactly(
+            SdkInitialization(
+                route = SdkStartup.DEFERRED,
+                entryPoint = SdkEntryPoint.StaticMethod(descriptor),
+                concrete = true,
+            ),
+        )
     }
 
     private fun caller(
