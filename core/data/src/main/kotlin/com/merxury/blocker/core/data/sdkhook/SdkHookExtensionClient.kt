@@ -46,6 +46,9 @@ internal data class ExtensionBridgeReply(
     val syncApplied: Boolean = false,
     val publishedRevision: String? = null,
     val publishedBlockedSdkIds: Set<String> = emptySet(),
+    val publishedPolicyJson: String? = null,
+    val maxPolicySchemaVersion: Int = SdkHookContract.POLICY_SCHEMA_VERSION_V1,
+    val bridgeResponded: Boolean = false,
 )
 
 /** Narrow IPC client for communicating with the independent Blocker Extension Pack APK. */
@@ -208,11 +211,18 @@ internal class AndroidSdkHookExtensionClient internal constructor(
             else -> SdkHookExtensionStatus.Incompatible
         }
         val blockedIds = reply.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS).orEmpty().toSet()
+        val maxPolicySchemaVersion = reply.getInt(
+            SdkHookContract.KEY_MAX_POLICY_SCHEMA_VERSION,
+            SdkHookContract.POLICY_SCHEMA_VERSION_V1,
+        ).coerceAtLeast(SdkHookContract.POLICY_SCHEMA_VERSION_V1)
         return ExtensionBridgeReply(
             status = status,
             syncApplied = reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED, false),
             publishedRevision = reply.getString(SdkHookContract.KEY_POLICY_REVISION),
             publishedBlockedSdkIds = blockedIds,
+            publishedPolicyJson = reply.getString(SdkHookContract.KEY_POLICY_JSON),
+            maxPolicySchemaVersion = maxPolicySchemaVersion,
+            bridgeResponded = true,
         )
     }
 

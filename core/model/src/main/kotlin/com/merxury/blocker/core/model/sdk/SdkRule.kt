@@ -80,15 +80,40 @@ enum class SdkEvidence {
     EXCLUSIVE_MANIFEST,
 }
 
+/** Completeness of static DEX bytecode inspection for an installed app. */
+enum class SdkDexCoverage {
+    /** Every DEX entry across all APKs was parsed within scanner limits. */
+    COMPLETE,
+
+    /** At least one DEX entry was parsed while one or more entries were skipped. */
+    PARTIAL,
+
+    /** No DEX entry could be parsed reliably (for example all DEX entries were oversized or malformed). */
+    UNREADABLE,
+}
+
+/** Non-fatal per-DEX issues encountered while scanning an app's APK archive(s). */
+enum class SdkDexIssue {
+    OVERSIZED_ENTRY,
+    MALFORMED_ENTRY,
+    DUPLICATE_ENTRY,
+    TOTAL_BYTE_BUDGET_EXCEEDED,
+    TRANSIENT_IO_ERROR,
+}
+
 /** An SDK product identified in an app. */
 data class SdkMatch(
     val app: AppKey,
     val rule: SdkRule,
     val evidence: SdkEvidence = SdkEvidence.CODE,
+    /** Completeness of DEX scanning for the APK set that produced this match. */
+    val dexCoverage: SdkDexCoverage = SdkDexCoverage.COMPLETE,
     /** Observed startup paths across matched recognition clauses. */
     val initialization: List<SdkInitialization>,
     /** Startup entry points present in the app's DEX or manifest, even without an external static caller. */
     val definedInitialization: List<SdkInitialization> = emptyList(),
+    /** Exclusive `component:provider:<className>` facts verified as declared and runnable in the manifest. */
+    val runnableAutomaticProviders: Set<String> = emptySet(),
     /** False when some component declarations could not be read. */
     val metadataReadable: Boolean,
     /** False when automatic startup metadata was not read or could not be read. */

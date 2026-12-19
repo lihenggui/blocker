@@ -45,7 +45,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
 
-private const val SDK_SCANNER_FORMAT = 4
+private const val SDK_SCANNER_FORMAT = 5
 
 /** Identifies the installed SDK catalog snapshot and whether the latest refresh confirmed it. */
 data class SdkCatalogVersion(

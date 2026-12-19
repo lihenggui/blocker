@@ -19,6 +19,9 @@ package com.merxury.blocker.core.sdkhook.contract
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 private const val NAME_PATTERN = "[A-Za-z_\$][A-Za-z0-9_\$]*"
 private val packageNamePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -62,6 +65,23 @@ enum class HookReturnStrategy {
     INITIALIZER_NULL,
 }
 
+/** Resolution semantics for one [HookTargetGroup] inside a [BlockedSdkPolicy]. */
+@Serializable
+enum class HookResolutionMode {
+    /** Every entry point in the group must resolve and hook atomically before activating. */
+    EXACT_ALL,
+
+    /** Each independently validated entry point present at runtime is hooked without requiring all siblings. */
+    ANY_PRESENT,
+}
+
+/** One logical group of canonical initialization entry points and its resolution mode. */
+@Serializable
+data class HookTargetGroup(
+    val mode: HookResolutionMode,
+    val entryPoints: List<String>,
+)
+
 /** Parsed representation of a catalog JVM method descriptor (`Lcom/foo/Bar;->init(I)V`). */
 data class ParsedMethodDescriptor(
     val ownerClassName: String,
@@ -72,32 +92,86 @@ data class ParsedMethodDescriptor(
 
 /** Parsed representation of a hookable catalog entry-point string. */
 sealed interface ParsedEntryPoint {
-    data class Method(val descriptor: ParsedMethodDescriptor, val isStatic: Boolean) : ParsedEntryPoint
-    data class Provider(val className: String) : ParsedEntryPoint
-    data class Initializer(val className: String) : ParsedEntryPoint
+    val ownerClassName: String
+
+    data class Method(val descriptor: ParsedMethodDescriptor, val isStatic: Boolean) : ParsedEntryPoint {
+        override val ownerClassName: String get() = descriptor.ownerClassName
+    }
+
+    data class Provider(val className: String) : ParsedEntryPoint {
+        override val ownerClassName: String get() = className
+    }
+
+    data class Initializer(val className: String) : ParsedEntryPoint {
+        override val ownerClassName: String get() = className
+    }
 }
 
-/** One blocked SDK product and its validated initialization entry points inside a target package. */
-@Serializable
+/** One blocked SDK product and its validated initialization target groups inside a target package. */
 data class BlockedSdkPolicy(
     val sdkId: String,
-    val entryPoints: List<String>,
-)
+    val groups: List<HookTargetGroup>,
+) {
+    val entryPoints: List<String>
+        get() = groups.flatMap { it.entryPoints }
+
+    fun requiresSchemaV2(): Boolean = groups.any { it.mode != HookResolutionMode.EXACT_ALL }
+
+    companion object {
+        fun exactAll(sdkId: String, entryPoints: List<String>): BlockedSdkPolicy = BlockedSdkPolicy(
+            sdkId = sdkId,
+            groups = listOf(HookTargetGroup(HookResolutionMode.EXACT_ALL, entryPoints)),
+        )
+
+        fun anyPresent(sdkId: String, entryPoints: List<String>): BlockedSdkPolicy = BlockedSdkPolicy(
+            sdkId = sdkId,
+            groups = listOf(HookTargetGroup(HookResolutionMode.ANY_PRESENT, entryPoints)),
+        )
+    }
+}
 
 /**
  * Complete derived execution policy published by Blocker to the Extension Pack for one target
  * package. An empty [blockedSdks] list explicitly clears execution hooks for [targetPackage].
- *
- * [schemaVersion] is intentionally required without a default so wire payloads omitting it fail
- * closed during deserialization.
  */
-@Serializable
 data class PackageHookPolicy(
     val schemaVersion: Int,
     val targetPackage: String,
     val targetApkIdentity: String,
     val policyRevision: String,
     val blockedSdks: List<BlockedSdkPolicy> = emptyList(),
+) {
+    fun requiresSchemaV2(): Boolean = blockedSdks.any { it.requiresSchemaV2() }
+}
+
+@Serializable
+private data class WireBlockedSdkV1(
+    val sdkId: String,
+    val entryPoints: List<String>,
+)
+
+@Serializable
+private data class WirePolicyV1(
+    val schemaVersion: Int,
+    val targetPackage: String,
+    val targetApkIdentity: String,
+    val policyRevision: String,
+    val blockedSdks: List<WireBlockedSdkV1> = emptyList(),
+)
+
+@Serializable
+private data class WireBlockedSdkV2(
+    val sdkId: String,
+    val groups: List<HookTargetGroup>,
+)
+
+@Serializable
+private data class WirePolicyV2(
+    val schemaVersion: Int,
+    val targetPackage: String,
+    val targetApkIdentity: String,
+    val policyRevision: String,
+    val blockedSdks: List<WireBlockedSdkV2> = emptyList(),
 )
 
 fun isValidPackageName(packageName: String): Boolean = packageName.length <= 255 && packageNamePattern.matches(packageName)
@@ -236,12 +310,24 @@ fun computeRuntimeTargetIdentity(
     return SdkHookContract.sha256Hex("runtime-target/1\nuid=$targetUid\n$payload")
 }
 
-/** Builds a canonically sorted, deterministic [PackageHookPolicy] with a derived [PackageHookPolicy.policyRevision]. */
+/**
+ * Builds a canonically sorted, deterministic [PackageHookPolicy] with a derived
+ * [PackageHookPolicy.policyRevision].
+ *
+ * When [schemaVersion] is `1` ([SdkHookContract.POLICY_SCHEMA_VERSION_V1]), only `EXACT_ALL`
+ * groups are accepted and each SDK's entries are normalized into a single `EXACT_ALL` group with
+ * the v1 revision format. Passing any `ANY_PRESENT` group with `schemaVersion = 1` throws
+ * [IllegalArgumentException].
+ */
 fun buildPackageHookPolicy(
     targetPackage: String,
     targetApkIdentity: String,
     blockedSdks: List<BlockedSdkPolicy>,
+    schemaVersion: Int = SdkHookContract.POLICY_SCHEMA_VERSION,
 ): PackageHookPolicy {
+    require(schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION_V1 || schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION) {
+        "Unsupported policy schemaVersion: $schemaVersion"
+    }
     require(isValidPackageName(targetPackage)) { "Invalid target package: $targetPackage" }
     require(blockedSdks.isEmpty() || isValidSha256(targetApkIdentity)) {
         "Invalid targetApkIdentity for non-empty policy"
@@ -249,39 +335,41 @@ fun buildPackageHookPolicy(
     require(targetApkIdentity.isEmpty() || isValidSha256(targetApkIdentity)) {
         "Invalid targetApkIdentity"
     }
+    require(blockedSdks.size <= SdkHookContract.MAX_SDKS_PER_PACKAGE) {
+        "Too many SDKs in policy: ${blockedSdks.size}"
+    }
+    val rawTotalEntries = blockedSdks.sumOf { sdk -> sdk.groups.sumOf { it.entryPoints.size } }
+    require(rawTotalEntries <= SdkHookContract.MAX_ENTRY_POINTS_PER_PACKAGE) {
+        "Too many entry points in policy: $rawTotalEntries"
+    }
+
+    val candidateOwners = hashSetOf<String>()
     val normalizedSdks = blockedSdks
         .map { sdk ->
-            require(isValidSdkId(sdk.sdkId)) { "Invalid SDK ID: ${sdk.sdkId}" }
-            val entries = sdk.entryPoints.distinct().sorted()
-            require(entries.isNotEmpty()) { "SDK ${sdk.sdkId} must have at least one entry point" }
-            entries.forEach { entry ->
-                require(parseHookableEntryPoint(entry) != null) { "Unsupported entry point: $entry" }
-            }
-            BlockedSdkPolicy(sdkId = sdk.sdkId, entryPoints = entries)
+            normalizeSdkPolicy(sdk, schemaVersion, candidateOwners)
         }
         .sortedBy { it.sdkId }
+
     require(normalizedSdks.map { it.sdkId }.distinct().size == normalizedSdks.size) {
         "Duplicate SDK IDs in policy"
     }
-    require(normalizedSdks.size <= SdkHookContract.MAX_SDKS_PER_PACKAGE) {
-        "Too many SDKs in policy: ${normalizedSdks.size}"
-    }
-    val totalEntries = normalizedSdks.sumOf { it.entryPoints.size }
+    val totalEntries = normalizedSdks.sumOf { sdk -> sdk.groups.sumOf { it.entryPoints.size } }
     require(totalEntries <= SdkHookContract.MAX_ENTRY_POINTS_PER_PACKAGE) {
         "Too many entry points in policy: $totalEntries"
     }
-    val revisionInput = buildString {
-        append(SdkHookContract.POLICY_SCHEMA_VERSION).append('\n')
-        append(targetPackage).append('\n')
-        append(targetApkIdentity).append('\n')
-        for (sdk in normalizedSdks) {
-            append(sdk.sdkId).append('=')
-            append(sdk.entryPoints.joinToString(",")).append('\n')
-        }
+    require(candidateOwners.size <= SdkHookContract.MAX_CANDIDATE_OWNERS_PER_PACKAGE) {
+        "Too many candidate owner classes in policy: ${candidateOwners.size}"
     }
+
+    val revisionInput = buildRevisionInput(
+        schemaVersion = schemaVersion,
+        targetPackage = targetPackage,
+        targetApkIdentity = targetApkIdentity,
+        normalizedSdks = normalizedSdks,
+    )
     val revision = SdkHookContract.sha256Hex(revisionInput)
     return PackageHookPolicy(
-        schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION,
+        schemaVersion = schemaVersion,
         targetPackage = targetPackage,
         targetApkIdentity = targetApkIdentity,
         policyRevision = revision,
@@ -289,17 +377,94 @@ fun buildPackageHookPolicy(
     )
 }
 
+private fun normalizeSdkPolicy(
+    sdk: BlockedSdkPolicy,
+    schemaVersion: Int,
+    candidateOwners: MutableSet<String>,
+): BlockedSdkPolicy {
+    require(isValidSdkId(sdk.sdkId)) { "Invalid SDK ID: ${sdk.sdkId}" }
+    require(sdk.groups.isNotEmpty()) { "SDK ${sdk.sdkId} must have at least one target group" }
+    require(sdk.groups.size <= SdkHookContract.MAX_GROUPS_PER_SDK) {
+        "Too many target groups for SDK ${sdk.sdkId}: ${sdk.groups.size}"
+    }
+    if (schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION_V1) {
+        require(sdk.groups.all { it.mode == HookResolutionMode.EXACT_ALL }) {
+            "Schema v1 policy cannot contain non-EXACT_ALL groups for SDK ${sdk.sdkId}"
+        }
+        val entries = sdk.groups.flatMap { it.entryPoints }.distinct().sorted()
+        require(entries.isNotEmpty()) { "SDK ${sdk.sdkId} must have at least one entry point" }
+        entries.forEach { entry ->
+            require(parseHookableEntryPoint(entry) != null) { "Unsupported entry point: $entry" }
+        }
+        return BlockedSdkPolicy(
+            sdkId = sdk.sdkId,
+            groups = listOf(HookTargetGroup(HookResolutionMode.EXACT_ALL, entries)),
+        )
+    }
+
+    val normalizedGroups = sdk.groups
+        .map { group ->
+            val entries = group.entryPoints.distinct().sorted()
+            require(entries.isNotEmpty()) { "Target group for SDK ${sdk.sdkId} must have at least one entry point" }
+            for (entry in entries) {
+                val parsed = parseHookableEntryPoint(entry)
+                    ?: throw IllegalArgumentException("Unsupported entry point: $entry")
+                if (group.mode == HookResolutionMode.ANY_PRESENT) {
+                    require(parsed !is ParsedEntryPoint.Initializer) {
+                        "Generic initializer entry point is forbidden in ANY_PRESENT group: $entry"
+                    }
+                    candidateOwners.add(parsed.ownerClassName)
+                }
+            }
+            HookTargetGroup(mode = group.mode, entryPoints = entries)
+        }
+        .distinct()
+        .sortedWith(compareBy({ it.mode.ordinal }, { it.entryPoints.joinToString(",") }))
+
+    return BlockedSdkPolicy(sdkId = sdk.sdkId, groups = normalizedGroups)
+}
+
+private fun buildRevisionInput(
+    schemaVersion: Int,
+    targetPackage: String,
+    targetApkIdentity: String,
+    normalizedSdks: List<BlockedSdkPolicy>,
+): String = buildString {
+    append(schemaVersion).append('\n')
+    append(targetPackage).append('\n')
+    append(targetApkIdentity).append('\n')
+    if (schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION_V1) {
+        for (sdk in normalizedSdks) {
+            append(sdk.sdkId).append('=')
+            append(sdk.entryPoints.joinToString(",")).append('\n')
+        }
+    } else {
+        for (sdk in normalizedSdks) {
+            append(sdk.sdkId).append('=')
+            append(
+                sdk.groups.joinToString(";") { group ->
+                    "${group.mode.name}:${group.entryPoints.joinToString(",")}"
+                },
+            ).append('\n')
+        }
+    }
+}
+
 fun encodePackageHookPolicy(policy: PackageHookPolicy): String {
-    require(policy.schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION) {
+    require(
+        policy.schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION_V1 ||
+            policy.schemaVersion == SdkHookContract.POLICY_SCHEMA_VERSION,
+    ) {
         "Unsupported policy schemaVersion: ${policy.schemaVersion}"
     }
     val canonical = buildPackageHookPolicy(
         targetPackage = policy.targetPackage,
         targetApkIdentity = policy.targetApkIdentity,
         blockedSdks = policy.blockedSdks,
+        schemaVersion = policy.schemaVersion,
     )
     require(canonical.policyRevision == policy.policyRevision) { "Policy revision mismatch" }
-    val encoded = strictPolicyJson.encodeToString(PackageHookPolicy.serializer(), canonical)
+    val encoded = encodeCanonicalWire(canonical)
     require(encoded.length <= SdkHookContract.MAX_POLICY_JSON_CHARS) {
         "Encoded policy exceeds ${SdkHookContract.MAX_POLICY_JSON_CHARS} characters"
     }
@@ -308,29 +473,103 @@ fun encodePackageHookPolicy(policy: PackageHookPolicy): String {
 
 fun decodePackageHookPolicy(rawJson: String): PackageHookPolicy? {
     if (rawJson.isEmpty() || rawJson.length > SdkHookContract.MAX_POLICY_JSON_CHARS) return null
+    val schemaVersion = peekSchemaVersion(rawJson) ?: return null
     val decoded = try {
-        strictPolicyJson.decodeFromString(PackageHookPolicy.serializer(), rawJson)
+        when (schemaVersion) {
+            SdkHookContract.POLICY_SCHEMA_VERSION_V1 -> {
+                val wire = strictPolicyJson.decodeFromString(WirePolicyV1.serializer(), rawJson)
+                PackageHookPolicy(
+                    schemaVersion = wire.schemaVersion,
+                    targetPackage = wire.targetPackage,
+                    targetApkIdentity = wire.targetApkIdentity,
+                    policyRevision = wire.policyRevision,
+                    blockedSdks = wire.blockedSdks.map { sdk ->
+                        BlockedSdkPolicy.exactAll(sdkId = sdk.sdkId, entryPoints = sdk.entryPoints)
+                    },
+                )
+            }
+
+            SdkHookContract.POLICY_SCHEMA_VERSION -> {
+                val wire = strictPolicyJson.decodeFromString(WirePolicyV2.serializer(), rawJson)
+                PackageHookPolicy(
+                    schemaVersion = wire.schemaVersion,
+                    targetPackage = wire.targetPackage,
+                    targetApkIdentity = wire.targetApkIdentity,
+                    policyRevision = wire.policyRevision,
+                    blockedSdks = wire.blockedSdks.map { sdk ->
+                        BlockedSdkPolicy(sdkId = sdk.sdkId, groups = sdk.groups)
+                    },
+                )
+            }
+
+            else -> return null
+        }
     } catch (_: SerializationException) {
         return null
     } catch (_: IllegalArgumentException) {
         return null
     }
-    if (decoded.schemaVersion != SdkHookContract.POLICY_SCHEMA_VERSION) return null
+
+    if (decoded.schemaVersion != schemaVersion) return null
     val canonical = try {
         buildPackageHookPolicy(
             targetPackage = decoded.targetPackage,
             targetApkIdentity = decoded.targetApkIdentity,
             blockedSdks = decoded.blockedSdks,
+            schemaVersion = decoded.schemaVersion,
         )
     } catch (_: IllegalArgumentException) {
         return null
     }
     if (decoded.policyRevision != canonical.policyRevision) return null
     val canonicalEncoded = try {
-        strictPolicyJson.encodeToString(PackageHookPolicy.serializer(), canonical)
+        encodeCanonicalWire(canonical)
     } catch (_: SerializationException) {
         return null
     }
     if (canonicalEncoded.length > SdkHookContract.MAX_POLICY_JSON_CHARS) return null
     return canonical
+}
+
+private fun peekSchemaVersion(rawJson: String): Int? {
+    val root = try {
+        strictPolicyJson.parseToJsonElement(rawJson) as? JsonObject
+    } catch (_: SerializationException) {
+        return null
+    } catch (_: IllegalArgumentException) {
+        return null
+    } ?: return null
+    val versionPrimitive = root["schemaVersion"] as? JsonPrimitive ?: return null
+    if (versionPrimitive.isString) return null
+    return versionPrimitive.intOrNull
+}
+
+private fun encodeCanonicalWire(canonical: PackageHookPolicy): String = when (canonical.schemaVersion) {
+    SdkHookContract.POLICY_SCHEMA_VERSION_V1 -> strictPolicyJson.encodeToString(
+        WirePolicyV1.serializer(),
+        WirePolicyV1(
+            schemaVersion = canonical.schemaVersion,
+            targetPackage = canonical.targetPackage,
+            targetApkIdentity = canonical.targetApkIdentity,
+            policyRevision = canonical.policyRevision,
+            blockedSdks = canonical.blockedSdks.map { sdk ->
+                WireBlockedSdkV1(sdkId = sdk.sdkId, entryPoints = sdk.entryPoints)
+            },
+        ),
+    )
+
+    SdkHookContract.POLICY_SCHEMA_VERSION -> strictPolicyJson.encodeToString(
+        WirePolicyV2.serializer(),
+        WirePolicyV2(
+            schemaVersion = canonical.schemaVersion,
+            targetPackage = canonical.targetPackage,
+            targetApkIdentity = canonical.targetApkIdentity,
+            policyRevision = canonical.policyRevision,
+            blockedSdks = canonical.blockedSdks.map { sdk ->
+                WireBlockedSdkV2(sdkId = sdk.sdkId, groups = sdk.groups)
+            },
+        ),
+    )
+
+    else -> throw IllegalArgumentException("Unsupported policy schemaVersion: ${canonical.schemaVersion}")
 }

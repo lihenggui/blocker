@@ -22,9 +22,12 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.database.Cursor
 import android.net.Uri
+import androidx.startup.Initializer
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
+import com.merxury.blocker.core.sdkhook.contract.HookResolutionMode
 import com.merxury.blocker.core.sdkhook.contract.HookReturnStrategy
+import com.merxury.blocker.core.sdkhook.contract.HookTargetGroup
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.buildPackageHookPolicy
 import org.junit.Rule
@@ -43,6 +46,10 @@ class SdkHookResolverTest {
     private val loader: ClassLoader = checkNotNull(SampleFinalSdk::class.java.classLoader)
     private val apkIdentity = SdkHookContract.sha256Hex("runtime-target/1\nuid=10123\nbase.apk:10:1")
 
+    private fun ownershipFor(vararg accepted: ClassLoader): SdkLoaderOwnership = SdkLoaderOwnership(moduleClassLoader = null).apply {
+        accepted.forEach(::register)
+    }
+
     @Test
     fun givenConcreteVoidMethodsAndRealProvider_whenResolving_thenReturnsExpectedTargets() {
         val staticDesc = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(Ljava/lang/String;)V"
@@ -54,14 +61,14 @@ class SdkHookResolverTest {
             targetPackage = "com.example.app",
             targetApkIdentity = apkIdentity,
             blockedSdks = listOf(
-                BlockedSdkPolicy(
+                BlockedSdkPolicy.exactAll(
                     sdkId = "com.example.ads",
                     entryPoints = listOf(staticDesc, finalInstanceDesc, finalMethodOnOpenClassDesc, providerDesc),
                 ),
             ),
         )
 
-        val resolved = resolvePolicyTargets(policy, loader)
+        val resolved = resolvePolicyTargets(policy, ownershipFor(loader))
         assertThat(resolved.skippedSdkIds).isEmpty()
         assertThat(resolved.targets.map { it.entryPoint }).containsExactly(
             staticDesc,
@@ -78,41 +85,46 @@ class SdkHookResolverTest {
     fun givenNonProviderOrAbstractProvider_whenResolving_thenRejectsThem() {
         val plainClassProvider = "component:provider:${SampleNonProvider::class.java.name}"
         val abstractProvider = "component:provider:${SampleAbstractInitProvider::class.java.name}"
+        val ownership = ownershipFor(loader)
 
         assertThat(
-            resolveSingleSdk(BlockedSdkPolicy("sdk.plain", listOf(plainClassProvider)), loader),
+            resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.plain", listOf(plainClassProvider)), ownership),
         ).isNull()
         assertThat(
-            resolveSingleSdk(BlockedSdkPolicy("sdk.abstract", listOf(abstractProvider)), loader),
+            resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.abstract", listOf(abstractProvider)), ownership),
         ).isNull()
     }
 
     @Test
-    fun givenOpenConcreteBooleanFluentAndInitializerEntries_whenResolving_thenReturnsTargetsAndRejectsAbstract() {
+    fun givenOpenConcreteBooleanFluentAndInitializerEntries_whenResolving_thenReturnsTargetsAndRejectsFakeInitializer() {
         val openOwner = SampleOpenSdk::class.java.name.replace('.', '/')
         val openInstance = "instance:L$openOwner;->startOpen()V"
         val fluentInstance = "instance:L$openOwner;->fluentInit()L$openOwner;"
         val boolStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->initWithBool()Z"
-        val initializer = "initializer:${SampleRealInitializer::class.java.name}"
+        val realInitializer = "initializer:${SampleRealInitializer::class.java.name}"
+        val fakeInitializer = "initializer:${SampleFakeInitializer::class.java.name}"
         val abstractMethod = "instance:L${SampleAbstractSdk::class.java.name.replace('.', '/')};->init()V"
+        val ownership = ownershipFor(loader)
 
         val openTargets = resolveSingleSdk(
-            BlockedSdkPolicy("sdk.open", listOf(openInstance, fluentInstance, boolStatic, initializer)),
-            loader,
+            BlockedSdkPolicy.exactAll("sdk.open", listOf(openInstance, fluentInstance, boolStatic, realInitializer)),
+            ownership,
         )
         assertThat(openTargets).isNotNull()
         assertThat(openTargets!!.single { it.entryPoint == fluentInstance }.strategy)
             .isEqualTo(HookReturnStrategy.RETURN_THIS)
         assertThat(openTargets.single { it.entryPoint == boolStatic }.strategy).isEqualTo(HookReturnStrategy.BOOLEAN_FALSE)
         assertThat(openTargets.single { it.entryPoint == boolStatic }.replacementValue).isEqualTo(false)
-        assertThat(openTargets.single { it.entryPoint == initializer }.strategy).isEqualTo(HookReturnStrategy.INITIALIZER_NULL)
-        assertThat(openTargets.single { it.entryPoint == initializer }.replacementValue).isNull()
+        assertThat(openTargets.single { it.entryPoint == realInitializer }.strategy).isEqualTo(HookReturnStrategy.INITIALIZER_NULL)
+        assertThat(openTargets.single { it.entryPoint == realInitializer }.replacementValue).isNull()
 
-        assertThat(resolveSingleSdk(BlockedSdkPolicy("sdk.abs", listOf(abstractMethod)), loader)).isNull()
+        // A class with create(Context) that does NOT implement androidx.startup.Initializer must be rejected.
+        assertThat(resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.fakeInit", listOf(fakeInitializer)), ownership)).isNull()
+        assertThat(resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.abs", listOf(abstractMethod)), ownership)).isNull()
     }
 
     @Test
-    fun givenPartiallyResolvableSdk_whenResolvingPolicy_thenSkipsIncompleteSdkAtomically() {
+    fun givenPartiallyResolvableExactAllSdk_whenResolvingPolicy_thenSkipsIncompleteSdkAtomically() {
         val validStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(Ljava/lang/String;)V"
         val missingStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->doesNotExist()V"
         val validInstance = "instance:L${SampleFinalSdk::class.java.name.replace('.', '/')};->start()V"
@@ -121,22 +133,68 @@ class SdkHookResolverTest {
             targetPackage = "com.example.app",
             targetApkIdentity = apkIdentity,
             blockedSdks = listOf(
-                BlockedSdkPolicy("sdk.incomplete", listOf(validStatic, missingStatic)),
-                BlockedSdkPolicy("sdk.complete", listOf(validInstance)),
+                BlockedSdkPolicy.exactAll("sdk.incomplete", listOf(validStatic, missingStatic)),
+                BlockedSdkPolicy.exactAll("sdk.complete", listOf(validInstance)),
             ),
         )
 
-        val resolved = resolvePolicyTargets(policy, loader)
+        val resolved = resolvePolicyTargets(policy, ownershipFor(loader))
         assertThat(resolved.skippedSdkIds).containsExactly("sdk.incomplete")
         assertThat(resolved.targets.map { it.entryPoint }).containsExactly(validInstance)
     }
 
     @Test
-    fun givenChildClassLoader_whenResolvingParentOwnedClass_thenSkipsIt() {
+    fun givenAnyPresentMultiOverloadGroup_whenResolving_thenResolvesMatchingOverloadsAndTracksUnresolved() {
+        val validStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(Ljava/lang/String;)V"
+        val validBool = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->initWithBool()Z"
+        val missingOverload = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(I)V"
+
+        val group = HookTargetGroup(
+            mode = HookResolutionMode.ANY_PRESENT,
+            entryPoints = listOf(validStatic, validBool, missingOverload),
+        )
+        val result = resolveTargetGroup(
+            sdkId = "sdk.multi",
+            groupIndex = 0,
+            group = group,
+            lookup = PassClassLookupCache(ownershipFor(loader)),
+        )
+        assertThat(result.targets.map { it.entryPoint }).containsExactly(validStatic, validBool)
+        assertThat(result.unresolvedEntries).containsExactly(missingOverload)
+        assertThat(result.isFullyResolved).isFalse()
+    }
+
+    @Test
+    fun givenLoaderOwnership_whenCheckingReferenceIdentityAndDelegation_thenAcceptsRegisteredAndRejectsSpoofedOrForbidden() {
+        val spoofEqualsLoader = object : ClassLoader(loader) {
+            override fun equals(other: Any?): Boolean = true
+            override fun hashCode(): Int = 0
+        }
         val childLoader = object : ClassLoader(loader) {}
         val staticDesc = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(Ljava/lang/String;)V"
 
-        assertThat(resolveSingleSdk(BlockedSdkPolicy("sdk.child", listOf(staticDesc)), childLoader)).isNull()
+        // Only childLoader registered -> parent-defined class must be rejected.
+        assertThat(
+            resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.child", listOf(staticDesc)), ownershipFor(childLoader)),
+        ).isNull()
+
+        // Spoofed equals() loader must NOT match registered childLoader by reference identity (===).
+        val spoofOwnership = ownershipFor(spoofEqualsLoader)
+        assertThat(spoofOwnership.isAcceptedDefiningLoader(loader)).isFalse()
+        assertThat(spoofOwnership.isAcceptedDefiningLoader(spoofEqualsLoader)).isTrue()
+
+        // When BOTH parent (e.g. defaultClassLoader) and child are registered, delegation resolves cleanly.
+        val delegatedOwnership = ownershipFor(loader, childLoader)
+        assertThat(
+            resolveSingleSdk(BlockedSdkPolicy.exactAll("sdk.delegated", listOf(staticDesc)), delegatedOwnership),
+        ).hasSize(1)
+
+        // Extension Pack's own moduleClassLoader and boot classloader must ALWAYS be rejected.
+        val strictOwnership = SdkLoaderOwnership(moduleClassLoader = loader)
+        assertThat(strictOwnership.register(loader)).isFalse()
+        assertThat(strictOwnership.register(null)).isFalse()
+        assertThat(strictOwnership.isAcceptedDefiningLoader(loader)).isFalse()
+        assertThat(strictOwnership.isAcceptedDefiningLoader(Any::class.java.classLoader)).isFalse()
     }
 
     @Test
@@ -187,7 +245,11 @@ class SampleFinalSdk {
     fun start() = Unit
 }
 
-class SampleRealInitializer {
+class SampleRealInitializer : Initializer<Any> {
+    override fun create(context: Context): Any = context
+}
+
+class SampleFakeInitializer {
     fun create(context: Context): Any = context
 }
 

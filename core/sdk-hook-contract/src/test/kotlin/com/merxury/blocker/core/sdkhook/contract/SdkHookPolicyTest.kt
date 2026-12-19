@@ -113,28 +113,145 @@ class SdkHookPolicyTest {
     }
 
     @Test
-    fun givenPolicy_whenEncodedAndDecoded_thenRoundTripsDeterministically() {
+    fun givenV2PolicyWithMixedGroups_whenEncodedAndDecoded_thenRoundTripsDeterministically() {
         val policy = buildPackageHookPolicy(
             targetPackage = "com.target.app",
             targetApkIdentity = validApkIdentity,
             blockedSdks = listOf(
-                BlockedSdkPolicy(
+                BlockedSdkPolicy.exactAll(
                     sdkId = "rule-24",
                     entryPoints = listOf(
                         "method:Lcom/example/ads/Ads;->init()V",
                         "component:provider:com.example.ads.AdsProvider",
                     ),
                 ),
-                BlockedSdkPolicy(
+                BlockedSdkPolicy.anyPresent(
                     sdkId = "com.example.analytics",
-                    entryPoints = listOf("instance:Lcom/example/analytics/Tracker;->start()V"),
+                    entryPoints = listOf(
+                        "instance:Lcom/example/analytics/Tracker;->start()V",
+                        "method:Lcom/example/analytics/Tracker;->init(Landroid/content/Context;)V",
+                    ),
                 ),
             ),
         )
+        assertThat(policy.schemaVersion).isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION)
+        assertThat(policy.requiresSchemaV2()).isTrue()
+
         val encoded = encodePackageHookPolicy(policy)
         val decoded = decodePackageHookPolicy(encoded)
         assertThat(decoded).isEqualTo(policy)
         assertThat(decoded?.blockedSdks?.map { it.sdkId }).containsExactly("com.example.analytics", "rule-24").inOrder()
+    }
+
+    @Test
+    fun givenV1Policy_whenEncodedAndDecoded_thenMapsIntoSingleExactAllGroup() {
+        val v1Policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = validApkIdentity,
+            blockedSdks = listOf(
+                BlockedSdkPolicy.exactAll(
+                    sdkId = "rule-24",
+                    entryPoints = listOf(
+                        "method:Lcom/example/ads/Ads;->init()V",
+                        "component:provider:com.example.ads.AdsProvider",
+                    ),
+                ),
+            ),
+            schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION_V1,
+        )
+        assertThat(v1Policy.schemaVersion).isEqualTo(1)
+        assertThat(v1Policy.requiresSchemaV2()).isFalse()
+
+        val encoded = encodePackageHookPolicy(v1Policy)
+        assertThat(encoded).contains("\"entryPoints\"")
+        assertThat(encoded).doesNotContain("\"groups\"")
+
+        val decoded = decodePackageHookPolicy(encoded)
+        assertThat(decoded).isEqualTo(v1Policy)
+        assertThat(decoded?.blockedSdks?.single()?.groups).containsExactly(
+            HookTargetGroup(
+                mode = HookResolutionMode.EXACT_ALL,
+                entryPoints = listOf(
+                    "component:provider:com.example.ads.AdsProvider",
+                    "method:Lcom/example/ads/Ads;->init()V",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun givenAnyPresentGroupWithV1Schema_whenBuilding_thenRejectsWithoutSilentDowngrade() {
+        val result = runCatching {
+            buildPackageHookPolicy(
+                targetPackage = "com.target.app",
+                targetApkIdentity = validApkIdentity,
+                blockedSdks = listOf(
+                    BlockedSdkPolicy.anyPresent("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V")),
+                ),
+                schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION_V1,
+            )
+        }
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun givenInitializerInAnyPresentGroup_whenBuilding_thenRejects() {
+        val result = runCatching {
+            buildPackageHookPolicy(
+                targetPackage = "com.target.app",
+                targetApkIdentity = validApkIdentity,
+                blockedSdks = listOf(
+                    BlockedSdkPolicy.anyPresent("rule-24", listOf("initializer:com.example.ads.AdsInitializer")),
+                ),
+            )
+        }
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun givenExcessGroupsOrCandidateOwners_whenBuilding_thenRejects() {
+        val tooManyGroups = (1..(SdkHookContract.MAX_GROUPS_PER_SDK + 1)).map { idx ->
+            HookTargetGroup(
+                mode = HookResolutionMode.ANY_PRESENT,
+                entryPoints = listOf("method:Lcom/example/ads/Owner$idx;->init()V"),
+            )
+        }
+        assertThat(
+            runCatching {
+                buildPackageHookPolicy(
+                    targetPackage = "com.target.app",
+                    targetApkIdentity = validApkIdentity,
+                    blockedSdks = listOf(BlockedSdkPolicy("rule-1", tooManyGroups)),
+                )
+            }.isFailure,
+        ).isTrue()
+
+        val tooManyCandidateOwners = (1..(SdkHookContract.MAX_CANDIDATE_OWNERS_PER_PACKAGE + 1)).map { idx ->
+            "method:Lcom/example/owner$idx/Sdk;->init()V"
+        }
+        assertThat(
+            runCatching {
+                buildPackageHookPolicy(
+                    targetPackage = "com.target.app",
+                    targetApkIdentity = validApkIdentity,
+                    blockedSdks = listOf(BlockedSdkPolicy.anyPresent("rule-1", tooManyCandidateOwners)),
+                )
+            }.isFailure,
+        ).isTrue()
+
+        // Raw entry count must be enforced before deduplication (L1).
+        val duplicateOverLimit = List(SdkHookContract.MAX_ENTRY_POINTS_PER_PACKAGE + 1) {
+            "method:Lcom/example/ads/Ads;->init()V"
+        }
+        assertThat(
+            runCatching {
+                buildPackageHookPolicy(
+                    targetPackage = "com.target.app",
+                    targetApkIdentity = validApkIdentity,
+                    blockedSdks = listOf(BlockedSdkPolicy.exactAll("rule-1", duplicateOverLimit)),
+                )
+            }.isFailure,
+        ).isTrue()
     }
 
     @Test
@@ -143,14 +260,22 @@ class SdkHookPolicyTest {
             targetPackage = "com.target.app",
             targetApkIdentity = validApkIdentity,
             blockedSdks = listOf(
-                BlockedSdkPolicy("rule-1", listOf("method:Lcom/example/Sdk;->init()V")),
+                BlockedSdkPolicy.exactAll("rule-1", listOf("method:Lcom/example/Sdk;->init()V")),
             ),
         )
         val encoded = encodePackageHookPolicy(policy)
         assertThat(decodePackageHookPolicy(encoded.replace(policy.policyRevision, "0".repeat(64)))).isNull()
         assertThat(decodePackageHookPolicy(encoded.dropLast(1) + ""","extra":true}""")).isNull()
-        assertThat(decodePackageHookPolicy("""{"schemaVersion":2,"targetPackage":"com.a.b","targetApkIdentity":"","policyRevision":"${"a".repeat(64)}","blockedSdks":[]}""")).isNull()
-        assertThat(decodePackageHookPolicy("""{"targetPackage":"com.a.b","targetApkIdentity":"","policyRevision":"${"a".repeat(64)}","blockedSdks":[]}""")).isNull()
+        assertThat(
+            decodePackageHookPolicy(
+                """{"schemaVersion":3,"targetPackage":"com.a.b","targetApkIdentity":"","policyRevision":"${"a".repeat(64)}","blockedSdks":[]}""",
+            ),
+        ).isNull()
+        assertThat(
+            decodePackageHookPolicy(
+                """{"targetPackage":"com.a.b","targetApkIdentity":"","policyRevision":"${"a".repeat(64)}","blockedSdks":[]}""",
+            ),
+        ).isNull()
     }
 
     @Test
@@ -158,7 +283,7 @@ class SdkHookPolicyTest {
         val valid = buildPackageHookPolicy(
             targetPackage = "com.target.app",
             targetApkIdentity = validApkIdentity,
-            blockedSdks = listOf(BlockedSdkPolicy("rule-1", listOf("method:Lcom/example/Sdk;->init()V"))),
+            blockedSdks = listOf(BlockedSdkPolicy.exactAll("rule-1", listOf("method:Lcom/example/Sdk;->init()V"))),
         )
         val wrongVersion = valid.copy(schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION + 1)
         val failed = runCatching { encodePackageHookPolicy(wrongVersion) }.isFailure
@@ -166,15 +291,19 @@ class SdkHookPolicyTest {
     }
 
     @Test
-    fun givenEmptyClearPolicy_whenEncodedAndDecoded_thenSucceeds() {
-        val empty = buildPackageHookPolicy(
-            targetPackage = "com.target.app",
-            targetApkIdentity = "",
-            blockedSdks = emptyList(),
-        )
-        val decoded = decodePackageHookPolicy(encodePackageHookPolicy(empty))
-        assertThat(decoded).isEqualTo(empty)
-        assertThat(decoded?.blockedSdks).isEmpty()
+    fun givenEmptyClearPolicy_whenEncodedAndDecodedInV1AndV2_thenSucceeds() {
+        for (version in listOf(SdkHookContract.POLICY_SCHEMA_VERSION_V1, SdkHookContract.POLICY_SCHEMA_VERSION)) {
+            val empty = buildPackageHookPolicy(
+                targetPackage = "com.target.app",
+                targetApkIdentity = "",
+                blockedSdks = emptyList(),
+                schemaVersion = version,
+            )
+            val decoded = decodePackageHookPolicy(encodePackageHookPolicy(empty))
+            assertThat(decoded).isEqualTo(empty)
+            assertThat(decoded?.schemaVersion).isEqualTo(version)
+            assertThat(decoded?.blockedSdks).isEmpty()
+        }
     }
 
     @Test

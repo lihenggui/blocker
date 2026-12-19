@@ -84,6 +84,8 @@ class SdkHookBridgeProviderTest {
         )
         assertThat(statusBefore.getInt(SdkHookContract.KEY_STATUS_CODE))
             .isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(statusBefore.getInt(SdkHookContract.KEY_MAX_POLICY_SCHEMA_VERSION))
+            .isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION)
         assertThat(statusBefore.getBoolean(SdkHookContract.KEY_IN_SCOPE)).isTrue()
         assertThat(statusBefore.getString(SdkHookContract.KEY_POLICY_REVISION)).isNull()
         assertThat(statusBefore.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS)).isEmpty()
@@ -92,7 +94,7 @@ class SdkHookBridgeProviderTest {
             targetPackage = "com.target.app",
             targetApkIdentity = apkIdentity,
             blockedSdks = listOf(
-                BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V")),
+                BlockedSdkPolicy.exactAll("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V")),
             ),
         )
         val syncReply = provider.call(
@@ -142,7 +144,7 @@ class SdkHookBridgeProviderTest {
         val policy = buildPackageHookPolicy(
             targetPackage = "com.target.app",
             targetApkIdentity = apkIdentity,
-            blockedSdks = listOf(BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+            blockedSdks = listOf(BlockedSdkPolicy.exactAll("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
         )
         val failedSync = provider.call(
             SdkHookContract.METHOD_SYNC_POLICY,
@@ -199,7 +201,7 @@ class SdkHookBridgeProviderTest {
         val policy = buildPackageHookPolicy(
             targetPackage = "com.target.app",
             targetApkIdentity = apkIdentity,
-            blockedSdks = listOf(BlockedSdkPolicy("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+            blockedSdks = listOf(BlockedSdkPolicy.exactAll("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
         )
         val reply = provider.call(
             SdkHookContract.METHOD_SYNC_POLICY,
@@ -252,6 +254,49 @@ class SdkHookBridgeProviderTest {
         val colonFormatted = fp1.chunked(2).joinToString(":").uppercase()
         val parsed = CallerAuthenticator.parseSha256Allowlist("$colonFormatted, invalid, $fp2")
         assertThat(parsed).containsExactly(fp1, fp2)
+    }
+
+    @Test
+    fun givenV1AndV2Policies_whenSyncingThroughBridge_thenAcceptsBothSchemas() {
+        val service = FakeFrameworkService(scope = setOf("com.target.app"))
+        connection.recordServiceBound(service, service)
+        val provider = createProvider(
+            callingUid = 10002,
+            callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+            trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+        )
+
+        val v1Policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = listOf(BlockedSdkPolicy.exactAll("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+            schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION_V1,
+        )
+        val v1Reply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(v1Policy))
+            },
+        )
+        assertThat(v1Reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        assertThat(v1Reply.getString(SdkHookContract.KEY_POLICY_REVISION)).isEqualTo(v1Policy.policyRevision)
+
+        val v2Policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = listOf(BlockedSdkPolicy.anyPresent("rule-24", listOf("method:Lcom/example/ads/Ads;->init()V"))),
+            schemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION,
+        )
+        val v2Reply = provider.call(
+            SdkHookContract.METHOD_SYNC_POLICY,
+            null,
+            requestBundle("com.target.app").apply {
+                putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(v2Policy))
+            },
+        )
+        assertThat(v2Reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        assertThat(v2Reply.getString(SdkHookContract.KEY_POLICY_REVISION)).isEqualTo(v2Policy.policyRevision)
     }
 
     private fun createProvider(
