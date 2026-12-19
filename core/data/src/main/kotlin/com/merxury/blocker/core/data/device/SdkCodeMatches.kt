@@ -96,12 +96,13 @@ internal class SdkCodeMatches(
             val componentsReadable = manifest.declarationsReadable &&
                 identity.rule.components.none { it in manifest.unreadable } &&
                 identity.rule.sharedComponents.none { it in manifest.unreadable }
-            val hasAmbiguousStartupOwner = identity.entries.any { spec ->
-                spec.entryPoint.startupOwnerDescriptor() in evidence.ambiguousSdkTypes
+            val hasUnverifiedOrAmbiguousStartup = identity.entries.any { spec ->
+                spec.entryPoint.startupOwnerDescriptor() in evidence.ambiguousSdkTypes ||
+                    spec.entryPoint in evidence.unverifiedSignals
             }
             val startupReadable = includeStartup &&
                 manifest.declarationsReadable &&
-                !hasAmbiguousStartupOwner &&
+                !hasUnverifiedOrAmbiguousStartup &&
                 identity.automatic.none { it in manifest.unreadable }
             val match = SdkMatch(
                 app = app,

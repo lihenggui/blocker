@@ -29,17 +29,19 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipFile
+import kotlin.coroutines.CoroutineContext
 
 private val dexEntry = Regex("classes(?:[2-9]|[1-9][0-9]+)?\\.dex")
+private const val MAX_APKS = 256
 private const val MAX_DEX_BYTES = 32 * 1024 * 1024
 private const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
+private const val MAX_VERIFICATION_BYTES = MAX_TOTAL_BYTES
 private const val MAX_ENTRIES = 250_000
-private const val MAX_CALLERS = 4096
-private const val MAX_CALLER_LENGTH = 2048
-private const val MAX_CALLERS_PER_METHOD = 128
-private const val MAX_TRACKED_CLASSES = 1_000_000
-private const val MAX_TRUNCATED_SOURCES_PER_TARGET = 128
-private const val OVERFLOW_SOURCE = "*"
+private const val MAX_TRUNCATED_SOURCE_BYTES = 1024L * 1024L
+private const val MAX_TRUNCATED_SOURCE_BYTES_PER_TARGET = 32L * 1024L
+private const val MAX_PROVIDER_ANCESTRY_DEPTH = 32
+private const val DEFAULT_BLOOM_FILTER_BITS = 1 shl 24 // 2 MiB bitset
+private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val CONTENT_PROVIDER_DESCRIPTOR = "Landroid/content/ContentProvider;"
 
 /** A method can be called in one APK and declared in another. */
@@ -48,6 +50,7 @@ internal class SdkFacts {
     val methods = mutableMapOf<String, SdkMethod>()
     val hookableSignals = mutableSetOf<String>()
     val ambiguousSdkTypes = mutableSetOf<String>()
+    val unverifiedSignals = mutableSetOf<String>()
     val callers = mutableMapOf<SdkMethod, MutableSet<SdkCaller>>()
     val truncatedTargets = mutableSetOf<SdkMethod>()
 }
@@ -60,144 +63,417 @@ internal enum class SdkDispatch {
     INTERFACE,
 }
 
+internal data class SdkScanOptions(
+    val bloomFilterBits: Int = DEFAULT_BLOOM_FILTER_BITS,
+    val maxVerificationBytes: Long = MAX_VERIFICATION_BYTES,
+    val maxTruncatedSourceBytes: Long = MAX_TRUNCATED_SOURCE_BYTES,
+    val maxTruncatedSourceBytesPerTarget: Long = MAX_TRUNCATED_SOURCE_BYTES_PER_TARGET,
+    val onDexOpen: (pass: Int, apk: File, dexEntry: String) -> Unit = { _, _, _ -> },
+)
+
 internal suspend fun scanSdkFacts(
     apks: List<File>,
     index: SdkRuleIndex,
     includeCallers: Boolean = true,
+): SdkFacts = scanSdkFactsWithOptions(apks, index, includeCallers, SdkScanOptions())
+
+internal suspend fun scanSdkFactsWithOptions(
+    apks: List<File>,
+    index: SdkRuleIndex,
+    includeCallers: Boolean = true,
+    options: SdkScanOptions = SdkScanOptions(),
 ): SdkFacts {
-    if (apks.size !in 1..256) throw IOException("Unexpected APK count")
+    if (apks.size !in 1..MAX_APKS) throw IOException("Unexpected APK count")
     val facts = SdkFacts()
     if (index.rules.isEmpty()) return facts
-    val scanner = DexScanner(index, facts, includeCallers)
-    var remaining = MAX_TOTAL_BYTES
+    val context = currentCoroutineContext()
+    val scanner = DexScanner(index, facts, includeCallers, options)
+    val pass1Bytes = forEachDex(
+        apks = apks,
+        pass = 0,
+        maxTotalBytes = MAX_TOTAL_BYTES,
+        context = context,
+        onDexOpen = options.onDexOpen,
+    ) { dex, apk, entryName ->
+        scanner.inspect(dex, apk.name, entryName, context)
+    }
+    if (includeCallers) {
+        scanner.verifyPending(apks, pass1Bytes, context)
+    }
+    scanner.finalizeFacts()
+    return facts
+}
+
+private fun forEachDex(
+    apks: List<File>,
+    pass: Int,
+    maxTotalBytes: Long,
+    context: CoroutineContext,
+    onDexOpen: (pass: Int, apk: File, dexEntry: String) -> Unit,
+    onDex: (dex: DexBackedDexFile, apk: File, entryName: String) -> Unit,
+): Long {
+    var totalBytes = 0L
+    var remaining = maxTotalBytes
     var entries = MAX_ENTRIES
     for (apk in apks) {
-        currentCoroutineContext().ensureActive()
+        context.ensureActive()
         ZipFile(apk).use { zip ->
             entries -= zip.size()
             if (entries < 0) throw IOException("Too many APK entries")
             val seen = mutableSetOf<String>()
             for (entry in zip.entries()) {
-                currentCoroutineContext().ensureActive()
+                context.ensureActive()
                 if (!dexEntry.matches(entry.name)) continue
                 if (!seen.add(entry.name)) throw IOException("Duplicate DEX entry")
                 val size = entry.size
-                if (size !in 1L..MAX_DEX_BYTES.toLong() || size > remaining) throw IOException("Invalid or oversized DEX")
+                if (size !in 1L..MAX_DEX_BYTES.toLong() || size > remaining) {
+                    throw IOException("Invalid or oversized DEX")
+                }
                 remaining -= size
+                totalBytes += size
                 val bytes = ByteArray(size.toInt())
                 DataInputStream(zip.getInputStream(entry)).use { input ->
                     input.readFully(bytes)
                     if (input.read() != -1) throw IOException("Unexpected DEX size")
                 }
-                scanner.inspect(DexBackedDexFile(null, bytes), apk.name, entry.name)
+                onDexOpen(pass, apk, entry.name)
+                onDex(DexBackedDexFile(null, bytes), apk, entry.name)
             }
         }
     }
-    scanner.finalizeAmbiguous()
-    return facts
+    return totalBytes
+}
+
+private class SdkClassHeader(
+    val superclass: String?,
+    val isInterface: Boolean,
+)
+
+private enum class AncestryResult {
+    VALID,
+    INVALID,
+    UNVERIFIED,
+}
+
+internal class TrackedClass(
+    val type: String,
+    var count: Int = 0,
+    var countVerified: Boolean = true,
+    var callerRefs: Int = 0,
+    var witnessRefs: Int = 0,
+    var witnessStringCharged: Boolean = false,
+    var needAncestry: Boolean = false,
+    var resolved: Boolean = false,
+    var superclass: String? = null,
+    var isInterface: Boolean = false,
+    var minAncestorDepth: Int = Int.MAX_VALUE,
+) {
+    val isDuplicate: Boolean get() = count >= 2
+    val hasCallerRefs: Boolean get() = callerRefs > 0 || witnessRefs > 0
+
+    fun recordDefinition() {
+        if (count < 2) count++
+        if (count >= 2) countVerified = true
+    }
 }
 
 private class DexScanner(
     private val index: SdkRuleIndex,
     private val facts: SdkFacts,
     private val includeCallers: Boolean,
+    private val options: SdkScanOptions,
 ) {
     private val owners = index.methodOwners
     private val providers = index.providerOwners
-    private val seen = mutableSetOf<String>()
-    private val ambiguous = mutableSetOf<String>()
-    private val superclasses = HashMap<String, String>()
-    private val candidateProviders = mutableSetOf<String>()
-    private val truncatedSources = mutableMapOf<SdkMethod, MutableSet<String>>()
-    private var callerCount = 0
+    private val seenSdkTypes = hashSetOf<String>()
+    private val knownSdkAncestry = HashMap<String, SdkClassHeader>()
+    private val previousDefinitions = if (includeCallers) SdkTypeBloomFilter(options.bloomFilterBits) else null
+    private val trackedDefinitions = HashMap<String, TrackedClass>()
+    private val needsVerification = hashSetOf<String>()
+    private val candidateProviders = mutableMapOf<String, String>()
+    private val callerLedger = if (includeCallers) {
+        SdkCallerLedger(
+            facts = facts,
+            options = options,
+            isKnownDuplicate = ::isKnownDuplicate,
+            isUnverified = ::isUnverifiedClass,
+            isExcluded = ::isExcludedClass,
+            isCurrentClassProvisional = ::isCurrentClassProvisional,
+            registerCurrentClass = ::registerCurrentClass,
+            lookupTracked = trackedDefinitions::get,
+            releaseIfUnreferenced = ::releaseIfUnreferenced,
+        )
+    } else {
+        null
+    }
 
-    suspend fun inspect(dex: DexBackedDexFile, apk: String, name: String) {
-        val context = currentCoroutineContext()
+    fun inspect(dex: DexBackedDexFile, apk: String, name: String, context: CoroutineContext) {
         val hasSdkType = dex.typeSection.any { it in owners || it in index }
         if (!hasSdkType && !includeCallers) return
         val referencesSdk = includeCallers && hasSdkType &&
             dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
         for (cls in dex.classes) {
             context.ensureActive()
-            val isSdkClass = cls.type in owners || cls.type in index
-            if (isSdkClass || includeCallers) {
-                if (cls.type in seen) {
-                    ambiguous.add(cls.type)
-                    continue
-                }
-                if (seen.size >= MAX_TRACKED_CLASSES) throw IOException("Too many classes in APK")
-                seen.add(cls.type)
-                if (!AccessFlags.INTERFACE.isSet(cls.accessFlags)) {
-                    cls.superclass?.takeIf { it != "Ljava/lang/Object;" }?.let { superclasses[cls.type] = it }
-                }
-            }
-            if (isSdkClass) {
-                if (cls.type in index) facts.present.add("class:" + cls.type.removeSurrounding("L", ";").replace('/', '.'))
-                if (cls.type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectMethods(cls)
-                if (cls.type in providers && AccessFlags.PUBLIC.isSet(cls.accessFlags)) collectProviderOnCreate(cls)
-            }
-            if (referencesSdk) findCalls(cls, apk, name)
+            inspectClass(cls, apk, name, referencesSdk, context)
         }
     }
 
-    fun finalizeAmbiguous() {
-        for (providerType in candidateProviders) {
-            if (providerType !in ambiguous && extendsContentProvider(providerType)) {
-                val className = providerType.removeSurrounding("L", ";").replace('/', '.')
-                facts.hookableSignals.add("component:provider:$className")
+    private fun inspectClass(
+        cls: ClassDef,
+        apk: String,
+        name: String,
+        referencesSdk: Boolean,
+        context: CoroutineContext,
+    ) {
+        val type = cls.type
+        val isSdkClass = type in index || type in owners
+        if (isSdkClass && !seenSdkTypes.add(type)) {
+            facts.ambiguousSdkTypes.add(type)
+            knownSdkAncestry.remove(type)
+            trackedDefinitions[type]?.let { tracked ->
+                tracked.count = 2
+                tracked.countVerified = true
+                if (tracked.hasCallerRefs) callerLedger?.markKnownDuplicateCaller()
+                needsVerification.remove(type)
+            }
+            return
+        }
+        if (includeCallers) {
+            val tracked = trackedDefinitions[type]
+            if (tracked != null) {
+                tracked.recordDefinition()
+                if (tracked.isDuplicate) {
+                    if (tracked.hasCallerRefs) callerLedger?.markKnownDuplicateCaller()
+                    needsVerification.remove(type)
+                    return
+                }
+                if (tracked.needAncestry && !tracked.resolved && type !in needsVerification) {
+                    resolveAncestorInPass1(tracked, cls)
+                }
             }
         }
-        if (ambiguous.isEmpty()) return
-        for (type in ambiguous) {
-            if (type in index || type in owners || type in providers) {
-                facts.ambiguousSdkTypes.add(type)
+        if (isSdkClass) {
+            if (includeCallers) {
+                knownSdkAncestry[type] = SdkClassHeader(cls.superclass, AccessFlags.INTERFACE.isSet(cls.accessFlags))
+            }
+            if (type in index) {
+                facts.present.add("class:${type.toClassName()}")
+            }
+            if (type in owners && AccessFlags.PUBLIC.isSet(cls.accessFlags)) {
+                collectMethods(cls)
+            }
+            if (includeCallers && type in providers && AccessFlags.PUBLIC.isSet(cls.accessFlags)) {
+                collectProviderOnCreate(cls)
             }
         }
-        val ambiguousClassNames = ambiguous.mapTo(HashSet(ambiguous.size)) {
-            it.removeSurrounding("L", ";").replace('/', '.')
+        if (referencesSdk) {
+            findCalls(cls, apk, name, context)
         }
+        previousDefinitions?.add(type)
+    }
+
+    fun verifyPending(apks: List<File>, pass1Bytes: Long, context: CoroutineContext) {
+        pruneOrphanedVerificationRequests()
+        var verificationBytesUsed = 0L
+        var round = 0
+        while (needsVerification.isNotEmpty() && round < MAX_PROVIDER_ANCESTRY_DEPTH) {
+            val remainingBudget = options.maxVerificationBytes - verificationBytesUsed
+            if (pass1Bytes > remainingBudget) {
+                break
+            }
+            round++
+            val targets = needsVerification.toHashSet()
+            needsVerification.clear()
+            for (target in targets) {
+                val tracked = trackedDefinitions[target] ?: continue
+                tracked.count = 0
+                if (tracked.needAncestry) {
+                    tracked.resolved = false
+                    tracked.superclass = null
+                    tracked.isInterface = false
+                }
+            }
+            val roundBytes = forEachDex(
+                apks = apks,
+                pass = round,
+                maxTotalBytes = minOf(MAX_TOTAL_BYTES, remainingBudget),
+                context = context,
+                onDexOpen = options.onDexOpen,
+            ) { dex, _, _ ->
+                verifyDexHeaders(dex, targets, context)
+            }
+            verificationBytesUsed += roundBytes
+            for (target in targets) {
+                trackedDefinitions[target]?.countVerified = true
+            }
+            expandVerifiedAncestors(targets)
+        }
+    }
+
+    private fun pruneOrphanedVerificationRequests() {
+        if (facts.ambiguousSdkTypes.isNotEmpty()) {
+            candidateProviders.keys.removeAll(facts.ambiguousSdkTypes)
+            callerLedger?.pruneAmbiguousTargets()
+        }
+        if (needsVerification.isEmpty()) return
+        val liveAncestors = collectLiveAncestors()
+        val iterator = needsVerification.iterator()
+        while (iterator.hasNext()) {
+            val type = iterator.next()
+            val tracked = trackedDefinitions[type]
+            if (tracked == null || tracked.isDuplicate || type in facts.ambiguousSdkTypes) {
+                iterator.remove()
+                continue
+            }
+            val neededForAncestry = type in liveAncestors
+            if (!neededForAncestry) {
+                tracked.needAncestry = false
+            }
+            val neededForCallers = tracked.hasCallerRefs && !tracked.countVerified
+            if (!neededForAncestry && !neededForCallers) {
+                iterator.remove()
+            }
+        }
+    }
+
+    private fun collectLiveAncestors(): Set<String> {
+        if (candidateProviders.isEmpty()) return emptySet()
+        val live = hashSetOf<String>()
+        for ((providerType, directSuperclass) in candidateProviders) {
+            var current: String? = directSuperclass
+            var depth = 0
+            val visited = hashSetOf(providerType)
+            while (current != null && depth < MAX_PROVIDER_ANCESTRY_DEPTH) {
+                if (current == CONTENT_PROVIDER_DESCRIPTOR || current == OBJECT_DESCRIPTOR) break
+                if (current in facts.ambiguousSdkTypes || !visited.add(current)) break
+                val tracked = trackedDefinitions[current] ?: break
+                if (tracked.isDuplicate) break
+                if (current in needsVerification) {
+                    live.add(current)
+                }
+                if (!tracked.resolved || tracked.isInterface) break
+                current = tracked.superclass
+                depth++
+            }
+        }
+        return live
+    }
+
+    private fun verifyDexHeaders(dex: DexBackedDexFile, targets: Set<String>, context: CoroutineContext) {
+        for (cls in dex.classes) {
+            context.ensureActive()
+            val type = cls.type
+            if (type !in targets) continue
+            val tracked = trackedDefinitions[type] ?: continue
+            tracked.recordDefinition()
+            if (tracked.isDuplicate) {
+                tracked.resolved = false
+                tracked.superclass = null
+                tracked.isInterface = false
+            } else if (tracked.needAncestry) {
+                tracked.superclass = cls.superclass
+                tracked.isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags)
+                tracked.resolved = true
+            }
+        }
+    }
+
+    private fun expandVerifiedAncestors(targets: Set<String>) {
+        for (target in targets) {
+            val tracked = trackedDefinitions[target] ?: continue
+            if (!tracked.needAncestry || !tracked.resolved || tracked.isDuplicate || tracked.isInterface) continue
+            val parent = tracked.superclass ?: continue
+            if (parent == CONTENT_PROVIDER_DESCRIPTOR || parent == OBJECT_DESCRIPTOR || parent == target) continue
+            requestAncestor(parent, tracked.minAncestorDepth + 1, afterPass1 = true)
+        }
+    }
+
+    fun finalizeFacts() {
+        if (includeCallers) {
+            finalizeProviders()
+        }
+        finalizeAmbiguousSdkTypes()
+        callerLedger?.finalizeCallersAndTruncated()
+    }
+
+    private fun finalizeProviders() {
+        for ((providerType, directSuperclass) in candidateProviders) {
+            if (providerType in facts.ambiguousSdkTypes) continue
+            val signal = "component:provider:${providerType.toClassName()}"
+            when (evaluateProviderAncestry(providerType, directSuperclass)) {
+                AncestryResult.VALID -> facts.hookableSignals.add(signal)
+                AncestryResult.UNVERIFIED -> facts.unverifiedSignals.add(signal)
+                AncestryResult.INVALID -> Unit
+            }
+        }
+    }
+
+    private fun finalizeAmbiguousSdkTypes() {
+        if (facts.ambiguousSdkTypes.isEmpty()) return
+        val ambiguousSdk = facts.ambiguousSdkTypes
+        val ambiguousClassNames = ambiguousSdk.mapTo(HashSet(ambiguousSdk.size)) { it.toClassName() }
         facts.present.removeAll { signal ->
             when {
                 signal.startsWith("class:") -> signal.substringAfter(':') in ambiguousClassNames
-                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguous
+                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguousSdk
                 else -> false
             }
         }
         facts.methods.keys.removeAll { signal ->
-            signal.substringAfter(':').substringBefore("->") in ambiguous
+            signal.substringAfter(':').substringBefore("->") in ambiguousSdk
         }
         facts.hookableSignals.removeAll { signal ->
             when {
                 signal.startsWith("component:provider:") -> signal.substringAfterLast(':') in ambiguousClassNames
-                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguous
+                signal.isMethodSignal() -> signal.substringAfter(':').substringBefore("->") in ambiguousSdk
                 else -> false
             }
         }
-        if (facts.callers.isNotEmpty()) {
-            val iterator = facts.callers.entries.iterator()
-            while (iterator.hasNext()) {
-                val (target, sites) = iterator.next()
-                if (target.descriptor.substringBefore("->") in ambiguous) {
-                    iterator.remove()
-                } else {
-                    sites.removeAll { it.caller.substringBefore("->") in ambiguous }
-                    if (sites.isEmpty()) iterator.remove()
-                }
-            }
+    }
+
+    private fun isKnownDuplicate(type: String): Boolean {
+        if (type in facts.ambiguousSdkTypes) return true
+        return trackedDefinitions[type]?.isDuplicate == true
+    }
+
+    private fun isUnverifiedClass(type: String): Boolean {
+        if (type in facts.ambiguousSdkTypes) return false
+        val tracked = trackedDefinitions[type] ?: return false
+        return !tracked.isDuplicate && !tracked.countVerified
+    }
+
+    private fun isExcludedClass(type: String): Boolean {
+        if (type in facts.ambiguousSdkTypes) return true
+        val tracked = trackedDefinitions[type] ?: return false
+        return tracked.isDuplicate || !tracked.countVerified
+    }
+
+    private fun isCurrentClassProvisional(type: String): Boolean {
+        val existing = trackedDefinitions[type]
+        if (existing != null) return !existing.countVerified
+        if (type in seenSdkTypes) return false
+        return previousDefinitions!!.mightContain(type)
+    }
+
+    private fun registerCurrentClass(type: String): TrackedClass {
+        trackedDefinitions[type]?.let { return it }
+        val mightHaveAppeared = type !in seenSdkTypes && previousDefinitions!!.mightContain(type)
+        val tracked = TrackedClass(
+            type = type,
+            count = 1,
+            countVerified = !mightHaveAppeared,
+        )
+        trackedDefinitions[type] = tracked
+        if (mightHaveAppeared) {
+            needsVerification.add(type)
         }
-        if (facts.truncatedTargets.isNotEmpty()) {
-            facts.truncatedTargets.removeAll { target ->
-                if (target.descriptor.substringBefore("->") in ambiguous) return@removeAll true
-                val sources = truncatedSources[target] ?: return@removeAll false
-                if (OVERFLOW_SOURCE in sources) {
-                    // When truncation-source tracking overflowed and ambiguous classes exist,
-                    // require at least one independently verified unambiguous caller so duplicate
-                    // classes alone can never fabricate startup evidence.
-                    facts.callers[target].isNullOrEmpty()
-                } else {
-                    sources.all { it in ambiguous }
-                }
-            }
+        return tracked
+    }
+
+    private fun releaseIfUnreferenced(tracked: TrackedClass) {
+        if (!tracked.hasCallerRefs && !tracked.needAncestry) {
+            trackedDefinitions.remove(tracked.type)
+            needsVerification.remove(tracked.type)
         }
     }
 
@@ -226,7 +502,7 @@ private class DexScanner(
     private fun collectProviderOnCreate(cls: ClassDef) {
         if (AccessFlags.INTERFACE.isSet(cls.accessFlags) || AccessFlags.ABSTRACT.isSet(cls.accessFlags)) return
         val superclass = cls.superclass
-        if (superclass == null || superclass == "Ljava/lang/Object;") return
+        if (superclass == null || superclass == OBJECT_DESCRIPTOR || superclass == cls.type) return
         val hasConcreteOnCreate = cls.methods.any { method ->
             method.definingClass == cls.type &&
                 method.name == "onCreate" &&
@@ -240,25 +516,123 @@ private class DexScanner(
                 !AccessFlags.BRIDGE.isSet(method.accessFlags)
         }
         if (hasConcreteOnCreate) {
-            candidateProviders.add(cls.type)
+            candidateProviders[cls.type] = superclass
+            if (superclass != CONTENT_PROVIDER_DESCRIPTOR) {
+                requestAncestor(superclass, depth = 1, afterPass1 = false)
+            }
         }
     }
 
-    private fun extendsContentProvider(providerType: String): Boolean {
-        var current: String? = superclasses[providerType]
+    private fun resolveAncestorInPass1(tracked: TrackedClass, cls: ClassDef) {
+        tracked.superclass = cls.superclass
+        tracked.isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags)
+        tracked.resolved = true
+        if (tracked.isInterface) return
+        val parent = tracked.superclass ?: return
+        if (parent == CONTENT_PROVIDER_DESCRIPTOR || parent == OBJECT_DESCRIPTOR || parent == tracked.type) return
+        requestAncestor(parent, tracked.minAncestorDepth + 1, afterPass1 = false)
+    }
+
+    private fun requestAncestor(type: String, depth: Int, afterPass1: Boolean) {
+        if (depth >= MAX_PROVIDER_ANCESTRY_DEPTH) return
+        if (type == CONTENT_PROVIDER_DESCRIPTOR || type == OBJECT_DESCRIPTOR) return
+        val bloom = previousDefinitions ?: return
+        var currentType = type
+        var currentDepth = depth
+        val visited = hashSetOf<String>()
+        while (currentDepth < MAX_PROVIDER_ANCESTRY_DEPTH && visited.add(currentType)) {
+            if (currentType in facts.ambiguousSdkTypes) return
+            val knownSdk = knownSdkAncestry[currentType]
+            if (knownSdk != null) {
+                val next = resolveKnownSdkAncestor(currentType, currentDepth, knownSdk) ?: return
+                currentType = next
+                currentDepth++
+                continue
+            }
+            val existing = trackedDefinitions[currentType]
+            if (existing == null) {
+                val mightHaveAppeared = bloom.mightContain(currentType)
+                trackedDefinitions[currentType] = TrackedClass(
+                    type = currentType,
+                    count = 0,
+                    countVerified = !mightHaveAppeared,
+                    needAncestry = true,
+                    minAncestorDepth = currentDepth,
+                )
+                if (mightHaveAppeared) needsVerification.add(currentType)
+                return
+            }
+            if (existing.isDuplicate) return
+            val improvedDepth = currentDepth < existing.minAncestorDepth
+            if (improvedDepth) existing.minAncestorDepth = currentDepth
+            if (!existing.needAncestry) {
+                existing.needAncestry = true
+                if (!existing.resolved) {
+                    if (afterPass1) {
+                        if (bloom.mightContain(currentType)) needsVerification.add(currentType)
+                    } else if (existing.count > 0 || bloom.mightContain(currentType)) {
+                        needsVerification.add(currentType)
+                    }
+                    return
+                }
+            }
+            if (!existing.resolved || existing.isInterface || !improvedDepth) return
+            val next = existing.superclass ?: return
+            if (next == CONTENT_PROVIDER_DESCRIPTOR || next == OBJECT_DESCRIPTOR || next == currentType) return
+            currentType = next
+            currentDepth++
+        }
+    }
+
+    private fun resolveKnownSdkAncestor(type: String, depth: Int, header: SdkClassHeader): String? {
+        val existing = trackedDefinitions[type]
+        val tracked = existing ?: TrackedClass(
+            type = type,
+            count = 1,
+            countVerified = true,
+            needAncestry = true,
+            resolved = true,
+            superclass = header.superclass,
+            isInterface = header.isInterface,
+            minAncestorDepth = depth,
+        ).also { trackedDefinitions[type] = it }
+        if (tracked.isDuplicate) return null
+        val shouldExpand = existing == null || !tracked.resolved || depth < tracked.minAncestorDepth
+        tracked.needAncestry = true
+        tracked.countVerified = true
+        tracked.resolved = true
+        tracked.superclass = header.superclass
+        tracked.isInterface = header.isInterface
+        if (depth < tracked.minAncestorDepth) tracked.minAncestorDepth = depth
+        needsVerification.remove(type)
+        if (tracked.isInterface || !shouldExpand) return null
+        val next = tracked.superclass ?: return null
+        if (next == CONTENT_PROVIDER_DESCRIPTOR || next == OBJECT_DESCRIPTOR || next == type) return null
+        return next
+    }
+
+    private fun evaluateProviderAncestry(providerType: String, directSuperclass: String): AncestryResult {
+        var current: String? = directSuperclass
         var depth = 0
         val visited = hashSetOf(providerType)
-        while (current != null && depth < 32) {
-            if (current == CONTENT_PROVIDER_DESCRIPTOR) return true
-            if (current in ambiguous || !visited.add(current)) return false
-            current = superclasses[current]
+        while (current != null && depth < MAX_PROVIDER_ANCESTRY_DEPTH) {
+            if (current == CONTENT_PROVIDER_DESCRIPTOR) return AncestryResult.VALID
+            if (current == OBJECT_DESCRIPTOR) return AncestryResult.INVALID
+            if (current in facts.ambiguousSdkTypes || !visited.add(current)) return AncestryResult.INVALID
+            val tracked = trackedDefinitions[current] ?: return AncestryResult.INVALID
+            if (tracked.isDuplicate) return AncestryResult.INVALID
+            if (!tracked.countVerified || (!tracked.resolved && current in needsVerification)) {
+                return AncestryResult.UNVERIFIED
+            }
+            if (!tracked.resolved || tracked.isInterface) return AncestryResult.INVALID
+            current = tracked.superclass
             depth++
         }
-        return false
+        return AncestryResult.INVALID
     }
 
-    private suspend fun findCalls(cls: ClassDef, apk: String, dex: String) {
-        val context = currentCoroutineContext()
+    private fun findCalls(cls: ClassDef, apk: String, dex: String, context: CoroutineContext) {
+        val ledger = callerLedger ?: return
         for (method in cls.methods) {
             context.ensureActive()
             val body = method.implementation ?: continue
@@ -290,29 +664,17 @@ private class DexScanner(
                 val prefix = target.definingClass.substringBeforeLast('/', "") + "/"
                 if (cls.type.startsWith(prefix)) continue
                 val caller = method.descriptor()
-                val site = SdkCaller(apk, dex, caller, descriptor)
-                val key = SdkMethod(descriptor, dispatch)
-                val sites = facts.callers[key]
-                if (sites?.contains(site) == true) continue
-                if (caller.length > MAX_CALLER_LENGTH || (sites?.size ?: 0) >= MAX_CALLERS_PER_METHOD || callerCount >= MAX_CALLERS) {
-                    facts.truncatedTargets.add(key)
-                    val sources = truncatedSources.getOrPut(key) { mutableSetOf() }
-                    if (OVERFLOW_SOURCE !in sources) {
-                        if (sources.size >= MAX_TRUNCATED_SOURCES_PER_TARGET) {
-                            sources.clear()
-                            sources.add(OVERFLOW_SOURCE)
-                        } else {
-                            sources.add(cls.type)
-                        }
-                    }
-                } else {
-                    facts.callers.getOrPut(key) { mutableSetOf() }.add(site)
-                    callerCount++
-                }
+                ledger.recordCall(
+                    key = SdkMethod(descriptor, dispatch),
+                    site = SdkCaller(apk, dex, caller, descriptor),
+                    callerType = cls.type,
+                )
             }
         }
     }
 }
+
+private fun String.toClassName(): String = removeSurrounding("L", ";").replace('/', '.')
 
 private fun MethodReference.descriptor(): String = buildString {
     append(definingClass)

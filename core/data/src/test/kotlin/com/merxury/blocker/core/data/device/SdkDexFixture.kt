@@ -45,21 +45,31 @@ internal fun sdkDefinition(
     null,
 )
 
-internal fun TemporaryFolder.sdkApk(vararg classes: ImmutableMethod, entry: String = "classes.dex", classAccess: Int = 1, superclass: String = "Ljava/lang/Object;"): File {
-    val pool = DexPool(Opcodes.forApi(24))
-    classes.forEach {
-        pool.internClass(ImmutableClassDef(it.definingClass, classAccess, superclass, null, null, null, null, listOf(it)))
-    }
+internal fun TemporaryFolder.sdkApk(vararg classes: ImmutableMethod, entry: String = "classes.dex", classAccess: Int = 1, superclass: String = "Ljava/lang/Object;"): File = sdkClassApk(
+    classes = classes.map {
+        ImmutableClassDef(it.definingClass, classAccess, superclass, null, null, null, null, listOf(it))
+    }.toTypedArray(),
+    entry = entry,
+)
+
+internal fun TemporaryFolder.sdkClassApk(vararg classes: ImmutableClassDef, entry: String = "classes.dex"): File = multiDexApk(mapOf(entry to classes.toList()))
+
+internal fun TemporaryFolder.multiDexApk(dexes: Map<String, List<ImmutableClassDef>>): File {
     val file = newFile()
-    val data = MemoryDataStore()
-    try {
-        pool.writeTo(data)
-        ZipOutputStream(file.outputStream()).use { zip ->
-            zip.putNextEntry(ZipEntry(entry))
-            zip.write(data.buffer, 0, data.size)
+    ZipOutputStream(file.outputStream()).use { zip ->
+        for ((entry, classes) in dexes) {
+            val pool = DexPool(Opcodes.forApi(24))
+            classes.forEach(pool::internClass)
+            val data = MemoryDataStore()
+            try {
+                pool.writeTo(data)
+                zip.putNextEntry(ZipEntry(entry))
+                zip.write(data.buffer, 0, data.size)
+                zip.closeEntry()
+            } finally {
+                data.close()
+            }
         }
-    } finally {
-        data.close()
     }
     return file
 }
