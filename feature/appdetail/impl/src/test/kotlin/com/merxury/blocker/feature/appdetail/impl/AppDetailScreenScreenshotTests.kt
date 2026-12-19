@@ -146,7 +146,7 @@ class AppDetailScreenScreenshotTests {
         val rules = listOf(
             MatchedRule(
                 key = "sdk:com.google.firebase.analytics",
-                ruleId = 1,
+                ruleId = "rule-1",
                 title = "Firebase Analytics",
                 icon = null,
                 rows = previewServiceRows.take(1),
@@ -155,7 +155,7 @@ class AppDetailScreenScreenshotTests {
             ),
             MatchedRule(
                 key = "sdk:com.google.android.gms.ads",
-                ruleId = 2,
+                ruleId = "rule-2",
                 title = "Google Mobile Ads",
                 icon = null,
                 rows = emptyList(),
@@ -217,7 +217,7 @@ class AppDetailScreenScreenshotTests {
                 listOf(
                     MatchedRule(
                         key = "sdk:com.google.firebase.analytics",
-                        ruleId = 1,
+                        ruleId = "rule-1",
                         title = "Firebase Analytics",
                         icon = null,
                         rows = previewServiceRows,

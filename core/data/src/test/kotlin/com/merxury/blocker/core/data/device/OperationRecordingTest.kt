@@ -145,7 +145,7 @@ class OperationRecordingTest : DeviceRepositoryTestBase() {
             BatchKey.App(app) to (OperationSource.APP_DETAIL to PKG),
             BatchKey.Search(OWNER) to (OperationSource.SEARCH to null),
             BatchKey.GeneralRules(OWNER) to (OperationSource.GENERAL_RULE to null),
-            BatchKey.Rule(42, OWNER) to (OperationSource.RULE_DETAIL to "42"),
+            BatchKey.Rule("rule-42", OWNER) to (OperationSource.RULE_DETAIL to "rule-42"),
         )
 
         cases.forEachIndexed { index, (key, _) ->

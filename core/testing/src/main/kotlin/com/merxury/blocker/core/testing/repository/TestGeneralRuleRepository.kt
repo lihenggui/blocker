@@ -18,6 +18,7 @@ package com.merxury.blocker.core.testing.repository
 
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
@@ -55,9 +56,14 @@ class TestGeneralRuleRepository : GeneralRuleRepository {
         emitAll(rulesFlow)
     }
 
-    override fun getGeneralRule(id: Int): Flow<GeneralRule> = flow {
+    override fun getGeneralRule(id: String): Flow<GeneralRule> = flow {
+        val canonicalId = normalizeGeneralRuleId(id)
         readFailure?.let { throw it }
-        emitAll(rulesFlow.mapNotNull { rules -> rules.find { it.id == id } })
+        emitAll(
+            rulesFlow.mapNotNull { rules ->
+                rules.find { normalizeGeneralRuleId(it.id) == canonicalId }
+            },
+        )
     }
 
     override fun searchGeneralRule(keyword: String): Flow<List<GeneralRule>> = rulesFlow.map { rules ->

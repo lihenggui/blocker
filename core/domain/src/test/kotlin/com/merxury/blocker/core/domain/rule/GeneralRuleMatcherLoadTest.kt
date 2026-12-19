@@ -22,11 +22,16 @@ import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
+import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.TestGeneralRuleRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.delay
@@ -92,13 +97,30 @@ class GeneralRuleMatcherLoadTest {
         val components = FakeComponentStatusRepository()
         val counting = CountingStatuses(components)
         val apps = FakeInstalledAppRepository()
-        val rules = TestGeneralRuleRepository().apply { sendRuleList(List(RULES) { GeneralRule(id = it, name = "Rule $it", searchKeyword = listOf("com.tracker$it.")) }) }
+        val rules = TestGeneralRuleRepository().apply {
+            sendRuleList(List(RULES) { GeneralRule(id = legacyGeneralRuleId(it + 1), legacyRuleId = it + 1, name = "Rule $it", searchKeyword = listOf("com.tracker$it.")) })
+        }
+        val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
+        val selectedUsers = FakeSelectedUserRepository(OWNER)
+        val sdkCode = FakeSdkCodeRepository()
+        val sdkIndex = SdkIndex(
+            installedApps = apps,
+            sdkCode = sdkCode,
+            userData = userData,
+            channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT)),
+            selectedUsers = selectedUsers,
+            appPackageName = SELF_PACKAGE,
+            ioDispatcher = dispatcherRule.testDispatcher,
+            scope = backgroundScope,
+        )
         val matcher = GeneralRuleMatcher(
             componentStatuses = counting,
             installedApps = apps,
             generalRules = rules,
-            userData = TestUserDataRepository().apply { sendUserData(defaultUserData) },
-            selectedUsers = FakeSelectedUserRepository(OWNER),
+            sdkCode = sdkCode,
+            sdkIndex = sdkIndex,
+            userData = userData,
+            selectedUsers = selectedUsers,
             appPackageName = SELF_PACKAGE,
             cpuDispatcher = dispatcherRule.testDispatcher,
             scope = backgroundScope,
@@ -137,7 +159,7 @@ class GeneralRuleMatcherLoadTest {
         assertThat(passes).isAtMost(35)
         assertThat(emissions).isAtMost(35)
         // The last write still arrives: every app counts, with the firewall state it read last.
-        assertThat(latest!!.appCountOf(0)).isEqualTo(APPS)
+        assertThat(latest!!.appCountOf(legacyGeneralRuleId(1))).isEqualTo(APPS)
         assertThat(latest!!.allComponents.none { it.state.ifw == IfwBlock.UNKNOWN }).isTrue()
     }
 

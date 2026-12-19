@@ -93,7 +93,8 @@ class RuleItemScreenshotTests {
     private fun RuleItemExample(isSimple: Boolean = false) {
         val item = if (!isSimple) {
             GeneralRule(
-                id = 2,
+                id = "rule-2",
+                legacyRuleId = 2,
                 name = "Android WorkerManager",
                 iconUrl = null,
                 company = "Google",
@@ -106,7 +107,8 @@ class RuleItemScreenshotTests {
             )
         } else {
             GeneralRule(
-                id = 3,
+                id = "rule-3",
+                legacyRuleId = 3,
                 name = "Android WorkerManager Test",
             )
         }

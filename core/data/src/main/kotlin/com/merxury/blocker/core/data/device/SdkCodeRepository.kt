@@ -22,6 +22,8 @@ import com.merxury.blocker.core.data.repository.catalog.SdkSnapshotSource
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.extension.getVersionCode
+import com.merxury.blocker.core.model.component.AppKey
+import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
@@ -34,7 +36,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -76,6 +81,18 @@ sealed interface SdkCodeResult {
     ) : SdkCodeResult
 }
 
+/**
+ * Lightweight manifest-ownership snapshot of the active SDK catalog, used to match cached
+ * component declarations across apps without reading APKs.
+ */
+data class SdkManifestCatalog(
+    val catalogRevision: String? = null,
+    /** Exclusive component fact (`component:<type>:<className>`) -> owning SDK rule ID. */
+    val exclusiveComponentOwners: Map<String, String> = emptyMap(),
+    /** Component class names owned exclusively or jointly by any SDK in the active catalog. */
+    val reservedComponentClasses: Set<String> = emptySet(),
+)
+
 fun interface SdkCodeRepository {
     suspend fun scan(app: InstalledApp): SdkCodeResult
 
@@ -85,11 +102,32 @@ fun interface SdkCodeRepository {
      */
     suspend fun scan(app: InstalledApp, includeStartup: Boolean): SdkCodeResult = scan(app)
 
+    /**
+     * Identifies SDK product IDs present in [app]'s DEX bytecode using the active SDK catalog,
+     * reusing memory and disk DEX caches and skipping manifest/startup queries. Returns null
+     * when the catalog or APK cannot be read.
+     */
+    suspend fun scanDexIds(app: InstalledApp): Set<String>? = (scan(app, includeStartup = false) as? SdkCodeResult.Scanned)
+        ?.matches
+        ?.mapTo(LinkedHashSet()) { it.sdkId }
+
+    /**
+     * Returns SDK product IDs already cached for [apps] of [user] under the active SDK catalog
+     * revision without reading any APK DEX bytecode.
+     */
+    suspend fun cachedDexIds(user: UserId, apps: List<InstalledApp>): Map<AppKey, Set<String>> = emptyMap()
+
+    /** Snapshot of active SDK manifest ownership for fast cross-app matching without reading APKs. */
+    suspend fun manifestCatalog(): SdkManifestCatalog = SdkManifestCatalog(reservedComponentClasses = reservedComponentClasses())
+
     /** Component class names owned exclusively or jointly by any SDK in the active catalog. */
     suspend fun reservedComponentClasses(): Set<String> = emptySet()
 
     /** Emits whenever the installed SDK catalog snapshot or its freshness changes, or null before one is loaded. */
     val catalogVersion: Flow<SdkCatalogVersion?> get() = flowOf(null)
+
+    /** Monotonic counter incremented whenever a new DEX scan entry is written to cache. */
+    val dexCacheUpdates: Flow<Long> get() = flowOf(0L)
 }
 
 @Singleton
@@ -111,6 +149,7 @@ internal class LocalSdkCodeRepository internal constructor(
     ) : this(catalog, reader, io, packages, scanCache, ::scanSdkFacts)
 
     private data class DexCacheKey(
+        val app: AppKey,
         val apkRevision: String,
         val apkPaths: List<String>,
         val catalogRevision: String,
@@ -121,8 +160,13 @@ internal class LocalSdkCodeRepository internal constructor(
     private val dexCache = object : LinkedHashMap<DexCacheKey, SdkFacts>(MAX_CACHED_DEX_SCANS, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<DexCacheKey, SdkFacts>): Boolean = size > MAX_CACHED_DEX_SCANS
     }
+    private val cacheUpdateCounter = MutableStateFlow(0L)
+
+    @Volatile
+    private var lastManifestCatalog: SdkManifestCatalog? = null
 
     override val catalogVersion: Flow<SdkCatalogVersion?> = catalog.version
+    override val dexCacheUpdates: Flow<Long> = cacheUpdateCounter.asStateFlow()
 
     override suspend fun scan(app: InstalledApp): SdkCodeResult = scan(app, includeStartup = true)
 
@@ -133,7 +177,7 @@ internal class LocalSdkCodeRepository internal constructor(
             reserved = snapshot.index.knownComponentClasses
             val apks = packages.sdkApks(app)
             val apkPaths = apks.files.map(File::getPath)
-            val cacheKey = apks.revision?.let { DexCacheKey(it, apkPaths, snapshot.catalogRevision, includeStartup) }
+            val cacheKey = apks.revision?.let { DexCacheKey(app.key, it, apkPaths, snapshot.catalogRevision, includeStartup) }
             val memoryCached = cacheKey?.let { key ->
                 synchronized(cacheLock) {
                     dexCache[key] ?: if (!includeStartup) dexCache[key.copy(includeCallers = true)] else null
@@ -161,6 +205,7 @@ internal class LocalSdkCodeRepository internal constructor(
                 }
                 if (memoryCached == null && diskCached == null) {
                     scanCache?.write(app, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeStartup, evidence)
+                    cacheUpdateCounter.update { it + 1L }
                 }
             }
             SdkCodeResult.Scanned(
@@ -187,6 +232,103 @@ internal class LocalSdkCodeRepository internal constructor(
             // Both dexlib and the platform reader report some malformed inputs as runtime errors.
             unavailable(app, e, reserved)
         }
+    }
+
+    override suspend fun scanDexIds(app: InstalledApp): Set<String>? = withContext(io) {
+        try {
+            val snapshot = catalog.current() ?: return@withContext null
+            val apks = packages.sdkApks(app)
+            val apkPaths = apks.files.map(File::getPath)
+            val cacheKey = apks.revision?.let { DexCacheKey(app.key, it, apkPaths, snapshot.catalogRevision, includeCallers = false) }
+            val memoryCached = cacheKey?.let { key ->
+                synchronized(cacheLock) {
+                    dexCache[key] ?: dexCache[key.copy(includeCallers = true)]
+                }
+            }
+            val diskCached = if (memoryCached == null && cacheKey != null) {
+                scanCache?.read(app.key, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeCallers = false)
+            } else {
+                null
+            }
+            val evidence = memoryCached ?: diskCached ?: scanDex(apks.files, snapshot.index, false)
+            val matchedIds = snapshot.index.matchedDexIds(evidence.present)
+            currentCoroutineContext().ensureActive()
+            if (apks != packages.sdkApks(app)) throw IOException("APK set changed during scan")
+            val current = catalog.current()
+            if (current == null || current.catalogRevision != snapshot.catalogRevision) {
+                throw IOException("SDK catalog changed during scan")
+            }
+            if (cacheKey != null) {
+                if (memoryCached == null) {
+                    synchronized(cacheLock) { dexCache[cacheKey] = evidence }
+                }
+                if (memoryCached == null && diskCached == null) {
+                    scanCache?.write(app, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeCallers = false, evidence)
+                }
+            }
+            matchedIds
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PackageManager.NameNotFoundException) {
+            Timber.w(e, "Cannot scan SDK DEX IDs for %s", app.key)
+            null
+        } catch (e: UserNotReachableException) {
+            Timber.w(e, "Cannot scan SDK DEX IDs for %s", app.key)
+            null
+        } catch (e: IOException) {
+            Timber.w(e, "Cannot scan SDK DEX IDs for %s", app.key)
+            null
+        } catch (e: RuntimeException) {
+            Timber.w(e, "Cannot scan SDK DEX IDs for %s", app.key)
+            null
+        }
+    }
+
+    override suspend fun cachedDexIds(user: UserId, apps: List<InstalledApp>): Map<AppKey, Set<String>> = withContext(io) {
+        if (apps.isEmpty()) return@withContext emptyMap()
+        val snapshot = catalog.current() ?: return@withContext emptyMap()
+        val cachedPackages = scanCache?.cachedPackages(user, snapshot.catalogRevision).orEmpty()
+        val memoryApps = synchronized(cacheLock) {
+            dexCache.keys.mapNotNullTo(HashSet()) { key ->
+                key.app.takeIf { key.app.userId == user && key.catalogRevision == snapshot.catalogRevision }
+            }
+        }
+        if (cachedPackages.isEmpty() && memoryApps.isEmpty()) return@withContext emptyMap()
+        val results = LinkedHashMap<AppKey, Set<String>>()
+        for (app in apps) {
+            currentCoroutineContext().ensureActive()
+            if (app.key.userId != user) continue
+            if (app.key.packageName !in cachedPackages && app.key !in memoryApps) continue
+            val apks = try {
+                packages.sdkApks(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            val apkRevision = apks.revision ?: continue
+            val apkPaths = apks.files.map(File::getPath)
+            val cacheKey = DexCacheKey(app.key, apkRevision, apkPaths, snapshot.catalogRevision, includeCallers = false)
+            val memoryCached = synchronized(cacheLock) {
+                dexCache[cacheKey] ?: dexCache[cacheKey.copy(includeCallers = true)]
+            }
+            val evidence = memoryCached ?: if (app.key.packageName in cachedPackages) {
+                scanCache?.read(app.key, apkRevision, apkPaths, snapshot.catalogRevision, includeCallers = false)
+            } else {
+                null
+            } ?: continue
+            results[app.key] = snapshot.index.matchedDexIds(evidence.present)
+        }
+        results
+    }
+
+    override suspend fun manifestCatalog(): SdkManifestCatalog = withContext(io) {
+        val snapshot = catalog.current() ?: return@withContext lastManifestCatalog ?: SdkManifestCatalog()
+        SdkManifestCatalog(
+            catalogRevision = snapshot.catalogRevision,
+            exclusiveComponentOwners = snapshot.index.exclusiveComponentIds,
+            reservedComponentClasses = snapshot.index.knownComponentClasses,
+        ).also { lastManifestCatalog = it }
     }
 
     override suspend fun reservedComponentClasses(): Set<String> = withContext(io) {

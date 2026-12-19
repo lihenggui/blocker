@@ -57,8 +57,8 @@ internal object SearchStates {
     )
 
     private val rules = listOf(
-        GeneralRule(id = 1, name = "Push SDK", company = "Example", matchedAppCount = 2),
-        GeneralRule(id = 2, name = "Push kit", company = "Example", matchedAppCount = 0),
+        GeneralRule(id = "rule-1", legacyRuleId = 1, name = "Push SDK", company = "Example", matchedAppCount = 2),
+        GeneralRule(id = "rule-2", legacyRuleId = 2, name = "Push kit", company = "Example", matchedAppCount = 0),
     )
 
     fun loaded(user: UserId = OWNER) = SearchResults.Loaded(

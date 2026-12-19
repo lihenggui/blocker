@@ -80,7 +80,7 @@ sealed interface BatchKey {
     data class GeneralRules(override val user: UserId) : BatchKey
 
     /** Components the general rule [ruleId] matches in apps of [user], as its detail screen changes them. */
-    data class Rule(val ruleId: Int, override val user: UserId) : BatchKey
+    data class Rule(val ruleId: String, override val user: UserId) : BatchKey
 }
 
 /**
@@ -289,7 +289,7 @@ class ComponentBatchRunner @Inject constructor(
         is BatchKey.App -> OperationSource.APP_DETAIL to app.packageName
         is BatchKey.Search -> OperationSource.SEARCH to null
         is BatchKey.GeneralRules -> OperationSource.GENERAL_RULE to null
-        is BatchKey.Rule -> OperationSource.RULE_DETAIL to ruleId.toString()
+        is BatchKey.Rule -> OperationSource.RULE_DETAIL to ruleId
     }
 
     private fun ComponentDeclaration.failedWith(run: BatchRun, layers: Set<ControlLayer>, e: Exception) = ComponentOutcome(

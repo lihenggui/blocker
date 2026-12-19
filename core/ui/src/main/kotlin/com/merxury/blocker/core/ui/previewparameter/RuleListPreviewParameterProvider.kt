@@ -18,12 +18,14 @@ package com.merxury.blocker.core.ui.previewparameter
 
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 
 class RuleListPreviewParameterProvider : PreviewParameterProvider<List<GeneralRule>> {
     override val values: Sequence<List<GeneralRule>> = sequenceOf(
         listOf(
             GeneralRule(
-                id = 1,
+                id = legacyGeneralRuleId(1),
+                legacyRuleId = 1,
                 name = "AWS SDK for Kotlin (Developer Preview)",
                 iconUrl = null,
                 company = "Amazon",
@@ -38,7 +40,8 @@ class RuleListPreviewParameterProvider : PreviewParameterProvider<List<GeneralRu
                 matchedAppCount = 2,
             ),
             GeneralRule(
-                id = 2,
+                id = legacyGeneralRuleId(2),
+                legacyRuleId = 2,
                 name = "Android WorkerManager",
                 iconUrl = null,
                 company = "Google",
@@ -58,7 +61,8 @@ class RuleListPreviewParameterProvider : PreviewParameterProvider<List<GeneralRu
                 ),
             ),
             GeneralRule(
-                id = 3,
+                id = legacyGeneralRuleId(3),
+                legacyRuleId = 3,
                 name = "Android WorkerManager Test",
             ),
         ),

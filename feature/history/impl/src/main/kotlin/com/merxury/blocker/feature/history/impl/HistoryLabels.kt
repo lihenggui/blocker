@@ -9,6 +9,7 @@ import com.merxury.blocker.core.data.history.OperationHistoryRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.model.history.Operation
 import com.merxury.blocker.core.model.history.OperationSource
 import com.merxury.blocker.core.model.system.InstalledApp
@@ -73,7 +74,7 @@ internal fun observeDeviceLabels(
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun Flow<Result<List<Operation>>>.withRuleLabels(
     rules: GeneralRuleRepository,
-): Flow<Pair<Result<List<Operation>>, Map<Int, String>>> = flatMapLatest { result ->
+): Flow<Pair<Result<List<Operation>>, Map<String, String>>> = flatMapLatest { result ->
     val ids = result.getOrNull().orEmpty().asSequence().mapNotNull { it.ruleId }.distinct().toList()
     if (ids.isEmpty()) {
         flowOf(result to emptyMap())
@@ -83,7 +84,7 @@ internal fun Flow<Result<List<Operation>>>.withRuleLabels(
                 .map { rule -> rule.name.takeIf(String::isNotBlank)?.let { id to it } }
                 .onStart { emit(null) }
                 .catch {
-                    Timber.w(it, "Could not read history rule label for %d", id)
+                    Timber.w(it, "Could not read history rule label for %s", id)
                     emit(null)
                 }
         }
@@ -91,14 +92,14 @@ internal fun Flow<Result<List<Operation>>>.withRuleLabels(
     }
 }
 
-internal fun List<Operation>.historyRows(device: DeviceLabels, rules: Map<Int, String>): List<HistoryOperation> {
+internal fun List<Operation>.historyRows(device: DeviceLabels, rules: Map<String, String>): List<HistoryOperation> {
     val undone = filter { it.undoneByOperationId != null }.groupBy { it.undoneByOperationId }
     return map { it.historyRow(device, rules, undone[it.id].orEmpty()) }
 }
 
 internal fun Operation.historyRow(
     device: DeviceLabels,
-    rules: Map<Int, String>,
+    rules: Map<String, String>,
     undoneOperations: List<Operation>,
 ): HistoryOperation {
     val target = when (undoneOperations.size) {
@@ -117,7 +118,7 @@ internal fun Operation.historyRow(
     )
 }
 
-private fun Operation.headline(device: DeviceLabels, rules: Map<Int, String>): OperationHeadline = OperationHeadline(
+private fun Operation.headline(device: DeviceLabels, rules: Map<String, String>): OperationHeadline = OperationHeadline(
     source = source,
     reference = when (source) {
         OperationSource.APP_DETAIL, OperationSource.EXTERNAL_PROVIDER ->
@@ -129,5 +130,5 @@ private fun Operation.headline(device: DeviceLabels, rules: Map<Int, String>): O
     },
 )
 
-private val Operation.ruleId: Int?
-    get() = ref?.toIntOrNull()?.takeIf { source == OperationSource.RULE_DETAIL }
+private val Operation.ruleId: String?
+    get() = ref?.takeIf { source == OperationSource.RULE_DETAIL && it.isNotBlank() }?.let(::normalizeGeneralRuleId)

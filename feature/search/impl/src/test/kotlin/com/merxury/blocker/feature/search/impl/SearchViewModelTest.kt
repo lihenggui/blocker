@@ -19,6 +19,7 @@ package com.merxury.blocker.feature.search.impl
 import android.util.Log
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentKey
@@ -32,6 +33,8 @@ import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.testing.repository.defaultUserData
@@ -208,8 +211,8 @@ class SearchViewModelTest {
         searchNow("push")
 
         val loaded = fixture.loaded()
-        assertThat(loaded.matchedRules.map { it.id }).containsExactly(1)
-        assertThat(loaded.unmatchedRules.map { it.id }).containsExactly(2)
+        assertThat(loaded.matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
+        assertThat(loaded.unmatchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(2))
         // The components tab counts the apps they were found in, as the old search did.
         assertThat(viewModel.uiState.value.tabs.itemCount).containsExactly(SearchTab.APPS, 1, SearchTab.COMPONENTS, 1, SearchTab.RULES, 2)
     }
@@ -223,13 +226,13 @@ class SearchViewModelTest {
         fixture.components.sendComponents(WORK, listOf(component("com.kit", "KitA")))
         collectState()
         searchNow("push")
-        assertThat(fixture.loaded().matchedRules.map { it.id }).containsExactly(1)
+        assertThat(fixture.loaded().matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
 
         viewModel.selectUser(WORK)
         runCurrent()
 
-        assertThat(fixture.loaded().matchedRules.map { it.id to it.matchedAppCount }).containsExactly(2 to 1)
-        assertThat(fixture.loaded().unmatchedRules.map { it.id }).containsExactly(1)
+        assertThat(fixture.loaded().matchedRules.map { it.id to it.matchedAppCount }).containsExactly(legacyGeneralRuleId(2) to 1)
+        assertThat(fixture.loaded().unmatchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
     }
 
     @Test
@@ -250,7 +253,7 @@ class SearchViewModelTest {
         runCurrent()
 
         assertThat(fixture.loaded().rulesLoading).isFalse()
-        assertThat(fixture.loaded().matchedRules.map { it.id }).containsExactly(1)
+        assertThat(fixture.loaded().matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
     }
 
     @Test
@@ -278,7 +281,7 @@ class SearchViewModelTest {
             runCurrent()
 
             val recovered = expectMostRecentItem().results as SearchResults.Loaded
-            assertThat(recovered.matchedRules.map { it.id }).containsExactly(1)
+            assertThat(recovered.matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
         }
     }
 
@@ -312,7 +315,7 @@ class SearchViewModelTest {
                 advanceTimeBy(10_001)
                 runCurrent()
                 val recovered = expectMostRecentItem().results as SearchResults.Loaded
-                assertThat(recovered.matchedRules.map { it.id }).containsExactly(1)
+                assertThat(recovered.matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1))
 
                 viewModel.search("")
                 advanceTimeBy(5_001)
@@ -435,6 +438,22 @@ class SearchViewModelTest {
         viewModel.countServices(AppKey("com.a", OWNER))
 
         assertThat(fixture.loaded().apps.single().services?.total).isEqualTo(1)
+    }
+
+    @Test
+    fun givenCachedDexMatches_whenSearchingStandaloneSdk_thenShowsMatchedCountWithoutScanningApks() = runTest {
+        val posthog = GeneralRule(id = "com.posthog.posthog.android", name = "PostHog Android")
+        fixture.rules.sendRuleList(listOf(posthog))
+        fixture.installedApps.sendApps(listOf(installedApp("com.a"), installedApp("com.b")))
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
+        fixture.sdkCode.cachedDexMatches[AppKey("com.a", OWNER)] = setOf(posthog.id)
+        collectState()
+
+        searchNow("posthog")
+
+        assertThat(fixture.loaded().matchedRules.map { it.id to it.matchedAppCount })
+            .containsExactly(posthog.id to 1)
+        assertThat(fixture.sdkCode.scannedDexApps).isEmpty()
     }
 
     private companion object {

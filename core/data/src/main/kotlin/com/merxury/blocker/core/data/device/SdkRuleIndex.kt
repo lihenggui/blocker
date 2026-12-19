@@ -50,18 +50,29 @@ private val signalPattern = Regex(
         "|(?:method|instance):L$NAME(?:/$NAME)++;->$NAME\\((?:$TYPE)*+\\)(?:V|$TYPE)",
 )
 
+/** Lightweight metadata of an indexed [SdkRule], kept in memory for catalog listing and lookup. */
+internal data class SdkRuleSummary(
+    val id: String,
+    val ruleId: Int?,
+    val name: String?,
+)
+
 /** Keeps the DEX lookup keys in memory and decodes only rules that could match the app. */
 @OptIn(ExperimentalSerializationApi::class)
 internal class SdkRuleIndex private constructor(
     records: List<ByteArray>,
+    val summaries: List<SdkRuleSummary>,
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
     val providerOwners: Set<String>,
     private val exclusiveComponents: Map<String, Int>,
+    val exclusiveComponentIds: Map<String, String>,
     val exclusiveComponentRuleIds: Map<String, Int?>,
     val sharedComponentClasses: Set<String>,
 ) {
     val rules: List<SdkRule> = EncodedRules(records)
+
+    val summariesById: Map<String, SdkRuleSummary> = summaries.associateBy { it.id }
 
     val hasExclusiveComponents: Boolean get() = exclusiveComponents.isNotEmpty()
 
@@ -74,6 +85,9 @@ internal class SdkRuleIndex private constructor(
     // Account for the packed rules, UTF-16 descriptor text and the string/table
     // entries that stay reachable while the next snapshot is being built.
     val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
+        summaries.sumOf { summary ->
+            KEY_OVERHEAD_BYTES + (summary.id.length + (summary.name?.length ?: 0)).toLong() * Char.SIZE_BYTES
+        } +
         declarations.keys.estimatedKeyBytes() +
         methodOwners.estimatedKeyBytes() +
         providerOwners.estimatedKeyBytes() +
@@ -91,6 +105,12 @@ internal class SdkRuleIndex private constructor(
         .distinct()
         .sorted()
         .map { IndexedValue(it, rules[it]) }
+
+    /** Resolves SDK product IDs whose DEX match clauses are satisfied by [present]. */
+    fun matchedDexIds(present: Set<String>): Set<String> = candidatesIndexed(present)
+        .mapNotNullTo(LinkedHashSet()) { (_, rule) ->
+            if (rule.match.any { present.containsAll(it.allOf) }) rule.id else null
+        }
 
     /**
      * Resolves rule positions exclusively owning any component fact in [declaredComponents],
@@ -119,11 +139,13 @@ internal class SdkRuleIndex private constructor(
         private val providerOwners = hashSetOf<String>()
         private val exclusiveComponentClasses = hashSetOf<String>()
         private val exclusiveComponents = HashMap<String, Int>()
+        private val exclusiveComponentIds = HashMap<String, String>()
         private val exclusiveComponentRuleIds = HashMap<String, Int?>()
         private val sharedComponents = HashMap<String, String>()
         private val sharedComponentClassNames = hashSetOf<String>()
         private val unconfirmed = hashSetOf<String>()
         private val identities = mutableListOf<List<String>>()
+        private val summaries = mutableListOf<SdkRuleSummary>()
         private val records = mutableListOf<ByteArray>()
         private val buffer = ByteArrayOutputStream()
 
@@ -166,6 +188,7 @@ internal class SdkRuleIndex private constructor(
                 val prev = exclusiveClasses.put(owner, records.size)
                 require(prev == null || prev == records.size) { "${rule.id}: shared exclusive component $component" }
                 exclusiveComponents[component] = records.size
+                exclusiveComponentIds[component] = rule.id
                 exclusiveComponentRuleIds[component.substringAfterLast(':')] = rule.ruleId
             }
             require(rule.sharedComponents.distinct().size == rule.sharedComponents.size) {
@@ -200,6 +223,7 @@ internal class SdkRuleIndex private constructor(
             }
             buffer.reset()
             Json.encodeToStream(rule, buffer)
+            summaries.add(SdkRuleSummary(id = rule.id, ruleId = rule.ruleId, name = rule.name))
             records.add(buffer.toByteArray())
         }
 
@@ -276,10 +300,12 @@ internal class SdkRuleIndex private constructor(
             }
             return SdkRuleIndex(
                 records = records,
+                summaries = summaries,
                 declarations = declarations,
                 methodOwners = methodOwners,
                 providerOwners = providerOwners,
                 exclusiveComponents = exclusiveComponents,
+                exclusiveComponentIds = exclusiveComponentIds,
                 exclusiveComponentRuleIds = exclusiveComponentRuleIds,
                 sharedComponentClasses = sharedComponentClassNames,
             )

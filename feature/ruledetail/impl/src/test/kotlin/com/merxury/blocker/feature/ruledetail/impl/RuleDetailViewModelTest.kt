@@ -17,11 +17,13 @@
 package com.merxury.blocker.feature.ruledetail.impl
 
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
+import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
@@ -245,5 +247,37 @@ class RuleDetailViewModelTest {
         settle()
 
         assertThat(fixture.apps().map { it.label }).containsExactly("alpha", "Bravo")
+    }
+
+    @Test
+    fun givenHistoricalNumericRuleId_whenOpened_thenNormalizesAndLoadsCanonicalRule() = runTest {
+        val legacyVm = fixture.createViewModel(ruleId = "7")
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { legacyVm.uiState.collect() }
+        settle()
+
+        val info = legacyVm.uiState.value.ruleInfo as RuleInfoUiState.Success
+        assertThat(info.ruleInfo.id).isEqualTo(TRACKER.id)
+        assertThat((info.matchedAppsUiState as MatchedAppsUiState.Loaded).apps.map { it.label })
+            .containsExactly("alpha", "Bravo")
+            .inOrder()
+    }
+
+    @Test
+    fun givenStandaloneDexOnlySdk_whenOpened_thenListsZeroComponentAppsAndDisablesBatchActions() = runTest {
+        val posthog = GeneralRule(id = "com.posthog.posthog.android", name = "PostHog Android")
+        fixture.rules.sendRuleList(listOf(TRACKER, posthog))
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
+        fixture.sdkCode.cachedDexMatches[AppKey("com.a", OWNER)] = setOf(posthog.id)
+        val sdkVm = fixture.createViewModel(ruleId = posthog.id)
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
+        settle()
+
+        val info = sdkVm.uiState.value.ruleInfo as RuleInfoUiState.Success
+        val apps = (info.matchedAppsUiState as MatchedAppsUiState.Loaded).apps
+        assertThat(info.ruleInfo.name).isEqualTo("PostHog Android")
+        assertThat(apps.map { it.label }).containsExactly("alpha")
+        assertThat(apps.single().rows).isEmpty()
+        assertThat(info.batchActionsEnabled).isFalse()
     }
 }

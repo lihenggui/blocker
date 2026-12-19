@@ -101,15 +101,37 @@ class HistoryViewModelTest {
 
     @Test
     fun givenPackageAndRuleRefs_whenSubscribed_thenShowsAppFallbackAndKnownRuleName() = runTest {
-        val knownRule = operation.copy(id = 2, source = OperationSource.RULE_DETAIL, ref = "42")
-        val missingRule = knownRule.copy(id = 3, ref = "99")
-        history.operations.value = listOf(operation, knownRule, missingRule)
-        rules.sendRuleList(listOf(GeneralRule(42, "Known rule")))
+        val legacyRule = operation.copy(id = 2, source = OperationSource.RULE_DETAIL, ref = "42")
+        val canonicalRule = operation.copy(id = 3, source = OperationSource.RULE_DETAIL, ref = "rule-42")
+        val standaloneSdk = operation.copy(id = 4, source = OperationSource.RULE_DETAIL, ref = "com.posthog.posthog.android")
+        val missingRule = legacyRule.copy(id = 5, ref = "99")
+        history.operations.value = listOf(operation, legacyRule, canonicalRule, standaloneSdk, missingRule)
+        rules.sendRuleList(
+            listOf(
+                GeneralRule(id = "rule-42", legacyRuleId = 42, name = "Known rule"),
+                GeneralRule(id = "com.posthog.posthog.android", name = "PostHog Android"),
+            ),
+        )
 
         viewModel.uiState.test {
-            val state = awaitState { it.days?.single()?.operations?.any { row -> row.headline.reference == "Known rule" } == true }
+            val state = awaitState {
+                val rows = it.days?.single()?.operations.orEmpty()
+                rows.any { row -> row.headline.reference == "Known rule" } &&
+                    rows.any { row -> row.headline.reference == "PostHog Android" }
+            }
             val refs = state.days?.single()?.operations?.associate { it.operation.id to it.headline.reference }
-            assertThat(refs).containsExactly(1L, "com.example.app", 2L, "Known rule", 3L, null)
+            assertThat(refs).containsExactly(
+                1L,
+                "com.example.app",
+                2L,
+                "Known rule",
+                3L,
+                "Known rule",
+                4L,
+                "PostHog Android",
+                5L,
+                null,
+            )
         }
     }
 }

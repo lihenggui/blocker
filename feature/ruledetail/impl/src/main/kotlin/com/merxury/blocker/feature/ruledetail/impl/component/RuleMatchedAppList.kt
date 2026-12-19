@@ -100,6 +100,10 @@ fun RuleMatchedAppList(
                 navigateToDetail = { group -> apps[group.key]?.let { actions.onOpenApp(it.app) } },
                 onBlockAllClick = { group -> apps[group.key]?.let(actions.onBlockAll) },
                 onEnableAllClick = { group -> apps[group.key]?.let(actions.onEnableAll) },
+                groupExpandable = { it.items.isNotEmpty() },
+                groupShowBatchActions = { it.items.isNotEmpty() },
+                groupSubtitle = { if (it.items.isEmpty()) "" else null },
+                onHeaderClick = { group -> apps[group.key]?.let { actions.onOpenApp(it.app) } },
             ) { row, shapes, itemModifier ->
                 val user = users[row.id.packageName] ?: return@CollapsibleList
                 val key = ComponentKey(row.id, user)

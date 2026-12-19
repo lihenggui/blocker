@@ -102,7 +102,7 @@ sealed interface MatchedRulesUiState {
  */
 data class MatchedRule(
     val key: String,
-    val ruleId: Int?,
+    val ruleId: String?,
     val title: String,
     val icon: File?,
     val rows: List<ComponentRow>,

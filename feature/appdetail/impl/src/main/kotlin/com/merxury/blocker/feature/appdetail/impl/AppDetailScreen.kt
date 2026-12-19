@@ -84,7 +84,7 @@ fun AppDetailScreen(
     updateIconThemingState: (IconThemingState) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    navigateToRuleDetail: (Int) -> Unit = {},
+    navigateToRuleDetail: (String) -> Unit = {},
     onShowBackgroundActivity: () -> Unit = {},
     showBackButton: Boolean = true,
 ) {
@@ -270,7 +270,7 @@ private fun rememberAppDetailActions(
     headerViewModel: AppHeaderViewModel,
     listViewModel: ComponentListViewModel,
     controlViewModel: ComponentControlViewModel,
-    navigateToRuleDetail: (Int) -> Unit,
+    navigateToRuleDetail: (String) -> Unit,
     onShowBackgroundActivity: () -> Unit,
     onShowInLibChecker: () -> Unit,
 ): AppDetailActions {

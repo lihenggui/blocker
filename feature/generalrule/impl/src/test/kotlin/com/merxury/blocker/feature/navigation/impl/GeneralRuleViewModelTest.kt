@@ -19,6 +19,9 @@ package com.merxury.blocker.feature.navigation.impl
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.device.RefreshProgress
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
+import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import com.merxury.blocker.feature.generalrule.impl.GeneralRuleUiState
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -90,7 +93,7 @@ class GeneralRuleViewModelTest {
         fixture.catalog.installBundled()
         settle()
 
-        assertThat(success().matchedRules.map { it.id }).containsExactly(1, 2).inOrder()
+        assertThat(success().matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1), legacyGeneralRuleId(2)).inOrder()
     }
 
     @Test
@@ -98,8 +101,10 @@ class GeneralRuleViewModelTest {
         show()
 
         val state = success()
-        assertThat(state.matchedRules.map { it.id to it.matchedAppCount }).containsExactly(1 to 2, 2 to 1).inOrder()
-        assertThat(state.unmatchedRules.map { it.id }).containsExactly(3)
+        assertThat(state.matchedRules.map { it.id to it.matchedAppCount })
+            .containsExactly(legacyGeneralRuleId(1) to 2, legacyGeneralRuleId(2) to 1)
+            .inOrder()
+        assertThat(state.unmatchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(3))
     }
 
     @Test
@@ -107,7 +112,7 @@ class GeneralRuleViewModelTest {
         show()
 
         // com.ads.Self of Blocker itself matches rule 2 too, but only com.a counts.
-        assertThat(success().matchedRules.single { it.id == 2 }.matchedAppCount).isEqualTo(1)
+        assertThat(success().matchedRules.single { it.id == legacyGeneralRuleId(2) }.matchedAppCount).isEqualTo(1)
     }
 
     @Test
@@ -118,8 +123,8 @@ class GeneralRuleViewModelTest {
         settle()
 
         val state = success()
-        assertThat(state.matchedRules.map { it.id to it.matchedAppCount }).containsExactly(3 to 1)
-        assertThat(state.unmatchedRules.map { it.id }).containsExactly(1, 2)
+        assertThat(state.matchedRules.map { it.id to it.matchedAppCount }).containsExactly(legacyGeneralRuleId(3) to 1)
+        assertThat(state.unmatchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1), legacyGeneralRuleId(2))
         assertThat(fixture.components.refreshedUsers).containsExactly(OWNER, WORK).inOrder()
     }
 
@@ -134,7 +139,7 @@ class GeneralRuleViewModelTest {
         assertThat(success().matchProgress).isEqualTo(0.25F)
         fixture.components.sendComponents(OWNER, listOf(component("com.a", "com.absent.A")))
         settle()
-        assertThat(success().matchedRules.map { it.id }).containsExactly(3)
+        assertThat(success().matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(3))
 
         progress.emit(RefreshProgress.Finished(total = 4, failed = 0, appListFailure = null))
         assertThat(success().matchProgress).isEqualTo(1F)
@@ -159,7 +164,23 @@ class GeneralRuleViewModelTest {
         viewModel.onRuleClick("2")
         settle()
 
-        assertThat(success().selectedRuleId).isEqualTo("2")
+        assertThat(success().selectedRuleId).isEqualTo(legacyGeneralRuleId(2))
+    }
+
+    @Test
+    fun givenDexOnlyStandaloneSdk_whenKeepFreshRuns_thenAppearsInMatchedRulesWithAppCount() = runTest {
+        val posthog = GeneralRule(id = "com.posthog.posthog.android", name = "PostHog Android")
+        fixture.rules.sendRuleList(listOf(rule(1, "com.tracker."), posthog))
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
+        fixture.sdkCode.dexIdsHandler = { app ->
+            if (app.key.packageName == "com.a") setOf(posthog.id) else emptySet()
+        }
+
+        show()
+
+        assertThat(success().matchedRules.map { it.id to it.matchedAppCount })
+            .containsExactly(legacyGeneralRuleId(1) to 2, posthog.id to 1)
+            .inOrder()
     }
 
     @Test
@@ -184,7 +205,7 @@ class GeneralRuleViewModelTest {
         assertThat(shown.first()).isEqualTo(GeneralRuleUiState.Loading)
         // The owner's counts never show once the work profile is selected.
         val counts = shown.filterIsInstance<GeneralRuleUiState.Success>().map { state -> state.matchedRules.map { it.id } }
-        assertThat(counts.distinct()).containsExactly(listOf(3))
+        assertThat(counts.distinct()).containsExactly(listOf(legacyGeneralRuleId(3)))
     }
 
     @Test
@@ -198,6 +219,6 @@ class GeneralRuleViewModelTest {
         advanceTimeBy(20_000)
         settle()
 
-        assertThat(success().matchedRules.map { it.id }).containsExactly(1, 2)
+        assertThat(success().matchedRules.map { it.id }).containsExactly(legacyGeneralRuleId(1), legacyGeneralRuleId(2))
     }
 }

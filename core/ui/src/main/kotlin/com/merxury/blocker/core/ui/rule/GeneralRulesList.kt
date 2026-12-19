@@ -43,6 +43,7 @@ import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggab
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.ui.R
 import com.merxury.blocker.core.ui.previewparameter.RuleListPreviewParameterProvider
 
@@ -56,6 +57,7 @@ fun GeneralRulesList(
     onClick: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
+    val normalizedSelectedId = selectedRuleId?.takeIf { it.isNotBlank() }?.let(::normalizeGeneralRuleId)
     val scrollbarState = listState.scrollbarState(
         itemsAvailable = matchedRules.size + unmatchedRules.size,
     )
@@ -69,7 +71,7 @@ fun GeneralRulesList(
                     RuleItemHeader(title = stringResource(id = R.string.core_ui_found))
                 }
                 items(matchedRules, key = { it.id }) {
-                    val isSelected = highlightSelectedRule && it.id.toString() == selectedRuleId
+                    val isSelected = highlightSelectedRule && normalizeGeneralRuleId(it.id) == normalizedSelectedId
                     RuleItem(
                         item = it,
                         isSelected = isSelected,
@@ -87,7 +89,7 @@ fun GeneralRulesList(
                     RuleItemHeader(title = stringResource(id = R.string.core_ui_not_found))
                 }
                 items(unmatchedRules, key = { it.id }) {
-                    val isSelected = highlightSelectedRule && it.id.toString() == selectedRuleId
+                    val isSelected = highlightSelectedRule && normalizeGeneralRuleId(it.id) == normalizedSelectedId
                     RuleItem(
                         item = it,
                         isSelected = isSelected,
@@ -122,7 +124,7 @@ private fun GeneralRuleScreenPreview(
 ) {
     BlockerTheme {
         Surface {
-            GeneralRulesList(matchedRules = ruleList, unmatchedRules = ruleList, highlightSelectedRule = true, selectedRuleId = "1")
+            GeneralRulesList(matchedRules = ruleList, unmatchedRules = ruleList, highlightSelectedRule = true, selectedRuleId = "rule-1")
         }
     }
 }

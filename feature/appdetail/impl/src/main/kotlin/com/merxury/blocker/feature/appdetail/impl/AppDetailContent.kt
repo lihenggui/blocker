@@ -77,7 +77,7 @@ class AppDetailActions(
     val onExportIfw: () -> Unit = {},
     val onImportIfw: () -> Unit = {},
     val onResetIfw: () -> Unit = {},
-    val navigateToRuleDetail: (Int) -> Unit = {},
+    val navigateToRuleDetail: (String) -> Unit = {},
     val onBlockAllInRule: (MatchedRule) -> Unit = {},
     val onEnableAllInRule: (MatchedRule) -> Unit = {},
     val onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerBodyLargeText
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import dev.jeziellago.compose.markdowntext.MarkdownText
 import com.merxury.blocker.feature.ruledetail.api.R.string as ruledetailString
 
@@ -77,14 +78,18 @@ fun RuleDescription(
                 rule.sideEffect ?: stringResource(id = ruledetailString.feature_ruledetail_api_unknown),
             ),
         )
-        InfoItemHeading(
-            heading = stringResource(id = ruledetailString.feature_ruledetail_api_keywords),
-            description = rule.searchKeyword,
-        )
-        InfoItemHeading(
-            heading = stringResource(id = ruledetailString.feature_ruledetail_api_contributors),
-            description = rule.contributors,
-        )
+        if (rule.searchKeyword.isNotEmpty()) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_keywords),
+                description = rule.searchKeyword,
+            )
+        }
+        if (rule.contributors.isNotEmpty()) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_contributors),
+                description = rule.contributors,
+            )
+        }
     }
 }
 
@@ -119,7 +124,8 @@ fun InfoItemHeading(
 @Preview
 private fun RuleDescriptionPreview() {
     val item = GeneralRule(
-        id = 2,
+        id = legacyGeneralRuleId(2),
+        legacyRuleId = 2,
         name = "Android WorkerManager",
         iconUrl = null,
         company = "Google",

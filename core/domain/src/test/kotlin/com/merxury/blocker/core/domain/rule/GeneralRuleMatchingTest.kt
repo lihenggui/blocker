@@ -17,11 +17,16 @@
 package com.merxury.blocker.core.domain.rule
 
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
+import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.TestGeneralRuleRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.flow.first
@@ -47,7 +52,26 @@ class GeneralRuleMatchingTest {
         val matches = matcher().matches(OWNER).first()
 
         assertThat(MatchingData.rules.associate { it.id to matches.appCountOf(it.id) })
-            .containsExactly(1, 2, 2, 1, 3, 1, 4, 1, 5, 0, 6, 1, 7, 0, 8, 0, 9, 1)
+            .containsExactly(
+                legacyGeneralRuleId(1),
+                2,
+                legacyGeneralRuleId(2),
+                1,
+                legacyGeneralRuleId(3),
+                1,
+                legacyGeneralRuleId(4),
+                1,
+                legacyGeneralRuleId(5),
+                0,
+                legacyGeneralRuleId(6),
+                1,
+                legacyGeneralRuleId(7),
+                0,
+                legacyGeneralRuleId(8),
+                0,
+                legacyGeneralRuleId(9),
+                1,
+            )
         assertThat(names(matches, 1)).containsExactly("com.alpha/com.tracker.TrackerService", "com.alpha/com.tracker.Other", "com.gamma/com.gamma.MyTrackerService")
         assertThat(names(matches, 2)).containsExactly("com.alpha/com.tracker.TrackerService", "com.alpha/com.tracker.Other")
         assertThat(names(matches, 3)).containsExactly("com.alpha/com.ads.sdk.AdActivity")
@@ -66,21 +90,57 @@ class GeneralRuleMatchingTest {
         val matches = matcher().matches(OWNER).first()
 
         assertThat(MatchingData.rules.associate { it.id to matches.appCountOf(it.id) })
-            .containsExactly(1, 3, 2, 2, 3, 2, 4, 1, 5, 0, 6, 1, 7, 0, 8, 0, 9, 1)
+            .containsExactly(
+                legacyGeneralRuleId(1),
+                3,
+                legacyGeneralRuleId(2),
+                2,
+                legacyGeneralRuleId(3),
+                2,
+                legacyGeneralRuleId(4),
+                1,
+                legacyGeneralRuleId(5),
+                0,
+                legacyGeneralRuleId(6),
+                1,
+                legacyGeneralRuleId(7),
+                0,
+                legacyGeneralRuleId(8),
+                0,
+                legacyGeneralRuleId(9),
+                1,
+            )
         assertThat(names(matches, 3)).containsExactly("com.alpha/com.ads.sdk.AdActivity", "com.system/com.ads.sdk.SystemAd")
         assertThat(matches.allComponents).hasSize(9)
     }
 
-    private fun names(matches: GeneralRuleMatches, ruleId: Int) = matches.componentsOf(ruleId).map { it.declaration.id.flatten() }
+    private fun names(matches: GeneralRuleMatches, ruleId: Int) = matches.componentsOf(legacyGeneralRuleId(ruleId)).map { it.declaration.id.flatten() }
 
-    private fun TestScope.matcher() = GeneralRuleMatcher(
-        componentStatuses = FakeComponentStatusRepository().apply { sendComponents(OWNER, MatchingData.components) },
-        installedApps = FakeInstalledAppRepository().apply { sendApps(MatchingData.apps) },
-        generalRules = TestGeneralRuleRepository().apply { sendRuleList(MatchingData.rules) },
-        userData = userData,
-        selectedUsers = FakeSelectedUserRepository(OWNER),
-        appPackageName = SELF_PACKAGE,
-        cpuDispatcher = dispatcherRule.testDispatcher,
-        scope = backgroundScope,
-    )
+    private fun TestScope.matcher(): GeneralRuleMatcher {
+        val installedApps = FakeInstalledAppRepository().apply { sendApps(MatchingData.apps) }
+        val sdkCode = FakeSdkCodeRepository()
+        val selectedUsers = FakeSelectedUserRepository(OWNER)
+        val sdkIndex = SdkIndex(
+            installedApps = installedApps,
+            sdkCode = sdkCode,
+            userData = userData,
+            channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT)),
+            selectedUsers = selectedUsers,
+            appPackageName = SELF_PACKAGE,
+            ioDispatcher = dispatcherRule.testDispatcher,
+            scope = backgroundScope,
+        )
+        return GeneralRuleMatcher(
+            componentStatuses = FakeComponentStatusRepository().apply { sendComponents(OWNER, MatchingData.components) },
+            installedApps = installedApps,
+            generalRules = TestGeneralRuleRepository().apply { sendRuleList(MatchingData.rules) },
+            sdkCode = sdkCode,
+            sdkIndex = sdkIndex,
+            userData = userData,
+            selectedUsers = selectedUsers,
+            appPackageName = SELF_PACKAGE,
+            cpuDispatcher = dispatcherRule.testDispatcher,
+            scope = backgroundScope,
+        )
+    }
 }
