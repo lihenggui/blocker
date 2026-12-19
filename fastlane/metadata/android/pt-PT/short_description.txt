@@ -1,0 +1,1 @@
+Controle componentes de aplicações, rastreadores SDK e ativações em fundo.

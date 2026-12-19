@@ -1,0 +1,1 @@
+Android uygulama bileşenlerini, SDK izleyicileri ve uyanmaları kontrol edin.

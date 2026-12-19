@@ -1,0 +1,31 @@
+Blocker 可以協助你控制已安裝 Android 應用程式的四大元件（Activity、Service、Broadcast Receiver、Content Provider），關閉不需要的功能、廣告或統計元件，減少背景資源佔用。
+
+多種控制模式
+• 意圖防火牆（IFW）：攔截元件啟動而不變更元件啟用狀態，應用程式較不容易因此當機或自動重新啟用。由於 IFW 無法針對單一接收器攔截隱式廣播，廣播接收器會透過 Package Manager 停用。
+• 套件管理員（PM）：直接透過系統 Package Manager 停用或啟用元件。
+• IFW + PM：同時結合兩種方式進行控制。
+• Shizuku/Sui：透過 Shizuku 或 Sui 執行元件操作。
+
+背景活動與喚醒防護
+• 偵測關閉後自動重啟、應用程式彼此喚醒，以及關閉螢幕後仍在背景執行的行為。
+• 顯示喚醒鏈結與保活路徑，並可透過 IFW 規則或背景限制直接攔截。
+
+SDK 與規則庫
+• 內建並自動更新開源規則庫 blocker-catalog，辨識應用程式內含的第三方 SDK 並顯示元件說明。
+• 支援依 SDK / 追蹤器規則跨應用程式批次停用或重新啟用元件。
+• 可選配 Blocker Extension Pack（透過 LSPosed 或 Vector）直接攔截 SDK 初始化。
+
+安全、記錄與備份
+• 操作記錄會保存每次元件變更，隨時都能復原。
+• 封鎖帳號同步服務前會發出風險提醒，避免部分裝置在解鎖時反覆重開機。
+• 支援多使用者與工作設定檔。
+• 支援匯出與匯入 Blocker 規則、純 IFW XML 規則，並相容 MyAndroidTools 備份匯入。
+
+開源與隱私
+• 完全開源，不含廣告、Firebase、GMS 或任何遙測與分析 SDK。
+• 執行與當機記錄僅保存在本機裝置，只有你主動匯出時才會打包分享。
+• 以 Jetpack Compose 與 Material 3 打造，支援動態色彩、深色模式，以及平板與摺疊裝置版面。
+
+權限需求
+• 建議在 Root 環境下使用，以獲得完整的 IFW、PM 控制與背景喚醒防護功能。
+• 受 Android 系統限制，透過 ADB 啟動的 Shizuku 僅能修改 test-only 應用程式；控制一般應用程式需要 Root，或以 Root 權限啟動 Shizuku。

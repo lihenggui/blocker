@@ -1,1 +1,1 @@
-操作 Android 应用四大组件
+控制应用四大组件、拦截后台唤醒与第三方 SDK，支持 IFW、PM 与 Shizuku。

@@ -1,0 +1,33 @@
+Blocker, yüklü Android uygulamalarının içindeki gereksiz bileşenleri (activity, service, broadcast receiver ve content provider) kapatmanıza olanak tanır; böylece uygulamalar ihtiyacınız olmayan arka plan işlemlerini çalıştırmaz.
+
+Çoğu uygulama, reklam ve analiz SDK'larından arka planda canlı kalma servislerine kadar aslında kullanmadığınız pek çok bileşen barındırır. Blocker her uygulamanın içinde neler olduğunu gösterir, bilinen bileşenlerin neye ait olduğunu açıklar ve bunlar üzerinde doğrudan kontrol sağlar.
+
+Bileşen kontrol modları
+• Intent Firewall (IFW): Bileşenleri devre dışı olarak işaretlemeden başlatılmalarını engeller; bu sayede uygulamaların çökme veya bileşenleri kendiliğinden yeniden etkinleştirme olasılığı azalır. IFW tek bir alıcıya giden örtük yayınları filtreleyemediği için yayın alıcıları Package Manager üzerinden devre dışı bırakılır.
+• Package Manager (PM): Bileşenleri doğrudan Android paket yöneticisi üzerinden devre dışı bırakır veya etkinleştirir.
+• IFW + PM: Daha sıkı engelleme istediğinizde her iki yöntemi birlikte kullanır.
+• Shizuku/Sui: Bileşen değişikliklerini Shizuku veya Sui üzerinden uygular.
+
+Arka plan etkinliği ve uyanma koruması
+• Kapatıldıktan sonra kendini yeniden başlatan, birbirini uyandıran veya ekran kapalıyken çalışmaya devam eden uygulamaları tespit eder.
+• Uyanma zincirlerini ve arka planda kalma yollarını gösterir; bunları Intent Firewall kurallarıyla veya arka plan kısıtlamalarıyla engelleyebilirsiniz.
+
+SDK ve izleyici kataloğu
+• Uygulama içinde otomatik güncellenen açık kaynaklı blocker-catalog ile üçüncü taraf SDK'ları tanır ve bileşen açıklamalarını gösterir.
+• SDK kurallarıyla eşleşen bileşenleri tüm yüklü uygulamalarda topluca engelleyebilir veya yeniden etkinleştirebilirsiniz.
+• İsteğe bağlı Blocker Extension Pack (LSPosed veya Vector ile) SDK başlatılmasını doğrudan engelleyebilir.
+
+Güvenlik, geçmiş ve yedekleme
+• İşlem geçmişi, yaptığınız bileşen değişikliklerini incelemenizi ve geri almanızı sağlar.
+• Hesap senkronizasyonu uyarıları, bazı cihazlarda kilit açarken yeniden başlatma döngüsüne yol açabilecek servisleri yanlışlıkla engellemenizi önler.
+• Çoklu kullanıcı ve iş profili desteği sunar.
+• Blocker yedeklerini, ham Intent Firewall XML dosyalarını ve MyAndroidTools kural yedeklerini içe ve dışa aktarabilirsiniz.
+
+Açık kaynak ve gizlilik
+• Tamamen açık kaynaklıdır; reklam, Firebase, Google Mobile Services veya herhangi bir telemetri içermez.
+• Tanılama ve çökme günlükleri yalnızca cihazınızda kalır; sadece siz dışa aktarmayı seçtiğinizde paylaşılır.
+• Jetpack Compose ve Material 3 ile geliştirilmiştir; dinamik renk, karanlık tema, tablet ve katlanabilir ekran düzenlerini destekler.
+
+Gereksinimler
+• Tüm özellikler (Intent Firewall, Package Manager ve uyanma koruması) için root erişimi önerilir.
+• Android sistem kısıtlamaları nedeniyle ADB üzerinden başlatılan Shizuku yalnızca test-only uygulamaları değiştirebilir; normal uygulamaları yönetmek için root veya root yetkisiyle başlatılmış Shizuku gerekir.

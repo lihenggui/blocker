@@ -1,0 +1,33 @@
+Blocker membantu Anda menonaktifkan komponen yang tidak diperlukan di dalam aplikasi Android terpasang (activity, service, broadcast receiver, dan content provider) agar aplikasi berhenti menjalankan hal yang tidak Anda butuhkan.
+
+Kebanyakan aplikasi membawa jauh lebih banyak komponen daripada yang benar-benar dipakai, mulai dari SDK iklan dan analitik hingga layanan yang menjaga aplikasi tetap hidup di latar belakang. Blocker menampilkan isi setiap aplikasi, menjelaskan asal komponen yang dikenal, dan memberi Anda kendali langsung atasnya.
+
+Mode kontrol komponen
+• Intent Firewall (IFW): Mencegah komponen berjalan tanpa menandainya sebagai nonaktif, sehingga aplikasi tidak mudah crash atau mengaktifkannya kembali sendiri. Broadcast receiver dinonaktifkan lewat Package Manager karena IFW tidak dapat menyaring broadcast implisit untuk satu receiver saja.
+• Package Manager (PM): Menonaktifkan atau mengaktifkan komponen secara langsung melalui pengelola paket Android.
+• IFW + PM: Menggabungkan kedua metode saat Anda menginginkan pemblokiran yang lebih ketat.
+• Shizuku/Sui: Menjalankan perubahan komponen melalui Shizuku atau Sui.
+
+Aktivitas latar belakang dan perlindungan bangun
+• Mendeteksi aplikasi yang memulai ulang setelah ditutup, saling membangunkan satu sama lain, atau tetap berjalan saat layar mati.
+• Menampilkan rantai pemicu dan jalur keep-alive sehingga Anda bisa memblokirnya dengan aturan Intent Firewall atau pembatasan latar belakang.
+
+Katalog SDK dan pelacak
+• Mengenali SDK pihak ketiga dan menampilkan deskripsi komponen menggunakan katalog sumber terbuka blocker-catalog yang diperbarui otomatis di dalam aplikasi.
+• Memblokir atau mengaktifkan kembali komponen yang cocok dengan aturan SDK di semua aplikasi secara massal.
+• Modul opsional Blocker Extension Pack (lewat LSPosed atau Vector) juga dapat memblokir inisialisasi SDK secara langsung.
+
+Keamanan, riwayat, dan cadangan
+• Riwayat operasi memudahkan Anda meninjau dan membatalkan perubahan komponen.
+• Peringatan layanan sinkronisasi akun membantu mencegah loop restart saat membuka kunci layar di beberapa perangkat.
+• Mendukung multi-pengguna dan profil kerja.
+• Ekspor dan impor cadangan Blocker, file XML Intent Firewall murni, serta cadangan aturan MyAndroidTools.
+
+Sumber terbuka dan privat
+• 100% sumber terbuka tanpa iklan, tanpa Firebase, tanpa Google Mobile Services, dan tanpa telemetri.
+• Log diagnostik dan crash tetap tersimpan di perangkat Anda dan hanya diekspor jika Anda memilihnya.
+• Dibangun dengan Jetpack Compose dan Material 3, mendukung warna dinamis, mode gelap, tablet, dan perangkat lipat.
+
+Persyaratan
+• Akses root disarankan untuk fungsi penuh (Intent Firewall, Package Manager, dan perlindungan aktivitas latar belakang).
+• Karena batasan sistem Android, Shizuku yang dijalankan via ADB hanya dapat mengubah aplikasi test-only; mengatur aplikasi biasa memerlukan root atau Shizuku yang dijalankan dengan root.

@@ -1,0 +1,1 @@
+Kiểm soát thành phần ứng dụng Android, trình theo dõi SDK và chạy nền.
