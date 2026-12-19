@@ -89,4 +89,6 @@
     <string name="feature_appdetail_api_sdk_hook_allow_init">允许初始化</string>
     <string name="feature_appdetail_api_sdk_components_section">组件 (%1$d)</string>
     <string name="feature_appdetail_api_sdk_hook_switch_desc">允许 %1$s 初始化</string>
+    <string name="feature_appdetail_api_sdk_hook_init_control">可控制初始化</string>
+    <string name="feature_appdetail_api_sdk_detected_only_section">仅检测到 (%1$d)</string>
 </resources>

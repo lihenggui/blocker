@@ -32,6 +32,14 @@ data class GeneralRule(
     val matchedAppCount: Int = 0,
     /** Backing legacy catalog rule ID when this entry originates from or is linked to a legacy rule. */
     val legacyRuleId: Int? = null,
+    /** Canonical SDK category (advertising, analytics, push, crash, location, privacy) when backed by an SDK rule. */
+    val category: String? = null,
+    /** Verified SDK capabilities (e.g. ad-serving, behavior-analytics) when backed by an SDK rule. */
+    val capabilities: List<String> = emptyList(),
+    /** True when the backing SDK rule declares initialization entry points. */
+    val hasInitControl: Boolean = false,
+    /** Number of exclusive/shared manifest components declared by the backing SDK rule. */
+    val declaredComponentCount: Int = 0,
 )
 
 /** Canonical ID for a legacy general rule, matching linked [com.merxury.blocker.core.model.sdk.SdkRule.id]. */

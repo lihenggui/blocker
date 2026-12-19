@@ -241,8 +241,8 @@ class SdkHookViewModelTest {
         ),
         initialization = listOf(
             SdkInitialization(
-                route = SdkStartup.AUTOMATIC,
-                entryPoint = SdkEntryPoint.Initializer("com.example.nonhook.SdkInitializer"),
+                route = SdkStartup.EXPLICIT,
+                entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/nonhook/Sdk;->init()Ljava/lang/Object;"),
                 concrete = true,
             ),
         ),

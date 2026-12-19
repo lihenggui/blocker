@@ -17,6 +17,7 @@ jobs:
       contents: read
     outputs:
       apk_name: ${{ steps.validate-artifacts.outputs.apk_name }}
+      extension_apk_name: ${{ steps.validate-artifacts.outputs.extension_apk_name }}
       version_name: ${{ steps.validate-artifacts.outputs.version_name }}
       version_code: ${{ steps.validate-artifacts.outputs.version_code }}
 
@@ -55,7 +56,19 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE" | base64 --decode > "$keystore_path"
           chmod 600 "$keystore_path"
+          release_cert_sha256=$(
+            keytool -list -v \
+              -keystore "$keystore_path" \
+              -storepass:env SIGNING_STORE_PASSWORD \
+              -alias "$SIGNING_KEY_ALIAS" \
+              | awk '/SHA256:/ {gsub(/:/, "", $2); print tolower($2); exit}'
+          )
+          if [ -z "$release_cert_sha256" ]; then
+            echo "::error::Unable to read release keystore certificate SHA-256"
+            exit 1
+          fi
           echo "RELEASE_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+          echo "RELEASE_CERT_SHA256=$release_cert_sha256" >> "$GITHUB_ENV"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -91,13 +104,15 @@ jobs:
           -Pandroid.experimental.androidTest.numManagedDeviceShards=1
           -Pandroid.experimental.testOptions.managedDevices.maxConcurrentDevices=1
 
-      - name: Build release APK and AAB
+      - name: Build release APK, AAB, and SDK Hook Extension APK
         env:
           ORG_GRADLE_PROJECT_releaseStoreFile: ${{ env.RELEASE_KEYSTORE_PATH }}
           ORG_GRADLE_PROJECT_releaseStorePassword: ${{ secrets.SIGNING_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_releaseKeyAlias: ${{ secrets.SIGNING_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_releaseKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew :app-compose:assembleRelease :app-compose:bundleRelease
+          ORG_GRADLE_PROJECT_blockerReleaseCertSha256: ${{ env.RELEASE_CERT_SHA256 }}
+          ORG_GRADLE_PROJECT_blockerPlayCertSha256: ${{ secrets.BLOCKER_PLAY_CERT_SHA256 }}
+        run: ./gradlew :app-compose:assembleRelease :app-compose:bundleRelease :extension:sdk-hook:assembleRelease
 
       - name: Validate artifacts, tag version, and signing certificate
         id: validate-artifacts
@@ -135,13 +150,28 @@ jobs:
           version_code="${apk_meta[2]}"
           aab_file="app-compose/build/outputs/bundle/release/app-compose-release.aab"
           mapping_file="app-compose/build/outputs/mapping/release/mapping.txt"
+          ext_metadata_file="extension/sdk-hook/build/outputs/apk/release/output-metadata.json"
+          if [ ! -f "$ext_metadata_file" ]; then
+            echo "::error::Missing SDK Hook Extension AGP output metadata: $ext_metadata_file"
+            exit 1
+          fi
+          ext_apk_file_name=$(python3 - "$ext_metadata_file" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          elements = data.get("elements", [])
+          if len(elements) != 1:
+              raise SystemExit(f"Expected 1 extension APK output element, found {len(elements)}")
+          print(elements[0]["outputFile"])
+          PY
+          )
+          ext_apk_file="extension/sdk-hook/build/outputs/apk/release/${ext_apk_file_name}"
 
           if [ "v${version_name}" != "$RELEASE_TAG" ]; then
             echo "::error::APK versionName (v${version_name}) does not match release tag (${RELEASE_TAG})"
             exit 1
           fi
 
-          for required in "$apk_file" "$aab_file" "$mapping_file"; do
+          for required in "$apk_file" "$aab_file" "$mapping_file" "$ext_apk_file"; do
             if [ ! -f "$required" ]; then
               echo "::error::Expected release artifact missing: $required"
               exit 1
@@ -177,6 +207,17 @@ jobs:
             exit 1
           fi
 
+          ext_apk_certs=$("$apksigner_bin" verify --print-certs "$ext_apk_file")
+          if grep -qi "CN=Android Debug" <<< "$ext_apk_certs"; then
+            echo "::error::SDK Hook Extension APK is signed with Android Debug certificate"
+            exit 1
+          fi
+          ext_apk_sha256=$(awk '/certificate SHA-256 digest:/ {print tolower($NF); exit}' <<< "$ext_apk_certs")
+          if [ "$ext_apk_sha256" != "$expected_sha256" ]; then
+            echo "::error::SDK Hook Extension APK certificate SHA-256 does not match release keystore"
+            exit 1
+          fi
+
           aab_verify=$(
             jarsigner -verify -strict \
               -keystore "$RELEASE_KEYSTORE_PATH" \
@@ -199,14 +240,17 @@ jobs:
           fi
 
           apk_name="Blocker-${version_name}-release.apk"
+          extension_apk_name="Blocker-SdkHook-${version_name}-release.apk"
           stage_dir="$RUNNER_TEMP/release-bundle"
           mkdir -p "$stage_dir/distribution/whatsnew"
           cp "$apk_file" "$stage_dir/$apk_name"
+          cp "$ext_apk_file" "$stage_dir/$extension_apk_name"
           cp "$aab_file" "$stage_dir/app-compose-release.aab"
           cp "$mapping_file" "$stage_dir/mapping.txt"
 
           {
             echo "apk_name=$apk_name"
+            echo "extension_apk_name=$extension_apk_name"
             echo "version_name=$version_name"
             echo "version_code=$version_code"
           } >> "$GITHUB_OUTPUT"
@@ -261,6 +305,7 @@ jobs:
           body_path: release-bundle/distribution/release-notes.md
           files: |
             release-bundle/${{ needs.build.outputs.apk_name }}
+            release-bundle/${{ needs.build.outputs.extension_apk_name }}
             release-bundle/mapping.txt
 
   publish_play:

@@ -194,6 +194,7 @@ fun BlockerCollapsingHeaderHero(
     collapsedFraction: () -> Float = { 0f },
     iconSource: Any? = null,
     onIconClick: (() -> Unit)? = null,
+    iconContent: (@Composable () -> Unit)? = null,
 ) {
     val headerState = LocalCollapsingHeaderState.current
     val exposeHeroTitleSemantics by remember(headerState, collapsedFraction) {
@@ -293,14 +294,18 @@ fun BlockerCollapsingHeaderHero(
                 )
             }
         }
-        CollapsingToolbarIcon(
-            iconSource = iconSource,
-            title = title,
-            collapsedFraction = collapsedFraction,
-            isInteractive = heroVisible,
-            onClick = onIconClick,
-            modifier = iconModifier,
-        )
+        if (iconContent != null) {
+            iconContent()
+        } else {
+            CollapsingToolbarIcon(
+                iconSource = iconSource,
+                title = title,
+                collapsedFraction = collapsedFraction,
+                isInteractive = heroVisible,
+                onClick = onIconClick,
+                modifier = iconModifier,
+            )
+        }
     }
 }
 

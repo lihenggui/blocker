@@ -125,8 +125,10 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsDisplayed().assertIsOn()
         composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_components_section, 0)).assertDoesNotExist()
 
-        // Non-hookable 0-component SDK does not expand or render a switch.
-        composeTestRule.onNodeWithText("Plain SDK").performClick()
+        // Non-hookable 0-component SDK lives behind the collapsed Detected only toggle and renders no switch.
+        composeTestRule.onNodeWithText("Plain SDK").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("sdk:detectedOnlyToggle").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Plain SDK").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.plain").assertDoesNotExist()
 
         // Tapping anywhere on the Allow initialization row toggles once.

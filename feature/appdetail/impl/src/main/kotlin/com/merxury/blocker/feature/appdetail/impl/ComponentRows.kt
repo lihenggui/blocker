@@ -82,7 +82,14 @@ internal fun matchedRules(rules: List<GeneralRule>, rows: List<ComponentRow>): L
     if (rule.searchKeyword.isEmpty()) return@mapNotNull null
     val matched = rows.filter { row -> rule.searchKeyword.any { row.id.className.contains(it, ignoreCase = true) } }
     if (matched.isEmpty()) return@mapNotNull null
-    MatchedRule(key = "rule:${rule.id}", ruleId = rule.id, title = rule.name, icon = rule.iconUrl?.let(::File), rows = matched)
+    MatchedRule(
+        key = "rule:${rule.id}",
+        ruleId = rule.id,
+        title = rule.name,
+        icon = rule.iconUrl?.let(::File),
+        rows = matched,
+        category = rule.category,
+    )
 }
 
 /**
@@ -163,18 +170,21 @@ internal fun matchedSdks(
             sdkId = raw.match.sdkId,
             hookSupported = scanHookReady &&
                 evaluateSdkHookEligibility(raw.match) is SdkHookEligibility.Supported,
+            category = linked?.category ?: raw.match.rule.category,
         )
-    }.sortedWith(
-        compareByDescending<MatchedRule> { it.rows.isNotEmpty() || it.sharedRows.isNotEmpty() || it.hookSupported }
-            .thenBy { it.title.lowercase() }
-            .thenBy { it.key },
-    )
+    }
     // Suppress independent keyword fallback cards for any SDK product already shown above,
     // including unreadable ones whose manifest declarations could not be verified.
     val remainingSupplemental = supplementalRules.filterNot {
         it.ruleId != null && normalizeGeneralRuleId(it.ruleId) in allMatchedRuleIds
     }
-    return sdkItems + remainingSupplemental
+    return (sdkItems + remainingSupplemental).sortedWith(
+        compareByDescending<MatchedRule> { it.isControllable }
+            .thenByDescending { it.rows.size + it.sharedRows.size }
+            .thenByDescending { it.hookSupported }
+            .thenBy { it.title.lowercase() }
+            .thenBy { it.key },
+    )
 }
 
 private fun ComponentRow.manifestFact(): String = "component:${type.name.lowercase()}:${id.className}"

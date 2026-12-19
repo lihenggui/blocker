@@ -118,4 +118,22 @@
     <string name="core_ui_firewall_self_block_refused">Blocker cannot block its own components through IFW, because IFW rules apply to all users, including the Blocker you are using.</string>
     <string name="core_ui_system_import_title">Import rules for system apps?</string>
     <string name="core_ui_system_import_message">This import may block components that Android needs to start. Review the backup before continuing.</string>
+    <string name="core_ui_sdk_category_all">All</string>
+    <string name="core_ui_sdk_category_advertising">Advertising</string>
+    <string name="core_ui_sdk_category_analytics">Analytics</string>
+    <string name="core_ui_sdk_category_push">Push</string>
+    <string name="core_ui_sdk_category_crash">Crash reporting</string>
+    <string name="core_ui_sdk_category_location">Location</string>
+    <string name="core_ui_sdk_category_privacy">Privacy &amp; anti-fraud</string>
+    <string name="core_ui_sdk_capability_ad_serving">Ad serving</string>
+    <string name="core_ui_sdk_capability_ad_mediation">Ad mediation</string>
+    <string name="core_ui_sdk_capability_ad_measurement">Ad measurement</string>
+    <string name="core_ui_sdk_capability_behavior_analytics">Behavior analytics</string>
+    <string name="core_ui_sdk_capability_attribution">Attribution</string>
+    <string name="core_ui_sdk_capability_session_replay">Session replay</string>
+    <string name="core_ui_sdk_capability_device_fingerprinting">Device fingerprinting</string>
+    <string name="core_ui_sdk_capability_audience_profiling">Audience profiling</string>
+    <string name="core_ui_sdk_capability_push_messaging">Push messaging</string>
+    <string name="core_ui_sdk_capability_crash_reporting">Crash reporting</string>
+    <string name="core_ui_sdk_capability_geofencing_proximity">Geofencing &amp; proximity</string>
 </resources>

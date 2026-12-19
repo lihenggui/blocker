@@ -61,6 +61,8 @@ import com.merxury.blocker.core.ui.ProcessingProgressSnackbar
 import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
+import com.merxury.blocker.core.ui.rule.SdkOrRuleIcon
+import com.merxury.blocker.core.ui.rule.sdkRuleSubtitle
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
@@ -266,12 +268,29 @@ fun RuleDetailContent(
                 )
             },
             collapsibleHero = {
+                val rule = ruleInfoUiState.ruleInfo
                 BlockerCollapsingHeaderHero(
-                    title = ruleInfoUiState.ruleInfo.name,
-                    subtitle = ruleInfoUiState.ruleInfo.company.orEmpty(),
+                    title = rule.name,
+                    subtitle = sdkRuleSubtitle(
+                        company = rule.company,
+                        category = rule.category,
+                        capabilities = rule.capabilities,
+                    ).orEmpty(),
                     summary = "",
                     collapsedFraction = { headerState.collapsedFraction },
-                    iconSource = ruleInfoUiState.ruleInfo.iconUrl,
+                    iconSource = rule.iconUrl,
+                    iconContent = if (rule.iconUrl == null && rule.category != null) {
+                        {
+                            SdkOrRuleIcon(
+                                icon = null,
+                                category = rule.category,
+                                contentDescription = rule.name,
+                                size = 80.dp,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             },
             stickyHeader = {

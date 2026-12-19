@@ -94,4 +94,6 @@
     <string name="feature_appdetail_api_sdk_hook_allow_init">Allow initialization</string>
     <string name="feature_appdetail_api_sdk_components_section">Components (%1$d)</string>
     <string name="feature_appdetail_api_sdk_hook_switch_desc">Allow %1$s initialization</string>
+    <string name="feature_appdetail_api_sdk_hook_init_control">Initialization control</string>
+    <string name="feature_appdetail_api_sdk_detected_only_section">Detected only (%1$d)</string>
 </resources>

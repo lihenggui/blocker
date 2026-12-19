@@ -109,4 +109,22 @@
     <string name="core_ui_firewall_self_block_refused">Blocker 无法通过 IFW 阻止自身组件，因为 IFW 规则对所有用户生效，也会影响正在使用的 Blocker。</string>
     <string name="core_ui_system_import_title">导入系统应用的规则？</string>
     <string name="core_ui_system_import_message">导入的规则可能会阻止 Android 启动所需的组件。请确认备份内容后再继续。</string>
+    <string name="core_ui_sdk_category_all">全部</string>
+    <string name="core_ui_sdk_category_advertising">广告</string>
+    <string name="core_ui_sdk_category_analytics">分析追踪</string>
+    <string name="core_ui_sdk_category_push">推送</string>
+    <string name="core_ui_sdk_category_crash">崩溃上报</string>
+    <string name="core_ui_sdk_category_location">定位与围栏</string>
+    <string name="core_ui_sdk_category_privacy">风控与隐私</string>
+    <string name="core_ui_sdk_capability_ad_serving">广告投放</string>
+    <string name="core_ui_sdk_capability_ad_mediation">广告聚合</string>
+    <string name="core_ui_sdk_capability_ad_measurement">广告监测</string>
+    <string name="core_ui_sdk_capability_behavior_analytics">行为分析</string>
+    <string name="core_ui_sdk_capability_attribution">归因追踪</string>
+    <string name="core_ui_sdk_capability_session_replay">会话回放</string>
+    <string name="core_ui_sdk_capability_device_fingerprinting">设备指纹</string>
+    <string name="core_ui_sdk_capability_audience_profiling">人群画像</string>
+    <string name="core_ui_sdk_capability_push_messaging">消息推送</string>
+    <string name="core_ui_sdk_capability_crash_reporting">崩溃上报</string>
+    <string name="core_ui_sdk_capability_geofencing_proximity">地理围栏</string>
 </resources>
