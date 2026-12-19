@@ -31,4 +31,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Больше всего совпадений</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Больше всего заблокировано</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Больше всего включено</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Нет компонентов · Контроль инициализации</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Обнаружено в коде · Нет компонентов</string>
 </resources>

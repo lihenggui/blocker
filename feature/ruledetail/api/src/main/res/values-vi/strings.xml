@@ -31,4 +31,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Nhiều kết quả nhất</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Nhiều chặn nhất</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Nhiều kích hoạt nhất</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Không có thành phần · Kiểm soát khởi tạo</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Phát hiện trong mã · Không có thành phần</string>
 </resources>

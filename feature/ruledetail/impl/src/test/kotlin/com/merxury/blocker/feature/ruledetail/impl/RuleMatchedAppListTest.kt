@@ -52,6 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.merxury.blocker.core.ui.R.string as uiString
+import com.merxury.blocker.feature.ruledetail.api.R.string as ruledetailString
 
 /** The matched apps open their detail for their user and their switches ask for the change. */
 @RunWith(RobolectricTestRunner::class)
@@ -245,6 +246,7 @@ class RuleMatchedAppListTest {
         }
 
         composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_expand_list)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(text(ruledetailString.feature_ruledetail_api_code_only_no_components)).assertIsDisplayed()
         composeTestRule.onNodeWithText("Work app").performClick()
         assertThat(opened).containsExactly(AppKey("com.w", WORK))
 
@@ -252,5 +254,21 @@ class RuleMatchedAppListTest {
         composeTestRule.onNodeWithText(text(uiString.core_ui_open_app_detail)).assertIsDisplayed()
         composeTestRule.onNodeWithText(text(uiString.core_ui_block_all_components)).assertDoesNotExist()
         composeTestRule.onNodeWithText(text(uiString.core_ui_enable_all_components)).assertDoesNotExist()
+    }
+
+    @Test
+    fun givenZeroComponentMatchedAppWithInitControl_whenShown_thenExplainsInitializationControl() {
+        val dexOnlyApp = workApp.copy(rows = emptyList())
+        composeTestRule.setContent {
+            BlockerTheme {
+                RuleMatchedAppList(
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(dexOnlyApp)),
+                    hasInitControl = true,
+                    actions = actions,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(text(ruledetailString.feature_ruledetail_api_code_only_init_control)).assertIsDisplayed()
     }
 }

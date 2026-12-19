@@ -59,7 +59,18 @@ data class RuleDetailUiState(
 ) {
     /** The sort and batch actions on the matched apps, which the description tab does not offer. */
     val appBarUiState: AppBarUiState
-        get() = AppBarUiState(actions = if (tabState.selectedItem == RuleDetailTabs.Description) emptyList() else listOf(AppBarAction.SORT, AppBarAction.MORE))
+        get() = AppBarUiState(
+            actions = if (tabState.selectedItem == RuleDetailTabs.Description) {
+                emptyList()
+            } else {
+                buildList {
+                    add(AppBarAction.SORT)
+                    if ((ruleInfo as? RuleInfoUiState.Success)?.batchActionsEnabled == true) {
+                        add(AppBarAction.MORE)
+                    }
+                }
+            },
+        )
 }
 
 sealed interface RuleInfoUiState {

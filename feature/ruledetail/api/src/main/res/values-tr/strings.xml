@@ -17,4 +17,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">En Çok Eşleşen</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">En Çok Engellenen</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">En Çok Etkinleştirilen</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Bileşen yok · Başlatma kontrolü</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Kodda tespit edildi · Bileşen yok</string>
 </resources>

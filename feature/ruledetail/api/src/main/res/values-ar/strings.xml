@@ -17,4 +17,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">الأكثر تطابقًا</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">الأكثر حظرًا</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">الأكثر تفعيلًا</string>
+    <string name="feature_ruledetail_api_code_only_init_control">لا توجد مكونات · التحكم في التهيئة</string>
+    <string name="feature_ruledetail_api_code_only_no_components">تم الكشف في الشيفرة · لا توجد مكونات</string>
 </resources>

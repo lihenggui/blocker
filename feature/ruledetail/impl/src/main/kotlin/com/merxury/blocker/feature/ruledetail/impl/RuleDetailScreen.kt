@@ -326,6 +326,7 @@ fun RuleDetailContent(
                 when (it) {
                     0 -> RuleMatchedAppList(
                         ruleMatchedAppListUiState = ruleInfoUiState.matchedAppsUiState,
+                        hasInitControl = ruleInfoUiState.ruleInfo.hasInitControl,
                         inBatch = inBatch,
                         switches = switches,
                         actions = actions,
