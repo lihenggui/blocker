@@ -1,13 +1,13 @@
 {
   "format": 2,
-  "sequence": 20,
-  "sourceCommit": "7da6b2058f335c7d86f1924a84d4c85c64405f38",
-  "publishedAt": "2026-12-17T16:35:55Z",
+  "sequence": 27,
+  "sourceCommit": "593816c2dc46bc3954e88fa146990cb2d82a5aa0",
+  "publishedAt": "2026-12-19T07:05:44Z",
   "files": [
     {
       "path": "components.jsonl",
-      "sha256": "9c48dffc32097704a550569ade3995fe965f5ec34ba5aedb037000712110d531",
-      "size": 10968393
+      "sha256": "ef8c095340893c2fd072cad1344a3df542dbe2c37667232cfc78455089436dd7",
+      "size": 12334155
     },
     {
       "path": "icon/acoustic.svg",
@@ -511,13 +511,13 @@
     },
     {
       "path": "rules.json",
-      "sha256": "44f5a590cc32f2e3a85c7eacf03ab8e65b58754a9429a81ebd1d0d4e66a2bed5",
-      "size": 718681
+      "sha256": "514d49f2c09285c8e9276734e3d3bb1e625f4c0f4309e3b02793d02a024eaac3",
+      "size": 718652
     },
     {
       "path": "sdks.json",
-      "sha256": "500cba8e6a310155186e89e250f2065d778ca7bbf62e79bafb6ea182039d8731",
-      "size": 1059063
+      "sha256": "90a727110d4c2d3a91187cd1199405fea91992516b5f0a0eba9c8c2e4e06d2bd",
+      "size": 1559830
     }
   ]
 }

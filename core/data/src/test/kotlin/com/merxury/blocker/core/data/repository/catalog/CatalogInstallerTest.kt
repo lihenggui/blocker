@@ -354,16 +354,16 @@ class CatalogInstallerTest {
         val result = repository.installBundled() as CatalogInstallResult.Installed
 
         println("Bundled catalog JVM import took ${start.elapsedNow()}")
-        assertThat(result.state.sequence).isEqualTo(20L)
+        assertThat(result.state.sequence).isEqualTo(27L)
         assertThat(dao.readRules()).hasSize(539)
-        assertThat(sdkCatalog.current()?.index?.rules).hasSize(2_245)
+        assertThat(sdkCatalog.current()?.index?.rules).hasSize(2_247)
         val componentCount = withContext(Dispatchers.IO) {
             database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM catalog_component").use {
                 check(it.moveToFirst())
                 it.getInt(0)
             }
         }
-        assertThat(componentCount).isEqualTo(15_816)
+        assertThat(componentCount).isEqualTo(17_996)
     }
 
     private suspend fun assertRejected(source: CatalogSource, reason: String) {
