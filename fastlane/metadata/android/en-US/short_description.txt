@@ -1,1 +1,1 @@
-A component controller for Android applications
+Control Android app components, SDK trackers, and background wakeups.

@@ -1,0 +1,1 @@
+Controla componentes de apps Android, rastreadores SDK y despertares.

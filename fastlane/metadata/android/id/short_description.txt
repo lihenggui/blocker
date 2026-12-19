@@ -1,0 +1,1 @@
+Atur komponen aplikasi Android, pelacak SDK, dan aktivitas latar belakang.

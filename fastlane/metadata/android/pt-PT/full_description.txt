@@ -1,0 +1,33 @@
+O Blocker permite desativar componentes indesejados dentro das aplicações Android instaladas (atividades, serviços, recetores de difusão e fornecedores de conteúdo), para que deixem de executar tarefas desnecessárias.
+
+A maioria das aplicações inclui muito mais componentes do que realmente usa, desde SDKs de publicidade e análise até serviços criados para manter a aplicação ativa em segundo plano. O Blocker mostra o que está dentro de cada aplicação, indica a que pertence cada componente conhecido e dá-lhe controlo direto sobre eles.
+
+Modos de controlo de componentes
+• Intent Firewall (IFW): impede o arranque dos componentes sem os marcar como desativados, reduzindo falhas e reativações automáticas. Os recetores de difusão são desativados através do Package Manager, uma vez que o IFW não consegue filtrar difusões implícitas para um único recetor.
+• Package Manager (PM): desativa ou ativa componentes diretamente através do gestor de pacotes do Android.
+• IFW + PM: combina ambos os métodos para um bloqueio mais rigoroso.
+• Shizuku/Sui: aplica alterações de componentes através do Shizuku ou do Sui.
+
+Atividade em segundo plano e proteção contra ativações
+• Deteta aplicações que reiniciam depois de fechadas, ativam outras aplicações ou continuam em execução com o ecrã desligado.
+• Mostra as cadeias de ativação e os mecanismos de permanência em fundo para os poder bloquear com regras Intent Firewall ou restrições em segundo plano.
+
+Catálogo de SDKs e rastreadores
+• Identifica SDKs de terceiros e apresenta descrições dos componentes usando o catálogo aberto blocker-catalog, atualizado automaticamente na aplicação.
+• Permite bloquear ou reativar em lote os componentes correspondentes às regras de SDK em todas as aplicações instaladas.
+• O módulo opcional Blocker Extension Pack (via LSPosed ou Vector) também permite bloquear diretamente a inicialização de SDKs.
+
+Segurança, histórico e cópias de segurança
+• O histórico de operações permite rever e anular alterações feitas aos componentes.
+• Os avisos sobre serviços de sincronização de contas ajudam a evitar ciclos de reinício ao desbloquear alguns dispositivos.
+• Suporte para vários utilizadores e perfis de trabalho.
+• Importe e exporte cópias de segurança do Blocker, ficheiros XML puros do Intent Firewall e cópias de regras do MyAndroidTools.
+
+Código aberto e privacidade
+• 100% código aberto, sem anúncios, sem Firebase, sem serviços Google e sem telemetria.
+• Os registos de diagnóstico e de falhas ficam guardados localmente no dispositivo e só são exportados se assim o escolher.
+• Construído com Jetpack Compose e Material 3, com cores dinâmicas, modo escuro e adaptação a tablets e dobráveis.
+
+Requisitos
+• Recomenda-se acesso root para usufruir de todas as funcionalidades (Intent Firewall, Package Manager e proteção contra ativações).
+• Devido a restrições do Android, o Shizuku iniciado por ADB só consegue modificar aplicações test-only; controlar aplicações normais requer root ou Shizuku iniciado com root.

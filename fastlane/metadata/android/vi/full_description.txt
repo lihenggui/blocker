@@ -1,0 +1,33 @@
+Blocker giúp bạn tắt các thành phần không cần thiết bên trong ứng dụng Android đã cài đặt (Activity, Service, Broadcast Receiver và Content Provider) để ứng dụng ngừng chạy những thứ bạn không dùng tới.
+
+Phần lớn ứng dụng chứa nhiều thành phần hơn mức bạn cần, từ SDK quảng cáo và phân tích đến các dịch vụ giữ ứng dụng chạy ngầm. Blocker hiển thị rõ bên trong từng ứng dụng có gì, giải thích các thành phần đã biết thuộc về đâu và cho phép bạn kiểm soát trực tiếp.
+
+Các chế độ điều khiển thành phần
+• Intent Firewall (IFW): Chặn thành phần khởi chạy mà không đánh dấu chúng là bị tắt, giúp giảm nguy cơ ứng dụng gặp lỗi hoặc tự bật lại thành phần. Do IFW không thể lọc broadcast ngầm định cho từng receiver riêng lẻ, Broadcast Receiver sẽ được tắt qua Trình quản lý gói (Package Manager).
+• Package Manager (PM): Bật hoặc tắt trực tiếp thành phần thông qua Trình quản lý gói của Android.
+• IFW + PM: Kết hợp cả hai phương thức khi bạn cần chặn chặt chẽ hơn.
+• Shizuku/Sui: Thực hiện thay đổi thành phần thông qua Shizuku hoặc Sui.
+
+Hoạt động nền và chống đánh thức
+• Phát hiện ứng dụng tự khởi động lại sau khi đóng, đánh thức lẫn nhau hoặc tiếp tục chạy khi màn hình đã tắt.
+• Hiển thị chuỗi đánh thức và cách ứng dụng duy trì chạy nền để bạn chặn bằng quy tắc Intent Firewall hoặc giới hạn chạy nền.
+
+Danh mục SDK và trình theo dõi
+• Nhận diện SDK bên thứ ba và hiển thị mô tả thành phần nhờ danh mục mã nguồn mở blocker-catalog, được cập nhật tự động ngay trong ứng dụng.
+• Cho phép chặn hoặc bật lại hàng loạt các thành phần khớp quy tắc SDK trên tất cả ứng dụng đã cài đặt.
+• Tùy chọn Blocker Extension Pack (qua LSPosed hoặc Vector) còn có thể chặn trực tiếp quá trình khởi tạo SDK.
+
+An toàn, lịch sử và sao lưu
+• Lịch sử thao tác giúp bạn xem lại và hoàn tác các thay đổi thành phần bất cứ lúc nào.
+• Cảnh báo dịch vụ đồng bộ tài khoản giúp tránh chặn nhầm dịch vụ có thể gây khởi động lại liên tục khi mở khóa trên một số thiết bị.
+• Hỗ trợ nhiều người dùng và hồ sơ công việc.
+• Nhập và xuất bản sao lưu Blocker, tệp XML Intent Firewall thuần và bản sao lưu quy tắc của MyAndroidTools.
+
+Mã nguồn mở và riêng tư
+• 100% mã nguồn mở, không quảng cáo, không Firebase, không Google Mobile Services và không thu thập dữ liệu đo lường.
+• Nhật ký chẩn đoán và lỗi chỉ lưu cục bộ trên thiết bị, chỉ được xuất khi bạn chủ động chọn.
+• Xây dựng bằng Jetpack Compose và Material 3, hỗ trợ màu động, chế độ tối và bố cục cho máy tính bảng, màn hình gập.
+
+Yêu cầu
+• Khuyến nghị quyền root để dùng đầy đủ tính năng (Intent Firewall, Package Manager và chống đánh thức nền).
+• Do giới hạn của Android, Shizuku chạy qua ADB chỉ sửa được ứng dụng test-only; điều khiển ứng dụng thông thường cần quyền root hoặc Shizuku chạy với quyền root.
