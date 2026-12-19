@@ -19,6 +19,7 @@ package com.merxury.blocker.core.data.device
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
@@ -365,7 +366,7 @@ class SdkMethodsTest {
 
         assertThat(match.initialization).isEmpty()
         assertThat(match.definedInitialization).containsExactly(
-            com.merxury.blocker.core.model.sdk.SdkInitialization(
+            SdkInitialization(
                 route = SdkStartup.DEFERRED,
                 entryPoint = SdkEntryPoint.StaticMethod(descriptor),
                 concrete = true,
