@@ -1,8 +1,8 @@
 {
   "format": 2,
-  "sequence": 28,
-  "sourceCommit": "224bf4d9f227b0a585543e456765afa00484bf17",
-  "publishedAt": "2026-12-19T07:41:20Z",
+  "sequence": 30,
+  "sourceCommit": "06093f9a52cc812bbc328599bb50fb21926a5e9b",
+  "publishedAt": "2026-12-19T17:59:33Z",
   "files": [
     {
       "path": "components.jsonl",
@@ -836,8 +836,8 @@
     },
     {
       "path": "sdks.json",
-      "sha256": "d8cd87572cba0e6bf2282299cae13090732d559d67a1814c7d4a09cc9cd6d1e2",
-      "size": 1569923
+      "sha256": "a5f196d012d98e57da7dfac50c49c2d32b46c00def0905cc0321a511f9f5b9f2",
+      "size": 1766759
     }
   ]
 }
