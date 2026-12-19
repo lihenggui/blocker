@@ -353,6 +353,19 @@ abstract class ComponentCacheDao {
     // SDK DEX scan cache
 
     /**
+     * Returns package names that have a cached DEX scan entry for [userId] and [catalogRevision].
+     * Reads only package names to avoid pulling large `facts_json` blobs into one SQLite cursor.
+     */
+    @Query(
+        "SELECT DISTINCT package_name FROM sdk_dex_scan_cache " +
+            "WHERE user_id = :userId AND catalog_revision = :catalogRevision",
+    )
+    abstract suspend fun getCachedSdkPackages(
+        userId: Int,
+        catalogRevision: String,
+    ): List<String>
+
+    /**
      * Returns the exact cached DEX facts row matching [packageName], [userId], [apkRevision],
      * [apkPathsJson], [catalogRevision], and [includeCallers], or null if absent.
      */

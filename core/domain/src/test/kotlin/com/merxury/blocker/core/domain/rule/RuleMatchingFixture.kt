@@ -27,6 +27,7 @@ import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UIDS_PER_USER
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.InstalledApp
 import kotlin.time.Instant
@@ -72,15 +73,15 @@ internal fun status(
  */
 internal object MatchingData {
     val rules = listOf(
-        GeneralRule(id = 1, name = "Tracker", searchKeyword = listOf("com.tracker.", "TrackerService")),
-        GeneralRule(id = 2, name = "Shared keyword", searchKeyword = listOf("com.tracker.")),
-        GeneralRule(id = 3, name = "Ads", searchKeyword = listOf("COM.ADS.SDK")),
-        GeneralRule(id = 4, name = "Literal underscore", searchKeyword = listOf("push_kit")),
-        GeneralRule(id = 5, name = "Literal percent", searchKeyword = listOf("analytics%Receiver")),
-        GeneralRule(id = 6, name = "Non-ASCII", searchKeyword = listOf("ÜBERSICHT")),
-        GeneralRule(id = 7, name = "Nothing", searchKeyword = listOf("does.not.exist")),
-        GeneralRule(id = 8, name = "No keywords", searchKeyword = emptyList()),
-        GeneralRule(id = 9, name = "Short", searchKeyword = listOf("Sync")),
+        GeneralRule(id = legacyGeneralRuleId(1), legacyRuleId = 1, name = "Tracker", searchKeyword = listOf("com.tracker.", "TrackerService")),
+        GeneralRule(id = legacyGeneralRuleId(2), legacyRuleId = 2, name = "Shared keyword", searchKeyword = listOf("com.tracker.")),
+        GeneralRule(id = legacyGeneralRuleId(3), legacyRuleId = 3, name = "Ads", searchKeyword = listOf("COM.ADS.SDK")),
+        GeneralRule(id = legacyGeneralRuleId(4), legacyRuleId = 4, name = "Literal underscore", searchKeyword = listOf("push_kit")),
+        GeneralRule(id = legacyGeneralRuleId(5), legacyRuleId = 5, name = "Literal percent", searchKeyword = listOf("analytics%Receiver")),
+        GeneralRule(id = legacyGeneralRuleId(6), legacyRuleId = 6, name = "Non-ASCII", searchKeyword = listOf("ÜBERSICHT")),
+        GeneralRule(id = legacyGeneralRuleId(7), legacyRuleId = 7, name = "Nothing", searchKeyword = listOf("does.not.exist")),
+        GeneralRule(id = legacyGeneralRuleId(8), legacyRuleId = 8, name = "No keywords", searchKeyword = emptyList()),
+        GeneralRule(id = legacyGeneralRuleId(9), legacyRuleId = 9, name = "Short", searchKeyword = listOf("Sync")),
     )
 
     val apps = listOf(

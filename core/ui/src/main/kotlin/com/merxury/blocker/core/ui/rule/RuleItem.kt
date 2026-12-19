@@ -72,7 +72,7 @@ fun RuleItem(
         modifier = modifier
             .fillMaxWidth()
             .background(animatedColor.value)
-            .clickable { onClick(item.id.toString()) }
+            .clickable { onClick(item.id) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         RuleIcon(iconUrl = item.iconUrl)

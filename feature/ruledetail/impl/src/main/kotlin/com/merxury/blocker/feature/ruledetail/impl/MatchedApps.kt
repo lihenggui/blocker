@@ -16,8 +16,8 @@
 
 package com.merxury.blocker.feature.ruledetail.impl
 
+import com.merxury.blocker.core.domain.rule.RuleAppMatch
 import com.merxury.blocker.core.model.component.AppKey
-import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.data.ComponentDetail
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.ui.coil.ApkIcon
@@ -30,27 +30,27 @@ import com.merxury.blocker.feature.ruledetail.RuleDetailSortType.NAME
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType.RECENTLY_INSTALLED
 
 /**
- * The apps of [matched] components with the components of each, in the order of their package
- * names; components of an app not among [apps] are left out. A row shows the catalog's notes from
+ * The apps matched by a rule with any controllable components of each, in the order of their
+ * package names; apps not among [apps] are left out. A row shows the catalog's notes from
  * [details], by class name.
  */
 internal fun matchedApps(
-    matched: List<ComponentStatus>,
+    matched: List<RuleAppMatch>,
     apps: List<InstalledApp>,
     details: Map<String, ComponentDetail> = emptyMap(),
 ): List<MatchedApp> {
     val installed = apps.associateBy { it.key.packageName }
-    return matched.groupBy { it.declaration.id.packageName }
-        .toSortedMap()
-        .mapNotNull { (packageName, statuses) ->
-            val app = installed[packageName] ?: return@mapNotNull null
+    return matched
+        .sortedBy { it.app.packageName }
+        .mapNotNull { match ->
+            val app = installed[match.app.packageName] ?: return@mapNotNull null
             MatchedApp(
                 app = app.key,
                 label = app.label,
-                icon = ApkIcon(packageName, app.apkPath, app.versionCode, app.uid),
-                rows = statuses.map { it.toRow(details[it.declaration.id.className]) },
+                icon = ApkIcon(app.key.packageName, app.apkPath, app.versionCode, app.uid),
+                rows = match.components.map { it.toRow(details[it.declaration.id.className]) },
                 firstInstallTime = app.firstInstallTime,
-                declarations = statuses.map { it.declaration },
+                declarations = match.components.map { it.declaration },
             )
         }
 }

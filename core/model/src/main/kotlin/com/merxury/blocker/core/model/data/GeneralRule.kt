@@ -17,7 +17,7 @@
 package com.merxury.blocker.core.model.data
 
 data class GeneralRule(
-    val id: Int,
+    val id: String,
     val name: String,
     /** Absolute path to the installed catalog icon. */
     val iconUrl: String? = null,
@@ -30,4 +30,33 @@ data class GeneralRule(
     val contributors: List<String> = listOf(),
     /** The apps of one user the rule matches, as the rule search counts them; 0 as the repository reads the rule. */
     val matchedAppCount: Int = 0,
+    /** Backing legacy catalog rule ID when this entry originates from or is linked to a legacy rule. */
+    val legacyRuleId: Int? = null,
 )
+
+/** Canonical ID for a legacy general rule, matching linked [com.merxury.blocker.core.model.sdk.SdkRule.id]. */
+fun legacyGeneralRuleId(ruleId: Int): String = "rule-$ruleId"
+
+/**
+ * Normalizes a persisted or navigation rule ID to its canonical form:
+ * bare positive integers (e.g. `"46"`) become `"rule-46"`, while canonical IDs
+ * (`"rule-46"`, `"com.posthog.posthog.android"`) are returned unchanged.
+ */
+fun normalizeGeneralRuleId(raw: String): String {
+    val trimmed = raw.trim()
+    val numeric = trimmed.toIntOrNull()
+    return if (numeric != null && numeric > 0 && trimmed == numeric.toString()) {
+        legacyGeneralRuleId(numeric)
+    } else {
+        trimmed
+    }
+}
+
+/** Extracts the legacy numeric ID from a canonical `"rule-<n>"` or bare `"<n>"` ID, or null. */
+fun legacyGeneralRuleIdOrNull(id: String): Int? {
+    val normalized = normalizeGeneralRuleId(id)
+    if (!normalized.startsWith("rule-")) return null
+    val suffix = normalized.removePrefix("rule-")
+    val numeric = suffix.toIntOrNull() ?: return null
+    return numeric.takeIf { it > 0 && suffix == it.toString() }
+}

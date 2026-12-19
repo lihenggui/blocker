@@ -77,6 +77,7 @@ fun CollapsibleHeader(
     expandable: Boolean = true,
     showNavigation: Boolean = true,
     showBatchActions: Boolean = true,
+    onHeaderClick: (() -> Unit)? = null,
 ) {
     val expandIcon = if (expanded) {
         BlockerIcons.ExpandLess
@@ -92,11 +93,16 @@ fun CollapsibleHeader(
             add(DropDownMenuItem(string.core_ui_enable_all_components, onEnableAllClick, enabled = batchActionsEnabled))
         }
     }
+    val headerClick = when {
+        expandable -> onCardArrowClick
+        onHeaderClick != null -> onHeaderClick
+        else -> null
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .then(if (expandable) Modifier.clickable { onCardArrowClick() } else Modifier)
+            .then(if (headerClick != null) Modifier.clickable(onClick = headerClick) else Modifier)
             .padding(vertical = 8.dp),
     ) {
         if (expandable) {

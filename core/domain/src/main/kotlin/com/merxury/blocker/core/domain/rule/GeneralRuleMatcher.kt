@@ -19,6 +19,8 @@ package com.merxury.blocker.core.domain.rule
 import android.icu.lang.UCharacter
 import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
+import com.merxury.blocker.core.data.device.SdkCodeRepository
+import com.merxury.blocker.core.data.device.SdkManifestCatalog
 import com.merxury.blocker.core.data.device.SelectedUserRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
@@ -29,9 +31,11 @@ import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.domain.readAtMostEvery
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
+import com.merxury.blocker.core.model.component.ComponentDeclaration
 import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.model.system.InstalledApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,28 +62,27 @@ import javax.inject.Singleton
 import kotlin.time.TimeSource
 
 /**
- * Matches the general rules against the components cached for the apps of one user, as the rule
- * list, a rule's detail and the search show them.
+ * Matches the unified catalog rules (SDK products and uncovered legacy rules) against one user's
+ * installed apps, as the rule list, a rule's detail, and search show them.
  *
- * A rule matches a component whose class name contains one of the rule's keywords literally,
- * ignoring case. Apps that are not cached as installed for the user are left out, so are system
- * apps while the user hides them. Blocker is excluded in the user it runs in to prevent rules
- * from breaking the app in use.
+ * Matching combines two stages:
+ * 1. Immediate component matching from cached declarations: SDK-exclusive manifest declarations
+ *    map directly to their owning SDK ID, while unreserved components match legacy keywords
+ *    literally (ignoring case) and supplement linked SDKs or uncovered legacy rules.
+ * 2. Incremental DEX enrichment from [SdkIndex]: previously cached and newly scanned DEX matches
+ *    add app-level SDK detections, including SDKs with zero declared manifest components.
  *
- * The matches follow the cache: whenever it, the rules or the apps change they are matched again,
- * and each component carries the state the cache holds now. The cache is read at most once every
- * [CACHE_READ_PERIOD_MILLIS], as an indexing writes to it many times a second, and a matching
- * equal to the one before is not emitted. Packages whose declarations did not change keep their
- * earlier matches. Nothing is persisted.
- *
- * A failure to read the rules or the cache is logged and thrown to the collectors, so a screen can
- * show its error; the matching starts over after [RETRY_MILLIS] and recovers once reading works.
+ * Apps that are not cached as installed for the user are left out, as are system apps while the
+ * user hides them. Blocker is excluded in the user it runs in to prevent rules from breaking the
+ * app in use.
  */
 @Singleton
 class GeneralRuleMatcher @Inject constructor(
     private val componentStatuses: ComponentStatusRepository,
     private val installedApps: InstalledAppRepository,
     private val generalRules: GeneralRuleRepository,
+    private val sdkCode: SdkCodeRepository,
+    private val sdkIndex: SdkIndex,
     private val userData: UserDataRepository,
     selectedUsers: SelectedUserRepository,
     @AppPackageName appPackageName: String,
@@ -90,35 +93,70 @@ class GeneralRuleMatcher @Inject constructor(
     private val shared = ConcurrentHashMap<UserId, Flow<Result<GeneralRuleMatches>>>()
 
     /**
-     * What every general rule matches among the cached apps of [user]. The first value comes once
-     * the cache has been matched, then a new one after each change. Collectors of the same user
-     * share one matching. Throws what kept the rules or the cache from being read; collecting
-     * again later gets the matching that started over.
+     * What every rule matches among the cached apps of [user]. The first value comes once the
+     * cache has been matched, then a new one after each change. Collectors of the same user share
+     * one matching. Throws what kept the rules or the cache from being read; collecting again
+     * later gets the matching that started over.
      */
     fun matches(user: UserId): Flow<GeneralRuleMatches> = shared.computeIfAbsent(user) {
-        matching(it, generalRules.getGeneralRules()).shareIn(scope, SharingStarted.WhileSubscribed(KEEP_MATCHING_MILLIS, replayExpirationMillis = 0), replay = 1)
+        matching(it, generalRules.getGeneralRules()).shareIn(
+            scope,
+            SharingStarted.WhileSubscribed(KEEP_MATCHING_MILLIS, replayExpirationMillis = 0),
+            replay = 1,
+        )
     }.map { it.getOrThrow() }
 
     /**
-     * The components the general rule [ruleId] matches among the cached apps of [user], in the
-     * order of [GeneralRuleMatches.componentsOf]. Only that rule is matched, so it comes quicker
-     * than [matches] the first time. Throws as [matches] does.
+     * The apps and controllable components that [ruleId] matches among the cached apps of [user],
+     * including DEX-detected apps with zero controllable components. Only that rule is matched,
+     * so it comes quicker than [matches] the first time. Throws as [matches] does.
      */
-    fun matches(user: UserId, ruleId: Int): Flow<List<ComponentStatus>> = matching(user, generalRules.getGeneralRule(ruleId).map(::listOf))
-        .map { it.getOrThrow().componentsOf(ruleId) }
+    fun matchedApps(user: UserId, ruleId: String): Flow<List<RuleAppMatch>> {
+        val canonicalId = normalizeGeneralRuleId(ruleId)
+        return matching(user, generalRules.getGeneralRule(canonicalId).map(::listOf))
+            .map { it.getOrThrow().appsOf(canonicalId) }
+            .distinctUntilChanged()
+    }
+
+    /**
+     * The controllable components [ruleId] matches among the cached apps of [user], in the order
+     * of [GeneralRuleMatches.componentsOf]. Throws as [matches] does.
+     */
+    fun matches(user: UserId, ruleId: String): Flow<List<ComponentStatus>> = matchedApps(user, ruleId)
+        .map { apps -> apps.flatMap { it.components } }
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun matching(user: UserId, rules: Flow<List<GeneralRule>>): Flow<Result<GeneralRuleMatches>> = flow {
         val memo = MatchMemo()
-        val input = combine(
+        val manifestCatalogFlow = combine(
             rules,
+            sdkCode.catalogVersion.map { it?.revision }.distinctUntilChanged(),
+        ) { currentRules, _ ->
+            currentRules to sdkCode.manifestCatalog()
+        }
+        val stageAInput = combine(
+            manifestCatalogFlow,
             componentStatuses.allComponents(user).readAtMostEvery(CACHE_READ_PERIOD_MILLIS),
             installedApps.apps(user),
             userData.userData.map { it.showSystemApps }.distinctUntilChanged(),
-        ) { rules, components, apps, showSystemApps -> MatchInput(rules, components, apps.filter { it.isShown(showSystemApps) }) }
-        // A newer cache replaces a matching still running; the packages it matched stay in the memo.
-        emitAll(input.mapLatest { Result.success(memo.match(it)) })
+        ) { (currentRules, manifestCatalog), components, apps, showSystemApps ->
+            StageAInput(
+                user = user,
+                rules = currentRules,
+                manifestCatalog = manifestCatalog,
+                components = components,
+                shownApps = apps.filter { it.isShown(showSystemApps) },
+            )
+        }
+        // Stage A runs only when rules, manifest ownership, components, or shown apps change;
+        // Stage B DEX updates merge into the Stage A result without re-running component matching.
+        val stageA = stageAInput.mapLatest { memo.matchStageA(it) }
+        emitAll(
+            combine(stageA, sdkIndex.snapshot(user)) { componentMatches, dexSnapshot ->
+                Result.success(mergeDexMatches(componentMatches, dexSnapshot))
+            },
+        )
     }
         .retryWhen { cause, _ ->
             if (cause is CancellationException) return@retryWhen false
@@ -130,56 +168,144 @@ class GeneralRuleMatcher @Inject constructor(
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)
 
+    private fun mergeDexMatches(stageA: StageAResult, dexSnapshot: SdkDexSnapshot): GeneralRuleMatches {
+        val dexMatches = if (stageA.catalogRevision != null && dexSnapshot.catalogRevision == stageA.catalogRevision) {
+            dexSnapshot.matchesByPackage
+        } else {
+            emptyMap()
+        }
+        if (dexMatches.isEmpty()) return stageA.matches
+        val merged = HashMap<String, MutableMap<String, List<ComponentStatus>>>(stageA.byRule.size)
+        stageA.byRule.forEach { (ruleId, apps) ->
+            merged[ruleId] = LinkedHashMap(apps)
+        }
+        var addedAny = false
+        dexMatches.forEach { (packageName, sdkIds) ->
+            if (packageName !in stageA.shownPackages) return@forEach
+            sdkIds.forEach { sdkId ->
+                if (sdkId in stageA.ruleIds) {
+                    val appMap = merged.getOrPut(sdkId) { LinkedHashMap() }
+                    if (packageName !in appMap) {
+                        appMap[packageName] = emptyList()
+                        addedAny = true
+                    }
+                }
+            }
+        }
+        if (!addedAny) return stageA.matches
+        return GeneralRuleMatches(
+            merged.mapValues { (_, appMap) ->
+                appMap.entries
+                    .sortedBy { it.key }
+                    .map { (packageName, components) -> RuleAppMatch(AppKey(packageName, stageA.user), components) }
+            },
+        )
+    }
+
     private fun InstalledApp.isShown(showSystemApps: Boolean): Boolean = key != self && (showSystemApps || !isSystem)
 
-    private class MatchInput(
+    private class StageAInput(
+        val user: UserId,
         val rules: List<GeneralRule>,
+        val manifestCatalog: SdkManifestCatalog,
         val components: List<ComponentStatus>,
         val shownApps: List<InstalledApp>,
     )
 
-    /** The matches of each package by its class names, valid while the rules' keywords stay the same. */
+    private class StageAResult(
+        val user: UserId,
+        val catalogRevision: String?,
+        val ruleIds: Set<String>,
+        val shownPackages: Set<String>,
+        val byRule: Map<String, Map<String, List<ComponentStatus>>>,
+        val matches: GeneralRuleMatches,
+    )
+
+    /** The matches of each package by its component declarations, valid while rules and manifest catalog stay the same. */
     private class MatchMemo {
-        private var keywords: List<Pair<Int, List<String>>>? = null
+        private var keywords: List<Pair<String, List<String>>>? = null
+        private var manifestCatalog: SdkManifestCatalog? = null
+        private var ruleIds: Set<String> = emptySet()
 
         // Each distinct keyword with the rules that list it and where each lists it.
         private var foldedKeywords: Map<String, List<KeywordOf>> = emptyMap()
         private val packages = HashMap<String, PackageMatch>()
 
-        suspend fun match(input: MatchInput): GeneralRuleMatches {
+        suspend fun matchStageA(input: StageAInput): StageAResult {
             val started = TimeSource.Monotonic.markNow()
-            val ruleKeywords = input.rules.map { it.id to it.searchKeyword }
-            if (ruleKeywords != keywords) {
+            val ruleKeywords = input.rules.map { normalizeGeneralRuleId(it.id) to it.searchKeyword }
+            if (ruleKeywords != keywords || input.manifestCatalog != manifestCatalog) {
                 keywords = ruleKeywords
+                manifestCatalog = input.manifestCatalog
+                ruleIds = input.rules.mapTo(HashSet(input.rules.size)) { normalizeGeneralRuleId(it.id) }
                 foldedKeywords = foldKeywords(input.rules)
                 packages.clear()
             }
-            val shown = input.shownApps.mapTo(HashSet()) { it.key.packageName }
-            val byRule = HashMap<Int, MutableList<Pair<ComponentStatus, Int>>>()
+            val shown = input.shownApps.mapTo(HashSet(input.shownApps.size)) { it.key.packageName }
+            // ruleId -> (packageName -> matched (ComponentStatus, priority))
+            val byRule = HashMap<String, MutableMap<String, MutableList<Pair<ComponentStatus, Int>>>>()
             var reused = 0
             val byPackage = input.components.groupBy { it.declaration.id.packageName }
             byPackage.forEach { (packageName, statuses) ->
                 if (packageName !in shown) return@forEach
                 currentCoroutineContext().ensureActive()
-                val names = statuses.map { it.declaration.id.className }
-                val known = packages[packageName]?.takeIf { it.classNames == names }
-                val match = known ?: PackageMatch(names, names.map(::rulesOf)).also { packages[packageName] = it }
+                val keys = statuses.map { it.declaration.manifestFact() }
+                val known = packages[packageName]?.takeIf { it.facts == keys }
+                val match = known ?: PackageMatch(
+                    facts = keys,
+                    rules = statuses.map { rulesOf(it.declaration, input.manifestCatalog) },
+                ).also { packages[packageName] = it }
                 if (known != null) reused++
                 statuses.forEachIndexed { index, status ->
-                    match.rules[index].forEach { (ruleId, keyword) -> byRule.getOrPut(ruleId) { mutableListOf() } += status to keyword }
+                    match.rules[index].forEach { (ruleId, priority) ->
+                        val appMap = byRule.getOrPut(ruleId) { HashMap() }
+                        appMap.getOrPut(packageName) { mutableListOf() } += status to priority
+                    }
                 }
             }
             packages.keys.retainAll(byPackage.keys)
             Timber.v("Matched ${input.rules.size} rules against ${input.components.size} components in ${started.elapsedNow()}, ${byPackage.size} packages, $reused unchanged")
-            return GeneralRuleMatches(byRule.mapValues { (_, matched) -> matched.sortedWith(OLD_SCREEN_ORDER).map { it.first } })
+            val sortedByRule = byRule.mapValues { (_, appMap) ->
+                val ordered = LinkedHashMap<String, List<ComponentStatus>>(appMap.size)
+                appMap.entries.sortedBy { it.key }.forEach { (packageName, matched) ->
+                    ordered[packageName] = matched
+                        .sortedWith(OLD_SCREEN_ORDER)
+                        .map { it.first }
+                        .distinctBy { it.declaration.id }
+                }
+                ordered
+            }
+            val matches = GeneralRuleMatches(
+                sortedByRule.mapValues { (_, appMap) ->
+                    appMap.map { (packageName, components) -> RuleAppMatch(AppKey(packageName, input.user), components) }
+                },
+            )
+            return StageAResult(
+                user = input.user,
+                catalogRevision = input.manifestCatalog.catalogRevision,
+                ruleIds = ruleIds,
+                shownPackages = shown,
+                byRule = sortedByRule,
+                matches = matches,
+            )
         }
 
-        /** The rules that match [className], each with the position of its first keyword that matches. */
-        private fun rulesOf(className: String): Map<Int, Int> {
-            val folded = className.foldKeywordCase()
-            val matched = LinkedHashMap<Int, Int>()
-            foldedKeywords.forEach { (keyword, rules) ->
-                if (folded.contains(keyword)) rules.forEach { matched.merge(it.ruleId, it.position, ::minOf) }
+        /**
+         * The rules that match [declaration], each with its ordering priority:
+         * `-1` for an exclusive SDK manifest declaration, or the position of the first matching
+         * legacy keyword for unreserved components.
+         */
+        private fun rulesOf(declaration: ComponentDeclaration, catalog: SdkManifestCatalog): Map<String, Int> {
+            val matched = LinkedHashMap<String, Int>()
+            val exclusiveOwner = catalog.exclusiveComponentOwners[declaration.manifestFact()]
+            if (exclusiveOwner != null && exclusiveOwner in ruleIds) {
+                matched[exclusiveOwner] = EXCLUSIVE_PRIORITY
+            }
+            if (declaration.id.className !in catalog.reservedComponentClasses && foldedKeywords.isNotEmpty()) {
+                val folded = declaration.id.className.foldKeywordCase()
+                foldedKeywords.forEach { (keyword, rules) ->
+                    if (folded.contains(keyword)) rules.forEach { matched.merge(it.ruleId, it.position, ::minOf) }
+                }
             }
             return matched
         }
@@ -187,19 +313,25 @@ class GeneralRuleMatcher @Inject constructor(
         private fun foldKeywords(rules: List<GeneralRule>): Map<String, List<KeywordOf>> {
             val rulesByKeyword = LinkedHashMap<String, MutableList<KeywordOf>>()
             rules.forEach { rule ->
-                rule.searchKeyword.forEachIndexed { position, keyword -> rulesByKeyword.getOrPut(keyword.foldKeywordCase()) { mutableListOf() } += KeywordOf(rule.id, position) }
+                val canonicalId = normalizeGeneralRuleId(rule.id)
+                rule.searchKeyword.forEachIndexed { position, keyword ->
+                    rulesByKeyword.getOrPut(keyword.foldKeywordCase()) { mutableListOf() } += KeywordOf(canonicalId, position)
+                }
             }
             return rulesByKeyword
         }
     }
 
-    /** The rules that match each of [classNames], in the same order, see [MatchMemo.rulesOf]. */
-    private class PackageMatch(val classNames: List<String>, val rules: List<Map<Int, Int>>)
+    /** The rules that match each of [facts], in the same order, see [MatchMemo.rulesOf]. */
+    private class PackageMatch(val facts: List<String>, val rules: List<Map<String, Int>>)
 
     /** A rule that lists a keyword, at [position] among its keywords. */
-    private data class KeywordOf(val ruleId: Int, val position: Int)
+    private data class KeywordOf(val ruleId: String, val position: Int)
 
     internal companion object {
+        /** Priority assigned to SDK-exclusive manifest declarations so they precede keyword matches. */
+        private const val EXCLUSIVE_PRIORITY = -1
+
         /** How long a matching keeps running without collectors, as while a screen is recreated. */
         const val KEEP_MATCHING_MILLIS = 5_000L
 
@@ -214,9 +346,8 @@ class GeneralRuleMatcher @Inject constructor(
 
         /**
          * The order the rule detail listed an app's matched components in before it read the cache:
-         * it searched one keyword after another, so the components of the rule's first keyword came
-         * first, each search in the order the old table held the rows, by type. The table held each
-         * type in manifest order, which the cache does not keep; the class name stands in for it.
+         * exclusive SDK components first, then the components of the rule's first keyword, each in
+         * type order and then by class name.
          */
         private val OLD_SCREEN_ORDER: Comparator<Pair<ComponentStatus, Int>> = compareBy<Pair<ComponentStatus, Int>>(
             { it.first.declaration.id.packageName },
@@ -227,24 +358,38 @@ class GeneralRuleMatcher @Inject constructor(
     }
 }
 
+/** One app matched by a rule, with any controllable components of that rule declared in the app. */
+data class RuleAppMatch(
+    val app: AppKey,
+    val components: List<ComponentStatus>,
+)
+
 /**
- * What the general rules match among the cached components of one user's apps.
+ * What the general rules match among one user's apps.
  *
- * @property byRule the matched components of each rule that matches any, by rule id, each list by
- * package and then in the order the rule detail lists an app's components: those the rule's first
- * keyword matches first, then each type in turn, then by class name
+ * @property byRule matched apps of each rule that matches any, by canonical rule id, sorted by
+ * package name; each app's components follow screen order and may be empty when detected via DEX
  */
-data class GeneralRuleMatches(private val byRule: Map<Int, List<ComponentStatus>>) {
-    /** The components the rule with [ruleId] matches, by package, each package's in the order of [byRule]. */
-    fun componentsOf(ruleId: Int): List<ComponentStatus> = byRule[ruleId].orEmpty()
+data class GeneralRuleMatches(private val byRule: Map<String, List<RuleAppMatch>>) {
+    /** Apps matched by [ruleId], sorted by package name, including DEX-only apps with zero components. */
+    fun appsOf(ruleId: String): List<RuleAppMatch> = byRule[normalizeGeneralRuleId(ruleId)].orEmpty()
 
-    /** How many apps have components the rule with [ruleId] matches. */
-    fun appCountOf(ruleId: Int): Int = componentsOf(ruleId).mapTo(HashSet()) { it.declaration.id.packageName }.size
+    /** The controllable components the rule with [ruleId] matches, by package, in screen order. */
+    fun componentsOf(ruleId: String): List<ComponentStatus> = appsOf(ruleId).flatMap { it.components }
 
-    /** Every component a rule matches, each once. */
+    /** How many distinct apps match [ruleId], including DEX-only apps with zero components. */
+    fun appCountOf(ruleId: String): Int = appsOf(ruleId).size
+
+    /** Every controllable component any rule matches, each once. */
     val allComponents: List<ComponentStatus>
-        get() = byRule.values.flatten().distinctBy { it.declaration.id }
+        get() = byRule.values.asSequence()
+            .flatMap { it.asSequence() }
+            .flatMap { it.components.asSequence() }
+            .distinctBy { it.declaration.id }
+            .toList()
 }
+
+private fun ComponentDeclaration.manifestFact(): String = "component:${type.name.lowercase()}:${id.className}"
 
 private fun String.foldKeywordCase(): String {
     if (all { it.code < 128 }) {

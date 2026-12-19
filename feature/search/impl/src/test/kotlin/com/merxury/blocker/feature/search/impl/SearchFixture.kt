@@ -28,6 +28,7 @@ import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
+import com.merxury.blocker.core.domain.rule.SdkIndex
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -42,6 +43,7 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.system.AppEnabledSetting
@@ -56,6 +58,7 @@ import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import kotlinx.coroutines.CompletableDeferred
@@ -112,7 +115,7 @@ internal fun component(
     state = ControlState(pm, ifw),
 )
 
-internal fun rule(id: Int, name: String, keywords: List<String> = emptyList()) = GeneralRule(id = id, name = name, searchKeyword = keywords)
+internal fun rule(id: Int, name: String, keywords: List<String> = emptyList()) = GeneralRule(id = legacyGeneralRuleId(id), legacyRuleId = id, name = name, searchKeyword = keywords)
 
 /** Sends each control request through [delegate] once [gate] completes, as a slow device would. */
 internal class GatedControl(private val delegate: FakeComponentStatusRepository) : ComponentStatusRepository by delegate {
@@ -134,6 +137,7 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     val serviceControl = FakeServiceControl()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }
+    val sdkCode = FakeSdkCodeRepository()
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
 
     /** The application's scope, which batches and indexing run in; it outlives every view model. */
@@ -141,7 +145,8 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
     val control = GatedControl(components)
     val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(components, channel, applicationScope)
-    val ruleMatcher = GeneralRuleMatcher(components, installedApps, rules, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
+    val sdkIndex = SdkIndex(installedApps, sdkCode, userData, channel, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
+    val ruleMatcher = GeneralRuleMatcher(components, installedApps, rules, sdkCode, sdkIndex, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
 
     val viewModel = SearchViewModel(
         selectedUsers = selectedUsers,

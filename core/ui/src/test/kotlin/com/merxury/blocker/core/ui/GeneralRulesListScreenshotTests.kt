@@ -102,7 +102,8 @@ class GeneralRulesListScreenshotTests {
     private fun GeneralRulesListWithMatchedAndUnmatchedExample() {
         val matchedRules = listOf(
             GeneralRule(
-                id = 1,
+                id = "rule-1",
+                legacyRuleId = 1,
                 name = "AWS SDK for Kotlin (Developer Preview)",
                 iconUrl = null,
                 company = "Amazon",
@@ -120,7 +121,8 @@ class GeneralRulesListScreenshotTests {
         )
         val unmatchedRules = listOf(
             GeneralRule(
-                id = 2,
+                id = "rule-2",
+                legacyRuleId = 2,
                 name = "Android WorkerManager",
                 iconUrl = null,
                 company = "Google",
@@ -147,7 +149,8 @@ class GeneralRulesListScreenshotTests {
     private fun GeneralRulesListWithMatchedExample() {
         val matchedRules = listOf(
             GeneralRule(
-                id = 1,
+                id = "rule-1",
+                legacyRuleId = 1,
                 name = "AWS SDK for Kotlin (Developer Preview)",
                 iconUrl = null,
                 company = "Amazon",
@@ -162,7 +165,8 @@ class GeneralRulesListScreenshotTests {
                 matchedAppCount = 5,
             ),
             GeneralRule(
-                id = 2,
+                id = "rule-2",
+                legacyRuleId = 2,
                 name = "Android WorkerManager",
                 iconUrl = null,
                 company = "Google",
@@ -190,7 +194,8 @@ class GeneralRulesListScreenshotTests {
     private fun GeneralRulesListWithUnmatchedExample() {
         val unmatchedRules = listOf(
             GeneralRule(
-                id = 1,
+                id = "rule-1",
+                legacyRuleId = 1,
                 name = "AWS SDK for Kotlin (Developer Preview)",
                 iconUrl = null,
                 company = "Amazon",
@@ -204,7 +209,8 @@ class GeneralRulesListScreenshotTests {
                 searchKeyword = listOf("androidx.google.example1"),
             ),
             GeneralRule(
-                id = 2,
+                id = "rule-2",
+                legacyRuleId = 2,
                 name = "Android WorkerManager",
                 iconUrl = null,
                 company = "Google",

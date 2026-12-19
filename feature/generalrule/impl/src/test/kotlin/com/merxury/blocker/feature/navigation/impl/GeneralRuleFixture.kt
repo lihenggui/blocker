@@ -25,6 +25,7 @@ import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
+import com.merxury.blocker.core.domain.rule.SdkIndex
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -39,6 +40,7 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlEvent
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.system.AppEnabledSetting
@@ -52,6 +54,7 @@ import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import com.merxury.blocker.feature.generalrule.impl.GeneralRulesViewModel
@@ -104,7 +107,7 @@ internal fun component(
     state = ControlState(pm, ifw),
 )
 
-internal fun rule(id: Int, vararg keywords: String) = GeneralRule(id = id, name = "Rule $id", searchKeyword = keywords.toList())
+internal fun rule(id: Int, vararg keywords: String) = GeneralRule(id = legacyGeneralRuleId(id), legacyRuleId = id, name = "Rule $id", searchKeyword = keywords.toList())
 
 /**
  * Runs what is due once the cache has been read again: the rule matcher reads it at most every
@@ -137,6 +140,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     val components = FakeComponentStatusRepository()
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(emptyList()) }
+    val sdkCode = FakeSdkCodeRepository()
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
 
     /** The application's scope, which batches, indexing and matching run in. */
@@ -144,7 +148,8 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
     val control = GatedControl(components)
     val batches = ComponentBatchRunner(control, applicationScope, PackageControlActivity(), fakeOperationRecorder(), review)
     val index = ComponentIndex(components, channel, applicationScope)
-    private val matcher = GeneralRuleMatcher(components, installedApps, rules, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
+    val sdkIndex = SdkIndex(installedApps, sdkCode, userData, channel, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
+    private val matcher = GeneralRuleMatcher(components, installedApps, rules, sdkCode, sdkIndex, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
 
     val viewModel = GeneralRulesViewModel(
         selectedUsers = selectedUsers,
@@ -152,6 +157,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
         searchRule = SearchGeneralRuleUseCase(rules, matcher),
         ruleMatcher = matcher,
         componentIndex = index,
+        sdkIndex = sdkIndex,
         batches = batches,
         layersFor = GetControlLayersUseCase(userData),
         channel = channel,

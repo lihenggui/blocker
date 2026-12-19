@@ -23,6 +23,8 @@ import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.model.preference.ComponentShowPriority
 import com.merxury.blocker.core.model.preference.ComponentSorting
 import com.merxury.blocker.core.model.preference.SortingOrder
@@ -77,6 +79,7 @@ internal fun AppComponents.matching(keywords: List<String>): AppComponents {
  * whose class name contains one of its keywords, ignoring case.
  */
 internal fun matchedRules(rules: List<GeneralRule>, rows: List<ComponentRow>): List<MatchedRule> = rules.mapNotNull { rule ->
+    if (rule.searchKeyword.isEmpty()) return@mapNotNull null
     val matched = rows.filter { row -> rule.searchKeyword.any { row.id.className.contains(it, ignoreCase = true) } }
     if (matched.isEmpty()) return@mapNotNull null
     MatchedRule(key = "rule:${rule.id}", ruleId = rule.id, title = rule.name, icon = rule.iconUrl?.let(::File), rows = matched)
@@ -102,7 +105,7 @@ internal fun matchedSdks(
         return matchedRules(rules, unreservedRows)
     }
     val rowsByKey = rows.associateBy { it.id.className to it.type }
-    val rulesById = rules.associateBy { it.id }
+    val rulesById = rules.associateBy { normalizeGeneralRuleId(it.id) }
     val catalogReserved = scan.reservedComponentClasses
     val extraClaimed = mutableSetOf<String>()
     val rawMatches = scan.matches.map { match ->
@@ -128,20 +131,22 @@ internal fun matchedSdks(
                 (declaredComponents == null || row.manifestFact() in declaredComponents)
         },
     )
-    val allLinkedRuleIds = rawMatches.mapNotNullTo(mutableSetOf()) { it.match.rule.ruleId }
-    val readableLinkedRuleIds = rawMatches
+    fun RawSdkMatch.canonicalRuleId(): String = match.rule.ruleId?.let(::legacyGeneralRuleId) ?: normalizeGeneralRuleId(match.sdkId)
+    val allMatchedRuleIds = rawMatches.mapTo(mutableSetOf()) { it.canonicalRuleId() }
+    val readableMatchedRuleIds = rawMatches
         .filter { it.metadataReadable }
-        .mapNotNullTo(mutableSetOf()) { it.match.rule.ruleId }
+        .mapTo(mutableSetOf()) { it.canonicalRuleId() }
     val supplementalByRuleId = supplementalRules
-        .filter { it.ruleId != null && it.ruleId in readableLinkedRuleIds }
-        .associateBy { checkNotNull(it.ruleId) }
+        .filter { it.ruleId != null && normalizeGeneralRuleId(it.ruleId) in readableMatchedRuleIds }
+        .associateBy { normalizeGeneralRuleId(checkNotNull(it.ruleId)) }
     val scanHookReady = scan.startupScanned &&
         scan.runtimeTargetIdentity != null &&
         !scan.targetSigners.isNullOrBlank()
     val sdkItems = rawMatches.map { raw ->
-        val linked = raw.match.rule.ruleId?.let(rulesById::get)
+        val canonicalId = raw.canonicalRuleId()
+        val linked = rulesById[canonicalId]
         val combinedRows = if (raw.metadataReadable) {
-            val mergedKeywordRows = raw.match.rule.ruleId?.let(supplementalByRuleId::get)?.rows.orEmpty()
+            val mergedKeywordRows = supplementalByRuleId[canonicalId]?.rows.orEmpty()
             val seenIds = (raw.exclusive + raw.shared).mapTo(mutableSetOf()) { it.id }
             raw.exclusive + mergedKeywordRows.filterNot { it.id in seenIds }
         } else {
@@ -164,9 +169,11 @@ internal fun matchedSdks(
             .thenBy { it.title.lowercase() }
             .thenBy { it.key },
     )
-    // Suppress independent keyword fallback cards for any linked SDK product already shown above,
+    // Suppress independent keyword fallback cards for any SDK product already shown above,
     // including unreadable ones whose manifest declarations could not be verified.
-    val remainingSupplemental = supplementalRules.filterNot { it.ruleId != null && it.ruleId in allLinkedRuleIds }
+    val remainingSupplemental = supplementalRules.filterNot {
+        it.ruleId != null && normalizeGeneralRuleId(it.ruleId) in allMatchedRuleIds
+    }
     return sdkItems + remainingSupplemental
 }
 

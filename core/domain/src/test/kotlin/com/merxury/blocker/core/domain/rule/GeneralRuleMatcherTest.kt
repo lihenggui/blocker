@@ -18,15 +18,23 @@ package com.merxury.blocker.core.domain.rule
 
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.data.device.SdkManifestCatalog
+import com.merxury.blocker.core.data.repository.catalog.SdkCatalogVersion
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
 import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.legacyGeneralRuleId
+import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.TestGeneralRuleRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
+import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.delay
@@ -56,12 +64,29 @@ class GeneralRuleMatcherTest {
     private val components = FakeComponentStatusRepository()
     private val apps = FakeInstalledAppRepository()
     private val rules = TestGeneralRuleRepository().apply { sendRuleList(listOf(TRACKER)) }
+    private val sdkCode = FakeSdkCodeRepository()
     private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
 
-    private fun TestScope.matcher(generalRules: GeneralRuleRepository = rules) = GeneralRuleMatcher(
+    private fun TestScope.sdkIndex() = SdkIndex(
+        installedApps = apps,
+        sdkCode = sdkCode,
+        userData = userData,
+        channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT)),
+        selectedUsers = FakeSelectedUserRepository(OWNER),
+        appPackageName = SELF_PACKAGE,
+        ioDispatcher = dispatcherRule.testDispatcher,
+        scope = backgroundScope,
+    )
+
+    private fun TestScope.matcher(
+        generalRules: GeneralRuleRepository = rules,
+        index: SdkIndex = sdkIndex(),
+    ) = GeneralRuleMatcher(
         componentStatuses = components,
         installedApps = apps,
         generalRules = generalRules,
+        sdkCode = sdkCode,
+        sdkIndex = index,
         userData = userData,
         selectedUsers = FakeSelectedUserRepository(OWNER),
         appPackageName = SELF_PACKAGE,
@@ -242,7 +267,7 @@ class GeneralRuleMatcherTest {
     fun givenOneRule_whenOnlyItIsMatched_thenTheCatalogIsNotRead() = runTest {
         apps.sendApps(listOf(installedApp("com.alpha")))
         components.sendComponents(OWNER, listOf(status("com.alpha", "com.tracker.A"), status("com.alpha", "com.ads.B")))
-        val other = GeneralRule(id = 2, name = "Ads", searchKeyword = listOf("com.ads."))
+        val other = GeneralRule(id = legacyGeneralRuleId(2), legacyRuleId = 2, name = "Ads", searchKeyword = listOf("com.ads."))
         rules.sendRuleList(listOf(TRACKER, other))
         var catalogReads = 0
         val counting = object : GeneralRuleRepository by rules {
@@ -255,7 +280,54 @@ class GeneralRuleMatcherTest {
         assertThat(catalogReads).isEqualTo(0)
     }
 
+    @Test
+    fun givenExclusiveSdkManifestAndReservedComponent_whenMatching_thenAttributesToSdkAndProtectsFromLegacyKeywords() = runTest {
+        val standalone = GeneralRule(id = "com.example.ads", name = "Example Ads")
+        val legacyOverlap = GeneralRule(id = legacyGeneralRuleId(2), legacyRuleId = 2, name = "Overlap", searchKeyword = listOf("com.example.ads."))
+        rules.sendRuleList(listOf(standalone, legacyOverlap))
+        sdkCode.manifestSnapshot = SdkManifestCatalog(
+            catalogRevision = "sdk-scanner/3:rev1",
+            exclusiveComponentOwners = mapOf("component:activity:com.example.ads.BannerActivity" to standalone.id),
+            reservedComponentClasses = setOf("com.example.ads.BannerActivity", "com.example.ads.SharedHelper"),
+        )
+        apps.sendApps(listOf(installedApp("com.alpha")))
+        components.sendComponents(
+            OWNER,
+            listOf(
+                status("com.alpha", "com.example.ads.BannerActivity", ComponentType.ACTIVITY),
+                status("com.alpha", "com.example.ads.SharedHelper", ComponentType.SERVICE),
+                status("com.alpha", "com.example.ads.UnreservedReceiver", ComponentType.RECEIVER),
+            ),
+        )
+
+        val matches = matcher().matches(OWNER).first()
+
+        assertThat(matches.appCountOf(standalone.id)).isEqualTo(1)
+        assertThat(matches.componentsOf(standalone.id).map { it.declaration.id.className })
+            .containsExactly("com.example.ads.BannerActivity")
+        assertThat(matches.componentsOf(legacyOverlap.id).map { it.declaration.id.className })
+            .containsExactly("com.example.ads.UnreservedReceiver")
+    }
+
+    @Test
+    fun givenDexOnlySdkWithZeroComponents_whenCachedDexMatchesExist_thenCountsAppWithEmptyComponents() = runTest {
+        val posthog = GeneralRule(id = "com.posthog.posthog.android", name = "PostHog")
+        rules.sendRuleList(listOf(posthog))
+        sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
+        sdkCode.cachedDexMatches[AppKey("com.alpha", OWNER)] = setOf(posthog.id)
+        apps.sendApps(listOf(installedApp("com.alpha")))
+        components.sendComponents(OWNER, emptyList())
+
+        val matches = matcher().matches(OWNER).first { it.appCountOf(posthog.id) > 0 }
+
+        assertThat(matches.appCountOf(posthog.id)).isEqualTo(1)
+        assertThat(matches.appsOf(posthog.id)).containsExactly(RuleAppMatch(AppKey("com.alpha", OWNER), emptyList()))
+        assertThat(matches.componentsOf(posthog.id)).isEmpty()
+        assertThat(matches.allComponents).isEmpty()
+        assertThat(sdkCode.scannedDexApps).isEmpty()
+    }
+
     private companion object {
-        val TRACKER = GeneralRule(id = 1, name = "Tracker", searchKeyword = listOf("com.tracker."))
+        val TRACKER = GeneralRule(id = legacyGeneralRuleId(1), legacyRuleId = 1, name = "Tracker", searchKeyword = listOf("com.tracker."))
     }
 }

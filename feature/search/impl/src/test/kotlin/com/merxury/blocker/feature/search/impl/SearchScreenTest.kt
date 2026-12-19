@@ -226,6 +226,6 @@ class SearchScreenTest {
 
         composeTestRule.onNodeWithText("Push SDK").performClick()
 
-        assertThat(asked).containsExactly("openRule 1")
+        assertThat(asked).containsExactly("openRule rule-1")
     }
 }

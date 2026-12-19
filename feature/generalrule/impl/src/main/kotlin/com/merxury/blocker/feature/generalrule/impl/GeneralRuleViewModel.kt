@@ -29,6 +29,8 @@ import com.merxury.blocker.core.domain.control.BatchRun
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
+import com.merxury.blocker.core.domain.rule.SdkIndex
+import com.merxury.blocker.core.domain.rule.SdkIndexState
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.domain.search.IndexState
 import com.merxury.blocker.core.model.component.ComponentDeclaration
@@ -36,6 +38,7 @@ import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.data.GeneralRule
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.ui.ProcessingProgress
@@ -52,11 +55,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -84,6 +89,7 @@ class GeneralRulesViewModel @AssistedInject constructor(
     private val searchRule: SearchGeneralRuleUseCase,
     private val ruleMatcher: GeneralRuleMatcher,
     private val componentIndex: ComponentIndex,
+    private val sdkIndex: SdkIndex,
     private val batches: ComponentBatchRunner,
     private val layersFor: GetControlLayersUseCase,
     private val channel: PrivilegedChannel,
@@ -100,10 +106,10 @@ class GeneralRulesViewModel @AssistedInject constructor(
 
     // Key used to save and retrieve the currently selected rule id from saved state.
     private val selectedRuleIdKey = "selectedRuleIdKey"
-    private val selectedRuleId: StateFlow<String?> = savedStateHandle.getStateFlow(
+    private val selectedRuleId: Flow<String?> = savedStateHandle.getStateFlow<String?>(
         key = selectedRuleIdKey,
-        initialValue = initialRuleId,
-    )
+        initialValue = initialRuleId.takeIf { it.isNotBlank() }?.let(::normalizeGeneralRuleId) ?: initialRuleId,
+    ).map { it?.takeIf(String::isNotBlank)?.let(::normalizeGeneralRuleId) ?: it }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val rules: Flow<GeneralRuleUiState> = combine(
@@ -144,10 +150,15 @@ class GeneralRulesViewModel @AssistedInject constructor(
             initialValue = GeneralRulesScreenUiState(),
         )
 
-    /** Reads the selected user's apps into the component cache as privileged access allows. */
-    suspend fun keepFresh() {
-        combine(selectedUsers.selectedUser, channel.state) { user, _ -> user }
-            .collect(componentIndex::ensureIndexed)
+    /** Reads the selected user's apps into the component and SDK caches as privileged access allows. */
+    suspend fun keepFresh(): Unit = coroutineScope {
+        launch {
+            combine(selectedUsers.selectedUser, channel.state) { user, _ -> user }
+                .collect(componentIndex::ensureIndexed)
+        }
+        launch {
+            selectedUsers.selectedUser.collectLatest { user -> sdkIndex.keepScanned(user) }
+        }
     }
 
     fun dismissAlert() {
@@ -155,7 +166,7 @@ class GeneralRulesViewModel @AssistedInject constructor(
     }
 
     fun onRuleClick(ruleId: String?) {
-        savedStateHandle[selectedRuleIdKey] = ruleId
+        savedStateHandle[selectedRuleIdKey] = ruleId?.takeIf { it.isNotBlank() }?.let(::normalizeGeneralRuleId) ?: ruleId
     }
 
     /** Changes what the rules match for the selected user and reports the batch outcome. */
@@ -242,15 +253,16 @@ class GeneralRulesViewModel @AssistedInject constructor(
             results.rules to components
         },
         componentIndex.state(user),
+        sdkIndex.state(user),
         selectedRuleId,
-    ) { (rules, components), index, selected ->
+    ) { (rules, components), index, sdkState, selected ->
         if (index is IndexState.Failed) {
             GeneralRuleUiState.Error(index.exception.toErrorMessage())
         } else {
             GeneralRuleUiState.Success(
                 matchedRules = rules.filter { it.matchedAppCount > 0 },
                 unmatchedRules = rules.filter { it.matchedAppCount == 0 },
-                matchProgress = index.progress(),
+                matchProgress = progressOf(index, sdkState),
                 batchActionsEnabled = index is IndexState.Indexed,
                 matchedComponents = components,
                 selectedRuleId = selected,
@@ -276,6 +288,16 @@ class GeneralRulesViewModel @AssistedInject constructor(
 
 /** How long the rules wait after a failure before they are read again. */
 private const val RETRY_MILLIS = 5_000L
+
+/** How far the reading of the user's apps into the component and SDK caches got, from 0 to 1. */
+private fun progressOf(componentState: IndexState, sdkState: SdkIndexState): Float {
+    val componentProgress = componentState.progress()
+    if (componentState !is IndexState.Indexed) return componentProgress
+    return when (sdkState) {
+        is SdkIndexState.Scanning -> if (sdkState.total == 0) 0F else sdkState.done.toFloat() / sdkState.total
+        SdkIndexState.Idle, is SdkIndexState.Ready -> 1F
+    }
+}
 
 /** How far the reading of the user's apps into the cache got, from 0 to 1. */
 private fun IndexState.progress(): Float = when (this) {

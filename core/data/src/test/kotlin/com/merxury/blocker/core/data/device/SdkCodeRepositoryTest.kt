@@ -727,4 +727,61 @@ class SdkCodeRepositoryTest {
             database.close()
         }
     }
+
+    @Test
+    fun givenSdkCatalogAndCache_whenReadingManifestCatalogAndDexIds_thenReusesCacheWithoutManifestIpc() = runTest {
+        val base = temp.sdkApk(sdkDefinition(type = "Lsample/app/Core;"))
+        val app = installedApp("sample.app", work).copy(apkPath = base.path)
+        val uncachedApp = installedApp("other.app", work).copy(apkPath = base.path)
+        val rule = SdkRule(
+            id = "com.example.core",
+            name = "Example Core",
+            match = listOf(SdkMatchClause(listOf("class:sample.app.Core"))),
+            components = listOf("component:service:sample.app.CoreService"),
+        )
+        val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+        val database = Room.inMemoryDatabaseBuilder(context, ComponentCacheDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.componentCacheDao()
+            dao.upsertUser(DeviceUserEntity(work.value, "Work", UserKind.WORK_PROFILE, 0, true))
+            dao.upsertApp(app.asEntity())
+            dao.upsertApp(uncachedApp.asEntity())
+            val system = FakeSystem()
+            val cache = RoomSdkDexScanCache(dao)
+            var dexScans = 0
+            fun newRepository() = LocalSdkCodeRepository(
+                catalog = { catalog },
+                reader = system,
+                io = StandardTestDispatcher(testScheduler),
+                packages = packages { info(base.path) },
+                scanCache = cache,
+            ) { files, index, includeCallers ->
+                dexScans++
+                assertThat(includeCallers).isFalse()
+                scanSdkFacts(files, index, includeCallers)
+            }
+
+            val repo1 = newRepository()
+            val manifest = repo1.manifestCatalog()
+            assertThat(manifest.catalogRevision).isEqualTo(catalog.catalogRevision)
+            assertThat(manifest.exclusiveComponentOwners)
+                .containsExactly("component:service:sample.app.CoreService", "com.example.core")
+            assertThat(manifest.reservedComponentClasses).containsExactly("sample.app.CoreService")
+
+            assertThat(repo1.cachedDexIds(work, listOf(app, uncachedApp))).isEmpty()
+            assertThat(repo1.scanDexIds(app)).containsExactly("com.example.core")
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(system.reads("declarations ")).isEqualTo(0)
+
+            // A fresh repository reads only the cached app from Room without scanning DEX.
+            val repo2 = newRepository()
+            assertThat(repo2.cachedDexIds(work, listOf(app, uncachedApp)))
+                .containsExactly(app.key, setOf("com.example.core"))
+            assertThat(dexScans).isEqualTo(1)
+        } finally {
+            database.close()
+        }
+    }
 }

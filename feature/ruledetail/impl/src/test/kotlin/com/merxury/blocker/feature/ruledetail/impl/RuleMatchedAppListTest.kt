@@ -231,4 +231,26 @@ class RuleMatchedAppListTest {
         composeTestRule.onNodeWithText(text(uiString.core_ui_stop_service)).assertDoesNotExist()
         composeTestRule.onNodeWithText(text(uiString.core_ui_running)).assertDoesNotExist()
     }
+
+    @Test
+    fun givenZeroComponentMatchedApp_whenShown_thenTappingOpensAppDetailAndHidesBatchActions() {
+        val dexOnlyApp = workApp.copy(rows = emptyList())
+        composeTestRule.setContent {
+            BlockerTheme {
+                RuleMatchedAppList(
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(dexOnlyApp)),
+                    actions = actions,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_expand_list)).assertDoesNotExist()
+        composeTestRule.onNodeWithText("Work app").performClick()
+        assertThat(opened).containsExactly(AppKey("com.w", WORK))
+
+        composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu)).performClick()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_open_app_detail)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_block_all_components)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_enable_all_components)).assertDoesNotExist()
+    }
 }

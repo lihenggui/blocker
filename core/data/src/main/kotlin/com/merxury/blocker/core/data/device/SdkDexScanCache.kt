@@ -19,6 +19,7 @@ package com.merxury.blocker.core.data.device
 import com.merxury.blocker.core.database.cache.ComponentCacheDao
 import com.merxury.blocker.core.database.cache.SdkDexScanCacheEntity
 import com.merxury.blocker.core.model.component.AppKey
+import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.sdk.SdkCaller
 import com.merxury.blocker.core.model.system.InstalledApp
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,8 @@ private val cachedDexEntryPattern = Regex("classes(?:[2-9]|[1-9][0-9]+)?\\.dex")
 
 /** Persistent L2 cache for DEX facts scanned from installed APKs. */
 internal interface SdkDexScanCache {
+    suspend fun cachedPackages(user: UserId, catalogRevision: String): Set<String> = emptySet()
+
     suspend fun read(
         app: AppKey,
         apkRevision: String,
@@ -57,6 +60,14 @@ private const val MAX_CACHED_FACTS_CHARS = 262_144
 internal class RoomSdkDexScanCache @Inject constructor(
     private val dao: ComponentCacheDao,
 ) : SdkDexScanCache {
+    override suspend fun cachedPackages(user: UserId, catalogRevision: String): Set<String> = try {
+        dao.getCachedSdkPackages(user.value, catalogRevision).toHashSet()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.w(e, "Cannot list cached SDK DEX packages for user %d", user.value)
+        emptySet()
+    }
     override suspend fun read(
         app: AppKey,
         apkRevision: String,

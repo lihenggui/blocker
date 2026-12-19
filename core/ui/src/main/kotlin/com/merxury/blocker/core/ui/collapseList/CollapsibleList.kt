@@ -109,6 +109,10 @@ fun <T> CollapsibleList(
     navigateToDetail: (CollapsibleGroup<T>) -> Unit = {},
     onBlockAllClick: (CollapsibleGroup<T>) -> Unit = {},
     onEnableAllClick: (CollapsibleGroup<T>) -> Unit = {},
+    groupExpandable: (CollapsibleGroup<T>) -> Boolean = { true },
+    groupShowBatchActions: (CollapsibleGroup<T>) -> Boolean = { true },
+    groupSubtitle: (CollapsibleGroup<T>) -> String? = { null },
+    onHeaderClick: ((CollapsibleGroup<T>) -> Unit)? = null,
     itemContent: @Composable LazyItemScope.(item: T, shapes: ListItemShapes, modifier: Modifier) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -120,7 +124,8 @@ fun <T> CollapsibleList(
             state = listState,
         ) {
             groups.forEach { group ->
-                val expanded = group.key in expandedKeys
+                val expandable = groupExpandable(group)
+                val expanded = expandable && group.key in expandedKeys
                 item(key = group.key) {
                     CollapsibleHeader(
                         title = group.title,
@@ -135,6 +140,10 @@ fun <T> CollapsibleList(
                         onEnableAllClick = { onEnableAllClick(group) },
                         expanded = expanded,
                         onCardArrowClick = { expandedKeys = if (expanded) expandedKeys - group.key else expandedKeys + group.key },
+                        subtitle = groupSubtitle(group),
+                        expandable = expandable,
+                        showBatchActions = groupShowBatchActions(group),
+                        onHeaderClick = onHeaderClick?.let { click -> { click(group) } },
                     )
                     HorizontalDivider()
                 }

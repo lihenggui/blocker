@@ -25,7 +25,7 @@ interface GeneralRuleRepository {
      */
     fun getGeneralRules(): Flow<List<GeneralRule>>
 
-    fun getGeneralRule(id: Int): Flow<GeneralRule>
+    fun getGeneralRule(id: String): Flow<GeneralRule>
 
     fun searchGeneralRule(keyword: String): Flow<List<GeneralRule>>
 }

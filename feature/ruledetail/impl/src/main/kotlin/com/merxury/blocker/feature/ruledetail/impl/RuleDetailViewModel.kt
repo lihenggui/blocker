@@ -32,6 +32,7 @@ import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
+import com.merxury.blocker.core.domain.rule.SdkIndex
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.domain.search.IndexState
 import com.merxury.blocker.core.model.component.ComponentDeclaration
@@ -39,6 +40,7 @@ import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlGoal
+import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
 import com.merxury.blocker.core.model.history.OperationSource
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
@@ -64,6 +66,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +74,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -109,6 +113,7 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val componentDetails: ComponentDetailRepository,
     private val installedApps: InstalledAppRepository,
     private val componentIndex: ComponentIndex,
+    private val sdkIndex: SdkIndex,
     private val batches: ComponentBatchRunner,
     private val controlComponent: ControlComponentUseCase,
     private val layersFor: GetControlLayersUseCase,
@@ -119,7 +124,7 @@ class RuleDetailViewModel @AssistedInject constructor(
     @Assisted("ruleId") val ruleId: String,
     @Assisted("tab") val tab: String = Applicable.routeName,
 ) : ViewModel() {
-    private val id = ruleId.toInt()
+    private val id = normalizeGeneralRuleId(ruleId)
     private val tabState = MutableStateFlow(TabState(items = listOf(Applicable, Description), selectedItem = RuleDetailTabs.fromName(tab)))
     private val sortType = MutableStateFlow(RuleDetailSortType.NAME)
     private val switches = SwitchRequests<ComponentKey>(viewModelScope)
@@ -211,9 +216,14 @@ class RuleDetailViewModel @AssistedInject constructor(
      * user, and again when that ran with less access than the privileged channel has now, so the
      * rule matches apps never opened. Returns only when cancelled.
      */
-    suspend fun keepFresh() {
-        combine(selectedUsers.selectedUser, channel.state) { user, _ -> user }
-            .collect(componentIndex::ensureIndexed)
+    suspend fun keepFresh(): Unit = coroutineScope {
+        launch {
+            combine(selectedUsers.selectedUser, channel.state) { user, _ -> user }
+                .collect(componentIndex::ensureIndexed)
+        }
+        launch {
+            selectedUsers.selectedUser.collectLatest { user -> sdkIndex.keepScanned(user) }
+        }
     }
 
     fun switchTab(newTab: RuleDetailTabs) {
@@ -232,7 +242,7 @@ class RuleDetailViewModel @AssistedInject constructor(
         if (isInFlight(component)) return
         val goal = if (enabled) ControlGoal.ENABLE else ControlGoal.BLOCK
         switches.turn(component, enabled, componentStatuses.component(component).map { it?.isSwitchOn }) {
-            controlComponent(component, goal, OperationSource.RULE_DETAIL, id.toString()).toMessage(component.id, goal)?.let { tell(it, component.id) }
+            controlComponent(component, goal, OperationSource.RULE_DETAIL, id).toMessage(component.id, goal)?.let { tell(it, component.id) }
         }
     }
 
@@ -340,9 +350,13 @@ class RuleDetailViewModel @AssistedInject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun matchedAppsOf(user: UserId): Flow<List<MatchedApp>> = channelFlow {
-        val matches = ruleMatcher.matches(user, id).shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
+        val matches = ruleMatcher.matchedApps(user, id).shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
         val details = matches
-            .map { list -> list.mapTo(mutableSetOf()) { it.declaration.id.className } }
+            .map { list ->
+                list.flatMapTo(mutableSetOf()) { match ->
+                    match.components.map { it.declaration.id.className }
+                }
+            }
             .distinctUntilChanged()
             .flatMapLatest { names ->
                 // Each lookup fails on its own, so the next set of matches can still read its notes.

@@ -76,7 +76,9 @@ sealed interface RuleInfoUiState {
         val matchedAppsUiState: MatchedAppsUiState,
         val seedIcon: File? = null,
     ) : RuleInfoUiState {
-        val batchActionsEnabled: Boolean get() = matchedAppsUiState is MatchedAppsUiState.Loaded
+        val batchActionsEnabled: Boolean
+            get() = matchedAppsUiState is MatchedAppsUiState.Loaded &&
+                matchedAppsUiState.apps.any { it.rows.isNotEmpty() }
     }
 }
 
