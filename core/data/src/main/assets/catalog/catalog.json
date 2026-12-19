@@ -1,8 +1,8 @@
 {
   "format": 2,
-  "sequence": 27,
-  "sourceCommit": "593816c2dc46bc3954e88fa146990cb2d82a5aa0",
-  "publishedAt": "2026-12-19T07:05:44Z",
+  "sequence": 28,
+  "sourceCommit": "224bf4d9f227b0a585543e456765afa00484bf17",
+  "publishedAt": "2026-12-19T07:41:20Z",
   "files": [
     {
       "path": "components.jsonl",
@@ -30,6 +30,21 @@
       "size": 491
     },
     {
+      "path": "icon/adtrace.svg",
+      "sha256": "c5824b5d9460bbde8476f3fa45e333e0897f2ccedab26ad075d9ef8913d935d9",
+      "size": 668
+    },
+    {
+      "path": "icon/adyen.svg",
+      "sha256": "f3285dffcb486ffc0a4caedffafe8c1634eb3b5885069c617e02f4dbbd193018",
+      "size": 1294
+    },
+    {
+      "path": "icon/affise.svg",
+      "sha256": "046cfe4472538fa90973b4a1a1c961d42c67994e2149c33b07dc9b8e1fd85a85",
+      "size": 1039
+    },
+    {
       "path": "icon/agero.svg",
       "sha256": "b155b6fad8444bdfef87c270a9fa3a6cd2707ef260cf283bcab1928d283b46d0",
       "size": 1220
@@ -40,9 +55,19 @@
       "size": 731
     },
     {
+      "path": "icon/airwallex.svg",
+      "sha256": "62695bc29755cab23ba5407b5a835cd33d633498b3aa2570c9e82653e08a4c9a",
+      "size": 1298
+    },
+    {
       "path": "icon/akamai.svg",
       "sha256": "8c2da721adc798ac3fddd68d69d715b773808b99620fd254b317435d3c0dc94e",
       "size": 842
+    },
+    {
+      "path": "icon/algolia.svg",
+      "sha256": "192a34221f17663dfc48fbb5db2c412dc7b94b39f83063414e6b1c136d14fdc6",
+      "size": 944
     },
     {
       "path": "icon/alibaba.svg",
@@ -63,6 +88,16 @@
       "path": "icon/amazon.svg",
       "sha256": "cfb6693f1adc5e1efcba4b26cb85533c57d06a40f7f3cbe2b6701bc9bf64900d",
       "size": 2269
+    },
+    {
+      "path": "icon/amplitude.svg",
+      "sha256": "ca22851c20adef3ef381a38c5794a4a96b1814ea441ade3162b21093fa157f56",
+      "size": 2116
+    },
+    {
+      "path": "icon/appcues.svg",
+      "sha256": "4912f9ef0139e0fbd9ec01bde81ad3aedbc945e8edb73704fbcbed2c6ada2836",
+      "size": 299
     },
     {
       "path": "icon/appier.png",
@@ -105,6 +140,16 @@
       "size": 1531
     },
     {
+      "path": "icon/batch.svg",
+      "sha256": "e78b361639a9163811cf80cc242094e65a448d2ac6874ed427e1d77346a80a5e",
+      "size": 9921
+    },
+    {
+      "path": "icon/bidmachine.svg",
+      "sha256": "ad68c18f561545af89642ff4a3dcf89e547443bef465442990b131c8cdec39f6",
+      "size": 562
+    },
+    {
       "path": "icon/bilibili.svg",
       "sha256": "95b0bd923ba0ab00638b17cc27eb5709c455b75c6921d205aadef1523628a816",
       "size": 1521
@@ -115,14 +160,29 @@
       "size": 948
     },
     {
+      "path": "icon/bitrise.svg",
+      "sha256": "6be0f9e49f77dc344417600b4586fd4b796d144cf86bbda10b7b93ea667b4405",
+      "size": 1698
+    },
+    {
       "path": "icon/blackberry.svg",
       "sha256": "c6944f68c1a9f278999dd80a78197d340fe712ceceb3ad4c20975c4377530f90",
       "size": 915
     },
     {
+      "path": "icon/braintree.svg",
+      "sha256": "07f5accfb8874f0aa622c0e2d64dc9b45fd256623141d711868c12c70c9add5d",
+      "size": 603
+    },
+    {
       "path": "icon/branch.svg",
       "sha256": "6e2ec9d69c31f2d86fa8fb2c4649e2e1e74364e150eaf89c7c495d19b7c2cad5",
       "size": 444
+    },
+    {
+      "path": "icon/braze.svg",
+      "sha256": "0330982097c00fc8e76228707efb499a4e34dffd2ed596a58c51bee23b138cad",
+      "size": 1695
     },
     {
       "path": "icon/brevo.svg",
@@ -140,9 +200,29 @@
       "size": 344
     },
     {
+      "path": "icon/cashapp.svg",
+      "sha256": "9c2c20faa905dff2efed9becac5e476d2f1cabdd04322c8484ffce9c4a1c81fe",
+      "size": 1095
+    },
+    {
+      "path": "icon/cashfree.svg",
+      "sha256": "f21fe63391733528e1badad4e1182c78d3cfef6697de7d12e9389ec20f087be2",
+      "size": 1467
+    },
+    {
+      "path": "icon/causalfoundry.svg",
+      "sha256": "794038e9d9c8231b3bbd4131c30b90bcea02d1b96b19abb0e43a62c8ced8baa3",
+      "size": 1086
+    },
+    {
       "path": "icon/chalk-digital.png",
       "sha256": "2b0bb226febba6eaa32a5993e3f6f4df56ab24f52d5c5643698b8f9cb37abfc3",
       "size": 11204
+    },
+    {
+      "path": "icon/checkout-com.svg",
+      "sha256": "fefbd5e06ee81dac100ebe8754dd35a3eff57ba8411845d9228e3de85fcbd4ea",
+      "size": 2432
     },
     {
       "path": "icon/chuanshanjia.svg",
@@ -155,6 +235,11 @@
       "size": 794
     },
     {
+      "path": "icon/clever-ads-solutions.svg",
+      "sha256": "16669aad17357623493c93ba4405b30971a734a0009ad2ed29bb2e64ae6d1f1a",
+      "size": 416
+    },
+    {
       "path": "icon/clevertap.svg",
       "sha256": "d68d56145f71ed380095664cc16391957ed09a0fe96e7c55d23546a12317c656",
       "size": 796
@@ -165,9 +250,39 @@
       "size": 6056
     },
     {
+      "path": "icon/criteo.svg",
+      "sha256": "6ad686f8028829b99948c0078d63590267485e2d36a3e3b15839e48ac9cb36be",
+      "size": 372
+    },
+    {
+      "path": "icon/customer-io.svg",
+      "sha256": "457d20ebeb9547dcd3bcddae3a6a9e7a48cab0620f018beb1312a8dd984a000f",
+      "size": 2497
+    },
+    {
+      "path": "icon/datadog.svg",
+      "sha256": "d80970aff28f0096bdad2b5e86b87317c8c41b491b6717b7689561976d1cbfc6",
+      "size": 3138
+    },
+    {
+      "path": "icon/dji.svg",
+      "sha256": "5ff6a5064d8e91b60de2e2bd81c83c7f4007ddf2c12c214f9919f0296297cf42",
+      "size": 1786
+    },
+    {
+      "path": "icon/dolby.svg",
+      "sha256": "079dc865025299e3b40b6ac1381fa9d1339a6f1ef65854dbb9c7f321bf7b7215",
+      "size": 411
+    },
+    {
       "path": "icon/dynatrace.svg",
       "sha256": "1ec960b50306739107c83c55e31c84deaabc5311065d76fd90652e6a6df41191",
       "size": 1222
+    },
+    {
+      "path": "icon/edna.svg",
+      "sha256": "6f66c2bca01b3170b923b538c085092b093799a19074454cf5dd65ae61a8adb2",
+      "size": 4460
     },
     {
       "path": "icon/esri.svg",
@@ -185,6 +300,11 @@
       "size": 1354
     },
     {
+      "path": "icon/firework.svg",
+      "sha256": "28a5568068fc8578eddd847627a3b2007a3dbc0a3302193fc5867b05a31260b3",
+      "size": 2537
+    },
+    {
       "path": "icon/foursquare.svg",
       "sha256": "6d3ae78914600a9c472e9e9586dbd7cea42efd8d643c2177941a7d19ec2efccd",
       "size": 1190
@@ -193,6 +313,11 @@
       "path": "icon/getui.png",
       "sha256": "2ccd1a9ad839daff7f924678ef1415ce1c020c469c2ea7f738b72b70c1d6d111",
       "size": 13756
+    },
+    {
+      "path": "icon/gojek.svg",
+      "sha256": "6b99fb9a681853354d626694a1c7665d242eb4108134c8db81666763d414029d",
+      "size": 717
     },
     {
       "path": "icon/google-ads.svg",
@@ -220,6 +345,11 @@
       "size": 441
     },
     {
+      "path": "icon/heap.svg",
+      "sha256": "ab0d776b27b9ecdb0fe7ae6740f8df9dd198b10f7d453ab6eb344c8fed0dde97",
+      "size": 500
+    },
+    {
       "path": "icon/helpshift.svg",
       "sha256": "a73e872bdd3d3c0e49d35d5921887aa880b48cd933824a1714885ccf19d1d411",
       "size": 1094
@@ -233,6 +363,11 @@
       "path": "icon/hyprmx.png",
       "sha256": "6af4284f7fcef0c997f5c5e04c92f27784bb7c4b766b026dd0ab71219c7da426",
       "size": 3209
+    },
+    {
+      "path": "icon/ibm.svg",
+      "sha256": "199fe6c4998c6578859b6d88fd6007ae15a94c9ca9a8bc1ad50a971d4b7bcf6f",
+      "size": 3814
     },
     {
       "path": "icon/indigitall.svg",
@@ -265,9 +400,29 @@
       "size": 2339
     },
     {
+      "path": "icon/launchdarkly.svg",
+      "sha256": "954b122c8046199e08104fcf6174243e853c126e52baa4060c101377d1d63fc2",
+      "size": 527
+    },
+    {
+      "path": "icon/line.svg",
+      "sha256": "cb1a0da84b55d6a12b3435a65d8ad17287566dfebf5a0c284058be83e416f42c",
+      "size": 1316
+    },
+    {
+      "path": "icon/linkedin.svg",
+      "sha256": "5cfa72d4b7291a77804858fe6726bfff61c4b75f5e82b8b9a64263447b203c80",
+      "size": 1114
+    },
+    {
       "path": "icon/luciq.svg",
       "sha256": "388ece37a472b3d9fdf82cee119ac6ad91a6c2027be6caf2f0fafbc2bb117646",
       "size": 942
+    },
+    {
+      "path": "icon/mail-ru.svg",
+      "sha256": "001b0e4ad53f22ac8016cd2819e0fe10a908cfd07ea5305c5e14ebb61114339d",
+      "size": 826
     },
     {
       "path": "icon/mapbox.svg",
@@ -288,6 +443,11 @@
       "path": "icon/meizu.svg",
       "sha256": "0491f63979e01a406e26b78f91fca4a4400b30d8a75c9d49839534f118733767",
       "size": 615
+    },
+    {
+      "path": "icon/mercadopago.svg",
+      "sha256": "db5dbe701bec6eeba250d05623f0f604e54b2befb9a17951d10469917c0a654f",
+      "size": 4318
     },
     {
       "path": "icon/messagegears.svg",
@@ -315,6 +475,16 @@
       "size": 3399
     },
     {
+      "path": "icon/moloco.svg",
+      "sha256": "254378c858b411ba3c2335782b074b574ef7d954ab2f079c48b6c6f0ec4c027a",
+      "size": 2994
+    },
+    {
+      "path": "icon/mongodb.svg",
+      "sha256": "7684fd347be0eac61e1060fe0f929f68396a91c25d7b3fe6feeb478bd1d02f55",
+      "size": 540
+    },
+    {
       "path": "icon/mozilla.svg",
       "sha256": "26b520266d9072247adba7c65a257b8b7f70c384d2118251be3845d9009ef079",
       "size": 412
@@ -325,14 +495,34 @@
       "size": 719
     },
     {
+      "path": "icon/mux.svg",
+      "sha256": "325005712a9876717ed493ac2336649a5f4aef4380fab325a585e8c1f0459018",
+      "size": 524
+    },
+    {
       "path": "icon/naver.svg",
       "sha256": "916f3f4434f86ed8263f47b21e0c0b677f9714936be7493cb4c847154d8272ba",
       "size": 319
     },
     {
+      "path": "icon/netease-cloud-music.svg",
+      "sha256": "e4833af138a0a6c1251ee698816ee3e40f31b0de25acdde024caa36894ad3e26",
+      "size": 1350
+    },
+    {
       "path": "icon/new-relic.svg",
       "sha256": "2f61c2e9ae27d92e19f6f09db3bc4bdf667d647a32a3045e4af9c3961c742d84",
       "size": 429
+    },
+    {
+      "path": "icon/nextbillion-ai.svg",
+      "sha256": "1194c64600780b97ad5c576fe636b29f80d3b12a5fc71fccae2643be0201f1f8",
+      "size": 836
+    },
+    {
+      "path": "icon/nordic-semiconductor.svg",
+      "sha256": "2de8c1b13cd18f3628cb249c6339a4e52904a6800cf8db024401eed1d58007cc",
+      "size": 992
     },
     {
       "path": "icon/ogury.svg",
@@ -345,14 +535,44 @@
       "size": 1204
     },
     {
+      "path": "icon/onetrust.svg",
+      "sha256": "1c01b09844ab704a76d2b04602ea65a7446404a584f011e7e91fe995dc698721",
+      "size": 510
+    },
+    {
       "path": "icon/oracle.svg",
       "sha256": "51feec032e7387ae3c9788f67781e3fba5ad1968d653a4814b3628c2c80b9b4f",
       "size": 284
     },
     {
+      "path": "icon/paypal.svg",
+      "sha256": "3dec702cf98f66ce959ebbff3c9766c76b0356dc8a485982508ba1f71a7d60c5",
+      "size": 592
+    },
+    {
+      "path": "icon/payu.svg",
+      "sha256": "45748f9ce6ec0e4fd1733203cce1755f719bc25de0aa74b4354ea20cb24a080c",
+      "size": 4215
+    },
+    {
+      "path": "icon/posthog.svg",
+      "sha256": "cd82542431355d4242481c4273e5f7b7a0ef81c5398f816a50209ebd80575c89",
+      "size": 1136
+    },
+    {
+      "path": "icon/proton.svg",
+      "sha256": "707549155f6377b8c47cb1df0d2436c6cb1f660dd1d003d84f69671ff224159e",
+      "size": 541
+    },
+    {
       "path": "icon/pulsate.svg",
       "sha256": "17f081ac2ee9842b9dc391d5a258b3f43ddc7cd587f88f94c35486bae6312475",
       "size": 1176
+    },
+    {
+      "path": "icon/pusher.svg",
+      "sha256": "9b9a2294f790985b0ab88aee2e03d17a275edc7f9907b5e2c4ae63a9fa150bb7",
+      "size": 1349
     },
     {
       "path": "icon/pushwoosh.svg",
@@ -370,6 +590,16 @@
       "size": 161
     },
     {
+      "path": "icon/rakuten.svg",
+      "sha256": "d1c2092a4488afd5c712e9dfc2bd0702c5bf1fc83012394afbc6603fa2aa7aad",
+      "size": 502
+    },
+    {
+      "path": "icon/revenuecat.svg",
+      "sha256": "0aabe0d35579f5a74bc2b55002023a5adcf707dcbeee4480df1b6fc96e2af972",
+      "size": 1510
+    },
+    {
       "path": "icon/rollbar.svg",
       "sha256": "ced37c42e79a283933c6d7fd79b04033ea1d7c6635d1b5db14fbf96d04be5f58",
       "size": 870
@@ -378,6 +608,11 @@
       "path": "icon/rongcloud.svg",
       "sha256": "0ea80b56547fb21e98428a657cf5931a986e635656afb3375c718b15cbd48b8a",
       "size": 2941
+    },
+    {
+      "path": "icon/rudderstack.svg",
+      "sha256": "68542db5ecf54d87a1955e05c25659ea6913d766e617294b664c9e10c987173e",
+      "size": 179
     },
     {
       "path": "icon/salesforce.svg",
@@ -420,9 +655,34 @@
       "size": 4526
     },
     {
+      "path": "icon/sprig.svg",
+      "sha256": "0ea9b99b874f792e4b09071534ecefb527a388bcb6c8c507e40c39e5774ece7d",
+      "size": 3494
+    },
+    {
       "path": "icon/start-io.svg",
       "sha256": "3d558ab28ea419a281efb42efe21bce042c02490c40d5573be96a116ccce65aa",
       "size": 786
+    },
+    {
+      "path": "icon/statsig.svg",
+      "sha256": "a485929512fd73c7dceed9e5bff5a48ac09a915b2c3e2f6d3c6495e963cfb86b",
+      "size": 2091
+    },
+    {
+      "path": "icon/stream.svg",
+      "sha256": "6edf2bb55d10bdf3e8ef7a5a21c76cc8b6281e74fa73dbe1cdb569f68298a9db",
+      "size": 1545
+    },
+    {
+      "path": "icon/stripe.svg",
+      "sha256": "16588660ac26e7461ea27f5af3b5d0f4937f2b22cf6e5ff89da4a43a744428c2",
+      "size": 601
+    },
+    {
+      "path": "icon/sumup.svg",
+      "sha256": "1447a0d68b7469b0a7a6b66097c45d33593aca6607160219996505edfc42069a",
+      "size": 501
     },
     {
       "path": "icon/supersonic.png",
@@ -430,9 +690,34 @@
       "size": 5456
     },
     {
+      "path": "icon/superwall.svg",
+      "sha256": "e52c3cd1c919ddb19fa21587141c59fd7e0c0379a17e64e4a39e8c7b88369b5d",
+      "size": 4292
+    },
+    {
+      "path": "icon/surveymonkey.svg",
+      "sha256": "b1b9d372347d1468f78e141e061691b4adf55b1bc215e7c9d765f0d800ec0ae3",
+      "size": 1378
+    },
+    {
       "path": "icon/t-mobile.svg",
       "sha256": "6aadbe5bcc9f37873d20c16f047b7db46a21617249d89bc2c23d578cbb9c4fa2",
       "size": 398
+    },
+    {
+      "path": "icon/tencent-cloud.svg",
+      "sha256": "3cf4e336da276bc6727d8021e2bed6dd5a5e26ce33ad9f371b56701b7c6ffc36",
+      "size": 1220
+    },
+    {
+      "path": "icon/testin.svg",
+      "sha256": "133c8e0ff05f479659d8daad51e4d08bf365c015c51d6ba270c3acbd4efd9e11",
+      "size": 1178
+    },
+    {
+      "path": "icon/thinkingdata.svg",
+      "sha256": "178a25b9132bddf367e3bb6235f6a1f7ed3c8e6641ae99d9666086555f90d176",
+      "size": 4785
     },
     {
       "path": "icon/topon.svg",
@@ -485,9 +770,29 @@
       "size": 3251
     },
     {
+      "path": "icon/vuukle.svg",
+      "sha256": "f67d533d9bbfb564bd2793234a5ea6853c17634f79a8dd429af001a53b3f2001",
+      "size": 246
+    },
+    {
+      "path": "icon/webengage.svg",
+      "sha256": "cffcc2b1ce05b5fba21d8d05aff280722d6c4b8f03a12502ce2473066cb59b07",
+      "size": 1333
+    },
+    {
+      "path": "icon/webex.svg",
+      "sha256": "0e24b18ac7a0abe6b65d25a80999ce918462de199f0b67031033e4c4d91ebc89",
+      "size": 2279
+    },
+    {
       "path": "icon/wechat.svg",
       "sha256": "3e382d59269228338c569a683129efc380d4750a00c5cec2670431b6d732082e",
       "size": 2626
+    },
+    {
+      "path": "icon/wordpress.svg",
+      "sha256": "ad3843f7caee50729b2ac25f0e128b367a4909e31daf422e32c292e035ebb9ef",
+      "size": 1072
     },
     {
       "path": "icon/x.svg",
@@ -510,14 +815,29 @@
       "size": 437
     },
     {
+      "path": "icon/yoc.svg",
+      "sha256": "fcf4834f9176a13af067d68c258e9e0d5b4e3ec6ddb25f16973f2d05b18d81dd",
+      "size": 2786
+    },
+    {
+      "path": "icon/yodo1.svg",
+      "sha256": "dae814209e82e1405bdebd968ab7f1fbd912496e9edd748d40c2d0b40a31a7da",
+      "size": 3643
+    },
+    {
+      "path": "icon/zalo.svg",
+      "sha256": "57a864b52c52e4f77f52965692e4d1df7bce95b43c8ddb2ce9c086724576941b",
+      "size": 1081
+    },
+    {
       "path": "rules.json",
       "sha256": "514d49f2c09285c8e9276734e3d3bb1e625f4c0f4309e3b02793d02a024eaac3",
       "size": 718652
     },
     {
       "path": "sdks.json",
-      "sha256": "90a727110d4c2d3a91187cd1199405fea91992516b5f0a0eba9c8c2e4e06d2bd",
-      "size": 1559830
+      "sha256": "d8cd87572cba0e6bf2282299cae13090732d559d67a1814c7d4a09cc9cd6d1e2",
+      "size": 1569923
     }
   ]
 }
