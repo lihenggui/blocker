@@ -31,7 +31,7 @@
     <string name="feature_history_impl_load_failed">Не удалось загрузить историю операций.</string>
     <string name="feature_history_impl_entries_failed">Не удалось загрузить изменения компонентов.</string>
     <string name="feature_history_impl_empty_title">Операций пока нет</string>
-    <string name="feature_history_impl_empty_body">После включения или отключения компонентов здесь можно просмотреть и отменить изменения.</string>
+    <string name="feature_history_impl_empty_body">После включения или блокировки компонентов здесь можно просмотреть и отменить изменения.</string>
     <string name="feature_history_impl_provider_headline">Из приложения %s</string>
     <string name="feature_history_impl_source_import">Импорт</string>
     <string name="feature_history_impl_undoing">Выполняется отмена</string>
@@ -39,29 +39,29 @@
     <string name="feature_history_impl_undone_suffix">%s · Отменено</string>
     <string name="feature_history_impl_undone_status">Отменено · %s</string>
     <string name="feature_history_impl_on">Включено</string>
-    <string name="feature_history_impl_off">Отключено</string>
+    <string name="feature_history_impl_off">Заблокировано</string>
     <string name="feature_history_impl_undo_failed">Не удалось отменить изменения.</string>
     <string name="feature_history_impl_summary_joiner">%1$s · %2$s</string>
     <string name="feature_history_impl_day_time">%1$s %2$s</string>
     <string name="feature_history_impl_source_time">%1$s · %2$s</string>
     <string name="feature_history_impl_restoration_joiner">%1$s. %2$s.</string>
     <plurals name="feature_history_impl_turned_off">
-        <item quantity="one">Отключён %d компонент</item>
-        <item quantity="few">Отключено %d компонента</item>
-        <item quantity="many">Отключено %d компонентов</item>
-        <item quantity="other">Отключено %d компонента</item>
+        <item quantity="one">Заблокирован %d компонент</item>
+        <item quantity="few">Заблокировано %d компонента</item>
+        <item quantity="many">Заблокировано %d компонентов</item>
+        <item quantity="other">Заблокировано %d компонента</item>
     </plurals>
     <plurals name="feature_history_impl_turned_on">
-        <item quantity="one">Включён %d компонент</item>
+        <item quantity="one">Включен %d компонент</item>
         <item quantity="few">Включено %d компонента</item>
         <item quantity="many">Включено %d компонентов</item>
         <item quantity="other">Включено %d компонента</item>
     </plurals>
     <plurals name="feature_history_impl_off_count">
-        <item quantity="one">Отключено %d</item>
-        <item quantity="few">Отключено %d</item>
-        <item quantity="many">Отключено %d</item>
-        <item quantity="other">Отключено %d</item>
+        <item quantity="one">Заблокировано %d</item>
+        <item quantity="few">Заблокировано %d</item>
+        <item quantity="many">Заблокировано %d</item>
+        <item quantity="other">Заблокировано %d</item>
     </plurals>
     <plurals name="feature_history_impl_on_count">
         <item quantity="one">Включено %d</item>
@@ -70,7 +70,7 @@
         <item quantity="other">Включено %d</item>
     </plurals>
     <plurals name="feature_history_impl_changed">
-        <item quantity="one">Изменён %d компонент</item>
+        <item quantity="one">Изменен %d компонент</item>
         <item quantity="few">Изменено %d компонента</item>
         <item quantity="many">Изменено %d компонентов</item>
         <item quantity="other">Изменено %d компонента</item>
@@ -94,10 +94,10 @@
         <item quantity="other">Отменить %d операции?</item>
     </plurals>
     <plurals name="feature_history_impl_confirm_body">
-        <item quantity="one">Эта операция и %d следующая операция будут отменены.</item>
-        <item quantity="few">Эта операция и %d следующие операции будут отменены.</item>
-        <item quantity="many">Эта операция и %d следующих операций будут отменены.</item>
-        <item quantity="other">Эта операция и %d следующих операций будут отменены.</item>
+        <item quantity="one">Эта операция и %d следующая будут отменены.</item>
+        <item quantity="few">Эта операция и %d следующие будут отменены.</item>
+        <item quantity="many">Эта операция и %d следующих будут отменены.</item>
+        <item quantity="other">Эта операция и %d следующей будут отменены.</item>
     </plurals>
     <plurals name="feature_history_impl_restored">
         <item quantity="one">Восстановлен %d компонент</item>

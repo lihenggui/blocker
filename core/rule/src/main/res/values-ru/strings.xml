@@ -25,14 +25,14 @@
     <string name="core_rule_import_app_rules_please_wait">Импорт правил приложения, подождите…</string>
     <string name="core_rule_cancel">Отмена</string>
     <string name="core_rule_processing_please_wait">Обработка, подождите…</string>
-    <string name="core_rule_error_msg_folder_not_defined">Папка резервного копирования не указана. Перейдите в настройки, чтоб ее назначить.</string>
+    <string name="core_rule_error_msg_folder_not_defined">Папка резервного копирования не указана. Перейдите в настройки, чтобы ее назначить.</string>
     <string name="core_rule_error_msg_missing_root_permission">Отсутствуют root-права. Предоставьте root-права Blocker.</string>
-    <string name="core_rule_error_msg_unexpected_exception">Неожиданное исключение, сообщите об этом разработчику.</string>
-    <string name="core_rule_error_msg_legacy_pm_records_unreadable">Приложению Blocker не удалось прочитать список компонентов, которые оно отключило до обновления. Ни один компонент не был изменён.</string>
+    <string name="core_rule_error_msg_unexpected_exception">Непредвиденная ошибка. Сообщите об этом разработчику.</string>
+    <string name="core_rule_error_msg_legacy_pm_records_unreadable">Blocker не удалось прочитать список компонентов, отключенных до обновления. Ни один компонент не изменен.</string>
     <string name="core_rule_task_cancelled">Задача отменена</string>
     <string name="core_rule_copying_rules_to_internal_storage">Копирование правил во внутреннее хранилище…</string>
     <plurals name="core_rule_result_changed">
-        <item quantity="one">Готово. Изменён %1$d элемент.</item>
+        <item quantity="one">Готово. Изменен %1$d элемент.</item>
         <item quantity="few">Готово. Изменено %1$d элемента.</item>
         <item quantity="many">Готово. Изменено %1$d элементов.</item>
         <item quantity="other">Готово. Изменено %1$d элемента.</item>
@@ -49,8 +49,8 @@
         <item quantity="many">\u0020Не удалось: %1$d.</item>
         <item quantity="other">\u0020Не удалось: %1$d.</item>
     </plurals>
-    <string name="core_rule_result_firewall_unavailable">\u0020Не удалось прочитать правила Intent Firewall, поэтому они не включены.</string>
-    <string name="core_rule_error_msg_folder_unreachable">Нет доступа к папке резервных копий. Выберите её снова в настройках.</string>
+    <string name="core_rule_result_firewall_unavailable">\u0020Не удалось прочитать правила Intent Firewall, поэтому они не добавлены.</string>
+    <string name="core_rule_error_msg_folder_unreachable">Нет доступа к папке резервных копий. Выберите ее снова в настройках.</string>
     <string name="core_rule_error_msg_mat_file_unreadable">Не удалось прочитать выбранный файл. Выберите его снова.</string>
     <plurals name="core_rule_result_sync_skipped">
         <item quantity="one">\u0020Из них %1$d элемент может заблокировать синхронизацию аккаунтов и вызвать повторные перезагрузки.</item>

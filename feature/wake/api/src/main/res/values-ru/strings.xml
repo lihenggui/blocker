@@ -3,21 +3,21 @@
     <string name="feature_wake_api_title">Фоновая активность</string>
     <string name="feature_wake_api_app_detail_summary">Узнайте, какие приложения запускают это приложение и как оно продолжает работать</string>
     <plurals name="feature_wake_api_keep_alive_apps">
-        <item quantity="one">%d приложение поддерживает свою работу</item>
-        <item quantity="few">%d приложения поддерживают свою работу</item>
-        <item quantity="many">%d приложений поддерживают свою работу</item>
-        <item quantity="other">%d приложения поддерживают свою работу</item>
+        <item quantity="one">%d приложение удерживается в фоне</item>
+        <item quantity="few">%d приложения удерживаются в фоне</item>
+        <item quantity="many">%d приложений удерживаются в фоне</item>
+        <item quantity="other">%d приложения удерживаются в фоне</item>
     </plurals>
     <plurals name="feature_wake_api_more_need_attention">
-        <item quantity="one">Ещё %d приложение требует внимания</item>
-        <item quantity="few">Ещё %d приложения требуют внимания</item>
-        <item quantity="many">Ещё %d приложений требуют внимания</item>
-        <item quantity="other">Ещё %d приложения требуют внимания</item>
+        <item quantity="one">Еще у %d приложения периодические запуски</item>
+        <item quantity="few">Еще у %d приложений периодические запуски</item>
+        <item quantity="many">Еще у %d приложений периодические запуски</item>
+        <item quantity="other">Еще у %d приложений периодические запуски</item>
     </plurals>
     <string name="feature_wake_api_all_managed">Система управляет всеми приложениями</string>
     <string name="feature_wake_api_none_found">Приложений с постоянной фоновой активностью не найдено</string>
-    <string name="feature_wake_api_section_keep_alive">Поддерживают свою работу</string>
-    <string name="feature_wake_api_section_attention">Требуют внимания</string>
+    <string name="feature_wake_api_section_keep_alive">Удерживаются в фоне</string>
+    <string name="feature_wake_api_section_attention">Периодические запуски</string>
     <plurals name="feature_wake_api_times">
         <item quantity="one">%d раз</item>
         <item quantity="few">%d раза</item>
@@ -75,7 +75,7 @@
         <item quantity="other">В %d других приложениях необычной активности не обнаружено</item>
     </plurals>
     <string name="feature_wake_api_check_now">Проверить сейчас</string>
-    <string name="feature_wake_api_checking">Идёт проверка</string>
+    <string name="feature_wake_api_checking">Идет проверка</string>
     <string name="feature_wake_api_needs_access">Требуется root-доступ или Shizuku</string>
     <string name="feature_wake_api_owner_only">Фоновая активность доступна только в профиле владельца</string>
     <string name="feature_wake_api_update_shizuku">Обновите Shizuku до версии 13 или более поздней</string>
@@ -85,8 +85,8 @@
     <string name="feature_wake_api_looks_for_restart">Приложения, которые перезапускаются после закрытия</string>
     <string name="feature_wake_api_looks_for_each_other">Приложения, которые запускают друг друга</string>
     <string name="feature_wake_api_looks_for_screen_off">Приложения, которые продолжают работать с выключенным экраном</string>
-    <string name="feature_wake_api_status_keep_alive">Поддерживает свою работу</string>
-    <string name="feature_wake_api_status_attention">Требует внимания</string>
+    <string name="feature_wake_api_status_keep_alive">Удерживается в фоне</string>
+    <string name="feature_wake_api_status_attention">Периодические запуски</string>
     <string name="feature_wake_api_status_all_blocked">Все способы поддержания работы заблокированы</string>
     <plurals name="feature_wake_api_background_starts">
         <item quantity="one">Запускалось в фоновом режиме %d раз за последние 7 дней</item>
@@ -101,10 +101,10 @@
         <item quantity="other">%d приложения</item>
     </plurals>
     <plurals name="feature_wake_api_chain_more">
-        <item quantity="one">Ещё %d приложение</item>
-        <item quantity="few">Ещё %d приложения</item>
-        <item quantity="many">Ещё %d приложений</item>
-        <item quantity="other">Ещё %d приложения</item>
+        <item quantity="one">Еще %d приложение</item>
+        <item quantity="few">Еще %d приложения</item>
+        <item quantity="many">Еще %d приложений</item>
+        <item quantity="other">Еще %d приложения</item>
     </plurals>
     <plurals name="feature_wake_api_chain_inbound">
         <item quantity="one">%1$d приложение запускает %2$s</item>
@@ -126,7 +126,7 @@
     <string name="feature_wake_api_relation_inbound">Запускается приложением %s</string>
     <string name="feature_wake_api_relation_outbound">Запускает %s</string>
     <string name="feature_wake_api_method_restart">Перезапускается после закрытия</string>
-    <string name="feature_wake_api_method_self_start">Собственные процессы запускают друг друга</string>
+    <string name="feature_wake_api_method_self_start">Перезапуск своих процессов</string>
     <string name="feature_wake_api_method_system_event">Запускается при получении системной рассылки</string>
     <string name="feature_wake_api_method_timed">Пробуждается по таймеру</string>
     <string name="feature_wake_api_method_screen_off">Продолжает работать при выключенном экране</string>
@@ -139,11 +139,11 @@
     <string name="feature_wake_api_fact_caller">Инициатор</string>
     <string name="feature_wake_api_fact_action">Действие</string>
     <string name="feature_wake_api_fact_component_value">%1$s (%2$s)</string>
-    <string name="feature_wake_api_fact_component_of_app">%1$s (%3$s приложения %2$s)</string>
-    <string name="feature_wake_api_type_activity">активность</string>
+    <string name="feature_wake_api_fact_component_of_app">%1$s (%2$s · %3$s)</string>
+    <string name="feature_wake_api_type_activity">активити</string>
     <string name="feature_wake_api_type_service">служба</string>
-    <string name="feature_wake_api_type_receiver">приёмник рассылок</string>
-    <string name="feature_wake_api_type_provider">поставщик контента</string>
+    <string name="feature_wake_api_type_receiver">приемник</string>
+    <string name="feature_wake_api_type_provider">провайдер</string>
     <plurals name="feature_wake_api_normal_starts">
         <item quantity="one">%d обычный запуск</item>
         <item quantity="few">%d обычных запуска</item>
@@ -175,7 +175,7 @@
         <item quantity="other">Использовало выданное вами разрешение %d раза</item>
     </plurals>
     <string name="feature_wake_api_allow_background">Разрешить работу в фоновом режиме</string>
-    <string name="feature_wake_api_block_all">Заблокировать всё</string>
+    <string name="feature_wake_api_block_all">Заблокировать все</string>
     <string name="feature_wake_api_view_components">Посмотреть компоненты</string>
     <string name="feature_wake_api_restore_all">Восстановить все изменения</string>
     <string name="feature_wake_api_allow_path">Разрешить %s</string>
@@ -218,4 +218,63 @@
     <string name="feature_wake_api_method_screen_off_job">Выполняет фоновую задачу при выключенном экране</string>
     <string name="feature_wake_api_method_screen_off_overlay">Удерживает окно поверх других при выключенном экране</string>
     <string name="feature_wake_api_method_screen_off_self_bind">Самоудержание процессов при выключенном экране</string>
+    <string name="feature_wake_api_method_silent_push">Пробуждается тихим push-уведомлением</string>
+    <string name="feature_wake_api_fact_method">Управление</string>
+    <string name="feature_wake_api_fact_method_background">Отключает разрешение на работу в фоне</string>
+    <plurals name="feature_wake_api_potential_entries">
+        <item quantity="one">%d скрытая точка автозапуска</item>
+        <item quantity="few">%d скрытые точки автозапуска</item>
+        <item quantity="many">%d скрытых точек автозапуска</item>
+        <item quantity="other">%d скрытой точки автозапуска</item>
+    </plurals>
+    <string name="feature_wake_api_re_enabled_by_app">Снова включено</string>
+    <string name="feature_wake_api_potential_boot">Запускается после перезагрузки</string>
+    <string name="feature_wake_api_potential_push">Точка пробуждения по push</string>
+    <string name="feature_wake_api_potential_job">Отложенная фоновая задача</string>
+    <string name="feature_wake_api_potential_sync">Служба синхронизации аккаунта</string>
+    <string name="feature_wake_api_potential_system_broadcast">Приемник системных сигналов</string>
+    <string name="feature_wake_api_deep_restriction">Глубокое ограничение фона</string>
+    <string name="feature_wake_api_deep_restriction_desc">Ограничивает режим ожидания, работу в фоне и точные будильники</string>
+    <string name="feature_wake_api_environment">Фоновые исключения</string>
+    <string name="feature_wake_api_battery_allowlist">Исключение оптимизации батареи</string>
+    <string name="feature_wake_api_accessibility">Спец. возможности</string>
+    <string name="feature_wake_api_notification_listener">Доступ к уведомлениям</string>
+    <string name="feature_wake_api_device_admin">Администратор устройства</string>
+    <string name="feature_wake_api_always_on_vpn">Постоянный VPN</string>
+    <string name="feature_wake_api_companion_device">Сопутствующее устройство</string>
+    <string name="feature_wake_api_input_method">Метод ввода</string>
+    <string name="feature_wake_api_live_wallpaper">Живые обои</string>
+    <string name="feature_wake_api_home_widget">Виджет на рабочем столе</string>
+    <string name="feature_wake_api_account_sync">Синхронизация аккаунта</string>
+    <string name="feature_wake_api_sheet_deep_restriction">Также включить глубокое ограничение фона</string>
+    <string name="feature_wake_api_sheet_force_stop">Принудительно остановить после блокировки</string>
+    <plurals name="feature_wake_api_section_blocked_apps">
+        <item quantity="one">%d заблокированное приложение</item>
+        <item quantity="few">%d заблокированных приложения</item>
+        <item quantity="many">%d заблокированных приложений</item>
+        <item quantity="other">%d заблокированного приложения</item>
+    </plurals>
+    <string name="feature_wake_api_force_stop_failed">Не удалось остановить %s</string>
+    <string name="feature_wake_api_choice_with_component">%1$s · %2$s</string>
+    <string name="feature_wake_api_search_apps">Поиск приложений</string>
+    <string name="feature_wake_api_search_keep_alive">Удержание</string>
+    <string name="feature_wake_api_search_attention">Периодические</string>
+    <string name="feature_wake_api_search_dormant">Скрытый автозапуск</string>
+    <string name="feature_wake_api_search_empty">Подходящих приложений нет</string>
+    <string name="feature_wake_api_browse_installed_apps">Просмотреть установленные приложения</string>
+    <string name="feature_wake_api_browse_installed_apps_description">Управляйте скрытым автозапуском и ограничениями, пока собирается журнал</string>
+    <string name="feature_wake_api_sheet_observed">Зафиксированное удержание</string>
+    <string name="feature_wake_api_sheet_dormant">Скрытый автозапуск</string>
+    <string name="feature_wake_api_sheet_system">Системные действия</string>
+    <string name="feature_wake_api_sheet_push_warning">Может задерживать или отключать входящие уведомления</string>
+    <string name="feature_wake_api_sheet_force_stop_hint">Останавливает приложение до следующего запуска вручную. Отмена не затрагивает это действие.</string>
+    <string name="feature_wake_api_status_observed_blocked">Зафиксированное удержание заблокировано</string>
+    <string name="feature_wake_api_status_dormant_restricted">Фоновый автозапуск ограничен</string>
+    <string name="feature_wake_api_environment_manage">Открыть системные настройки приложения</string>
+    <plurals name="feature_wake_api_dormant_remaining">
+        <item quantity="one">Осталась включена %d точка скрытого автозапуска</item>
+        <item quantity="few">Остались включены %d точки скрытого автозапуска</item>
+        <item quantity="many">Осталось включено %d точек скрытого автозапуска</item>
+        <item quantity="other">Осталось включено %d точки скрытого автозапуска</item>
+    </plurals>
 </resources>
