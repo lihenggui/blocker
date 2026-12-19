@@ -279,5 +279,6 @@ class RuleDetailViewModelTest {
         assertThat(apps.map { it.label }).containsExactly("alpha")
         assertThat(apps.single().rows).isEmpty()
         assertThat(info.batchActionsEnabled).isFalse()
+        assertThat(sdkVm.uiState.value.appBarUiState.actions).containsExactly(AppBarAction.SORT)
     }
 }

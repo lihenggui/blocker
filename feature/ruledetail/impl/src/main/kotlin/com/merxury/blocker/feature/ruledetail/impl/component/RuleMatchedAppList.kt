@@ -47,6 +47,7 @@ import com.merxury.blocker.core.ui.component.SwitchRequests
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.feature.ruledetail.impl.MatchedApp
 import com.merxury.blocker.feature.ruledetail.impl.MatchedAppsUiState
+import com.merxury.blocker.feature.ruledetail.api.R.string as ruledetailString
 
 /**
  * What the matched apps and their component rows can ask for. A component is named with the user
@@ -77,6 +78,7 @@ class MatchedAppActions(
 fun RuleMatchedAppList(
     ruleMatchedAppListUiState: MatchedAppsUiState,
     modifier: Modifier = Modifier,
+    hasInitControl: Boolean = false,
     inBatch: Set<ComponentKey> = emptySet(),
     switches: Map<ComponentKey, SwitchRequest> = emptyMap(),
     actions: MatchedAppActions = MatchedAppActions(),
@@ -92,6 +94,13 @@ fun RuleMatchedAppList(
             // A group is told apart by its app and user, so another user's app never takes its place.
             val apps = ruleMatchedAppListUiState.apps.associateBy { it.app.groupKey() }
             val users = ruleMatchedAppListUiState.apps.associate { it.app.packageName to it.app.userId }
+            val codeOnlySubtitle = stringResource(
+                id = if (hasInitControl) {
+                    ruledetailString.feature_ruledetail_api_code_only_init_control
+                } else {
+                    ruledetailString.feature_ruledetail_api_code_only_no_components
+                },
+            )
             CollapsibleList(
                 modifier = modifier.testTag("rule:matchedAppList"),
                 groups = ruleMatchedAppListUiState.apps.map { collapsibleGroup(key = it.app.groupKey(), title = it.label, icon = it.icon, rows = it.rows) },
@@ -102,7 +111,7 @@ fun RuleMatchedAppList(
                 onEnableAllClick = { group -> apps[group.key]?.let(actions.onEnableAll) },
                 groupExpandable = { it.items.isNotEmpty() },
                 groupShowBatchActions = { it.items.isNotEmpty() },
-                groupSubtitle = { if (it.items.isEmpty()) "" else null },
+                groupSubtitle = { if (it.items.isEmpty()) codeOnlySubtitle else null },
                 onHeaderClick = { group -> apps[group.key]?.let { actions.onOpenApp(it.app) } },
             ) { row, shapes, itemModifier ->
                 val user = users[row.id.packageName] ?: return@CollapsibleList
