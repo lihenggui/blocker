@@ -36,6 +36,15 @@ fun parseValidatedSha256List(propertyName: String, raw: String?): String {
     return normalized.distinct().joinToString(",")
 }
 
+val validatedPlayCertSha256 = parseValidatedSha256List(
+    "blockerPlayCertSha256",
+    providers.gradleProperty("blockerPlayCertSha256").orNull,
+)
+val validatedReleaseCertSha256 = parseValidatedSha256List(
+    "blockerReleaseCertSha256",
+    providers.gradleProperty("blockerReleaseCertSha256").orNull,
+)
+
 android {
     namespace = "li.mercury.blocker.sdkhook"
 
@@ -48,16 +57,8 @@ android {
         versionCode = gitCommitCount.toIntOrNull() ?: 1
         versionName = "1.0.$gitCommitCount"
 
-        val playCertSha256 = parseValidatedSha256List(
-            "blockerPlayCertSha256",
-            providers.gradleProperty("blockerPlayCertSha256").orNull,
-        )
-        val releaseCertSha256 = parseValidatedSha256List(
-            "blockerReleaseCertSha256",
-            providers.gradleProperty("blockerReleaseCertSha256").orNull,
-        )
-        buildConfigField("String", "BLOCKER_PLAY_CERT_SHA256", "\"$playCertSha256\"")
-        buildConfigField("String", "BLOCKER_RELEASE_CERT_SHA256", "\"$releaseCertSha256\"")
+        buildConfigField("String", "BLOCKER_PLAY_CERT_SHA256", "\"$validatedPlayCertSha256\"")
+        buildConfigField("String", "BLOCKER_RELEASE_CERT_SHA256", "\"$validatedReleaseCertSha256\"")
     }
 
     buildFeatures {
@@ -127,22 +128,18 @@ licensee {
 // Validate release signing trust anchors only when packaging the Extension release APK so
 // unrelated signed :app-compose builds are never blocked at configuration time.
 tasks.matching { it.name == "packageRelease" }.configureEach {
-    val hasReleaseStore = providers.gradleProperty("releaseStoreFile").map { it.isNotBlank() }.orElse(false)
+    val hasReleaseStore = !providers.gradleProperty("releaseStoreFile").orNull.isNullOrBlank()
     val allowSameSignerOnly = providers.gradleProperty("allowSameSignerOnly")
-        .map(String::toBooleanStrict).orElse(false)
-    val playCert = providers.gradleProperty("blockerPlayCertSha256").map {
-        parseValidatedSha256List("blockerPlayCertSha256", it)
-    }.orElse("")
-    val releaseCert = providers.gradleProperty("blockerReleaseCertSha256").map {
-        parseValidatedSha256List("blockerReleaseCertSha256", it)
-    }.orElse("")
+        .map(String::toBooleanStrict).getOrElse(false)
+    val playCert = validatedPlayCertSha256
+    val releaseCert = validatedReleaseCertSha256
     inputs.property("sdkHookHasReleaseStore", hasReleaseStore)
     inputs.property("sdkHookAllowSameSignerOnly", allowSameSignerOnly)
     inputs.property("sdkHookPlayCert", playCert)
     inputs.property("sdkHookReleaseCert", releaseCert)
     doFirst {
-        if (hasReleaseStore.get() && !allowSameSignerOnly.get()) {
-            require(playCert.get().isNotEmpty() || releaseCert.get().isNotEmpty()) {
+        if (hasReleaseStore && !allowSameSignerOnly) {
+            require(playCert.isNotEmpty() || releaseCert.isNotEmpty()) {
                 "Official signed Extension release builds must pass -PblockerPlayCertSha256 " +
                     "(Google Play App Signing cert) and/or -PblockerReleaseCertSha256, or explicitly " +
                     "opt into -PallowSameSignerOnly=true."
