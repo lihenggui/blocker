@@ -166,6 +166,7 @@ private data class CachedSdkFacts(
     val methods: Map<String, CachedSdkMethod>,
     val hookableSignals: List<String> = emptyList(),
     val ambiguousSdkTypes: List<String> = emptyList(),
+    val unverifiedSignals: List<String> = emptyList(),
     val callers: List<CachedSdkCallerGroup>,
     val truncatedTargets: List<CachedSdkMethod>,
 )
@@ -197,6 +198,7 @@ private fun SdkFacts.toCached(): CachedSdkFacts = CachedSdkFacts(
     },
     hookableSignals = hookableSignals.sorted(),
     ambiguousSdkTypes = ambiguousSdkTypes.sorted(),
+    unverifiedSignals = unverifiedSignals.sorted(),
     callers = callers.entries
         .sortedWith(compareBy({ it.key.descriptor }, { it.key.dispatch.name }))
         .map { (method, sites) ->
@@ -254,6 +256,12 @@ private fun CachedSdkFacts.toFacts(apkNames: Set<String>): SdkFacts = SdkFacts()
     for (type in this@toFacts.ambiguousSdkTypes) {
         require(type.startsWith("L") && type.endsWith(";")) { "Invalid cached ambiguous SDK type: $type" }
         ambiguousSdkTypes.add(type)
+    }
+    for (signal in this@toFacts.unverifiedSignals) {
+        require(signal.isMethodSignal() || signal.startsWith("component:provider:")) {
+            "Invalid cached unverified signal: $signal"
+        }
+        unverifiedSignals.add(signal)
     }
     for (group in this@toFacts.callers) {
         require(group.sites.isNotEmpty()) { "Cached caller group must not be empty" }

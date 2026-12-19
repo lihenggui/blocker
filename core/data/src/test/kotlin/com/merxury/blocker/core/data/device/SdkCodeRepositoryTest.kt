@@ -784,4 +784,70 @@ class SdkCodeRepositoryTest {
             database.close()
         }
     }
+
+    @Test
+    fun givenPreviousScannerFormatCacheRow_whenScanning_thenRescansAndPersistsUnverifiedSignals() = runTest {
+        val database = Room.inMemoryDatabaseBuilder(context, ComponentCacheDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.componentCacheDao()
+            val cache = RoomSdkDexScanCache(dao)
+            val descriptor = "$SDK_OWNER->start()V"
+            val entrySignal = "method:$descriptor"
+            val base = temp.sdkApk(sdkDefinition())
+            val app = installedApp("sample.app", work).copy(apkPath = base.path)
+            dao.upsertUser(DeviceUserEntity(work.value, "Work", UserKind.WORK_PROFILE, 0, true))
+            dao.upsertApp(app.asEntity())
+            val rule = SdkRule(
+                id = "example",
+                name = "Example",
+                match = listOf(
+                    SdkMatchClause(
+                        allOf = listOf("class:example.sdk.Init"),
+                        initialization = listOf(SdkInitSpec(SdkStartup.DEFERRED, entrySignal)),
+                    ),
+                ),
+            )
+            val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+            assertThat(catalog.catalogRevision).isEqualTo("sdk-scanner/4:test")
+            val installed = info(base.path)
+            val apkRev = checkNotNull(packages { installed }.sdkApks(app).revision)
+            val pathsJson = "[\"${base.path}\"]"
+
+            // Seed a stale format-3 Room cache row with empty truncation evidence.
+            val staleFormatJson = """{"present":["class:example.sdk.Init","$entrySignal"],"methods":{"$entrySignal":{"descriptor":"$descriptor","dispatch":"STATIC"}},"hookableSignals":["$entrySignal"],"callers":[],"truncatedTargets":[]}"""
+            dao.storeSdkDexScanCache(
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, "sdk-scanner/3:test", staleFormatJson),
+                app.versionCode,
+                app.lastUpdateTime,
+            )
+
+            var dexScans = 0
+            fun newRepository() = LocalSdkCodeRepository(
+                catalog = { catalog },
+                reader = FakeSystem(),
+                io = StandardTestDispatcher(testScheduler),
+                packages = packages { installed },
+                scanCache = cache,
+            ) { files, index, includeCallers ->
+                dexScans++
+                scanSdkFacts(files, index, includeCallers).apply {
+                    unverifiedSignals.add(entrySignal)
+                }
+            }
+
+            // Format-4 scan must bypass the stale format-3 row, rescan, and persist unverifiedSignals.
+            val first = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(first.matches.single().startupMetadataReadable).isFalse()
+
+            // A fresh repository reusing the format-4 Room row preserves startupMetadataReadable = false.
+            val cached = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(dexScans).isEqualTo(1)
+            assertThat(cached.matches.single().startupMetadataReadable).isFalse()
+        } finally {
+            database.close()
+        }
+    }
 }
