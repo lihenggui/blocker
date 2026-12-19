@@ -57,6 +57,7 @@ private val strictPolicyJson = Json {
 enum class HookReturnStrategy {
     VOID,
     BOOLEAN_FALSE,
+    RETURN_THIS,
     PROVIDER_FALSE,
     INITIALIZER_NULL,
 }
@@ -159,30 +160,40 @@ private fun parseParameterList(raw: String): List<String>? {
 
 /**
  * Return strategy for explicit/deferred method entry points.
- * Accepts JVM `void` (`V`, including Kotlin `Unit`) and `boolean` (`Z`, returning `false`).
+ * Accepts JVM `void` (`V`, including Kotlin `Unit`), `boolean` (`Z`, returning `false`), and
+ * fluent instance methods returning their own receiver class (`this`).
  */
-fun methodReturnStrategy(returnDescriptor: String): HookReturnStrategy? = when (returnDescriptor) {
-    "V" -> HookReturnStrategy.VOID
-    "Z" -> HookReturnStrategy.BOOLEAN_FALSE
+fun methodReturnStrategy(
+    descriptor: ParsedMethodDescriptor,
+    isStatic: Boolean,
+): HookReturnStrategy? = when {
+    descriptor.returnDescriptor == "V" -> HookReturnStrategy.VOID
+
+    descriptor.returnDescriptor == "Z" -> HookReturnStrategy.BOOLEAN_FALSE
+
+    !isStatic && descriptor.returnDescriptor == "L${descriptor.ownerClassName.replace('.', '/')};" ->
+        HookReturnStrategy.RETURN_THIS
+
     else -> null
 }
 
 /**
  * Parses a canonical hookable entry-point string.
  *
- * Accepts concrete `method:` / `instance:` entries returning `V` or `Z`, concrete
- * `component:provider:` entries owned by non-platform SDK `ContentProvider` subclasses, and
- * concrete `initializer:` entries owned by non-platform AndroidX Startup `Initializer` classes.
+ * Accepts concrete `method:` / `instance:` entries returning `V` or `Z`, fluent `instance:` entries
+ * returning their own receiver type, concrete `component:provider:` entries owned by non-platform
+ * SDK `ContentProvider` subclasses, and concrete `initializer:` entries owned by non-platform
+ * AndroidX Startup `Initializer` classes.
  */
 fun parseHookableEntryPoint(raw: String): ParsedEntryPoint? {
     if (raw.length > SdkHookContract.MAX_ENTRY_POINT_LENGTH) return null
     return when {
         raw.startsWith("method:") -> parseMethodDescriptor(raw.removePrefix("method:"))
-            ?.takeIf { methodReturnStrategy(it.returnDescriptor) != null }
+            ?.takeIf { methodReturnStrategy(it, isStatic = true) != null }
             ?.let { ParsedEntryPoint.Method(it, isStatic = true) }
 
         raw.startsWith("instance:") -> parseMethodDescriptor(raw.removePrefix("instance:"))
-            ?.takeIf { methodReturnStrategy(it.returnDescriptor) != null }
+            ?.takeIf { methodReturnStrategy(it, isStatic = false) != null }
             ?.let { ParsedEntryPoint.Method(it, isStatic = false) }
 
         raw.startsWith("component:provider:") -> raw.removePrefix("component:provider:")

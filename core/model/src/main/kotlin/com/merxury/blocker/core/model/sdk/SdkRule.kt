@@ -87,6 +87,8 @@ data class SdkMatch(
     val evidence: SdkEvidence = SdkEvidence.CODE,
     /** Observed startup paths across matched recognition clauses. */
     val initialization: List<SdkInitialization>,
+    /** Startup entry points present in the app's DEX or manifest, even without an external static caller. */
+    val definedInitialization: List<SdkInitialization> = emptyList(),
     /** False when some component declarations could not be read. */
     val metadataReadable: Boolean,
     /** False when automatic startup metadata was not read or could not be read. */

@@ -31,13 +31,13 @@ import java.io.IOException
 import java.util.zip.ZipFile
 
 private val dexEntry = Regex("classes(?:[2-9]|[1-9][0-9]+)?\\.dex")
-private const val MAX_DEX_BYTES = 24 * 1024 * 1024
-private const val MAX_TOTAL_BYTES = 256L * 1024 * 1024
-private const val MAX_ENTRIES = 100_000
+private const val MAX_DEX_BYTES = 32 * 1024 * 1024
+private const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
+private const val MAX_ENTRIES = 250_000
 private const val MAX_CALLERS = 4096
 private const val MAX_CALLER_LENGTH = 2048
 private const val MAX_CALLERS_PER_METHOD = 128
-private const val MAX_TRACKED_CLASSES = 200_000
+private const val MAX_TRACKED_CLASSES = 1_000_000
 private const val MAX_TRUNCATED_SOURCES_PER_TARGET = 128
 private const val OVERFLOW_SOURCE = "*"
 private const val CONTENT_PROVIDER_DESCRIPTOR = "Landroid/content/ContentProvider;"

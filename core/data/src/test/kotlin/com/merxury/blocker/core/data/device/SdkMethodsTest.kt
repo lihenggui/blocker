@@ -357,6 +357,22 @@ class SdkMethodsTest {
         assertThat(fakeMatch.initialization.single().concrete).isFalse()
     }
 
+    @Test
+    fun givenSdkInitMethodWithoutExternalCaller_whenScanned_thenPopulatesDefinedInitialization() = runTest {
+        val definition = temp.sdkApk(sdkDefinition(access = 0x0009))
+        val facts = scanSdkFacts(listOf(definition), index)
+        val match = SdkCodeMatches(index, facts).resolve(installedApp("sample.app").key, SdkManifest()).single()
+
+        assertThat(match.initialization).isEmpty()
+        assertThat(match.definedInitialization).containsExactly(
+            com.merxury.blocker.core.model.sdk.SdkInitialization(
+                route = SdkStartup.DEFERRED,
+                entryPoint = SdkEntryPoint.StaticMethod(descriptor),
+                concrete = true,
+            ),
+        )
+    }
+
     private fun caller(
         type: String,
         range: Boolean = false,

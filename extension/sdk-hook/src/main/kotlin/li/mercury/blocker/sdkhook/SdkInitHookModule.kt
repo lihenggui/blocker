@@ -17,6 +17,7 @@
 package li.mercury.blocker.sdkhook
 
 import android.util.Log
+import com.merxury.blocker.core.sdkhook.contract.HookReturnStrategy
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.decodePackageHookPolicy
 import io.github.libxposed.api.XposedInterface
@@ -86,10 +87,17 @@ internal fun applySdkInitHooks(
     var installed = 0
     for (target in resolved.targets) {
         try {
+            val strategy = target.strategy
             val replacement = target.replacementValue
             xposed.hook(target.method)
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
-                .intercept { replacement }
+                .intercept { chain ->
+                    if (strategy == HookReturnStrategy.RETURN_THIS) {
+                        chain.thisObject
+                    } else {
+                        replacement
+                    }
+                }
             installed++
         } catch (t: Throwable) {
             xposed.log(Log.WARN, TAG, "Failed to hook ${target.entryPoint} in $packageName", t)
