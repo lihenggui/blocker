@@ -240,7 +240,7 @@ jobs:
           fi
 
           apk_name="Blocker-${version_name}-release.apk"
-          extension_apk_name="Blocker-SdkHook-${version_name}-release.apk"
+          extension_apk_name="Blocker-ExtensionPack-${version_name}-release.apk"
           stage_dir="$RUNNER_TEMP/release-bundle"
           mkdir -p "$stage_dir/distribution/whatsnew"
           cp "$apk_file" "$stage_dir/$apk_name"
