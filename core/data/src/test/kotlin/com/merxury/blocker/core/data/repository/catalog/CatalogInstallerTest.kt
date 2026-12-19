@@ -354,7 +354,7 @@ class CatalogInstallerTest {
         val result = repository.installBundled() as CatalogInstallResult.Installed
 
         println("Bundled catalog JVM import took ${start.elapsedNow()}")
-        assertThat(result.state.sequence).isEqualTo(28L)
+        assertThat(result.state.sequence).isEqualTo(30L)
         assertThat(dao.readRules()).hasSize(539)
         assertThat(sdkCatalog.current()?.index?.rules).hasSize(2_247)
         val componentCount = withContext(Dispatchers.IO) {
