@@ -19,8 +19,8 @@
     <string name="feature_settings_api_online_rule_source">Источник онлайн-правил</string>
     <string name="feature_settings_api_import_mat_rules">Импорт правил MyAndroidTools</string>
     <string name="feature_settings_api_application_list">Список приложений</string>
-    <string name="feature_settings_api_show_system_apps">Показать системные приложения</string>
-    <string name="feature_settings_api_show_service_info">Показать служебную информацию</string>
+    <string name="feature_settings_api_show_system_apps">Показывать системные приложения</string>
+    <string name="feature_settings_api_show_service_info">Показывать информацию о службах</string>
     <string name="feature_settings_api_export_ifw_rules">Экспорт правил IFW</string>
     <string name="feature_settings_api_import_ifw_rules">Импорт правил IFW</string>
     <string name="feature_settings_api_export_rules">Экспорт правил</string>
@@ -28,7 +28,7 @@
     <string name="feature_settings_api_reset_ifw">Сброс IFW</string>
     <string name="feature_settings_api_reset_ifw_dialog_title">Сбросить IFW?</string>
     <string name="feature_settings_api_reset_ifw_dialog_message">Очистить все правила Intent Firewall на этом устройстве. Изменения PM не затрагиваются. Продолжить?</string>
-    <string name="feature_settings_api_file_manager_required">Вам необходимо установить файл-менеджер</string>
+    <string name="feature_settings_api_file_manager_required">Установите файловый менеджер</string>
     <string name="feature_settings_api_backup">Резервное копирование</string>
     <string name="feature_settings_api_folder_to_save">Папка для сохранения</string>
     <string name="feature_settings_api_directory_invalid_or_not_set">Папка не существует или не задана</string>
@@ -36,7 +36,7 @@
     <string name="feature_settings_api_restore_system_apps">Восстановление системных приложений</string>
     <string name="feature_settings_api_blocker_rules">Правила Blocker</string>
     <string name="feature_settings_api_ifw_rules">Правила IFW</string>
-    <string name="feature_settings_api_support_and_feedback">Поддержка и отзывы</string>
+    <string name="feature_settings_api_support_and_feedback">Поддержка и обратная связь</string>
     <string name="feature_settings_api_project_homepage">Домашняя страница проекта</string>
     <string name="feature_settings_api_rule_repository">Репозиторий правил</string>
     <string name="feature_settings_api_telegram_group">Группа Telegram</string>
@@ -45,14 +45,14 @@
     <string name="feature_settings_api_theme_default">По умолчанию</string>
     <string name="feature_settings_api_android">Android</string>
     <string name="feature_settings_api_dark_mode">Ночной режим</string>
-    <string name="feature_settings_api_system_default">Системные установки по умолчанию</string>
+    <string name="feature_settings_api_system_default">Как в системе</string>
     <string name="feature_settings_api_light">Светлая</string>
     <string name="feature_settings_api_dark">Темная</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
     <string name="feature_settings_api_package_manager">Package Manager</string>
     <string name="feature_settings_api_dynamic_color">Динамический цвет</string>
     <string name="feature_settings_api_report_bugs_or_submit_ideas">Сообщайте об ошибках или предлагайте идеи</string>
-    <string name="feature_settings_api_designers_homepage">Домашняя страница дизайнеров</string>
+    <string name="feature_settings_api_designers_homepage">Домашняя страница дизайнера</string>
     <string name="feature_settings_api_open_source_licenses">Лицензии с открытым исходным кодом</string>
     <string name="feature_settings_api_display_language">Язык</string>
     <string name="feature_settings_api_library_language">Язык правил</string>
@@ -73,7 +73,7 @@
     <string name="feature_settings_api_operation_history">История операций</string>
     <string name="feature_settings_api_reset_pm_summary">Вернуть к состоянию по умолчанию компоненты, которые Blocker отключил через PM</string>
     <string name="feature_settings_api_reset_pm_dialog_title">Восстановить изменения PM?</string>
-    <string name="feature_settings_api_reset_pm_dialog_message">Вернуть все компоненты, отключённые Blocker через PM, к состоянию по умолчанию. Правила IFW не затрагиваются. Продолжить?</string>
+    <string name="feature_settings_api_reset_pm_dialog_message">Вернуть все компоненты, отключенные Blocker через PM, к состоянию по умолчанию. Правила IFW не затрагиваются. Продолжить?</string>
     <string name="feature_settings_api_confirm_user_export">Экспортировать правила для %1$s?</string>
     <string name="feature_settings_api_confirm_user_import">Импортировать правила для %1$s?</string>
     <string name="feature_settings_api_confirm_user_reset_pm">Восстановить изменения PM для %1$s?</string>

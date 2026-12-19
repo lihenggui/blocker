@@ -28,10 +28,10 @@
         <item quantity="other">%1$d провайдеров</item>
     </plurals>
     <plurals name="feature_search_api_receiver_count">
-        <item quantity="one">%1$d ресивер</item>
-        <item quantity="few">%1$d ресивера</item>
-        <item quantity="many">%1$d ресиверов</item>
-        <item quantity="other">%1$d ресиверов</item>
+        <item quantity="one">%1$d приемник</item>
+        <item quantity="few">%1$d приемника</item>
+        <item quantity="many">%1$d приемников</item>
+        <item quantity="other">%1$d приемника</item>
     </plurals>
     <plurals name="feature_search_api_service_count">
         <item quantity="one">%1$d служба</item>
