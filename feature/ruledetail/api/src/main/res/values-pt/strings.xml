@@ -11,4 +11,6 @@
     <string name="feature_ruledetail_api_enable_all_of_this_page">Ativar toda esta página</string>
     <string name="feature_ruledetail_api_keywords">Palavras-chave</string>
     <string name="feature_ruledetail_api_select_a_rule">Selecionar uma regra</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Sem componentes · Controle de inicialização</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Detectado no código · Sem componentes</string>
 </resources>

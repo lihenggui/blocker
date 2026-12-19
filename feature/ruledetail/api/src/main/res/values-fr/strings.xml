@@ -17,4 +17,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Plus de correspondances</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Plus de blocages</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Plus d\'activés</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Aucun composant · Contrôle d\'initialisation</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Détecté dans le code · Aucun composant</string>
 </resources>

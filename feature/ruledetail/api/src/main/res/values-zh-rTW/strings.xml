@@ -31,4 +31,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">最多匹配</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">最多阻止</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">最多啟用</string>
+    <string name="feature_ruledetail_api_code_only_init_control">無組件 · 可控制初始化</string>
+    <string name="feature_ruledetail_api_code_only_no_components">僅程式碼偵測 · 無組件</string>
 </resources>

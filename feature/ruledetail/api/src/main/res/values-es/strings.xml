@@ -32,4 +32,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Más coincidencias</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Más bloqueadas</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Más activadas</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Sin componentes · Control de inicialización</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Detectado en código · Sin componentes</string>
 </resources>

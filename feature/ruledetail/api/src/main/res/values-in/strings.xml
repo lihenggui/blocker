@@ -17,4 +17,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Paling cocok</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Paling banyak diblokir</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Paling banyak diaktifkan</string>
+    <string name="feature_ruledetail_api_code_only_init_control">Tanpa komponen · Kontrol inisialisasi</string>
+    <string name="feature_ruledetail_api_code_only_no_components">Terdeteksi di kode · Tanpa komponen</string>
 </resources>
