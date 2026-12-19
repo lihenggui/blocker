@@ -111,6 +111,7 @@ class SdkHookBridgeProvider internal constructor(
                 ).apply {
                     if (published.blockedSdks.isNotEmpty()) {
                         putString(SdkHookContract.KEY_POLICY_REVISION, published.policyRevision)
+                        putString(SdkHookContract.KEY_POLICY_JSON, readResult.value)
                     }
                     putStringArrayList(
                         SdkHookContract.KEY_BLOCKED_SDK_IDS,
@@ -212,6 +213,7 @@ class SdkHookBridgeProvider internal constructor(
 
     private fun statusBundle(statusCode: Int): Bundle = Bundle().apply {
         putInt(SdkHookContract.KEY_PROTOCOL_VERSION, SdkHookContract.PROTOCOL_VERSION)
+        putInt(SdkHookContract.KEY_MAX_POLICY_SCHEMA_VERSION, SdkHookContract.POLICY_SCHEMA_VERSION)
         putInt(SdkHookContract.KEY_STATUS_CODE, statusCode)
     }
 

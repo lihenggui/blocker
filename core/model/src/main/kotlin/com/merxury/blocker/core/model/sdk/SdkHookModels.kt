@@ -16,15 +16,52 @@
 
 package com.merxury.blocker.core.model.sdk
 
+/** Target resolution strategy for one group of SDK initialization entry points. */
+enum class SdkHookTargetMode {
+    /** Every entry point in the group was statically verified and must resolve atomically. */
+    EXACT_ALL,
+
+    /** Each candidate entry point present at runtime is hooked independently. */
+    ANY_PRESENT,
+}
+
+/** One group of canonical SDK initialization entry points and its resolution strategy. */
+data class SdkHookTargetGroup(
+    val mode: SdkHookTargetMode,
+    val entryPoints: List<String>,
+)
+
 /**
- * Whether an identified [SdkMatch] has a complete, conservatively hookable set of initialization
- * entry points in Phase 4.
+ * Whether an identified [SdkMatch] has a safely hookable set of initialization entry points.
  */
 sealed interface SdkHookEligibility {
-    /** Every observed startup entry point is concrete and accepted by the Phase 4 hook contract. */
-    data class Supported(val entryPoints: List<String>) : SdkHookEligibility
+    /**
+     * Supported for initialization control via one or more canonical target [groups].
+     *
+     * [verified] is true when entry points were verified directly against the app's DEX/manifest
+     * (`EXACT_ALL`), and false when derived as runtime candidates (`ANY_PRESENT`).
+     */
+    data class Supported(
+        val groups: List<SdkHookTargetGroup>,
+        val verified: Boolean = true,
+    ) : SdkHookEligibility {
+        val entryPoints: List<String>
+            get() = groups.flatMap { it.entryPoints }
 
-    /** No observed startup paths, or at least one observed startup path is not safely hookable. */
+        companion object {
+            fun exactAll(entryPoints: List<String>): Supported = Supported(
+                groups = listOf(SdkHookTargetGroup(SdkHookTargetMode.EXACT_ALL, entryPoints)),
+                verified = true,
+            )
+
+            fun anyPresent(entryPoints: List<String>): Supported = Supported(
+                groups = listOf(SdkHookTargetGroup(SdkHookTargetMode.ANY_PRESENT, entryPoints)),
+                verified = false,
+            )
+        }
+    }
+
+    /** No safe hookable startup paths are available for this match. */
     data object Unsupported : SdkHookEligibility
 
     /** Startup metadata could not be read reliably; withhold the switch rather than guessing. */

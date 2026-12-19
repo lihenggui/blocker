@@ -49,6 +49,7 @@ internal class SdkManifestRequest(
     private val components: Set<String>,
     private val automatic: Set<String>,
     private val fallbackLookup: Boolean = false,
+    private val fallbackAutomaticProviders: Set<String> = emptySet(),
 ) {
     suspend fun read(
         app: AppKey,
@@ -56,7 +57,9 @@ internal class SdkManifestRequest(
         reader: SystemPackageReader,
         packages: PlatformPackages,
     ): SdkManifest {
-        if (components.isEmpty() && automatic.isEmpty() && !fallbackLookup) return SdkManifest()
+        if (components.isEmpty() && automatic.isEmpty() && !fallbackLookup && fallbackAutomaticProviders.isEmpty()) {
+            return SdkManifest()
+        }
         val declarations = reader.declarations(app).optional()
             ?: return SdkManifest(unreadable = components + automatic, declarationsReadable = false)
         val declared = mutableSetOf<String>()
@@ -69,7 +72,7 @@ internal class SdkManifestRequest(
             allDeclared.add(fact)
             if (fact in components) declared.add(fact)
             if (!enabled || item.type != ComponentType.PROVIDER) continue
-            if (fact in automatic) providers[item] = setOf(fact)
+            if (fact in automatic || fact in fallbackAutomaticProviders) providers[item] = setOf(fact)
             if (initializers.isNotEmpty() && item.id.className == STARTUP_PROVIDER) providers[item] = initializers
         }
         if (providers.isEmpty()) return SdkManifest(declared, allDeclared = allDeclared, declaredRead = true)

@@ -106,6 +106,38 @@ class AndroidSdkHookExtensionClientTest {
         val reply = client.getStatus("com.target.app")
         assertThat(callCount).isEqualTo(2)
         assertThat(reply.status).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(reply.maxPolicySchemaVersion).isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION_V1)
+        assertThat(reply.bridgeResponded).isTrue()
+    }
+
+    @Test
+    fun givenUpdatedExtensionReportingSchemaV2_whenGettingStatus_thenParsesMaxPolicySchemaVersion() = runTest {
+        val authority = SdkHookContract.providerAuthority(SdkHookContract.EXTENSION_PACKAGE_RELEASE)
+        installSignedPackage(SdkHookContract.EXTENSION_PACKAGE_RELEASE, extReleaseCert, authority)
+
+        StubBridgeProvider.handler = { _, _ ->
+            Bundle().apply {
+                putInt(SdkHookContract.KEY_PROTOCOL_VERSION, SdkHookContract.PROTOCOL_VERSION)
+                putInt(SdkHookContract.KEY_MAX_POLICY_SCHEMA_VERSION, SdkHookContract.POLICY_SCHEMA_VERSION)
+                putInt(SdkHookContract.KEY_STATUS_CODE, SdkHookContract.STATUS_READY)
+            }
+        }
+        val provider = StubBridgeProvider().apply {
+            attachInfo(
+                baseContext,
+                ProviderInfo().apply {
+                    this.authority = authority
+                    this.packageName = SdkHookContract.EXTENSION_PACKAGE_RELEASE
+                },
+            )
+        }
+        ShadowContentResolver.registerProviderInternal(authority, provider)
+
+        val client = createReleaseClient(testScheduler, setOf(SdkHookContract.sha256Hex(extReleaseCert)))
+        val reply = client.getStatus("com.target.app")
+        assertThat(reply.status).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(reply.maxPolicySchemaVersion).isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION)
+        assertThat(reply.bridgeResponded).isTrue()
     }
 
     private fun createReleaseClient(

@@ -75,6 +75,7 @@ internal class SdkRuleIndex private constructor(
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
     val providerOwners: Set<String>,
+    val exclusiveAutomaticProviders: Set<String>,
     private val exclusiveComponents: Map<String, Int>,
     val exclusiveComponentIds: Map<String, String>,
     val exclusiveComponentRuleIds: Map<String, Int?>,
@@ -101,6 +102,7 @@ internal class SdkRuleIndex private constructor(
         declarations.keys.estimatedKeyBytes() +
         methodOwners.estimatedKeyBytes() +
         providerOwners.estimatedKeyBytes() +
+        exclusiveAutomaticProviders.estimatedKeyBytes() +
         exclusiveComponents.keys.estimatedKeyBytes() +
         exclusiveComponentRuleIds.keys.estimatedKeyBytes() +
         sharedComponentClasses.estimatedKeyBytes()
@@ -147,6 +149,7 @@ internal class SdkRuleIndex private constructor(
         private val declarations = HashMap<String, Int>()
         private val exclusiveClasses = HashMap<String, Int>()
         private val providerOwners = hashSetOf<String>()
+        private val automaticProviders = hashSetOf<String>()
         private val exclusiveComponentClasses = hashSetOf<String>()
         private val exclusiveComponents = HashMap<String, Int>()
         private val exclusiveComponentIds = HashMap<String, String>()
@@ -283,6 +286,7 @@ internal class SdkRuleIndex private constructor(
                         }
                         if (target.startsWith("component:provider:")) {
                             providerOwners.add(owner)
+                            automaticProviders.add(target)
                         }
                         claim(owner)
                     }
@@ -329,6 +333,7 @@ internal class SdkRuleIndex private constructor(
                 declarations = declarations,
                 methodOwners = methodOwners,
                 providerOwners = providerOwners,
+                exclusiveAutomaticProviders = automaticProviders.filterTo(hashSetOf()) { it in exclusiveComponents },
                 exclusiveComponents = exclusiveComponents,
                 exclusiveComponentIds = exclusiveComponentIds,
                 exclusiveComponentRuleIds = exclusiveComponentRuleIds,

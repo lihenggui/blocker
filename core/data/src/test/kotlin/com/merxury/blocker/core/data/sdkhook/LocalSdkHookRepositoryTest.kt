@@ -24,9 +24,12 @@ import com.merxury.blocker.core.datastore.SdkHookPreferencesDataSource
 import com.merxury.blocker.core.datastore.test.InMemoryDataStore
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.sdk.SdkDexCoverage
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
+import com.merxury.blocker.core.model.sdk.SdkEvidence
 import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.model.sdk.SdkHookToggleResult
+import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
@@ -34,9 +37,12 @@ import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.model.system.AppEnabledSetting
 import com.merxury.blocker.core.model.system.InstalledApp
+import com.merxury.blocker.core.sdkhook.contract.HookResolutionMode
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
 import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
+import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
+import com.merxury.blocker.core.sdkhook.contract.encodePackageHookPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -326,6 +332,214 @@ class LocalSdkHookRepositoryTest {
         assertThat(client.syncedPolicies).isEmpty()
     }
 
+    @Test
+    fun givenPartialScanMissingPreviouslyBlockedSdk_whenReconciling_thenPreservesRemoteProtection() = runTest {
+        val fullScan = scanResult(matches = listOf(adsMatch, trackerMatch))
+        assertThat(repository.setSdkBlocked(ownerApp, fullScan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.ads")
+
+        // Partial DEX scan misses adsMatch; reconciliation must NOT silently drop existing protection.
+        val partialScan = scanResult(
+            matches = listOf(trackerMatch.copy(dexCoverage = SdkDexCoverage.PARTIAL)),
+            dexCoverage = SdkDexCoverage.PARTIAL,
+        )
+        assertThat(repository.refreshAndReconcile(ownerApp, partialScan))
+            .isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.syncedPolicies).hasSize(1)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.ads")
+
+        // Complete DEX scan with unreadable manifest declarations must also preserve existing protection (H1).
+        val unreadableManifestScan = scanResult(
+            matches = emptyList(),
+            dexCoverage = SdkDexCoverage.COMPLETE,
+            manifestDeclarationsReadable = false,
+        )
+        assertThat(repository.refreshAndReconcile(ownerApp, unreadableManifestScan))
+            .isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.syncedPolicies).hasSize(1)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.ads")
+    }
+
+    @Test
+    fun givenStrongerPublishedPolicy_whenPartialScanReconciles_thenDoesNotDowngradeExistingPolicy() = runTest {
+        val sdkWithInitAndMethod = SdkMatch(
+            app = ownerApp.key,
+            rule = SdkRule(
+                id = "com.example.movable",
+                name = "Movable",
+                match = listOf(
+                    SdkMatchClause(
+                        allOf = listOf("class:com.example.movable.Client"),
+                        initialization = listOf(
+                            SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:com.example.movable.MovableInitializer"),
+                            SdkInitSpec(SdkStartup.EXPLICIT, "method:Lcom/example/movable/Client;->start()V"),
+                        ),
+                    ),
+                ),
+            ),
+            initialization = listOf(
+                SdkInitialization(SdkStartup.AUTOMATIC, SdkEntryPoint.Initializer("com.example.movable.MovableInitializer"), concrete = true),
+                SdkInitialization(SdkStartup.EXPLICIT, SdkEntryPoint.StaticMethod("Lcom/example/movable/Client;->start()V"), concrete = true),
+            ),
+            metadataReadable = true,
+            startupMetadataReadable = true,
+            callers = emptyList(),
+            callersTruncated = false,
+            apkSetRevision = "apk-rev-1",
+            recognitionRevision = "rec-rev-1",
+        )
+        val fullScan = scanResult(matches = listOf(sdkWithInitAndMethod))
+        assertThat(repository.setSdkBlocked(ownerApp, fullScan, sdkWithInitAndMethod, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        val strongRevision = client.publishedRevision
+        assertThat(client.syncedPolicies.last().blockedSdks.single().groups.single().mode)
+            .isEqualTo(HookResolutionMode.EXACT_ALL)
+
+        // Later partial scan derives weaker ANY_PRESENT (without initializer); automatic reconcile must preserve strong policy.
+        val partialMatch = sdkWithInitAndMethod.copy(
+            dexCoverage = SdkDexCoverage.PARTIAL,
+            initialization = emptyList(),
+            startupMetadataReadable = false,
+        )
+        val partialScan = scanResult(matches = listOf(partialMatch, trackerMatch), dexCoverage = SdkDexCoverage.PARTIAL)
+        assertThat(repository.refreshAndReconcile(ownerApp, partialScan))
+            .isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.syncedPolicies).hasSize(1)
+        assertThat(client.publishedRevision).isEqualTo(strongRevision)
+
+        // Toggling another SDK during a partial scan must also preserve existing EXACT_ALL protection (H2).
+        assertThat(repository.setSdkBlocked(ownerApp, partialScan, trackerMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        val preservedMovable = client.syncedPolicies.last().blockedSdks.single { it.sdkId == "com.example.movable" }
+        assertThat(preservedMovable.groups.single().mode).isEqualTo(HookResolutionMode.EXACT_ALL)
+        assertThat(preservedMovable.entryPoints).contains("initializer:com.example.movable.MovableInitializer")
+
+        // If DataStore write fails when unblocking tracker during a partial scan, rollback must restore the previous published policy.
+        val revisionBeforeFailure = client.publishedRevision
+        store.failWrites = true
+        assertThat(repository.setSdkBlocked(ownerApp, partialScan, trackerMatch, blocked = false))
+            .isEqualTo(SdkHookToggleResult.Failed)
+        assertThat(client.publishedRevision).isEqualTo(revisionBeforeFailure)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.movable", "com.example.tracker")
+    }
+
+    @Test
+    fun givenTwoDegradedBlockedSdks_whenExplicitlyUnblockingOneByOne_thenSucceedsWithoutDeadlock() = runTest {
+        val fullScan = scanResult(matches = listOf(adsMatch, trackerMatch))
+        assertThat(repository.setSdkBlocked(ownerApp, fullScan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(repository.setSdkBlocked(ownerApp, fullScan, trackerMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.ads", "com.example.tracker")
+
+        // Both SDKs degrade simultaneously during a partial/unreadable scan.
+        val degradedAds = adsMatch.copy(
+            evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+            initialization = emptyList(),
+            startupMetadataReadable = false,
+            metadataReadable = false,
+        )
+        val degradedTracker = trackerMatch.copy(
+            evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+            initialization = emptyList(),
+            startupMetadataReadable = false,
+            metadataReadable = false,
+        )
+        val degradedScan = scanResult(
+            matches = listOf(degradedAds, degradedTracker),
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+        )
+
+        // Unblocking ads must surgically remove ads while keeping tracker intact from same-APK published policy.
+        assertThat(repository.setSdkBlocked(ownerApp, degradedScan, degradedAds, blocked = false))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.tracker")
+        assertThat(prefs.getIntent(ownerApp.key)?.blockedSdkIds).containsExactly("com.example.tracker")
+
+        // Unblocking tracker then clears everything cleanly.
+        assertThat(repository.setSdkBlocked(ownerApp, degradedScan, degradedTracker, blocked = false))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.publishedBlockedSdkIds).isEmpty()
+        assertThat(prefs.getIntent(ownerApp.key)).isNull()
+    }
+
+    @Test
+    fun givenDegradedEligibility_whenExplicitlyUnblockingSdk_thenRemovesAndClearsPolicy() = runTest {
+        val fullScan = scanResult(matches = listOf(adsMatch))
+        assertThat(repository.setSdkBlocked(ownerApp, fullScan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.ads")
+
+        val degradedMatch = adsMatch.copy(
+            evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+            initialization = emptyList(),
+            startupMetadataReadable = false,
+            metadataReadable = false,
+        )
+        val unreadableScan = scanResult(
+            matches = listOf(degradedMatch),
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+        )
+
+        val unblockResult = repository.setSdkBlocked(ownerApp, unreadableScan, degradedMatch, blocked = false)
+        assertThat(unblockResult).isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(prefs.getIntent(ownerApp.key)).isNull()
+        assertThat(client.publishedBlockedSdkIds).isEmpty()
+    }
+
+    @Test
+    fun givenV1OnlyExtension_whenBlockingExactAllVsAnyPresent_thenEmitsV1OrReturnsIncompatible() = runTest {
+        client.maxPolicySchemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION_V1
+
+        // EXACT_ALL verified SDK works seamlessly on a v1 Extension Pack using schema v1.
+        val verifiedScan = scanResult(matches = listOf(adsMatch))
+        assertThat(repository.setSdkBlocked(ownerApp, verifiedScan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.syncedPolicies.last().schemaVersion).isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION_V1)
+
+        // ANY_PRESENT candidate SDK must NEVER silently downgrade to v1; report Incompatible instead.
+        val packedMatch = SdkMatch(
+            app = ownerApp.key,
+            rule = SdkRule(
+                id = "com.example.packed",
+                name = "Packed",
+                match = listOf(
+                    SdkMatchClause(
+                        allOf = listOf("class:com.example.packed.Main"),
+                        initialization = listOf(
+                            SdkInitSpec(SdkStartup.EXPLICIT, "method:Lcom/example/packed/Main;->init()V"),
+                        ),
+                    ),
+                ),
+            ),
+            evidence = SdkEvidence.EXCLUSIVE_MANIFEST,
+            dexCoverage = SdkDexCoverage.UNREADABLE,
+            initialization = emptyList(),
+            metadataReadable = true,
+            startupMetadataReadable = false,
+            callers = emptyList(),
+            callersTruncated = false,
+            apkSetRevision = "apk-rev-1",
+            recognitionRevision = "rec-rev-1",
+        )
+        val packedScan = scanResult(matches = listOf(adsMatch, packedMatch), dexCoverage = SdkDexCoverage.PARTIAL)
+        val toggleResult = repository.setSdkBlocked(ownerApp, packedScan, packedMatch, blocked = true)
+        assertThat(toggleResult).isEqualTo(SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.Incompatible))
+        assertThat(client.syncedPolicies).hasSize(1)
+
+        // Upgrading Extension Pack to v2 immediately allows syncing ANY_PRESENT policy in schema v2.
+        client.maxPolicySchemaVersion = SdkHookContract.POLICY_SCHEMA_VERSION
+        val upgradedResult = repository.setSdkBlocked(ownerApp, packedScan, packedMatch, blocked = true)
+        assertThat(upgradedResult).isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.syncedPolicies.last().schemaVersion).isEqualTo(SdkHookContract.POLICY_SCHEMA_VERSION)
+        val packedPolicy = client.syncedPolicies.last().blockedSdks.single { it.sdkId == "com.example.packed" }
+        assertThat(packedPolicy.groups.single().mode).isEqualTo(HookResolutionMode.ANY_PRESENT)
+    }
+
     private fun sdkMatch(sdkId: String, descriptor: String) = SdkMatch(
         app = ownerApp.key,
         rule = SdkRule(
@@ -354,12 +568,16 @@ class LocalSdkHookRepositoryTest {
         firstInstallMs: Long = 1_000L,
         fresh: Boolean = true,
         startupScanned: Boolean = true,
+        dexCoverage: SdkDexCoverage = SdkDexCoverage.COMPLETE,
+        manifestDeclarationsReadable: Boolean = true,
     ) = SdkCodeResult.Scanned(
         matches = matches,
         supportedCount = 1,
         sequence = 1L,
         fresh = fresh,
         startupScanned = startupScanned,
+        dexCoverage = dexCoverage,
+        manifestDeclarationsReadable = manifestDeclarationsReadable,
         runtimeTargetIdentity = runtimeIdentity,
         targetSigners = signers,
         firstInstallTimeMs = firstInstallMs,
@@ -403,6 +621,8 @@ private class FakeExtensionClient : SdkHookExtensionClient {
     var syncApplied: Boolean = true
     var publishedRevision: String? = null
     var publishedBlockedSdkIds: Set<String> = emptySet()
+    var publishedPolicyJson: String? = null
+    var maxPolicySchemaVersion: Int = SdkHookContract.POLICY_SCHEMA_VERSION
     val statusCalls = mutableListOf<String>()
     val syncedPolicies = mutableListOf<PackageHookPolicy>()
 
@@ -412,6 +632,10 @@ private class FakeExtensionClient : SdkHookExtensionClient {
             status = nextStatus,
             publishedRevision = publishedRevision,
             publishedBlockedSdkIds = publishedBlockedSdkIds,
+            publishedPolicyJson = publishedPolicyJson,
+            maxPolicySchemaVersion = maxPolicySchemaVersion,
+            bridgeResponded = nextStatus != SdkHookExtensionStatus.NotInstalled &&
+                nextStatus != SdkHookExtensionStatus.Untrusted,
         )
     }
 
@@ -420,12 +644,17 @@ private class FakeExtensionClient : SdkHookExtensionClient {
         if (syncApplied) {
             publishedRevision = policy.policyRevision.takeIf { policy.blockedSdks.isNotEmpty() }
             publishedBlockedSdkIds = policy.blockedSdks.map { it.sdkId }.toSet()
+            publishedPolicyJson = if (policy.blockedSdks.isEmpty()) null else encodePackageHookPolicy(policy)
         }
         return ExtensionBridgeReply(
             status = nextStatus,
             syncApplied = syncApplied,
             publishedRevision = publishedRevision,
             publishedBlockedSdkIds = publishedBlockedSdkIds,
+            publishedPolicyJson = publishedPolicyJson,
+            maxPolicySchemaVersion = maxPolicySchemaVersion,
+            bridgeResponded = nextStatus != SdkHookExtensionStatus.NotInstalled &&
+                nextStatus != SdkHookExtensionStatus.Untrusted,
         )
     }
 }

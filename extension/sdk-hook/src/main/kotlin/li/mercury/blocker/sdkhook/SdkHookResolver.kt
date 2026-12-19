@@ -19,13 +19,18 @@ package li.mercury.blocker.sdkhook
 import android.content.ContentProvider
 import android.content.Context
 import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
+import com.merxury.blocker.core.sdkhook.contract.HookResolutionMode
 import com.merxury.blocker.core.sdkhook.contract.HookReturnStrategy
+import com.merxury.blocker.core.sdkhook.contract.HookTargetGroup
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
 import com.merxury.blocker.core.sdkhook.contract.ParsedEntryPoint
 import com.merxury.blocker.core.sdkhook.contract.methodReturnStrategy
 import com.merxury.blocker.core.sdkhook.contract.parseHookableEntryPoint
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+
+private const val ANDROIDX_STARTUP_INITIALIZER = "androidx.startup.Initializer"
+private const val MAX_HIERARCHY_STEPS = 256
 
 internal data class ResolvedHookTarget(
     val entryPoint: String,
@@ -34,34 +39,160 @@ internal data class ResolvedHookTarget(
     val replacementValue: Any?,
 )
 
+internal data class ResolvedGroupTargets(
+    val sdkId: String,
+    val groupIndex: Int,
+    val mode: HookResolutionMode,
+    val targets: List<ResolvedHookTarget>,
+    val unresolvedEntries: List<String>,
+) {
+    val isFullyResolved: Boolean get() = unresolvedEntries.isEmpty() && targets.isNotEmpty()
+}
+
 internal data class ResolvedPolicyTargets(
     val targets: List<ResolvedHookTarget>,
     val skippedSdkIds: List<String>,
 )
 
 /**
- * Resolves a validated [PackageHookPolicy] per SDK product so an SDK is either fully resolved or
- * skipped atomically rather than silently half-hooked.
- *
- * Shared Phase 4 eligibility contract (mirrored by Blocker's scanner):
- * - `method:` static methods: non-interface owner class in target [classLoader]; concrete public
- *   static non-abstract, non-native, non-synthetic, non-bridge method returning `V`.
- * - `instance:` instance methods: non-interface owner class in target [classLoader]; concrete
- *   public non-static, non-abstract, non-native, non-synthetic, non-bridge method returning `V`
- *   where either the owner class or the method itself is `final`.
- * - `component:provider:` providers: concrete non-interface, non-abstract subclass of
- *   [ContentProvider] in target [classLoader] declaring concrete public non-static `boolean onCreate()`.
+ * Pass-local cache so each owner class is loaded (`initialize = false`) and reflected for
+ * `declaredMethods` at most once per resolution pass across all groups and overloads.
  */
+internal class PassClassLookupCache(
+    private val ownership: SdkLoaderOwnership,
+) {
+    private val classesByName = HashMap<String, Class<*>?>()
+    private val methodsByClass = HashMap<Class<*>, Array<Method>>()
+
+    fun loadOwnedNonInterfaceClass(className: String): Class<*>? {
+        if (className in classesByName) return classesByName[className]
+        val resolved = resolveOwnedClass(className)
+        classesByName[className] = resolved
+        return resolved
+    }
+
+    fun declaredMethods(clazz: Class<*>): Array<Method> = methodsByClass.getOrPut(clazz) {
+        try {
+            clazz.declaredMethods
+        } catch (_: Throwable) {
+            emptyArray()
+        }
+    }
+
+    private fun resolveOwnedClass(className: String): Class<*>? {
+        for (loader in ownership.loadersNewestFirst()) {
+            val clazz = try {
+                Class.forName(className, false, loader)
+            } catch (_: Throwable) {
+                continue
+            }
+            if (!clazz.isInterface && ownership.isAcceptedDefiningLoader(clazz.classLoader)) {
+                return clazz
+            }
+        }
+        return null
+    }
+}
+
+/**
+ * Resolves a single [HookTargetGroup] using [lookup] and [alreadyResolvedEntries].
+ *
+ * - [HookResolutionMode.EXACT_ALL]: every entry in the group must resolve; otherwise returns an
+ *   empty target list with all entries marked unresolved so nothing is partially resolved.
+ * - [HookResolutionMode.ANY_PRESENT]: resolves each independently validated pending entry (never
+ *   generic `initializer:` entries) and reports any remaining entries as unresolved for bounded
+ *   deferred retries.
+ */
+internal fun resolveTargetGroup(
+    sdkId: String,
+    groupIndex: Int,
+    group: HookTargetGroup,
+    lookup: PassClassLookupCache,
+    alreadyResolvedEntries: Set<String> = emptySet(),
+): ResolvedGroupTargets {
+    val entries = group.entryPoints.distinct()
+    if (entries.isEmpty()) {
+        return ResolvedGroupTargets(sdkId, groupIndex, group.mode, emptyList(), emptyList())
+    }
+    return when (group.mode) {
+        HookResolutionMode.EXACT_ALL -> resolveExactAllGroup(sdkId, groupIndex, entries, lookup)
+        HookResolutionMode.ANY_PRESENT -> resolveAnyPresentGroup(sdkId, groupIndex, entries, lookup, alreadyResolvedEntries)
+    }
+}
+
+private fun resolveExactAllGroup(
+    sdkId: String,
+    groupIndex: Int,
+    entries: List<String>,
+    lookup: PassClassLookupCache,
+): ResolvedGroupTargets {
+    val resolved = mutableListOf<ResolvedHookTarget>()
+    for (raw in entries) {
+        val parsed = parseHookableEntryPoint(raw)
+            ?: return ResolvedGroupTargets(sdkId, groupIndex, HookResolutionMode.EXACT_ALL, emptyList(), entries)
+        val target = resolveParsedEntry(raw, parsed, lookup)
+            ?: return ResolvedGroupTargets(sdkId, groupIndex, HookResolutionMode.EXACT_ALL, emptyList(), entries)
+        resolved += target
+    }
+    return ResolvedGroupTargets(
+        sdkId = sdkId,
+        groupIndex = groupIndex,
+        mode = HookResolutionMode.EXACT_ALL,
+        targets = resolved,
+        unresolvedEntries = emptyList(),
+    )
+}
+
+private fun resolveAnyPresentGroup(
+    sdkId: String,
+    groupIndex: Int,
+    entries: List<String>,
+    lookup: PassClassLookupCache,
+    alreadyResolvedEntries: Set<String>,
+): ResolvedGroupTargets {
+    val pending = entries.filterNot { it in alreadyResolvedEntries }
+    if (pending.isEmpty()) {
+        return ResolvedGroupTargets(sdkId, groupIndex, HookResolutionMode.ANY_PRESENT, emptyList(), emptyList())
+    }
+    // Group pending candidates by owner class name so each class is touched once in a deterministic order.
+    val parsedPending = pending.mapNotNull { raw ->
+        val parsed = parseHookableEntryPoint(raw) ?: return@mapNotNull null
+        if (parsed is ParsedEntryPoint.Initializer) return@mapNotNull null
+        raw to parsed
+    }
+    val byOwner = parsedPending.groupBy { it.second.ownerClassName }
+    val resolved = mutableListOf<ResolvedHookTarget>()
+    val unresolved = mutableListOf<String>()
+    for ((_, ownerEntries) in byOwner) {
+        for ((raw, parsed) in ownerEntries) {
+            val target = resolveParsedEntry(raw, parsed, lookup)
+            if (target != null) {
+                resolved += target
+            } else {
+                unresolved += raw
+            }
+        }
+    }
+    return ResolvedGroupTargets(
+        sdkId = sdkId,
+        groupIndex = groupIndex,
+        mode = HookResolutionMode.ANY_PRESENT,
+        targets = resolved,
+        unresolvedEntries = unresolved,
+    )
+}
+
 internal fun resolvePolicyTargets(
     policy: PackageHookPolicy,
-    classLoader: ClassLoader,
+    ownership: SdkLoaderOwnership,
 ): ResolvedPolicyTargets {
+    val lookup = PassClassLookupCache(ownership)
     val resolvedTargets = mutableListOf<ResolvedHookTarget>()
     val skippedSdks = mutableListOf<String>()
     val seenMethods = linkedSetOf<Method>()
 
     for (sdk in policy.blockedSdks) {
-        val sdkTargets = resolveSingleSdk(sdk, classLoader)
+        val sdkTargets = resolveSingleSdk(sdk, lookup)
         if (sdkTargets == null) {
             skippedSdks += sdk.sdkId
             continue
@@ -77,30 +208,48 @@ internal fun resolvePolicyTargets(
 
 internal fun resolveSingleSdk(
     sdk: BlockedSdkPolicy,
-    classLoader: ClassLoader,
+    ownership: SdkLoaderOwnership,
+): List<ResolvedHookTarget>? = resolveSingleSdk(sdk, PassClassLookupCache(ownership))
+
+private fun resolveSingleSdk(
+    sdk: BlockedSdkPolicy,
+    lookup: PassClassLookupCache,
 ): List<ResolvedHookTarget>? {
-    if (sdk.entryPoints.isEmpty()) return null
+    if (sdk.groups.isEmpty()) return null
     val resolved = mutableListOf<ResolvedHookTarget>()
-    for (raw in sdk.entryPoints.distinct()) {
-        val parsed = parseHookableEntryPoint(raw) ?: return null
-        val target = when (parsed) {
-            is ParsedEntryPoint.Method -> resolveMethod(raw, parsed, classLoader)
-            is ParsedEntryPoint.Provider -> resolveProvider(raw, parsed.className, classLoader)
-            is ParsedEntryPoint.Initializer -> resolveInitializer(raw, parsed.className, classLoader)
-        } ?: return null
-        resolved += target
+    val seenMethods = linkedSetOf<Method>()
+    for ((index, group) in sdk.groups.withIndex()) {
+        val groupResult = resolveTargetGroup(sdk.sdkId, index, group, lookup)
+        if (group.mode == HookResolutionMode.EXACT_ALL && !groupResult.isFullyResolved) {
+            return null
+        }
+        for (target in groupResult.targets) {
+            if (seenMethods.add(target.method)) {
+                resolved += target
+            }
+        }
     }
-    return resolved
+    return resolved.takeIf { it.isNotEmpty() }
+}
+
+private fun resolveParsedEntry(
+    raw: String,
+    parsed: ParsedEntryPoint,
+    lookup: PassClassLookupCache,
+): ResolvedHookTarget? = when (parsed) {
+    is ParsedEntryPoint.Method -> resolveMethod(raw, parsed, lookup)
+    is ParsedEntryPoint.Provider -> resolveProvider(raw, parsed.className, lookup)
+    is ParsedEntryPoint.Initializer -> resolveInitializer(raw, parsed.className, lookup)
 }
 
 private fun resolveMethod(
     raw: String,
     parsed: ParsedEntryPoint.Method,
-    classLoader: ClassLoader,
+    lookup: PassClassLookupCache,
 ): ResolvedHookTarget? {
     val strategy = methodReturnStrategy(parsed.descriptor, parsed.isStatic) ?: return null
-    val clazz = loadOwnedNonInterfaceClass(parsed.descriptor.ownerClassName, classLoader) ?: return null
-    val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
+    val clazz = lookup.loadOwnedNonInterfaceClass(parsed.descriptor.ownerClassName) ?: return null
+    val method = lookup.declaredMethods(clazz).firstOrNull { candidate ->
         Modifier.isPublic(candidate.modifiers) &&
             !candidate.isSynthetic &&
             !candidate.isBridge &&
@@ -127,11 +276,12 @@ private fun resolveMethod(
 private fun resolveInitializer(
     raw: String,
     className: String,
-    classLoader: ClassLoader,
+    lookup: PassClassLookupCache,
 ): ResolvedHookTarget? {
-    val clazz = loadOwnedNonInterfaceClass(className, classLoader) ?: return null
+    val clazz = lookup.loadOwnedNonInterfaceClass(className) ?: return null
     if (Modifier.isAbstract(clazz.modifiers)) return null
-    val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
+    if (!implementsInterfaceByName(clazz, ANDROIDX_STARTUP_INITIALIZER)) return null
+    val method = lookup.declaredMethods(clazz).firstOrNull { candidate ->
         Modifier.isPublic(candidate.modifiers) &&
             !candidate.isSynthetic &&
             !candidate.isBridge &&
@@ -154,12 +304,12 @@ private fun resolveInitializer(
 private fun resolveProvider(
     raw: String,
     className: String,
-    classLoader: ClassLoader,
+    lookup: PassClassLookupCache,
 ): ResolvedHookTarget? {
-    val clazz = loadOwnedNonInterfaceClass(className, classLoader) ?: return null
+    val clazz = lookup.loadOwnedNonInterfaceClass(className) ?: return null
     if (Modifier.isAbstract(clazz.modifiers)) return null
     if (!ContentProvider::class.java.isAssignableFrom(clazz)) return null
-    val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
+    val method = lookup.declaredMethods(clazz).firstOrNull { candidate ->
         Modifier.isPublic(candidate.modifiers) &&
             !candidate.isSynthetic &&
             !candidate.isBridge &&
@@ -178,21 +328,39 @@ private fun resolveProvider(
     )
 }
 
-private fun loadOwnedNonInterfaceClass(className: String, classLoader: ClassLoader): Class<*>? {
-    val clazz = try {
-        Class.forName(className, false, classLoader)
-    } catch (_: Throwable) {
-        return null
+/**
+ * Safely walks interfaces and superclasses without initializing any class to verify that [clazz]
+ * implements [targetInterfaceName].
+ */
+internal fun implementsInterfaceByName(clazz: Class<*>, targetInterfaceName: String): Boolean {
+    val visited = HashSet<Class<*>>()
+    val queue = ArrayDeque<Class<*>>()
+    queue.add(clazz)
+    var steps = 0
+    while (queue.isNotEmpty() && steps < MAX_HIERARCHY_STEPS) {
+        val current = queue.removeFirst()
+        if (!visited.add(current)) continue
+        steps++
+        if (current.isInterface && current.name == targetInterfaceName) return true
+        val interfaces = try {
+            current.interfaces
+        } catch (_: Throwable) {
+            emptyArray()
+        }
+        for (iface in interfaces) {
+            if (iface.name == targetInterfaceName) return true
+            if (iface !in visited) queue.add(iface)
+        }
+        val superClass = try {
+            current.superclass
+        } catch (_: Throwable) {
+            null
+        }
+        if (superClass != null && superClass != Any::class.java && superClass !in visited) {
+            queue.add(superClass)
+        }
     }
-    val ownerLoader = clazz.classLoader ?: return null
-    if (ownerLoader != classLoader) return null
-    return clazz.takeUnless { it.isInterface }
-}
-
-private fun safeDeclaredMethods(clazz: Class<*>): Array<Method> = try {
-    clazz.declaredMethods
-} catch (_: Throwable) {
-    emptyArray()
+    return false
 }
 
 private fun Array<Class<*>>.matchesDescriptors(expected: List<String>): Boolean {

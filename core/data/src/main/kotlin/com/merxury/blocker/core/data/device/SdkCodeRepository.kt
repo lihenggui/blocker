@@ -24,6 +24,9 @@ import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.extension.getVersionCode
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.sdk.SdkDexCoverage
+import com.merxury.blocker.core.model.sdk.SdkDexIssue
+import com.merxury.blocker.core.model.sdk.SdkEvidence
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
@@ -68,6 +71,10 @@ sealed interface SdkCodeResult {
         val declaredComponents: Set<String>? = null,
         /** True when this scan included Dalvik call-site and automatic-startup analysis. */
         val startupScanned: Boolean = false,
+        /** Completeness of static DEX inspection for this APK set. */
+        val dexCoverage: SdkDexCoverage = SdkDexCoverage.COMPLETE,
+        /** False when AndroidManifest component declarations could not be read reliably. */
+        val manifestDeclarationsReadable: Boolean = true,
         /** Runtime-verifiable target identity (UID + base/split APK metadata) matching the Extension Pack. */
         val runtimeTargetIdentity: String? = null,
         /** Sorted SHA-256 signing certificate digest string for target reinstall detection. */
@@ -108,8 +115,13 @@ fun interface SdkCodeRepository {
      * when the catalog or APK cannot be read.
      */
     suspend fun scanDexIds(app: InstalledApp): Set<String>? = (scan(app, includeStartup = false) as? SdkCodeResult.Scanned)
-        ?.matches
-        ?.mapTo(LinkedHashSet()) { it.sdkId }
+        ?.takeIf { it.dexCoverage != SdkDexCoverage.UNREADABLE }
+        ?.let { scanned ->
+            val dexIds = scanned.matches
+                .filter { it.evidence == SdkEvidence.CODE }
+                .mapTo(LinkedHashSet()) { it.sdkId }
+            if (scanned.dexCoverage == SdkDexCoverage.PARTIAL && dexIds.isEmpty()) null else dexIds
+        }
 
     /**
      * Returns SDK product IDs already cached for [apps] of [user] under the active SDK catalog
@@ -199,7 +211,7 @@ internal class LocalSdkCodeRepository internal constructor(
                 if (current != null) reserved = current.index.knownComponentClasses
                 throw IOException("SDK catalog changed during scan")
             }
-            if (cacheKey != null) {
+            if (cacheKey != null && evidence.isCacheable()) {
                 if (memoryCached == null) {
                     synchronized(cacheLock) { dexCache[cacheKey] = evidence }
                 }
@@ -216,6 +228,8 @@ internal class LocalSdkCodeRepository internal constructor(
                 reservedComponentClasses = current.index.knownComponentClasses,
                 declaredComponents = if (manifest.declarationsReadable && manifest.declaredRead) manifest.allDeclared else null,
                 startupScanned = includeStartup,
+                dexCoverage = evidence.dexCoverage,
+                manifestDeclarationsReadable = manifest.declarationsReadable,
                 runtimeTargetIdentity = apks.runtimeTargetIdentity,
                 targetSigners = apks.signers.takeIf { it.isNotBlank() },
                 firstInstallTimeMs = apks.firstInstallTimeMs,
@@ -258,7 +272,7 @@ internal class LocalSdkCodeRepository internal constructor(
             if (current == null || current.catalogRevision != snapshot.catalogRevision) {
                 throw IOException("SDK catalog changed during scan")
             }
-            if (cacheKey != null) {
+            if (cacheKey != null && evidence.isCacheable()) {
                 if (memoryCached == null) {
                     synchronized(cacheLock) { dexCache[cacheKey] = evidence }
                 }
@@ -266,7 +280,12 @@ internal class LocalSdkCodeRepository internal constructor(
                     scanCache?.write(app, cacheKey.apkRevision, apkPaths, snapshot.catalogRevision, includeCallers = false, evidence)
                 }
             }
-            matchedIds
+            when {
+                evidence.dexCoverage == SdkDexCoverage.UNREADABLE -> null
+                SdkDexIssue.TRANSIENT_IO_ERROR in evidence.dexIssues -> null
+                evidence.dexCoverage == SdkDexCoverage.PARTIAL && matchedIds.isEmpty() -> null
+                else -> matchedIds
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: PackageManager.NameNotFoundException) {
@@ -317,7 +336,14 @@ internal class LocalSdkCodeRepository internal constructor(
             } else {
                 null
             } ?: continue
-            results[app.key] = snapshot.index.matchedDexIds(evidence.present)
+            if (evidence.dexCoverage == SdkDexCoverage.UNREADABLE ||
+                SdkDexIssue.TRANSIENT_IO_ERROR in evidence.dexIssues
+            ) {
+                continue
+            }
+            val matchedIds = snapshot.index.matchedDexIds(evidence.present)
+            if (evidence.dexCoverage == SdkDexCoverage.PARTIAL && matchedIds.isEmpty()) continue
+            results[app.key] = matchedIds
         }
         results
     }

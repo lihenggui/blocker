@@ -25,6 +25,7 @@ import android.os.Bundle
 import androidx.room.Room
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.SdkSnapshot
+import com.merxury.blocker.core.data.sdkhook.evaluateSdkHookEligibility
 import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
 import com.merxury.blocker.core.database.cache.DeviceUserEntity
 import com.merxury.blocker.core.database.cache.SdkDexScanCacheEntity
@@ -33,7 +34,11 @@ import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
+import com.merxury.blocker.core.model.sdk.SdkDexCoverage
+import com.merxury.blocker.core.model.sdk.SdkDexIssue
 import com.merxury.blocker.core.model.sdk.SdkEvidence
+import com.merxury.blocker.core.model.sdk.SdkHookEligibility
+import com.merxury.blocker.core.model.sdk.SdkHookTargetMode
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
@@ -810,15 +815,15 @@ class SdkCodeRepositoryTest {
                 ),
             )
             val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
-            assertThat(catalog.catalogRevision).isEqualTo("sdk-scanner/4:test")
+            assertThat(catalog.catalogRevision).isEqualTo("sdk-scanner/5:test")
             val installed = info(base.path)
             val apkRev = checkNotNull(packages { installed }.sdkApks(app).revision)
             val pathsJson = "[\"${base.path}\"]"
 
-            // Seed a stale format-3 Room cache row with empty truncation evidence.
+            // Seed a stale format-4 Room cache row with empty truncation evidence.
             val staleFormatJson = """{"present":["class:example.sdk.Init","$entrySignal"],"methods":{"$entrySignal":{"descriptor":"$descriptor","dispatch":"STATIC"}},"hookableSignals":["$entrySignal"],"callers":[],"truncatedTargets":[]}"""
             dao.storeSdkDexScanCache(
-                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, "sdk-scanner/3:test", staleFormatJson),
+                SdkDexScanCacheEntity(app.key.packageName, work.value, true, apkRev, pathsJson, "sdk-scanner/4:test", staleFormatJson),
                 app.versionCode,
                 app.lastUpdateTime,
             )
@@ -837,17 +842,228 @@ class SdkCodeRepositoryTest {
                 }
             }
 
-            // Format-4 scan must bypass the stale format-3 row, rescan, and persist unverifiedSignals.
+            // Format-5 scan must bypass the stale format-4 row, rescan, and persist unverifiedSignals.
             val first = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
             assertThat(dexScans).isEqualTo(1)
             assertThat(first.matches.single().startupMetadataReadable).isFalse()
 
-            // A fresh repository reusing the format-4 Room row preserves startupMetadataReadable = false.
+            // A fresh repository reusing the format-5 Room row preserves startupMetadataReadable = false.
             val cached = newRepository().scan(app, includeStartup = true) as SdkCodeResult.Scanned
             assertThat(dexScans).isEqualTo(1)
             assertThat(cached.matches.single().startupMetadataReadable).isFalse()
         } finally {
             database.close()
         }
+    }
+
+    @Test
+    fun givenOversized106MiBStubDex_whenScanning_thenPreservesExclusiveManifestAndCandidateEligibility() = runTest {
+        val database = Room.inMemoryDatabaseBuilder(context, ComponentCacheDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.componentCacheDao()
+            val cache = RoomSdkDexScanCache(dao)
+            // Build a synthetic 106 MiB deflated classes.dex (tiny on disk, 106 MiB uncompressed size).
+            val oversizedApk = temp.newFile("packed.apk")
+            ZipOutputStream(oversizedApk.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("classes.dex"))
+                val chunk = ByteArray(64 * 1024)
+                val targetBytes = 106L * 1024L * 1024L
+                var written = 0L
+                while (written < targetBytes) {
+                    val toWrite = minOf(chunk.size.toLong(), targetBytes - written).toInt()
+                    zip.write(chunk, 0, toWrite)
+                    written += toWrite
+                }
+                zip.closeEntry()
+            }
+            val app = installedApp("sample.app", work).copy(apkPath = oversizedApk.path)
+            dao.upsertUser(DeviceUserEntity(work.value, "Work", UserKind.WORK_PROFILE, 0, true))
+            dao.upsertApp(app.asEntity())
+
+            val providerDecl = declaration("AdsInitProvider", ComponentType.PROVIDER, "sample.app").copy(
+                id = ComponentId("sample.app", "sample.ads.AdsInitProvider"),
+            )
+            val system = FakeSystem().apply { install(app, providerDecl) }
+            val rule = SdkRule(
+                id = "example.packed.ads",
+                name = "Packed Ads",
+                match = listOf(
+                    SdkMatchClause(
+                        allOf = listOf("class:sample.ads.AdsSdk"),
+                        initialization = listOf(
+                            SdkInitSpec(SdkStartup.EXPLICIT, "method:Lsample/ads/AdsSdk;->init(Landroid/content/Context;)V"),
+                            SdkInitSpec(SdkStartup.AUTOMATIC, "component:provider:sample.ads.AdsInitProvider"),
+                            SdkInitSpec(SdkStartup.AUTOMATIC, "initializer:sample.ads.AdsInitializer"),
+                        ),
+                    ),
+                ),
+                components = listOf("component:provider:sample.ads.AdsInitProvider"),
+            )
+            val catalog = snapshot.copy(index = SdkRuleIndex(listOf(rule)))
+            val installed = info(oversizedApk.path)
+            val repository = LocalSdkCodeRepository(
+                catalog = { catalog },
+                reader = system,
+                io = StandardTestDispatcher(testScheduler),
+                packages = packages { installed },
+                scanCache = cache,
+            )
+
+            val scanned = repository.scan(app, includeStartup = true) as SdkCodeResult.Scanned
+            assertThat(scanned.dexCoverage).isEqualTo(SdkDexCoverage.UNREADABLE)
+            val match = scanned.matches.single()
+            assertThat(match.sdkId).isEqualTo("example.packed.ads")
+            assertThat(match.evidence).isEqualTo(SdkEvidence.EXCLUSIVE_MANIFEST)
+            assertThat(match.startupMetadataReadable).isFalse()
+            assertThat(match.runnableAutomaticProviders).containsExactly("component:provider:sample.ads.AdsInitProvider")
+
+            val eligibility = evaluateSdkHookEligibility(match) as SdkHookEligibility.Supported
+            assertThat(eligibility.verified).isFalse()
+            assertThat(eligibility.groups.single().mode).isEqualTo(SdkHookTargetMode.ANY_PRESENT)
+            assertThat(eligibility.entryPoints).containsExactly(
+                "component:provider:sample.ads.AdsInitProvider",
+                "method:Lsample/ads/AdsSdk;->init(Landroid/content/Context;)V",
+            )
+
+            // Unreadable DEX scan must NOT be persisted in Room or reported as an authoritative empty DEX scan.
+            assertThat(dao.getCachedSdkPackages(work.value, catalog.catalogRevision)).isEmpty()
+            assertThat(repository.scanDexIds(app)).isNull()
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun givenValidBaseDexAndMalformedSplitDex_whenScanning_thenRetainsBaseFactsWithoutLeakingMalformedDex() = runTest {
+        val baseApk = temp.sdkApk(sdkDefinition(type = "Lexample/sdk/Init;"))
+        val malformedSplit = temp.newFile("split_bad.apk")
+        ZipOutputStream(malformedSplit.outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("classes.dex"))
+            // Invalid DEX magic / truncated bytes that dexlib2 rejects.
+            zip.write(byteArrayOf(0x64, 0x65, 0x78, 0x0A, 0x30, 0x33, 0x35, 0x00, 0x01, 0x02))
+            zip.closeEntry()
+        }
+        val rule = SdkRule(
+            id = "example.base",
+            name = "Base SDK",
+            match = listOf(
+                SdkMatchClause(
+                    allOf = listOf("class:example.sdk.Init"),
+                    initialization = listOf(
+                        SdkInitSpec(SdkStartup.EXPLICIT, "method:Lexample/sdk/Init;->start()V"),
+                    ),
+                ),
+            ),
+        )
+        val index = SdkRuleIndex(listOf(rule))
+
+        val facts = scanSdkFacts(listOf(baseApk, malformedSplit), index, includeCallers = true)
+        assertThat(facts.dexCoverage).isEqualTo(SdkDexCoverage.PARTIAL)
+        assertThat(facts.dexIssues).containsExactly(SdkDexIssue.MALFORMED_ENTRY)
+        assertThat(facts.present).contains("class:example.sdk.Init")
+        assertThat(facts.present).contains("method:Lexample/sdk/Init;->start()V")
+
+        // Verify partial coverage sets startupMetadataReadable = false while still deriving ANY_PRESENT eligibility.
+        val app = installedApp("sample.app", work).copy(apkPath = baseApk.path)
+        val installed = info(baseApk.path).apply {
+            applicationInfo?.splitSourceDirs = arrayOf(malformedSplit.path)
+        }
+        val repository = LocalSdkCodeRepository(
+            catalog = { snapshot.copy(index = index) },
+            reader = FakeSystem(),
+            io = StandardTestDispatcher(testScheduler),
+            packages = packages { installed },
+        )
+        val scanned = repository.scan(app, includeStartup = true) as SdkCodeResult.Scanned
+        assertThat(scanned.dexCoverage).isEqualTo(SdkDexCoverage.PARTIAL)
+        val match = scanned.matches.single()
+        assertThat(match.evidence).isEqualTo(SdkEvidence.CODE)
+        assertThat(match.startupMetadataReadable).isFalse()
+        assertThat(evaluateSdkHookEligibility(match)).isEqualTo(
+            SdkHookEligibility.Supported.anyPresent(listOf("method:Lexample/sdk/Init;->start()V")),
+        )
+    }
+
+    @Test
+    fun givenLateFailureMidDex_whenScanning_thenDiscardsEarlierClassFactsFromFailedDexCompletely() = runTest {
+        // Build a valid 2-class DEX: class 1 is a matching SDK class, class 2 has a method body.
+        // Then corrupt class 2's class_data_off in the class_defs table so DexBackedDexFile constructs
+        // cleanly and stages class 1, then throws when inspecting class 2.
+        val validTwoClassApk = temp.sdkApk(
+            sdkDefinition(type = "Lexample/sdk/Poison;"),
+            sdkDefinition(type = "Lexample/sdk/Second;"),
+        )
+        val dexBytes = java.util.zip.ZipFile(validTwoClassApk).use { zip ->
+            zip.getInputStream(zip.getEntry("classes.dex")).readBytes()
+        }
+        val buf = java.nio.ByteBuffer.wrap(dexBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val classDefsSize = buf.getInt(96)
+        val classDefsOff = buf.getInt(100)
+        assertThat(classDefsSize).isEqualTo(2)
+        // Corrupt the second class_def's class_data_off (offset +24 inside 32-byte class_def_item)
+        // to point past the end of the DEX buffer so iterating class 2's methods fails late.
+        buf.putInt(classDefsOff + 32 + 24, dexBytes.size + 4096)
+
+        val corruptedDexApk = temp.newFile("late_corrupt.apk")
+        ZipOutputStream(corruptedDexApk.outputStream()).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry("classes.dex"))
+            zip.write(dexBytes)
+            zip.closeEntry()
+        }
+        val goodSplit = temp.sdkApk(sdkDefinition(type = "Lexample/sdk/Good;"))
+        val index = SdkRuleIndex(
+            listOf(
+                SdkRule(
+                    id = "example.poison",
+                    name = "Poison",
+                    match = listOf(SdkMatchClause(listOf("class:example.sdk.Poison"))),
+                ),
+                SdkRule(
+                    id = "example.good",
+                    name = "Good",
+                    match = listOf(SdkMatchClause(listOf("class:example.sdk.Good"))),
+                ),
+            ),
+        )
+
+        val facts = scanSdkFacts(listOf(corruptedDexApk, goodSplit), index, includeCallers = true)
+        assertThat(facts.dexCoverage).isEqualTo(SdkDexCoverage.PARTIAL)
+        assertThat(facts.dexIssues).containsExactly(SdkDexIssue.MALFORMED_ENTRY)
+        // Class 1 from the failed DEX must leave ZERO residue in facts; goodSplit's class must survive.
+        assertThat(facts.present).doesNotContain("class:example.sdk.Poison")
+        assertThat(facts.present).contains("class:example.sdk.Good")
+    }
+
+    @Test
+    fun givenRepeatedMalformedDexEntries_whenScanningWithTightTotalBudget_thenChargesDeclaredBytesBeforeReading() = runTest {
+        val apk = temp.newFile("budget.apk")
+        ZipOutputStream(apk.outputStream()).use { zip ->
+            for (name in listOf("classes.dex", "classes2.dex", "classes3.dex")) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(ByteArray(1024) { 0x42 })
+                zip.closeEntry()
+            }
+        }
+        val index = SdkRuleIndex(
+            listOf(SdkRule("example.a", name = "A", match = listOf(SdkMatchClause(listOf("class:example.sdk.A"))))),
+        )
+        var opened = 0
+        val facts = scanSdkFactsWithOptions(
+            apks = listOf(apk),
+            index = index,
+            includeCallers = false,
+            options = SdkScanOptions(
+                maxTotalBytes = 2048L,
+                onDexOpen = { _, _, _ -> opened++ },
+            ),
+        )
+        assertThat(opened).isEqualTo(2)
+        assertThat(facts.dexCoverage).isEqualTo(SdkDexCoverage.UNREADABLE)
+        assertThat(facts.dexIssues).containsExactly(
+            SdkDexIssue.MALFORMED_ENTRY,
+            SdkDexIssue.TOTAL_BYTE_BUDGET_EXCEEDED,
+        )
     }
 }

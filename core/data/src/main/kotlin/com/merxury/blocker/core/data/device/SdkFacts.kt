@@ -17,6 +17,9 @@
 package com.merxury.blocker.core.data.device
 
 import com.merxury.blocker.core.model.sdk.SdkCaller
+import com.merxury.blocker.core.model.sdk.SdkDexCoverage
+import com.merxury.blocker.core.model.sdk.SdkDexIssue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.jf.dexlib2.AccessFlags
@@ -25,15 +28,18 @@ import org.jf.dexlib2.dexbacked.DexBackedDexFile
 import org.jf.dexlib2.iface.ClassDef
 import org.jf.dexlib2.iface.instruction.ReferenceInstruction
 import org.jf.dexlib2.iface.reference.MethodReference
+import timber.log.Timber
 import java.io.DataInputStream
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 import kotlin.coroutines.CoroutineContext
 
 private val dexEntry = Regex("classes(?:[2-9]|[1-9][0-9]+)?\\.dex")
 private const val MAX_APKS = 256
-private const val MAX_DEX_BYTES = 32 * 1024 * 1024
+internal const val MAX_DEX_BYTES = 32 * 1024 * 1024
 private const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
 private const val MAX_VERIFICATION_BYTES = MAX_TOTAL_BYTES
 private const val MAX_ENTRIES = 250_000
@@ -53,6 +59,8 @@ internal class SdkFacts {
     val unverifiedSignals = mutableSetOf<String>()
     val callers = mutableMapOf<SdkMethod, MutableSet<SdkCaller>>()
     val truncatedTargets = mutableSetOf<SdkMethod>()
+    var dexCoverage: SdkDexCoverage = SdkDexCoverage.COMPLETE
+    val dexIssues = mutableSetOf<SdkDexIssue>()
 }
 
 internal data class SdkMethod(val descriptor: String, val dispatch: SdkDispatch)
@@ -68,8 +76,20 @@ internal data class SdkScanOptions(
     val maxVerificationBytes: Long = MAX_VERIFICATION_BYTES,
     val maxTruncatedSourceBytes: Long = MAX_TRUNCATED_SOURCE_BYTES,
     val maxTruncatedSourceBytesPerTarget: Long = MAX_TRUNCATED_SOURCE_BYTES_PER_TARGET,
+    val maxDexBytes: Int = MAX_DEX_BYTES,
+    val maxTotalBytes: Long = MAX_TOTAL_BYTES,
     val onDexOpen: (pass: Int, apk: File, dexEntry: String) -> Unit = { _, _, _ -> },
 )
+
+private data class DexEntryKey(val apkIndex: Int, val entryName: String)
+
+private data class DexPassStats(
+    val totalBytes: Long,
+    val parsedDexCount: Int,
+    val skippedDexCount: Int,
+)
+
+private class MalformedDexEntryException(message: String) : Exception(message)
 
 internal suspend fun scanSdkFacts(
     apks: List<File>,
@@ -88,17 +108,29 @@ internal suspend fun scanSdkFactsWithOptions(
     if (index.rules.isEmpty()) return facts
     val context = currentCoroutineContext()
     val scanner = DexScanner(index, facts, includeCallers, options)
-    val pass1Bytes = forEachDex(
+    val skippedEntries = hashSetOf<DexEntryKey>()
+    val pass1 = forEachDex(
         apks = apks,
         pass = 0,
-        maxTotalBytes = MAX_TOTAL_BYTES,
+        maxDexBytes = options.maxDexBytes,
+        maxTotalBytes = options.maxTotalBytes,
+        skippedEntries = skippedEntries,
+        recordSkip = { key, issue ->
+            skippedEntries.add(key)
+            facts.dexIssues.add(issue)
+        },
         context = context,
         onDexOpen = options.onDexOpen,
     ) { dex, apk, entryName ->
-        scanner.inspect(dex, apk.name, entryName, context)
+        scanner.inspectIsolated(dex, apk.name, entryName, context)
     }
-    if (includeCallers) {
-        scanner.verifyPending(apks, pass1Bytes, context)
+    facts.dexCoverage = when {
+        pass1.skippedDexCount == 0 -> SdkDexCoverage.COMPLETE
+        pass1.parsedDexCount > 0 -> SdkDexCoverage.PARTIAL
+        else -> SdkDexCoverage.UNREADABLE
+    }
+    if (includeCallers && pass1.parsedDexCount > 0) {
+        scanner.verifyPending(apks, pass1.totalBytes, skippedEntries, context)
     }
     scanner.finalizeFacts()
     return facts
@@ -107,15 +139,20 @@ internal suspend fun scanSdkFactsWithOptions(
 private fun forEachDex(
     apks: List<File>,
     pass: Int,
+    maxDexBytes: Int,
     maxTotalBytes: Long,
+    skippedEntries: Set<DexEntryKey>,
+    recordSkip: (DexEntryKey, SdkDexIssue) -> Unit,
     context: CoroutineContext,
     onDexOpen: (pass: Int, apk: File, dexEntry: String) -> Unit,
     onDex: (dex: DexBackedDexFile, apk: File, entryName: String) -> Unit,
-): Long {
+): DexPassStats {
     var totalBytes = 0L
     var remaining = maxTotalBytes
     var entries = MAX_ENTRIES
-    for (apk in apks) {
+    var parsedDexCount = 0
+    var skippedDexCount = 0
+    for ((apkIndex, apk) in apks.withIndex()) {
         context.ensureActive()
         ZipFile(apk).use { zip ->
             entries -= zip.size()
@@ -123,25 +160,89 @@ private fun forEachDex(
             val seen = mutableSetOf<String>()
             for (entry in zip.entries()) {
                 context.ensureActive()
-                if (!dexEntry.matches(entry.name)) continue
-                if (!seen.add(entry.name)) throw IOException("Duplicate DEX entry")
+                val entryName = entry.name
+                if (!dexEntry.matches(entryName)) continue
+                val key = DexEntryKey(apkIndex, entryName)
+                if (!seen.add(entryName)) {
+                    recordSkip(key, SdkDexIssue.DUPLICATE_ENTRY)
+                    skippedDexCount++
+                    continue
+                }
+                if (pass > 0 && key in skippedEntries) {
+                    continue
+                }
                 val size = entry.size
-                if (size !in 1L..MAX_DEX_BYTES.toLong() || size > remaining) {
-                    throw IOException("Invalid or oversized DEX")
+                if (size <= 0L) {
+                    recordSkip(key, SdkDexIssue.MALFORMED_ENTRY)
+                    skippedDexCount++
+                    continue
                 }
+                if (size > maxDexBytes.toLong()) {
+                    recordSkip(key, SdkDexIssue.OVERSIZED_ENTRY)
+                    skippedDexCount++
+                    Timber.d("Skipping oversized DEX entry %s/%s (%d bytes > %d)", apk.name, entryName, size, maxDexBytes)
+                    continue
+                }
+                if (size > remaining) {
+                    recordSkip(key, SdkDexIssue.TOTAL_BYTE_BUDGET_EXCEEDED)
+                    skippedDexCount++
+                    Timber.d("Skipping DEX entry %s/%s exceeding total byte budget", apk.name, entryName)
+                    continue
+                }
+                // Charge declared bytes before allocation/decompression so repeated malformed entries
+                // cannot bypass the aggregate byte budget.
                 remaining -= size
-                totalBytes += size
-                val bytes = ByteArray(size.toInt())
-                DataInputStream(zip.getInputStream(entry)).use { input ->
-                    input.readFully(bytes)
-                    if (input.read() != -1) throw IOException("Unexpected DEX size")
+                val parsed = try {
+                    val bytes = ByteArray(size.toInt())
+                    DataInputStream(zip.getInputStream(entry)).use { input ->
+                        input.readFully(bytes)
+                        if (input.read() != -1) {
+                            throw MalformedDexEntryException("Unexpected DEX size for $entryName")
+                        }
+                    }
+                    onDexOpen(pass, apk, entryName)
+                    onDex(DexBackedDexFile(null, bytes), apk, entryName)
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: MalformedDexEntryException) {
+                    Timber.w(e, "Skipping malformed DEX entry %s/%s", apk.name, entryName)
+                    recordSkip(key, SdkDexIssue.MALFORMED_ENTRY)
+                    skippedDexCount++
+                    false
+                } catch (e: EOFException) {
+                    Timber.w(e, "Skipping truncated DEX entry %s/%s", apk.name, entryName)
+                    recordSkip(key, SdkDexIssue.MALFORMED_ENTRY)
+                    skippedDexCount++
+                    false
+                } catch (e: ZipException) {
+                    Timber.w(e, "Skipping corrupt ZIP DEX entry %s/%s", apk.name, entryName)
+                    recordSkip(key, SdkDexIssue.MALFORMED_ENTRY)
+                    skippedDexCount++
+                    false
+                } catch (e: IOException) {
+                    Timber.w(e, "Skipping transiently unreadable DEX entry %s/%s", apk.name, entryName)
+                    recordSkip(key, SdkDexIssue.TRANSIENT_IO_ERROR)
+                    skippedDexCount++
+                    false
+                } catch (e: RuntimeException) {
+                    Timber.w(e, "Skipping malformed DEX entry %s/%s", apk.name, entryName)
+                    recordSkip(key, SdkDexIssue.MALFORMED_ENTRY)
+                    skippedDexCount++
+                    false
                 }
-                onDexOpen(pass, apk, entry.name)
-                onDex(DexBackedDexFile(null, bytes), apk, entry.name)
+                if (parsed) {
+                    totalBytes += size
+                    parsedDexCount++
+                }
             }
         }
     }
-    return totalBytes
+    return DexPassStats(
+        totalBytes = totalBytes,
+        parsedDexCount = parsedDexCount,
+        skippedDexCount = skippedDexCount,
+    )
 }
 
 private class SdkClassHeader(
@@ -154,6 +255,12 @@ private enum class AncestryResult {
     INVALID,
     UNVERIFIED,
 }
+
+private data class StagedVerificationHeader(
+    val type: String,
+    val superclass: String?,
+    val isInterface: Boolean,
+)
 
 internal class TrackedClass(
     val type: String,
@@ -207,14 +314,73 @@ private class DexScanner(
         null
     }
 
-    fun inspect(dex: DexBackedDexFile, apk: String, name: String, context: CoroutineContext) {
+    /**
+     * Performs a zero-mutation structural pre-validation of all DEX structures that [inspect]
+     * reads before mutating any scanner or [SdkFacts] state. Any malformed class/method/bytecode
+     * entry aborts during pre-validation with zero residue and zero extra heap staging.
+     */
+    fun inspectIsolated(dex: DexBackedDexFile, apk: String, name: String, context: CoroutineContext) {
         val hasSdkType = dex.typeSection.any { it in owners || it in index }
         if (!hasSdkType && !includeCallers) return
         val referencesSdk = includeCallers && hasSdkType &&
             dex.methodSection.any { it.definingClass in owners && it.descriptor() in index }
+        validateDexReadable(dex, referencesSdk, context)
         for (cls in dex.classes) {
             context.ensureActive()
             inspectClass(cls, apk, name, referencesSdk, context)
+        }
+    }
+
+    private fun validateDexReadable(
+        dex: DexBackedDexFile,
+        referencesSdk: Boolean,
+        context: CoroutineContext,
+    ) {
+        for (cls in dex.classes) {
+            context.ensureActive()
+            val type = cls.type
+            val accessFlags = cls.accessFlags
+            cls.superclass
+            val isSdkClass = type in index || type in owners
+            if (isSdkClass && (type in owners || (includeCallers && type in providers)) && AccessFlags.PUBLIC.isSet(accessFlags)) {
+                for (method in cls.methods) {
+                    method.definingClass
+                    method.accessFlags
+                    method.name
+                    method.parameterTypes.forEach { it.length }
+                    method.returnType.length
+                }
+            }
+            if (referencesSdk) {
+                cls.interfaces.forEach { it.length }
+                for (method in cls.methods) {
+                    context.ensureActive()
+                    val body = method.implementation ?: continue
+                    var instructions = 0
+                    for (instruction in body.instructions) {
+                        if (++instructions % 256 == 0) context.ensureActive()
+                        when (instruction.opcode) {
+                            Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE,
+                            Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE,
+                            Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE,
+                            Opcode.INVOKE_SUPER, Opcode.INVOKE_SUPER_RANGE,
+                            -> {
+                                val target = (instruction as ReferenceInstruction).reference as MethodReference
+                                target.definingClass
+                                target.name
+                                target.parameterTypes.forEach { it.length }
+                                target.returnType.length
+                                method.definingClass
+                                method.name
+                                method.parameterTypes.forEach { it.length }
+                                method.returnType.length
+                            }
+
+                            else -> Unit
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -272,7 +438,12 @@ private class DexScanner(
         previousDefinitions?.add(type)
     }
 
-    fun verifyPending(apks: List<File>, pass1Bytes: Long, context: CoroutineContext) {
+    fun verifyPending(
+        apks: List<File>,
+        pass1Bytes: Long,
+        skippedEntries: MutableSet<DexEntryKey>,
+        context: CoroutineContext,
+    ) {
         pruneOrphanedVerificationRequests()
         var verificationBytesUsed = 0L
         var round = 0
@@ -293,16 +464,29 @@ private class DexScanner(
                     tracked.isInterface = false
                 }
             }
-            val roundBytes = forEachDex(
+            val roundStats = forEachDex(
                 apks = apks,
                 pass = round,
-                maxTotalBytes = minOf(MAX_TOTAL_BYTES, remainingBudget),
+                maxDexBytes = options.maxDexBytes,
+                maxTotalBytes = minOf(options.maxTotalBytes, remainingBudget),
+                skippedEntries = skippedEntries,
+                recordSkip = { key, issue ->
+                    skippedEntries.add(key)
+                    facts.dexIssues.add(issue)
+                    if (facts.dexCoverage == SdkDexCoverage.COMPLETE) {
+                        facts.dexCoverage = SdkDexCoverage.PARTIAL
+                    }
+                },
                 context = context,
                 onDexOpen = options.onDexOpen,
             ) { dex, _, _ ->
-                verifyDexHeaders(dex, targets, context)
+                verifyDexHeadersIsolated(dex, targets, context)
             }
-            verificationBytesUsed += roundBytes
+            verificationBytesUsed += roundStats.totalBytes
+            if (roundStats.skippedDexCount > 0) {
+                // Keep targets unverified when a verification pass skipped an entry so callers/providers fail closed.
+                break
+            }
             for (target in targets) {
                 trackedDefinitions[target]?.countVerified = true
             }
@@ -359,20 +543,34 @@ private class DexScanner(
         return live
     }
 
-    private fun verifyDexHeaders(dex: DexBackedDexFile, targets: Set<String>, context: CoroutineContext) {
+    private fun verifyDexHeadersIsolated(
+        dex: DexBackedDexFile,
+        targets: Set<String>,
+        context: CoroutineContext,
+    ) {
+        val staged = ArrayList<StagedVerificationHeader>()
         for (cls in dex.classes) {
             context.ensureActive()
             val type = cls.type
             if (type !in targets) continue
-            val tracked = trackedDefinitions[type] ?: continue
+            staged.add(
+                StagedVerificationHeader(
+                    type = type,
+                    superclass = cls.superclass,
+                    isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags),
+                ),
+            )
+        }
+        for (header in staged) {
+            val tracked = trackedDefinitions[header.type] ?: continue
             tracked.recordDefinition()
             if (tracked.isDuplicate) {
                 tracked.resolved = false
                 tracked.superclass = null
                 tracked.isInterface = false
             } else if (tracked.needAncestry) {
-                tracked.superclass = cls.superclass
-                tracked.isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags)
+                tracked.superclass = header.superclass
+                tracked.isInterface = header.isInterface
                 tracked.resolved = true
             }
         }

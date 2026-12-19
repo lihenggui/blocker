@@ -175,9 +175,9 @@ private fun MatchedRuleList(
     modifier: Modifier = Modifier,
 ) {
     val showScopeBanner = sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
-        rules.any { it.hookSupported }
-    val controllableRules = rules.filter { it.isControllable }
-    val detectedOnlyRules = rules.filterNot { it.isControllable }
+        rules.any { it.hookSupported || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
+    val controllableRules = rules.filter { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
+    val detectedOnlyRules = rules.filterNot { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val collapseDetectedOnly = controllableRules.isNotEmpty() && detectedOnlyRules.isNotEmpty()
     val visibleItemsEstimate = controllableRules.size +
         (if (collapseDetectedOnly) 1 else 0) +
@@ -276,7 +276,7 @@ private fun LazyListScope.sdkRuleItems(
     val hasExclusive = rule.rows.isNotEmpty()
     val hasShared = rule.sharedRows.isNotEmpty()
     val sdkId = rule.sdkId
-    val hasHook = rule.hookSupported && sdkId != null
+    val hasHook = sdkId != null && (rule.hookSupported || sdkId in sdkHook.blockedSdkIds)
     val expandable = hasExclusive || hasShared || hasHook
     val expandedNow = expandable && isExpanded
 
