@@ -24,8 +24,9 @@
         android:name=".SdkHookExtensionApplication"
         android:allowBackup="false"
         android:description="@string/extension_description"
-        android:icon="@drawable/ic_extension"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/extension_app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true">
 
         <provider
