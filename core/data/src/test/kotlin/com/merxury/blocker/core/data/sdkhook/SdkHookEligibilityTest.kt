@@ -65,19 +65,8 @@ class SdkHookEligibilityTest {
     }
 
     @Test
-    fun givenAnyNonConcreteOrNonVoidOrInitializerEntry_whenEvaluating_thenReturnsUnsupported() {
-        val nonConcrete = matchWith(
-            initialization = listOf(
-                SdkInitialization(
-                    route = SdkStartup.EXPLICIT,
-                    entryPoint = SdkEntryPoint.InstanceMethod("Lcom/example/ads/Client;->start()V"),
-                    concrete = false,
-                ),
-            ),
-        )
-        assertThat(evaluateSdkHookEligibility(nonConcrete)).isEqualTo(SdkHookEligibility.Unsupported)
-
-        val mixedWithNonVoid = matchWith(
+    fun givenConcreteBooleanMethodAndInitializer_whenEvaluating_thenReturnsSupported() {
+        val mixedWithBoolean = matchWith(
             initialization = listOf(
                 SdkInitialization(
                     route = SdkStartup.EXPLICIT,
@@ -89,12 +78,6 @@ class SdkHookEligibilityTest {
                     entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/ads/AdsSdk;->initWithResult()Z"),
                     concrete = true,
                 ),
-            ),
-        )
-        assertThat(evaluateSdkHookEligibility(mixedWithNonVoid)).isEqualTo(SdkHookEligibility.Unsupported)
-
-        val withInitializer = matchWith(
-            initialization = listOf(
                 SdkInitialization(
                     route = SdkStartup.AUTOMATIC,
                     entryPoint = SdkEntryPoint.Initializer("com.example.ads.AdsInitializer"),
@@ -102,7 +85,45 @@ class SdkHookEligibilityTest {
                 ),
             ),
         )
-        assertThat(evaluateSdkHookEligibility(withInitializer)).isEqualTo(SdkHookEligibility.Unsupported)
+        assertThat(evaluateSdkHookEligibility(mixedWithBoolean)).isEqualTo(
+            SdkHookEligibility.Supported(
+                entryPoints = listOf(
+                    "initializer:com.example.ads.AdsInitializer",
+                    "method:Lcom/example/ads/AdsSdk;->init()V",
+                    "method:Lcom/example/ads/AdsSdk;->initWithResult()Z",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun givenAnyNonConcreteOrObjectReturnEntry_whenEvaluating_thenReturnsUnsupported() {
+        val nonConcrete = matchWith(
+            initialization = listOf(
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.InstanceMethod("Lcom/example/ads/Client;->start()V"),
+                    concrete = false,
+                ),
+            ),
+        )
+        assertThat(evaluateSdkHookEligibility(nonConcrete)).isEqualTo(SdkHookEligibility.Unsupported)
+
+        val mixedWithObjectReturn = matchWith(
+            initialization = listOf(
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/ads/AdsSdk;->init()V"),
+                    concrete = true,
+                ),
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/ads/AdsSdk;->initWithObject()Ljava/lang/Object;"),
+                    concrete = true,
+                ),
+            ),
+        )
+        assertThat(evaluateSdkHookEligibility(mixedWithObjectReturn)).isEqualTo(SdkHookEligibility.Unsupported)
     }
 
     @Test

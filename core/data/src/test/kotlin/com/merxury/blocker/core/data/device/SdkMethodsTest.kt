@@ -313,8 +313,8 @@ class SdkMethodsTest {
 
         // Static concrete public method -> concrete = true
         assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0009)), Opcode.INVOKE_STATIC)).isTrue()
-        // Open (non-final) virtual method on non-final class -> concrete = false
-        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0001)), Opcode.INVOKE_VIRTUAL)).isFalse()
+        // Open (non-final) concrete virtual method on non-final class -> concrete = true
+        assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0001)), Opcode.INVOKE_VIRTUAL)).isTrue()
         // Final instance method on non-final class -> concrete = true
         assertThat(concreteFlag(temp.sdkApk(sdkDefinition(access = 0x0011)), Opcode.INVOKE_VIRTUAL)).isTrue()
         // Instance method on final class -> concrete = true

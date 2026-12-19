@@ -110,7 +110,12 @@ data class MatchedRule(
     val metadataReadable: Boolean = true,
     val sdkId: String? = null,
     val hookSupported: Boolean = false,
-)
+    val category: String? = null,
+) {
+    /** True when the user can toggle at least one component or block SDK initialization. */
+    val isControllable: Boolean
+        get() = rows.isNotEmpty() || sharedRows.isNotEmpty() || hookSupported
+}
 
 /** On-demand guidance dialog shown when toggling an SDK switch cannot apply yet. */
 enum class SdkHookDialog {

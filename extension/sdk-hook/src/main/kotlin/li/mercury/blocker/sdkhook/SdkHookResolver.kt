@@ -17,6 +17,7 @@
 package li.mercury.blocker.sdkhook
 
 import android.content.ContentProvider
+import android.content.Context
 import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
 import com.merxury.blocker.core.sdkhook.contract.HookReturnStrategy
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
@@ -85,6 +86,7 @@ internal fun resolveSingleSdk(
         val target = when (parsed) {
             is ParsedEntryPoint.Method -> resolveMethod(raw, parsed, classLoader)
             is ParsedEntryPoint.Provider -> resolveProvider(raw, parsed.className, classLoader)
+            is ParsedEntryPoint.Initializer -> resolveInitializer(raw, parsed.className, classLoader)
         } ?: return null
         resolved += target
     }
@@ -98,7 +100,6 @@ private fun resolveMethod(
 ): ResolvedHookTarget? {
     val strategy = methodReturnStrategy(parsed.descriptor.returnDescriptor) ?: return null
     val clazz = loadOwnedNonInterfaceClass(parsed.descriptor.ownerClassName, classLoader) ?: return null
-    val classIsFinal = Modifier.isFinal(clazz.modifiers)
     val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
         Modifier.isPublic(candidate.modifiers) &&
             !candidate.isSynthetic &&
@@ -106,15 +107,46 @@ private fun resolveMethod(
             !Modifier.isAbstract(candidate.modifiers) &&
             !Modifier.isNative(candidate.modifiers) &&
             Modifier.isStatic(candidate.modifiers) == parsed.isStatic &&
-            (parsed.isStatic || classIsFinal || Modifier.isFinal(candidate.modifiers)) &&
             candidate.name == parsed.descriptor.methodName &&
             candidate.returnType.toJvmDescriptor() == parsed.descriptor.returnDescriptor &&
             candidate.parameterTypes.matchesDescriptors(parsed.descriptor.parameterDescriptors)
     } ?: return null
+    val replacement = when (strategy) {
+        HookReturnStrategy.VOID -> null
+        HookReturnStrategy.BOOLEAN_FALSE -> java.lang.Boolean.FALSE
+        HookReturnStrategy.PROVIDER_FALSE, HookReturnStrategy.INITIALIZER_NULL -> return null
+    }
     return ResolvedHookTarget(
         entryPoint = raw,
         method = method,
         strategy = strategy,
+        replacementValue = replacement,
+    )
+}
+
+private fun resolveInitializer(
+    raw: String,
+    className: String,
+    classLoader: ClassLoader,
+): ResolvedHookTarget? {
+    val clazz = loadOwnedNonInterfaceClass(className, classLoader) ?: return null
+    if (Modifier.isAbstract(clazz.modifiers)) return null
+    val method = safeDeclaredMethods(clazz).firstOrNull { candidate ->
+        Modifier.isPublic(candidate.modifiers) &&
+            !candidate.isSynthetic &&
+            !candidate.isBridge &&
+            !Modifier.isAbstract(candidate.modifiers) &&
+            !Modifier.isNative(candidate.modifiers) &&
+            !Modifier.isStatic(candidate.modifiers) &&
+            candidate.name == "create" &&
+            candidate.parameterTypes.size == 1 &&
+            candidate.parameterTypes[0] == Context::class.java &&
+            !candidate.returnType.isPrimitive
+    } ?: return null
+    return ResolvedHookTarget(
+        entryPoint = raw,
+        method = method,
+        strategy = HookReturnStrategy.INITIALIZER_NULL,
         replacementValue = null,
     )
 }

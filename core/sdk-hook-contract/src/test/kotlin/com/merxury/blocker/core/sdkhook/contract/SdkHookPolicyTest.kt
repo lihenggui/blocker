@@ -52,14 +52,30 @@ class SdkHookPolicyTest {
 
         val provider = parseHookableEntryPoint("component:provider:com.example.ads.AdsInitProvider")
         assertThat(provider).isEqualTo(ParsedEntryPoint.Provider("com.example.ads.AdsInitProvider"))
+
+        val boolMethod = parseHookableEntryPoint("method:Lcom/example/ads/AdsSdk;->init()Z")
+        assertThat(boolMethod).isEqualTo(
+            ParsedEntryPoint.Method(
+                descriptor = ParsedMethodDescriptor(
+                    ownerClassName = "com.example.ads.AdsSdk",
+                    methodName = "init",
+                    parameterDescriptors = emptyList(),
+                    returnDescriptor = "Z",
+                ),
+                isStatic = true,
+            ),
+        )
+
+        val initializer = parseHookableEntryPoint("initializer:com.example.ads.AdsInitializer")
+        assertThat(initializer).isEqualTo(ParsedEntryPoint.Initializer("com.example.ads.AdsInitializer"))
     }
 
     @Test
     fun givenUnsafeOrDisallowedEntries_whenParsed_thenRejectsThem() {
         val rejected = listOf(
-            "method:Lcom/example/ads/AdsSdk;->init()Z",
             "method:Lcom/example/ads/AdsSdk;->init()Lkotlin/Unit;",
             "method:Lcom/example/ads/AdsSdk;->init()Ljava/lang/Object;",
+            "method:Lcom/example/ads/AdsSdk;->init()I",
             "method:Lcom/example/ads/AdsSdk;-><init>()V",
             "method:Lcom/example/ads/AdsSdk;-><clinit>()V",
             "method:Landroid/app/Application;->onCreate()V",
@@ -67,7 +83,7 @@ class SdkHookPolicyTest {
             "method:Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V",
             "component:provider:androidx.startup.InitializationProvider",
             "component:provider:android.content.ContentProvider",
-            "initializer:com.example.ads.AdsInitializer",
+            "initializer:androidx.work.WorkManagerInitializer",
             "constructor:Lcom/example/ads/AdsSdk;-><init>()V",
             "not-a-valid-entry",
         )

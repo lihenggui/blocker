@@ -53,10 +53,12 @@ private val strictPolicyJson = Json {
     explicitNulls = false
 }
 
-/** Return-value strategy used when suppressing a Phase 4 SDK initialization entry point. */
+/** Return-value strategy used when suppressing an SDK initialization entry point. */
 enum class HookReturnStrategy {
     VOID,
+    BOOLEAN_FALSE,
     PROVIDER_FALSE,
+    INITIALIZER_NULL,
 }
 
 /** Parsed representation of a catalog JVM method descriptor (`Lcom/foo/Bar;->init(I)V`). */
@@ -67,10 +69,11 @@ data class ParsedMethodDescriptor(
     val returnDescriptor: String,
 )
 
-/** Parsed representation of a Phase 4 hookable catalog entry-point string. */
+/** Parsed representation of a hookable catalog entry-point string. */
 sealed interface ParsedEntryPoint {
     data class Method(val descriptor: ParsedMethodDescriptor, val isStatic: Boolean) : ParsedEntryPoint
     data class Provider(val className: String) : ParsedEntryPoint
+    data class Initializer(val className: String) : ParsedEntryPoint
 }
 
 /** One blocked SDK product and its validated initialization entry points inside a target package. */
@@ -155,20 +158,21 @@ private fun parseParameterList(raw: String): List<String>? {
 }
 
 /**
- * Conservative Phase 4 return strategy for explicit/deferred method entry points.
- * Accepts JVM `void` (including Kotlin `Unit` compiled to `V`) only.
+ * Return strategy for explicit/deferred method entry points.
+ * Accepts JVM `void` (`V`, including Kotlin `Unit`) and `boolean` (`Z`, returning `false`).
  */
 fun methodReturnStrategy(returnDescriptor: String): HookReturnStrategy? = when (returnDescriptor) {
     "V" -> HookReturnStrategy.VOID
+    "Z" -> HookReturnStrategy.BOOLEAN_FALSE
     else -> null
 }
 
 /**
- * Parses a canonical Phase 4 hookable entry-point string.
+ * Parses a canonical hookable entry-point string.
  *
- * Accepts concrete `method:` / `instance:` entries returning `V` and concrete `component:provider:`
- * entries owned by non-platform SDK `ContentProvider` subclasses. Generic AndroidX Startup
- * `initializer:` entries and non-void methods are intentionally excluded in Phase 4.
+ * Accepts concrete `method:` / `instance:` entries returning `V` or `Z`, concrete
+ * `component:provider:` entries owned by non-platform SDK `ContentProvider` subclasses, and
+ * concrete `initializer:` entries owned by non-platform AndroidX Startup `Initializer` classes.
  */
 fun parseHookableEntryPoint(raw: String): ParsedEntryPoint? {
     if (raw.length > SdkHookContract.MAX_ENTRY_POINT_LENGTH) return null
@@ -184,6 +188,10 @@ fun parseHookableEntryPoint(raw: String): ParsedEntryPoint? {
         raw.startsWith("component:provider:") -> raw.removePrefix("component:provider:")
             .takeIf(::isAllowedSdkOwnerClass)
             ?.let(ParsedEntryPoint::Provider)
+
+        raw.startsWith("initializer:") -> raw.removePrefix("initializer:")
+            .takeIf(::isAllowedSdkOwnerClass)
+            ?.let(ParsedEntryPoint::Initializer)
 
         else -> null
     }

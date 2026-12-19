@@ -17,6 +17,7 @@
 package com.merxury.blocker.core.data.device
 
 import com.merxury.blocker.core.model.sdk.SdkInitSpec
+import com.merxury.blocker.core.model.sdk.SdkLocalizedText
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
@@ -25,6 +26,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
@@ -55,6 +57,13 @@ internal data class SdkRuleSummary(
     val id: String,
     val ruleId: Int?,
     val name: String?,
+    val category: String? = null,
+    val capabilities: List<String> = emptyList(),
+    val icon: String? = null,
+    val website: String? = null,
+    val i18n: Map<String, SdkLocalizedText> = emptyMap(),
+    val hasInitControl: Boolean = false,
+    val declaredComponentCount: Int = 0,
 )
 
 /** Keeps the DEX lookup keys in memory and decodes only rules that could match the app. */
@@ -223,7 +232,20 @@ internal class SdkRuleIndex private constructor(
             }
             buffer.reset()
             Json.encodeToStream(rule, buffer)
-            summaries.add(SdkRuleSummary(id = rule.id, ruleId = rule.ruleId, name = rule.name))
+            summaries.add(
+                SdkRuleSummary(
+                    id = rule.id,
+                    ruleId = rule.ruleId,
+                    name = rule.name,
+                    category = rule.category,
+                    capabilities = rule.capabilities,
+                    icon = rule.icon,
+                    website = rule.website,
+                    i18n = rule.i18n,
+                    hasInitControl = rule.match.any { it.initialization.isNotEmpty() },
+                    declaredComponentCount = rule.components.size + rule.sharedComponents.size,
+                ),
+            )
             records.add(buffer.toByteArray())
         }
 
@@ -314,16 +336,22 @@ internal class SdkRuleIndex private constructor(
 
     /**
      * Streaming decoder for [SdkRule] that forbids explicit JSON `null` values on optional fields
-     * (`ruleId`, `name`, `components`, `sharedComponents`) in accordance with schema/v2.md.
+     * in accordance with schema/v2.md.
      */
     private object StrictSdkRuleDecoder : KSerializer<SdkRule> {
         private val stringList = ListSerializer(String.serializer())
+        private val i18nMap = MapSerializer(String.serializer(), StrictLocalizedTextDecoder)
         private val clauseList = ListSerializer(StrictClauseDecoder)
 
         override val descriptor: SerialDescriptor = buildClassSerialDescriptor("SdkRule") {
             element("id", String.serializer().descriptor)
             element("ruleId", Int.serializer().descriptor, isOptional = true)
             element("name", String.serializer().descriptor, isOptional = true)
+            element("category", String.serializer().descriptor, isOptional = true)
+            element("capabilities", stringList.descriptor, isOptional = true)
+            element("icon", String.serializer().descriptor, isOptional = true)
+            element("website", String.serializer().descriptor, isOptional = true)
+            element("i18n", i18nMap.descriptor, isOptional = true)
             element("match", clauseList.descriptor)
             element("components", stringList.descriptor, isOptional = true)
             element("sharedComponents", stringList.descriptor, isOptional = true)
@@ -335,9 +363,16 @@ internal class SdkRuleIndex private constructor(
             var id: String? = null
             var ruleId: Int? = null
             var name: String? = null
+            var category: String? = null
+            var capabilities: List<String> = emptyList()
+            var icon: String? = null
+            var website: String? = null
+            var i18n: Map<String, SdkLocalizedText> = emptyMap()
             var match: List<SdkMatchClause>? = null
             var components: List<String> = emptyList()
             var sharedComponents: List<String> = emptyList()
+            var sawCapabilities = false
+            var sawI18n = false
             var sawComponents = false
             var sawSharedComponents = false
             while (true) {
@@ -366,21 +401,53 @@ internal class SdkRuleIndex private constructor(
                     }
 
                     3 -> {
-                        if (match != null) throw SerializationException("Duplicate match")
-                        match = decodeSerializableElement(descriptor, 3, clauseList)
+                        if (category != null) throw SerializationException("Duplicate category")
+                        category = decodeStringElement(descriptor, 3)
+                        if (category.isBlank()) throw SerializationException("category must not be blank")
                     }
 
                     4 -> {
-                        if (sawComponents) throw SerializationException("Duplicate components")
-                        sawComponents = true
-                        components = decodeSerializableElement(descriptor, 4, stringList)
-                        if (components.isEmpty()) throw SerializationException("components must be omitted when empty")
+                        if (sawCapabilities) throw SerializationException("Duplicate capabilities")
+                        sawCapabilities = true
+                        capabilities = decodeSerializableElement(descriptor, 4, stringList)
+                        if (capabilities.isEmpty()) throw SerializationException("capabilities must be omitted when empty")
                     }
 
                     5 -> {
+                        if (icon != null) throw SerializationException("Duplicate icon")
+                        icon = decodeStringElement(descriptor, 5)
+                        if (icon.isBlank()) throw SerializationException("icon must not be blank")
+                    }
+
+                    6 -> {
+                        if (website != null) throw SerializationException("Duplicate website")
+                        website = decodeStringElement(descriptor, 6)
+                        if (website.isBlank()) throw SerializationException("website must not be blank")
+                    }
+
+                    7 -> {
+                        if (sawI18n) throw SerializationException("Duplicate i18n")
+                        sawI18n = true
+                        i18n = decodeSerializableElement(descriptor, 7, i18nMap)
+                        if (i18n.isEmpty()) throw SerializationException("i18n must be omitted when empty")
+                    }
+
+                    8 -> {
+                        if (match != null) throw SerializationException("Duplicate match")
+                        match = decodeSerializableElement(descriptor, 8, clauseList)
+                    }
+
+                    9 -> {
+                        if (sawComponents) throw SerializationException("Duplicate components")
+                        sawComponents = true
+                        components = decodeSerializableElement(descriptor, 9, stringList)
+                        if (components.isEmpty()) throw SerializationException("components must be omitted when empty")
+                    }
+
+                    10 -> {
                         if (sawSharedComponents) throw SerializationException("Duplicate sharedComponents")
                         sawSharedComponents = true
-                        sharedComponents = decodeSerializableElement(descriptor, 5, stringList)
+                        sharedComponents = decodeSerializableElement(descriptor, 10, stringList)
                         if (sharedComponents.isEmpty()) {
                             throw SerializationException("sharedComponents must be omitted when empty")
                         }
@@ -393,10 +460,54 @@ internal class SdkRuleIndex private constructor(
                 id = id ?: throw SerializationException("Missing id"),
                 ruleId = ruleId,
                 name = name,
+                category = category,
+                capabilities = capabilities,
+                icon = icon,
+                website = website,
+                i18n = i18n,
                 match = match ?: throw SerializationException("Missing match"),
                 components = components,
                 sharedComponents = sharedComponents,
             )
+        }
+    }
+
+    private object StrictLocalizedTextDecoder : KSerializer<SdkLocalizedText> {
+        override val descriptor: SerialDescriptor = buildClassSerialDescriptor("SdkLocalizedText") {
+            element("name", String.serializer().descriptor, isOptional = true)
+            element("company", String.serializer().descriptor, isOptional = true)
+            element("description", String.serializer().descriptor, isOptional = true)
+        }
+
+        override fun serialize(encoder: Encoder, value: SdkLocalizedText): Unit = error("Decode only")
+
+        override fun deserialize(decoder: Decoder): SdkLocalizedText = decoder.decodeStructure(descriptor) {
+            var name: String? = null
+            var company: String? = null
+            var description: String? = null
+            while (true) {
+                when (val idx = decodeElementIndex(descriptor)) {
+                    CompositeDecoder.DECODE_DONE -> break
+
+                    0 -> {
+                        if (name != null) throw SerializationException("Duplicate i18n.name")
+                        name = decodeStringElement(descriptor, 0)
+                    }
+
+                    1 -> {
+                        if (company != null) throw SerializationException("Duplicate i18n.company")
+                        company = decodeStringElement(descriptor, 1)
+                    }
+
+                    2 -> {
+                        if (description != null) throw SerializationException("Duplicate i18n.description")
+                        description = decodeStringElement(descriptor, 2)
+                    }
+
+                    else -> throw SerializationException("Unexpected SdkLocalizedText field index $idx")
+                }
+            }
+            SdkLocalizedText(name = name, company = company, description = description)
         }
     }
 

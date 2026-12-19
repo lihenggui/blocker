@@ -34,6 +34,8 @@ import com.merxury.blocker.core.designsystem.component.BlockerBodyLargeText
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.model.data.legacyGeneralRuleId
+import com.merxury.blocker.core.ui.rule.sdkCapabilityLabelRes
+import com.merxury.blocker.core.ui.rule.sdkCategoryLabelRes
 import dev.jeziellago.compose.markdowntext.MarkdownText
 import com.merxury.blocker.feature.ruledetail.api.R.string as ruledetailString
 
@@ -49,35 +51,75 @@ fun RuleDescription(
             .padding(16.dp)
             .testTag("ruleDetail:description"),
     ) {
-        MarkdownText(
-            modifier = Modifier.padding(vertical = 6.dp),
-            markdown = if (rule.description.isNullOrBlank()) {
-                stringResource(id = ruledetailString.feature_ruledetail_api_no_description)
-            } else {
-                rule.description.orEmpty()
-            },
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-            ),
-            linkColor = MaterialTheme.colorScheme.tertiary,
-            isTextSelectable = true,
-        )
-        InfoItemHeading(
-            heading = stringResource(id = ruledetailString.feature_ruledetail_api_safe_to_block),
-            description = listOf(
-                when (rule.safeToBlock) {
-                    null -> stringResource(id = ruledetailString.feature_ruledetail_api_unknown)
-                    true -> stringResource(id = ruledetailString.feature_ruledetail_api_yes)
-                    false -> stringResource(id = ruledetailString.feature_ruledetail_api_no)
+        val categoryLabel = sdkCategoryLabelRes(rule.category)?.let { stringResource(it) }
+        val capabilityLabels = rule.capabilities
+            .mapNotNull { sdkCapabilityLabelRes(it)?.let { res -> stringResource(res) } }
+            .distinct()
+        if (!rule.description.isNullOrBlank() || (categoryLabel == null && capabilityLabels.isEmpty())) {
+            MarkdownText(
+                modifier = Modifier.padding(vertical = 6.dp),
+                markdown = if (rule.description.isNullOrBlank()) {
+                    stringResource(id = ruledetailString.feature_ruledetail_api_no_description)
+                } else {
+                    rule.description.orEmpty()
                 },
-            ),
-        )
-        InfoItemHeading(
-            heading = stringResource(id = ruledetailString.feature_ruledetail_api_side_effect),
-            description = listOf(
-                rule.sideEffect ?: stringResource(id = ruledetailString.feature_ruledetail_api_unknown),
-            ),
-        )
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                linkColor = MaterialTheme.colorScheme.tertiary,
+                isTextSelectable = true,
+            )
+        }
+        if (categoryLabel != null) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_category),
+                description = listOf(categoryLabel),
+            )
+        }
+        if (capabilityLabels.isNotEmpty()) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_capabilities),
+                description = listOf(capabilityLabels.joinToString(", ")),
+            )
+        }
+        if (rule.hasInitControl) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_init_control),
+                description = listOf(stringResource(id = ruledetailString.feature_ruledetail_api_init_control_supported)),
+            )
+        }
+        if (rule.declaredComponentCount > 0) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_declared_components),
+                description = listOf(rule.declaredComponentCount.toString()),
+            )
+        }
+        if (!rule.website.isNullOrBlank()) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_website),
+                description = listOf(rule.website),
+            )
+        }
+        if (rule.safeToBlock != null || rule.legacyRuleId != null) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_safe_to_block),
+                description = listOf(
+                    when (rule.safeToBlock) {
+                        null -> stringResource(id = ruledetailString.feature_ruledetail_api_unknown)
+                        true -> stringResource(id = ruledetailString.feature_ruledetail_api_yes)
+                        false -> stringResource(id = ruledetailString.feature_ruledetail_api_no)
+                    },
+                ),
+            )
+        }
+        if (!rule.sideEffect.isNullOrBlank() || rule.legacyRuleId != null) {
+            InfoItemHeading(
+                heading = stringResource(id = ruledetailString.feature_ruledetail_api_side_effect),
+                description = listOf(
+                    rule.sideEffect ?: stringResource(id = ruledetailString.feature_ruledetail_api_unknown),
+                ),
+            )
+        }
         if (rule.searchKeyword.isNotEmpty()) {
             InfoItemHeading(
                 heading = stringResource(id = ruledetailString.feature_ruledetail_api_keywords),

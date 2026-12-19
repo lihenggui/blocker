@@ -203,7 +203,6 @@ private class DexScanner(
 
     private fun collectMethods(cls: ClassDef) {
         val isInterface = AccessFlags.INTERFACE.isSet(cls.accessFlags)
-        val classIsFinal = AccessFlags.FINAL.isSet(cls.accessFlags)
         val instanceDispatch = if (isInterface) SdkDispatch.INTERFACE else SdkDispatch.VIRTUAL
         for (method in cls.methods) {
             if (method.definingClass != cls.type || !AccessFlags.PUBLIC.isSet(method.accessFlags)) continue
@@ -218,7 +217,7 @@ private class DexScanner(
                 !AccessFlags.NATIVE.isSet(method.accessFlags) &&
                 !AccessFlags.SYNTHETIC.isSet(method.accessFlags) &&
                 !AccessFlags.BRIDGE.isSet(method.accessFlags)
-            if (concreteMethod && (static || classIsFinal || AccessFlags.FINAL.isSet(method.accessFlags))) {
+            if (concreteMethod) {
                 facts.hookableSignals.add(signal)
             }
         }

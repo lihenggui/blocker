@@ -31,4 +31,10 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Most matched</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Most blocked</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Most enabled</string>
+    <string name="feature_ruledetail_api_category">Category</string>
+    <string name="feature_ruledetail_api_capabilities">Verified capabilities</string>
+    <string name="feature_ruledetail_api_init_control">Initialization control</string>
+    <string name="feature_ruledetail_api_init_control_supported">Supported with Blocker Extension Pack</string>
+    <string name="feature_ruledetail_api_declared_components">Declared components</string>
+    <string name="feature_ruledetail_api_website">Website</string>
 </resources>

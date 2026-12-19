@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bedtime
@@ -61,7 +62,9 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOff
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Search
@@ -95,8 +98,11 @@ import androidx.compose.material.icons.outlined.RestartAlt as OutlinedRestartAlt
 object BlockerIcons {
     val Add = Icons.Outlined.Add
     val Alarm = Icons.Outlined.Alarm
+    val Analytics = Icons.Outlined.Analytics
     val Campaign = Icons.Outlined.Campaign
     val LinkOff = Icons.Outlined.LinkOff
+    val LocationOn = Icons.Outlined.LocationOn
+    val Notifications = Icons.Outlined.Notifications
     val PowerSettingsNew = Icons.Outlined.PowerSettingsNew
     val SettingsBackupRestore = Icons.Outlined.SettingsBackupRestore
     val SyncAlt = Icons.Outlined.SyncAlt

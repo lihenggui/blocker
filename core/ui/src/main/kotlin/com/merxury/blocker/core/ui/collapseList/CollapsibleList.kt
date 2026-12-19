@@ -19,6 +19,7 @@ package com.merxury.blocker.core.ui.collapseList
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.Orientation.Vertical
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -118,6 +119,7 @@ fun <T> CollapsibleList(
     val listState = rememberLazyListState()
     var expandedKeys by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
+    val anyExpandable = groups.any(groupExpandable)
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.testTag("rule:matchedAppList"),
@@ -127,25 +129,27 @@ fun <T> CollapsibleList(
                 val expandable = groupExpandable(group)
                 val expanded = expandable && group.key in expandedKeys
                 item(key = group.key) {
-                    CollapsibleHeader(
-                        title = group.title,
-                        icon = group.icon,
-                        matchedCount = group.items.size,
-                        blockedCount = group.blockedCount,
-                        enabledCount = group.enabledCount,
-                        modifier = Modifier.animateExpressiveItem(this),
-                        navigationMenuItemDesc = navigationMenuItemDesc,
-                        navigation = { navigateToDetail(group) },
-                        onBlockAllClick = { onBlockAllClick(group) },
-                        onEnableAllClick = { onEnableAllClick(group) },
-                        expanded = expanded,
-                        onCardArrowClick = { expandedKeys = if (expanded) expandedKeys - group.key else expandedKeys + group.key },
-                        subtitle = groupSubtitle(group),
-                        expandable = expandable,
-                        showBatchActions = groupShowBatchActions(group),
-                        onHeaderClick = onHeaderClick?.let { click -> { click(group) } },
-                    )
-                    HorizontalDivider()
+                    Column(modifier = Modifier.animateExpressiveItem(this)) {
+                        CollapsibleHeader(
+                            title = group.title,
+                            icon = group.icon,
+                            matchedCount = group.items.size,
+                            blockedCount = group.blockedCount,
+                            enabledCount = group.enabledCount,
+                            navigationMenuItemDesc = navigationMenuItemDesc,
+                            navigation = { navigateToDetail(group) },
+                            onBlockAllClick = { onBlockAllClick(group) },
+                            onEnableAllClick = { onEnableAllClick(group) },
+                            expanded = expanded,
+                            onCardArrowClick = { expandedKeys = if (expanded) expandedKeys - group.key else expandedKeys + group.key },
+                            subtitle = groupSubtitle(group),
+                            expandable = expandable,
+                            reserveExpandSlot = anyExpandable,
+                            showBatchActions = groupShowBatchActions(group),
+                            onHeaderClick = onHeaderClick?.let { click -> { click(group) } },
+                        )
+                        HorizontalDivider()
+                    }
                 }
                 if (expanded) {
                     val count = group.items.size

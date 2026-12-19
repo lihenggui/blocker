@@ -18,6 +18,7 @@ package li.mercury.blocker.sdkhook
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.database.Cursor
 import android.net.Uri
@@ -87,11 +88,19 @@ class SdkHookResolverTest {
     }
 
     @Test
-    fun givenUnsafeOrOverridableMethods_whenResolving_thenRejectsSdk() {
+    fun givenOpenConcreteBooleanAndInitializerEntries_whenResolving_thenReturnsTargetsAndRejectsAbstract() {
         val openInstance = "instance:L${SampleOpenSdk::class.java.name.replace('.', '/')};->startOpen()V"
+        val boolStatic = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->initWithBool()Z"
+        val initializer = "initializer:${SampleRealInitializer::class.java.name}"
         val abstractMethod = "instance:L${SampleAbstractSdk::class.java.name.replace('.', '/')};->init()V"
 
-        assertThat(resolveSingleSdk(BlockedSdkPolicy("sdk.open", listOf(openInstance)), loader)).isNull()
+        val openTargets = resolveSingleSdk(BlockedSdkPolicy("sdk.open", listOf(openInstance, boolStatic, initializer)), loader)
+        assertThat(openTargets).isNotNull()
+        assertThat(openTargets!!.single { it.entryPoint == boolStatic }.strategy).isEqualTo(HookReturnStrategy.BOOLEAN_FALSE)
+        assertThat(openTargets.single { it.entryPoint == boolStatic }.replacementValue).isEqualTo(false)
+        assertThat(openTargets.single { it.entryPoint == initializer }.strategy).isEqualTo(HookReturnStrategy.INITIALIZER_NULL)
+        assertThat(openTargets.single { it.entryPoint == initializer }.replacementValue).isNull()
+
         assertThat(resolveSingleSdk(BlockedSdkPolicy("sdk.abs", listOf(abstractMethod)), loader)).isNull()
     }
 
@@ -163,9 +172,16 @@ class SampleFinalSdk {
     companion object {
         @JvmStatic
         fun init(key: String) = Unit
+
+        @JvmStatic
+        fun initWithBool(): Boolean = true
     }
 
     fun start() = Unit
+}
+
+class SampleRealInitializer {
+    fun create(context: Context): Any = context
 }
 
 open class SampleOpenSdk {

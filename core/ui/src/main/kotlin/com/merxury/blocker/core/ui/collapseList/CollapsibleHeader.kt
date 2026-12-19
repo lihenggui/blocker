@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,13 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest.Builder
-import coil3.request.error
-import coil3.request.placeholder
 import com.merxury.blocker.core.designsystem.component.BlockerAppTopBarMenu
 import com.merxury.blocker.core.designsystem.component.BlockerBodyLargeText
 import com.merxury.blocker.core.designsystem.component.BlockerBodyMediumText
@@ -47,6 +41,7 @@ import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.ui.R.string
 import com.merxury.blocker.core.ui.previewparameter.previewComponentRows
+import com.merxury.blocker.core.ui.rule.SdkOrRuleIcon
 
 /**
  * The header of a group of components that can be expanded: its icon, title and counts, and a
@@ -75,6 +70,8 @@ fun CollapsibleHeader(
     batchActionsEnabled: Boolean = true,
     subtitle: String? = null,
     expandable: Boolean = true,
+    reserveExpandSlot: Boolean = true,
+    category: String? = null,
     showNavigation: Boolean = true,
     showBatchActions: Boolean = true,
     onHeaderClick: (() -> Unit)? = null,
@@ -117,15 +114,11 @@ fun CollapsibleHeader(
                 )
             }
         } else {
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(if (reserveExpandSlot) 48.dp else 16.dp))
         }
-        AsyncImage(
-            modifier = Modifier.size(48.dp),
-            model = Builder(LocalContext.current)
-                .data(icon)
-                .error(BlockerIcons.Android)
-                .placeholder(BlockerIcons.Android)
-                .build(),
+        SdkOrRuleIcon(
+            icon = icon,
+            category = category,
             contentDescription = null,
         )
         Spacer(modifier = Modifier.width(16.dp))
@@ -137,9 +130,10 @@ fun CollapsibleHeader(
                 blockedCount,
                 enabledCount,
             ),
-            modifier = Modifier.fillMaxWidth(0.8f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = if (items.isEmpty()) 16.dp else 0.dp),
         )
-        Spacer(modifier = Modifier.weight(1f))
         if (items.isNotEmpty()) {
             BlockerAppTopBarMenu(
                 menuIcon = BlockerIcons.MoreVert,

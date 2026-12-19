@@ -137,6 +137,42 @@ class CatalogReadersTest {
     }
 
     @Test
+    fun givenStandaloneAndLinkedSdksWithRichMetadata_whenReadingRules_thenPopulatesLocalizedMetadataIconsAndCapabilities() = runTest {
+        install(
+            components = LOCALIZED_COMPONENT + "\n" +
+                """{"name":"com.posthog.SyncService","recommendToBlock":false,"i18n":{"en":{"description":"PostHog sync service."}}}""",
+            sdks = """{"sdks":[""" +
+                """{"id":"com.posthog.posthog.android","name":"PostHog Android","category":"analytics","capabilities":["behavior-analytics"],"icon":"$FIXTURE_ICON","website":"https://posthog.com","i18n":{"en":{"company":"PostHog","description":"Product analytics SDK."},"zh-CN":{"name":"PostHog 行为分析","company":"PostHog 公司","description":"产品行为分析 SDK。"}},"components":["component:service:com.posthog.SyncService"],"match":[{"allOf":["class:com.posthog.PostHog"],"initialization":[{"route":"explicit","entryPoint":"method:Lcom/posthog/PostHog;->setup()V"}]}]},""" +
+                """{"id":"rule-1","ruleId":1,"category":"advertising","capabilities":["ad-serving"],"match":[{"allOf":["class:com.example.Sdk"]}]}""" +
+                """]}""",
+        )
+        userData.setLibDisplayLanguage("zh-CN")
+
+        val all = rules.getGeneralRules().first()
+        val linked = all.single { it.id == legacyGeneralRuleId(1) }
+        assertThat(linked.category).isEqualTo("advertising")
+        assertThat(linked.capabilities).containsExactly("ad-serving")
+
+        val standalone = all.single { it.id == "com.posthog.posthog.android" }
+        assertThat(standalone).isEqualTo(
+            GeneralRule(
+                id = "com.posthog.posthog.android",
+                name = "PostHog 行为分析",
+                iconUrl = folder.root.resolve("catalog/icon-1/$FIXTURE_ICON").absolutePath,
+                company = "PostHog 公司",
+                description = "产品行为分析 SDK。",
+                website = "https://posthog.com",
+                category = "analytics",
+                capabilities = listOf("behavior-analytics"),
+                hasInitControl = true,
+                declaredComponentCount = 1,
+            ),
+        )
+        assertThat(rules.searchGeneralRule("PostHog 公司").first().map { it.id })
+            .containsExactly("com.posthog.posthog.android")
+    }
+
+    @Test
     fun givenOpenRuleFlows_whenTheLanguageChanges_thenListDetailAndSearchEmitAgain() = runTest {
         install()
         userData.setLibDisplayLanguage("en")

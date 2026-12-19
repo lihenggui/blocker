@@ -838,16 +838,18 @@ class ComponentListViewModelTest {
         val entries = (viewModel.uiState.value.matchedRules as MatchedRulesUiState.Loaded).rules
         assertThat(entries.map { it.title }).containsExactly(
             "Google Ads (Localized)",
-            "Example Analytics",
             "Legacy Tracker",
+            "Example Analytics",
         ).inOrder()
         assertThat(entries[0].ruleId).isEqualTo("rule-24")
         assertThat(entries[0].icon).isEqualTo(File("/files/icon/google-ads.svg"))
         assertThat(entries[0].rows.map { it.id }).containsExactly(adActivity.declaration.id)
         assertThat(entries[0].sharedRows.map { it.id }).containsExactly(sharedInit.declaration.id)
-        assertThat(entries[1].ruleId).isNull()
-        assertThat(entries[1].rows).isEmpty()
-        assertThat(entries[1].sharedRows).isEmpty()
+        assertThat(entries[1].ruleId).isEqualTo("rule-99")
+        assertThat(entries[1].rows.map { it.id }).containsExactly(legacyService.declaration.id)
+        assertThat(entries[2].ruleId).isNull()
+        assertThat(entries[2].rows).isEmpty()
+        assertThat(entries[2].sharedRows).isEmpty()
         // Page-level batch actions exclude shared components so blocking one SDK does not affect another.
         assertThat(viewModel.uiState.value.componentsOfSelectedPage())
             .containsExactly(adActivity.declaration.id, legacyService.declaration.id)

@@ -22,12 +22,25 @@ import com.merxury.blocker.core.model.component.ComponentKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Localized display metadata for an unlinked SDK rule. */
+@Serializable
+data class SdkLocalizedText(
+    val name: String? = null,
+    val company: String? = null,
+    val description: String? = null,
+)
+
 /** Catalog declarations used to identify an SDK product in an installed app. */
 @Serializable
 data class SdkRule(
     val id: String,
     val ruleId: Int? = null,
     val name: String? = null,
+    val category: String? = null,
+    val capabilities: List<String> = emptyList(),
+    val icon: String? = null,
+    val website: String? = null,
+    val i18n: Map<String, SdkLocalizedText> = emptyMap(),
     val match: List<SdkMatchClause>,
     val components: List<String> = emptyList(),
     val sharedComponents: List<String> = emptyList(),

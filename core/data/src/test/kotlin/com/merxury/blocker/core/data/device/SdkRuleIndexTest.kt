@@ -268,7 +268,7 @@ class SdkRuleIndexTest {
             {"sdks":[{"id":"sample.one","name":"One","match":[{"allOf":["class:sample.sdk.One"],"extra":true}]}]}
         """.trimIndent()
         val unknownRuleKey = """
-            {"sdks":[{"id":"sample.one","name":"One","category":"ads","match":[{"allOf":["class:sample.sdk.One"]}]}]}
+            {"sdks":[{"id":"sample.one","name":"One","unknownField":"ads","match":[{"allOf":["class:sample.sdk.One"]}]}]}
         """.trimIndent()
         val explicitNull = """
             {"sdks":[{"id":"rule-1","ruleId":1,"name":null,"match":[{"allOf":["class:sample.sdk.One"]}]}]}
@@ -287,5 +287,51 @@ class SdkRuleIndexTest {
         assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(stringRuleId.byteInputStream()) }
         assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex.decode(unsortedIds.byteInputStream()) }
         assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownTopLevelKey.byteInputStream()) }
+    }
+
+    @Test
+    fun givenDisplayMetadataFieldsInPayload_whenDecoding_thenPreservesMetadataAndRejectsUnknownI18nKeys() {
+        val validPayload = """
+            {
+              "sdks": [
+                {
+                  "id": "com.example.ads",
+                  "name": "Example Ads",
+                  "category": "advertising",
+                  "capabilities": ["ad-serving", "ad-mediation"],
+                  "icon": "example-ads.svg",
+                  "website": "https://ads.example.com",
+                  "i18n": {
+                    "en": {
+                      "name": "Example Ads SDK",
+                      "company": "Example Corp",
+                      "description": "Mobile advertising SDK."
+                    },
+                    "zh-CN": {
+                      "name": "示例广告 SDK",
+                      "company": "示例公司",
+                      "description": "移动广告投放 SDK。"
+                    }
+                  },
+                  "match": [{"allOf": ["class:com.example.ads.AdsSdk"]}]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = SdkRuleIndex.decode(validPayload.byteInputStream())
+        val rule = decoded.rules.single()
+        assertThat(rule.category).isEqualTo("advertising")
+        assertThat(rule.capabilities).containsExactly("ad-serving", "ad-mediation").inOrder()
+        assertThat(rule.icon).isEqualTo("example-ads.svg")
+        assertThat(rule.website).isEqualTo("https://ads.example.com")
+        assertThat(rule.i18n["en"]?.company).isEqualTo("Example Corp")
+        assertThat(rule.i18n["zh-CN"]?.name).isEqualTo("示例广告 SDK")
+        assertThat(rule.i18n["zh-CN"]?.description).isEqualTo("移动广告投放 SDK。")
+
+        val unknownI18nKey = """
+            {"sdks":[{"id":"sample.one","name":"One","i18n":{"en":{"extra":"bad"}},"match":[{"allOf":["class:sample.sdk.One"]}]}]}
+        """.trimIndent()
+        assertThrows(SerializationException::class.java) { SdkRuleIndex.decode(unknownI18nKey.byteInputStream()) }
     }
 }

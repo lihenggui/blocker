@@ -34,22 +34,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest.Builder
-import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.placeholder
 import com.merxury.blocker.core.designsystem.component.BlockerBodyLargeText
 import com.merxury.blocker.core.designsystem.component.BlockerBodyMediumText
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
-import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.ui.R.string
@@ -76,11 +68,19 @@ fun RuleItem(
             .clickable { onClick(item.id) }
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        RuleIcon(iconUrl = item.iconUrl)
+        SdkOrRuleIcon(
+            icon = item.iconUrl,
+            category = item.category,
+            contentDescription = stringResource(id = string.core_ui_rule_icon_description),
+        )
         Spacer(modifier = Modifier.width(16.dp))
         RuleInfo(
             name = item.name,
-            company = item.company,
+            subtitle = sdkRuleSubtitle(
+                company = item.company,
+                category = item.category,
+                capabilities = item.capabilities,
+            ),
             modifier = Modifier.weight(1F),
         )
         if (item.matchedAppCount > 0) {
@@ -91,31 +91,16 @@ fun RuleItem(
 }
 
 @Composable
-private fun RuleIcon(iconUrl: String?) {
-    AsyncImage(
-        modifier = Modifier
-            .size(48.dp),
-        model = Builder(LocalContext.current)
-            .data(iconUrl)
-            .error(BlockerIcons.Android)
-            .placeholder(BlockerIcons.Android)
-            .crossfade(!LocalInspectionMode.current)
-            .build(),
-        contentDescription = stringResource(id = string.core_ui_rule_icon_description),
-    )
-}
-
-@Composable
 private fun RuleInfo(
     name: String,
-    company: String?,
+    subtitle: String?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         BlockerBodyLargeText(
             text = name,
         )
-        company?.let {
+        subtitle?.let {
             BlockerBodyMediumText(
                 text = it,
             )

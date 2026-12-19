@@ -34,10 +34,14 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
         userData.observeLibDisplayLanguage(),
     ) { _, language ->
         val (sequence, legacyRows) = dao.readRuleSnapshot { dao.readRules() } ?: return@combine emptyList()
-        val legacyRules = legacyRows.map { it.toGeneralRule(language, sequence) }
         val sdkSnapshot = sdkCatalog.current()?.takeIf { it.sequence == sequence }
-            ?: return@combine legacyRules
-        mergeCatalogRules(legacyRules, sdkSnapshot.index.summaries)
+        val summariesById = sdkSnapshot?.index?.summariesById.orEmpty()
+        val legacyRules = legacyRows.map { row ->
+            val legacyId = row.rule.id.toInt()
+            row.toGeneralRule(language, sequence, summariesById[legacyGeneralRuleId(legacyId)])
+        }
+        if (sdkSnapshot == null) return@combine legacyRules
+        mergeCatalogRules(legacyRules, sdkSnapshot.index.summaries, language, sequence)
     }.distinctUntilChanged()
 
     override fun getGeneralRule(id: String): Flow<GeneralRule> {
@@ -50,19 +54,19 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
             if (legacyId != null) {
                 val (sequence, row) = dao.readRuleSnapshot { dao.readRule(legacyId.toLong()) }
                     ?: return@combine null
-                if (row != null) return@combine row.toGeneralRule(language, sequence)
                 val summary = sdkCatalog.current()?.takeIf { it.sequence == sequence }
                     ?.index
                     ?.summariesById
                     ?.get(canonicalId)
-                summary?.toStandaloneGeneralRule()
+                if (row != null) return@combine row.toGeneralRule(language, sequence, summary)
+                summary?.toStandaloneGeneralRule(language, sequence)
             } else {
                 val sequence = dao.readState()?.sequence ?: return@combine null
                 val summary = sdkCatalog.current()?.takeIf { it.sequence == sequence }
                     ?.index
                     ?.summariesById
                     ?.get(canonicalId)
-                summary?.toStandaloneGeneralRule()
+                summary?.toStandaloneGeneralRule(language, sequence)
             }
         }.mapNotNull { it }.distinctUntilChanged()
     }
@@ -75,36 +79,42 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
         ) { _, language ->
             val (sequence, legacyRows) = dao.readRuleSnapshot { dao.searchRules(language, keyword) }
                 ?: return@combine emptyList()
-            val legacyRules = legacyRows.map { it.toGeneralRule(language, sequence) }
             val sdkSnapshot = sdkCatalog.current()?.takeIf { it.sequence == sequence }
-                ?: return@combine legacyRules
+            val summariesById = sdkSnapshot?.index?.summariesById.orEmpty()
+            val legacyRules = legacyRows.map { row ->
+                val legacyId = row.rule.id.toInt()
+                row.toGeneralRule(language, sequence, summariesById[legacyGeneralRuleId(legacyId)])
+            }
+            if (sdkSnapshot == null) return@combine legacyRules
             val standaloneMatches = sdkSnapshot.index.summaries
-                .asSequence()
                 .filter { summary ->
-                    summary.ruleId == null && summary.displayName().contains(keyword, ignoreCase = true)
+                    summary.ruleId == null && summary.matchesKeyword(language, keyword)
                 }
-                .map { it.toStandaloneGeneralRule() }
+                .map { it.toStandaloneGeneralRule(language, sequence) }
                 .sortedWith(STANDALONE_SDK_ORDER)
-                .toList()
             legacyRules + standaloneMatches
         }.distinctUntilChanged()
     }
 
-    private fun mergeCatalogRules(
+    private suspend fun mergeCatalogRules(
         legacyRules: List<GeneralRule>,
         sdkSummaries: List<SdkRuleSummary>,
+        language: String,
+        sequence: Long,
     ): List<GeneralRule> {
         val legacyById = legacyRules.associateBy { it.id }
         val extraSdks = sdkSummaries
-            .asSequence()
             .filter { it.id !in legacyById }
-            .map { it.toStandaloneGeneralRule() }
+            .map { it.toStandaloneGeneralRule(language, sequence) }
             .sortedWith(STANDALONE_SDK_ORDER)
-            .toList()
         return legacyRules + extraSdks
     }
 
-    private suspend fun CatalogRuleWithText.toGeneralRule(language: String, sequence: Long): GeneralRule {
+    private suspend fun CatalogRuleWithText.toGeneralRule(
+        language: String,
+        sequence: Long,
+        sdkSummary: SdkRuleSummary?,
+    ): GeneralRule {
         val selected = texts.firstOrNull { it.language == language }
         val english = texts.first { it.language == "en" }
         val legacyId = rule.id.toInt()
@@ -120,16 +130,45 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
             website = rule.website,
             contributors = rule.contributors,
             legacyRuleId = legacyId,
+            category = sdkSummary?.category,
+            capabilities = sdkSummary?.capabilities.orEmpty(),
+            hasInitControl = sdkSummary?.hasInitControl == true,
+            declaredComponentCount = sdkSummary?.declaredComponentCount ?: 0,
         )
     }
 
-    private fun SdkRuleSummary.toStandaloneGeneralRule(): GeneralRule = GeneralRule(
+    private suspend fun SdkRuleSummary.toStandaloneGeneralRule(
+        language: String,
+        sequence: Long,
+    ): GeneralRule = GeneralRule(
         id = id,
-        name = displayName(),
+        name = localizedName(language),
+        iconUrl = icon?.let { catalog.iconFile(it, sequence)?.absolutePath },
+        company = localizedCompany(language),
+        description = localizedDescription(language),
+        website = website,
         legacyRuleId = ruleId,
+        category = category,
+        capabilities = capabilities,
+        hasInitControl = hasInitControl,
+        declaredComponentCount = declaredComponentCount,
     )
 
-    private fun SdkRuleSummary.displayName(): String = name?.takeIf { it.isNotBlank() } ?: id
+    private fun SdkRuleSummary.localizedName(language: String): String = i18n[language]?.name?.takeIf { it.isNotBlank() }
+        ?: i18n["en"]?.name?.takeIf { it.isNotBlank() }
+        ?: name?.takeIf { it.isNotBlank() }
+        ?: id
+
+    private fun SdkRuleSummary.localizedCompany(language: String): String? = i18n[language]?.company?.takeIf { it.isNotBlank() }
+        ?: i18n["en"]?.company?.takeIf { it.isNotBlank() }
+
+    private fun SdkRuleSummary.localizedDescription(language: String): String? = i18n[language]?.description?.takeIf { it.isNotBlank() }
+        ?: i18n["en"]?.description?.takeIf { it.isNotBlank() }
+
+    private fun SdkRuleSummary.matchesKeyword(language: String, keyword: String): Boolean = localizedName(language).contains(keyword, ignoreCase = true) ||
+        localizedCompany(language)?.contains(keyword, ignoreCase = true) == true ||
+        localizedDescription(language)?.contains(keyword, ignoreCase = true) == true ||
+        name?.contains(keyword, ignoreCase = true) == true
 
     private companion object {
         val STANDALONE_SDK_ORDER: Comparator<GeneralRule> = compareBy<GeneralRule>(
