@@ -22,15 +22,16 @@ import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.sdkhook.contract.parseHookableEntryPoint
 
 /**
- * Evaluates whether [match] satisfies the conservative Phase 4 SDK initialization hook contract.
+ * Evaluates whether [match] satisfies the SDK initialization hook contract.
  *
- * An SDK is [SdkHookEligibility.Supported] only when startup metadata was readable, at least one
- * startup entry point was observed, and **every** observed startup entry point is concrete and
- * accepted by [parseHookableEntryPoint].
+ * An SDK is [SdkHookEligibility.Supported] when startup metadata was readable, every actively
+ * observed startup entry point ([SdkMatch.initialization]) is concrete and accepted by
+ * [parseHookableEntryPoint], and at least one concrete hookable entry point is present across
+ * [SdkMatch.initialization] and [SdkMatch.definedInitialization] (covering reflection, dynamic
+ * mediation adapters, and same-package wrappers where no external static caller is visible).
  */
 fun evaluateSdkHookEligibility(match: SdkMatch): SdkHookEligibility {
     if (!match.startupMetadataReadable) return SdkHookEligibility.MetadataIncomplete
-    if (match.initialization.isEmpty()) return SdkHookEligibility.Unsupported
 
     val canonicalEntries = mutableListOf<String>()
     for (init in match.initialization) {
@@ -41,6 +42,14 @@ fun evaluateSdkHookEligibility(match: SdkMatch): SdkHookEligibility {
         }
         canonicalEntries += canonical
     }
+    for (init in match.definedInitialization) {
+        if (!init.concrete) continue
+        val canonical = init.entryPoint.toCanonicalEntryPoint()
+        if (parseHookableEntryPoint(canonical) != null) {
+            canonicalEntries += canonical
+        }
+    }
+    if (canonicalEntries.isEmpty()) return SdkHookEligibility.Unsupported
     return SdkHookEligibility.Supported(canonicalEntries.distinct().sorted())
 }
 

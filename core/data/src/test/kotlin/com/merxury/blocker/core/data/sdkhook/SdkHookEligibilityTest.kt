@@ -149,14 +149,49 @@ class SdkHookEligibilityTest {
             .isEqualTo(SdkHookEligibility.Unsupported)
     }
 
+    @Test
+    fun givenDefinedInitWithoutStaticCaller_whenEvaluating_thenSupportsConcreteHookableAndFluentEntries() {
+        val definedOnly = matchWith(
+            initialization = emptyList(),
+            definedInitialization = listOf(
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/ads/AdsSdk;->init()V"),
+                    concrete = true,
+                ),
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.InstanceMethod("Lcom/example/ads/Client;->init()Lcom/example/ads/Client;"),
+                    concrete = true,
+                ),
+                // Unused unhookable overload should not poison hookable defined entries.
+                SdkInitialization(
+                    route = SdkStartup.EXPLICIT,
+                    entryPoint = SdkEntryPoint.StaticMethod("Lcom/example/ads/AdsSdk;->initObj()Ljava/lang/Object;"),
+                    concrete = true,
+                ),
+            ),
+        )
+        assertThat(evaluateSdkHookEligibility(definedOnly)).isEqualTo(
+            SdkHookEligibility.Supported(
+                entryPoints = listOf(
+                    "instance:Lcom/example/ads/Client;->init()Lcom/example/ads/Client;",
+                    "method:Lcom/example/ads/AdsSdk;->init()V",
+                ),
+            ),
+        )
+    }
+
     private fun matchWith(
         initialization: List<SdkInitialization>,
+        definedInitialization: List<SdkInitialization> = emptyList(),
         metadataReadable: Boolean = true,
         startupMetadataReadable: Boolean = true,
     ) = SdkMatch(
         app = app,
         rule = rule,
         initialization = initialization,
+        definedInitialization = definedInitialization,
         metadataReadable = metadataReadable,
         startupMetadataReadable = startupMetadataReadable,
         callers = emptyList(),

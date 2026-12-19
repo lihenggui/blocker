@@ -35,6 +35,8 @@ import java.lang.reflect.Proxy
 class SdkInitHookModuleTest {
     private val loader: ClassLoader = checkNotNull(SampleFinalSdk::class.java.classLoader)
     private val staticDesc = "method:L${SampleFinalSdk::class.java.name.replace('.', '/')};->init(Ljava/lang/String;)V"
+    private val openOwner = SampleOpenSdk::class.java.name.replace('.', '/')
+    private val fluentDesc = "instance:L$openOwner;->fluentInit()L$openOwner;"
     private val providerDesc = "component:provider:${SampleRealInitProvider::class.java.name}"
     private val identity1 = SdkHookContract.sha256Hex("runtime-target/1\nuid=10123\nbase.apk:100:1")
     private val identity2 = SdkHookContract.sha256Hex("runtime-target/1\nuid=10123\nbase.apk:200:2")
@@ -47,7 +49,7 @@ class SdkInitHookModuleTest {
             blockedSdks = listOf(
                 BlockedSdkPolicy(
                     sdkId = "com.example.ad",
-                    entryPoints = listOf(staticDesc, providerDesc),
+                    entryPoints = listOf(staticDesc, fluentDesc, providerDesc),
                 ),
             ),
         )
@@ -67,16 +69,20 @@ class SdkInitHookModuleTest {
             currentTargetIdentity = identity1,
         )
 
-        assertThat(count).isEqualTo(2)
-        assertThat(harness.hookedMethods.map { it.method.name }).containsExactly("init", "onCreate")
+        assertThat(count).isEqualTo(3)
+        assertThat(harness.hookedMethods.map { it.method.name }).containsExactly("init", "fluentInit", "onCreate")
         assertThat(harness.hookedMethods.map { it.exceptionMode })
             .containsExactly(
                 XposedInterface.ExceptionMode.PROTECTIVE,
                 XposedInterface.ExceptionMode.PROTECTIVE,
+                XposedInterface.ExceptionMode.PROTECTIVE,
             )
         val initHook = harness.hookedMethods.single { it.method.name == "init" }
+        val fluentHook = harness.hookedMethods.single { it.method.name == "fluentInit" }
         val providerHook = harness.hookedMethods.single { it.method.name == "onCreate" }
+        val receiver = SampleOpenSdk()
         assertThat(initHook.interceptor.intercept(dummyChain())).isNull()
+        assertThat(fluentHook.interceptor.intercept(dummyChain(receiver))).isSameInstanceAs(receiver)
         assertThat(providerHook.interceptor.intercept(dummyChain())).isEqualTo(false)
     }
 
@@ -236,9 +242,12 @@ private class FakeXposedHarness(
     } as SharedPreferences
 }
 
-private fun dummyChain(): XposedInterface.Chain = Proxy.newProxyInstance(
+private fun dummyChain(receiver: Any? = null): XposedInterface.Chain = Proxy.newProxyInstance(
     XposedInterface.Chain::class.java.classLoader,
     arrayOf(XposedInterface.Chain::class.java),
 ) { _, method, _ ->
-    error("Unexpected Chain call: ${method.name}")
+    when (method.name) {
+        "getThisObject" -> receiver
+        else -> error("Unexpected Chain call: ${method.name}")
+    }
 } as XposedInterface.Chain

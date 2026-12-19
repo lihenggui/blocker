@@ -85,6 +85,14 @@ internal class SdkCodeMatches(
             } else {
                 emptyList()
             }
+            val definedInit = if (includeStartup) {
+                identity.entries
+                    .mapNotNull { defined(it, manifest) }
+                    .distinct()
+                    .sortedWith(compareBy({ it.route.ordinal }, { it.entryPoint.sortKey() }))
+            } else {
+                emptyList()
+            }
             val componentsReadable = manifest.declarationsReadable &&
                 identity.rule.components.none { it in manifest.unreadable } &&
                 identity.rule.sharedComponents.none { it in manifest.unreadable }
@@ -100,6 +108,7 @@ internal class SdkCodeMatches(
                 rule = identity.rule,
                 evidence = SdkEvidence.CODE,
                 initialization = observedInit,
+                definedInitialization = definedInit,
                 metadataReadable = componentsReadable,
                 startupMetadataReadable = startupReadable,
                 callers = methods.flatMap { evidence.callers[it].orEmpty() }
@@ -153,6 +162,32 @@ internal class SdkCodeMatches(
             val method = evidence.methods[target] ?: return null
             // The scanner records the target even when it drops the caller details.
             if (method !in evidence.callers && method !in evidence.truncatedTargets) return null
+            when (method.dispatch) {
+                SdkDispatch.STATIC -> SdkEntryPoint.StaticMethod(method.descriptor)
+                SdkDispatch.INTERFACE, SdkDispatch.VIRTUAL -> SdkEntryPoint.InstanceMethod(method.descriptor)
+            }
+        }
+        return SdkInitialization(
+            route = spec.route,
+            entryPoint = entry,
+            concrete = entry is SdkEntryPoint.Initializer || target in evidence.hookableSignals,
+        )
+    }
+
+    private fun defined(spec: SdkInitSpec, manifest: SdkManifest): SdkInitialization? {
+        val target = spec.entryPoint
+        val entry = if (spec.route == SdkStartup.AUTOMATIC) {
+            val name = target.substringAfterLast(':')
+            if (!spec.hasAutomaticClass(evidence)) return null
+            if (target.startsWith("initializer:")) {
+                if (target !in manifest.automatic) return null
+                SdkEntryPoint.Initializer(name)
+            } else {
+                if (target !in manifest.automatic && target !in manifest.allDeclared) return null
+                SdkEntryPoint.Provider(name)
+            }
+        } else {
+            val method = evidence.methods[target] ?: return null
             when (method.dispatch) {
                 SdkDispatch.STATIC -> SdkEntryPoint.StaticMethod(method.descriptor)
                 SdkDispatch.INTERFACE, SdkDispatch.VIRTUAL -> SdkEntryPoint.InstanceMethod(method.descriptor)

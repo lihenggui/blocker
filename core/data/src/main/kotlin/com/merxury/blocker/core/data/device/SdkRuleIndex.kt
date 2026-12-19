@@ -21,6 +21,7 @@ import com.merxury.blocker.core.model.sdk.SdkLocalizedText
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
+import com.merxury.blocker.core.sdkhook.contract.parseHookableEntryPoint
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -242,7 +243,9 @@ internal class SdkRuleIndex private constructor(
                     icon = rule.icon,
                     website = rule.website,
                     i18n = rule.i18n,
-                    hasInitControl = rule.match.any { it.initialization.isNotEmpty() },
+                    hasInitControl = rule.match.any { clause ->
+                        clause.initialization.any { parseHookableEntryPoint(it.entryPoint) != null }
+                    },
                     declaredComponentCount = rule.components.size + rule.sharedComponents.size,
                 ),
             )
