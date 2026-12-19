@@ -153,6 +153,8 @@ dependencies {
 
     kspTest(libs.hilt.compiler)
 
+    testImplementation(projects.core.componentController)
+    testImplementation(libs.coil.kt.compose)
     testImplementation(projects.core.dataTest)
     testImplementation(projects.core.datastoreTest)
     testImplementation(projects.core.testing)

@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -98,7 +99,7 @@ private fun RuleIcon(iconUrl: String?) {
             .data(iconUrl)
             .error(BlockerIcons.Android)
             .placeholder(BlockerIcons.Android)
-            .crossfade(true)
+            .crossfade(!LocalInspectionMode.current)
             .build(),
         contentDescription = stringResource(id = string.core_ui_rule_icon_description),
     )

@@ -23,8 +23,10 @@ import com.merxury.blocker.core.model.system.ReadResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /** In-memory [DeviceUserRepository]; tests set the cached users and what a refresh answers. */
+@Singleton
 class FakeDeviceUserRepository @Inject constructor() : DeviceUserRepository {
     private val cached = MutableStateFlow<List<DeviceUser>>(emptyList())
 

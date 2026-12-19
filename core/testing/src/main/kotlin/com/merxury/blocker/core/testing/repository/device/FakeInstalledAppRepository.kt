@@ -30,12 +30,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * In-memory [InstalledAppRepository]. Tests set the cached apps with [sendApps]; refreshes succeed
  * and change nothing unless a failure is set, and app actions change the cached app as the system
  * would when they succeed.
  */
+@Singleton
 class FakeInstalledAppRepository @Inject constructor() : InstalledAppRepository {
     private val cached = MutableStateFlow<Map<AppKey, InstalledApp>>(emptyMap())
 

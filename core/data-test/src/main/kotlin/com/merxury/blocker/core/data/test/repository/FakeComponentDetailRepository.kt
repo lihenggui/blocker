@@ -19,9 +19,20 @@ package com.merxury.blocker.core.data.test.repository
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.model.data.ComponentDetail
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class FakeComponentDetailRepository @Inject constructor() : ComponentDetailRepository {
-    override fun getLocalComponentDetails(names: Set<String>): Flow<Map<String, ComponentDetail>> = flowOf(emptyMap())
+    private val details = MutableStateFlow<Map<String, ComponentDetail>>(emptyMap())
+
+    fun sendDetails(map: Map<String, ComponentDetail>) {
+        details.value = map
+    }
+
+    override fun getLocalComponentDetails(names: Set<String>): Flow<Map<String, ComponentDetail>> = details.map { map ->
+        map.filterKeys { it in names }
+    }
 }

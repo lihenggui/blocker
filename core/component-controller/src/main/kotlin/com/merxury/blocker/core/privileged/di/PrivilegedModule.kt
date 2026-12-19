@@ -36,15 +36,19 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
+abstract class PrivilegedChannelModule {
+    @Binds
+    internal abstract fun bindsPrivilegedChannel(channel: ActivePrivilegedChannel): PrivilegedChannel
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
 internal interface PrivilegedModule {
     @Binds
     fun bindsShizukuInitializer(initializer: DefaultShizukuInitializer): ShizukuInitializer
 
     @Binds
     fun bindsShizukuApi(api: DefaultShizukuApi): ShizukuApi
-
-    @Binds
-    fun bindsPrivilegedChannel(channel: ActivePrivilegedChannel): PrivilegedChannel
 
     @Binds
     fun bindsPrivilegedExecutor(channel: ActivePrivilegedChannel): PrivilegedExecutor

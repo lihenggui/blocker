@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlin.time.Clock
 
 /**
@@ -66,6 +67,7 @@ import kotlin.time.Clock
  * back DEFAULT or ENABLED. [disabledByBlocker] lists the recorded components still DISABLED in
  * the cache; recorded components no longer cached count as not installed and lose their record.
  */
+@Singleton
 class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepository {
     private val cached = MutableStateFlow<Map<ComponentKey, ComponentStatus>>(emptyMap())
     private val readable = MutableStateFlow(true)
