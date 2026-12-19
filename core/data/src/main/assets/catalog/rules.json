@@ -16,7 +16,8 @@
         "com.bytedance.pangrowth.reward.",
         "com.bykv.vk.",
         "com.byted.live.",
-        "com.bytedance.msdk."
+        "com.bytedance.msdk.",
+        "com.byazt."
       ],
       "safeToBlock": true,
       "contributors": [
@@ -447,7 +448,6 @@
       "keywords": [
         "com.bilibili.ad.",
         "com.bilibili.adcommon.",
-        "tv.danmaku.bili.ui.webview.service.adv.",
         "tv.danmaku.bili.splash.ad.",
         "kntr.app.ad."
       ],
