@@ -29,7 +29,6 @@
     </plurals>
     <string name="core_ui_reason_shizuku_shell">Shizuku đang chạy với quyền ADB. Hãy khởi chạy Shizuku với quyền root rồi thử lại.</string>
     <string name="core_ui_firewall_self_block_refused">Blocker không thể chặn các thành phần của chính mình qua IFW vì quy tắc IFW áp dụng cho mọi người dùng, bao gồm cả phiên bản Blocker đang được sử dụng.</string>
-    <string name="core_ui_edit_description">Chỉnh sửa mô tả</string>
     <string name="core_ui_blocking_effect">Hệ quả khi chặn</string>
     <string name="core_ui_system_import_title">Nhập quy tắc cho ứng dụng hệ thống?</string>
     <string name="core_ui_system_import_message">Các quy tắc được nhập có thể chặn những thành phần cần thiết để Android khởi động. Hãy kiểm tra bản sao lưu trước khi tiếp tục.</string>

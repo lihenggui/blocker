@@ -16,21 +16,14 @@
 
 package com.merxury.blocker.core.data.repository.componentdetail
 
-import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.data.ComponentDetail
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 interface ComponentDetailRepository {
 
-    val updatedComponent: Flow<ComponentDetail>
-
-    fun hasUserGeneratedDetail(app: AppKey): Flow<Boolean>
-
     fun getLocalComponentDetail(name: String): Flow<ComponentDetail?> = getLocalComponentDetails(setOf(name)).map { it[name] }
 
-    /** Details keyed by exact component name, with saved user descriptions taking precedence. */
+    /** Details keyed by exact component name from the installed catalog. */
     fun getLocalComponentDetails(names: Set<String>): Flow<Map<String, ComponentDetail>>
-
-    fun saveComponentDetail(componentDetail: ComponentDetail): Flow<Boolean>
 }

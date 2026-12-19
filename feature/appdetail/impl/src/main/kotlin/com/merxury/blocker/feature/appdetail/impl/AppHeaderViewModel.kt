@@ -24,11 +24,7 @@ import androidx.work.WorkManager
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.InstalledAppRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
-import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
-import com.merxury.blocker.core.domain.ZipAllRuleUseCase
-import com.merxury.blocker.core.domain.ZipAppRuleUseCase
-import com.merxury.blocker.core.domain.model.ZippedRule
 import com.merxury.blocker.core.domain.wake.ObserveWakeAvailabilityUseCase
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.preference.UserPreferenceData
@@ -50,14 +46,11 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -69,26 +62,22 @@ internal const val LIBCHECKER_PACKAGE_NAME = "com.absinthe.libchecker"
 
 /**
  * The header of the detail screen for one app and user, and the actions on the whole app: the
- * rule works for this app, which act on the screen's user, and sharing its rules.
+ * rule works for this app, which act on the screen's user.
  */
 @HiltViewModel(assistedFactory = AppHeaderViewModel.Factory::class)
 class AppHeaderViewModel @AssistedInject constructor(
     selectedUsers: SelectedUserRepository,
     deviceUsers: DeviceUserRepository,
     installedApps: InstalledAppRepository,
-    componentDetails: ComponentDetailRepository,
     observeWakeAvailability: ObserveWakeAvailabilityUseCase,
     private val userDataRepository: UserDataRepository,
     private val workManager: WorkManager,
-    private val zipAppRule: ZipAppRuleUseCase,
-    private val zipAllRule: ZipAllRuleUseCase,
     @Assisted packageName: String,
     @Assisted userId: Int?,
 ) : ViewModel() {
     private val ownUser = selectedUsers.ownUser
     private val app = selectedUsers.appKeyOf(packageName, userId)
     private val ruleWork = MutableStateFlow<RuleWorkEvent?>(null)
-    private val sharedRules = MutableStateFlow<ZippedRule?>(null)
 
     // LibChecker reads apps of its own user, which is Blocker's.
     private val libCheckerCanShow = combine(
@@ -96,32 +85,20 @@ class AppHeaderViewModel @AssistedInject constructor(
         installedApps.app(AppKey(packageName, ownUser)),
     ) { libChecker, ownCopy -> libChecker != null && ownCopy != null }
 
-    // Read again after each description the user saves, so sharing is offered after the first.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val hasCustomizedRules = componentDetails.updatedComponent
-        .map { }
-        .onStart { emit(Unit) }
-        .flatMapLatest { componentDetails.hasUserGeneratedDetail(app) }
-        .distinctUntilChanged()
-
-    private val messages = combine(ruleWork, sharedRules, ::Pair)
-
     val uiState: StateFlow<AppHeaderUiState> = combine(
         installedApps.app(app),
         deviceUsers.users,
         libCheckerCanShow,
-        combine(hasCustomizedRules, userDataRepository.userData.map { it.useDynamicColor }, ::Pair),
-        messages,
-    ) { installed, users, libChecker, (customized, dynamicColor), (ruleWork, sharedRules) ->
+        userDataRepository.userData.map { it.useDynamicColor },
+        ruleWork,
+    ) { installed, users, libChecker, dynamicColor, ruleWork ->
         AppHeaderUiState(
             app = installed?.toHeaderApp(),
             profile = profileOf(users),
             launch = launchModeOf(users),
             showLibChecker = libChecker,
-            hasCustomizedRules = customized,
             useDynamicColor = dynamicColor,
             ruleWork = ruleWork,
-            sharedRules = sharedRules,
         )
     }.combine(
         observeWakeAvailability()
@@ -158,18 +135,6 @@ class AppHeaderViewModel @AssistedInject constructor(
 
     fun onRuleWorkShown() {
         ruleWork.value = null
-    }
-
-    fun shareAppRules() = viewModelScope.launch {
-        sharedRules.value = zipAppRule(app)
-    }
-
-    fun shareAllRules() = viewModelScope.launch {
-        sharedRules.value = zipAllRule()
-    }
-
-    fun onShareHandled() {
-        sharedRules.value = null
     }
 
     /** Enqueues the work [request] makes and reports its events until the screen goes away. */

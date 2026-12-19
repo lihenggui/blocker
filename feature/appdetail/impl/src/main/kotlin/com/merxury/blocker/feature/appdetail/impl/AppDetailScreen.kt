@@ -54,14 +54,12 @@ import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.rule.entity.resultMessage
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.ui.coil.ApkIcon
-import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.control.text
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.bottomsheet.ComponentSortBottomSheetRoute
-import com.merxury.blocker.feature.appdetail.impl.componentdetail.ComponentDetailDialog
 import com.merxury.blocker.feature.appdetail.impl.sdk.SdkHookStatusDialog
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.needsAccess
@@ -96,7 +94,6 @@ fun AppDetailScreen(
     var searchQuery by remember(listViewModel, isSearchOpen) { mutableStateOf(vmSearchQuery) }
     val control by controlViewModel.uiState.collectAsStateWithLifecycle()
     KeepFreshWhileStarted(keepFresh = listViewModel::keepFresh, refresh = listViewModel::refresh)
-    var detailOf by rememberSaveable { mutableStateOf<String?>(null) }
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -111,7 +108,6 @@ fun AppDetailScreen(
         onControlMessageConsume = controlViewModel::onMessageShown,
         onGrantAccess = listViewModel::grantAccess,
         onRuleWorkConsume = headerViewModel::onRuleWorkShown,
-        onShareConsume = headerViewModel::onShareHandled,
         onForceStopApp = listViewModel::forceStopApp,
     )
     SeedColor(icon = header.app?.icon.takeIf { header.useDynamicColor }, updateIconThemingState = updateIconThemingState)
@@ -131,7 +127,7 @@ fun AppDetailScreen(
             scope.launch { snackbarHostState.showSnackbar(cannotLaunch, duration = SnackbarDuration.Short, withDismissAction = true) }
         }
     }
-    val rowActions = rememberRowActions(listViewModel, controlViewModel, { detailOf = it.id.className }) { text ->
+    val rowActions = rememberRowActions(listViewModel, controlViewModel) { text ->
         scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(text, text))) }
     }
     val actions = rememberAppDetailActions(
@@ -154,7 +150,6 @@ fun AppDetailScreen(
         rowActions = rowActions,
         actions = actions,
     )
-    detailOf?.let { name -> ComponentDetailDialog(componentName = name, dismissHandler = { detailOf = null }) }
     if (showSortSheet) {
         ComponentSortBottomSheetRoute(dismissHandler = { showSortSheet = false })
     }
@@ -234,8 +229,6 @@ private fun rememberTopBarActions(
             onSelectAll = listViewModel::toggleSelectAllInTab,
             onBlockSelected = { controlViewModel.blockAll(takeSelected()) },
             onEnableSelected = { controlViewModel.enableAll(takeSelected()) },
-            onShareAppRules = headerViewModel::shareAppRules,
-            onShareAllRules = headerViewModel::shareAllRules,
         )
     }
 }
@@ -245,17 +238,13 @@ private fun rememberTopBarActions(
 internal fun rememberRowActions(
     listViewModel: ComponentListViewModel,
     controlViewModel: ComponentControlViewModel,
-    showDetail: (ComponentRow) -> Unit,
     copy: (String) -> Unit,
 ): ComponentRowActions {
-    val currentShowDetail by rememberUpdatedState(showDetail)
     val currentCopy by rememberUpdatedState(copy)
     return remember(listViewModel, controlViewModel) {
         ComponentRowActions(
             onSwitch = { row, enabled -> controlViewModel.setEnabled(row.id, enabled) },
             onSwitchSettled = { row, request -> controlViewModel.onSwitchSettled(row.id, request) },
-            onClick = { currentShowDetail(it) },
-            onEditDescription = { currentShowDetail(it) },
             onToggleSelected = { listViewModel.toggleSelected(it.id) },
             onStopService = { listViewModel.stopService(it.id) },
             onLaunchActivity = { listViewModel.launchActivity(it.id) },
@@ -313,11 +302,8 @@ internal fun ScreenMessages(
     onControlMessageConsume: (Long) -> Unit,
     onGrantAccess: () -> Unit,
     onRuleWorkConsume: () -> Unit,
-    onShareConsume: () -> Unit,
     onForceStopApp: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val restartMessage = list.message as? ListMessage.SdkHookRestartRequired
     val restartText = restartMessage?.text()
     val forceStopLabel = stringResource(string.feature_appdetail_api_sdk_hook_force_stop)
@@ -359,14 +345,6 @@ internal fun ScreenMessages(
             snackbarHostState.showSnackbar(ruleWorkText, duration = SnackbarDuration.Short, withDismissAction = true)
             onRuleWorkConsume()
         }
-    }
-    LaunchedEffect(header.sharedRules) {
-        val rules = header.sharedRules ?: return@LaunchedEffect
-        // Consumed at once so the chooser never opens twice; the error is told outside this effect,
-        // which consuming ends.
-        val error = context.shareRules(rules)
-        onShareConsume()
-        if (error != null) scope.launch { snackbarHostState.showSnackbar(error) }
     }
 }
 

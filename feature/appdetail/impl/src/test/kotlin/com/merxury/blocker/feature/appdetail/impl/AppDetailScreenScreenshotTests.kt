@@ -91,7 +91,7 @@ class AppDetailScreenScreenshotTests {
     @Test
     fun appInfoTabWithLibChecker() = capture(
         "AppDetailWithLibCheckerScreen",
-        header.copy(showLibChecker = true, hasCustomizedRules = true),
+        header.copy(showLibChecker = true),
         list(AppDetailTabs.Info),
     )
 

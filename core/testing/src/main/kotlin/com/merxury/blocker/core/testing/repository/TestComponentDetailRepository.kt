@@ -17,46 +17,22 @@
 package com.merxury.blocker.core.testing.repository
 
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
-import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.data.ComponentDetail
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
-/**
- * In-memory [ComponentDetailRepository]. Tests set the details with [sendComponentDetail];
- * [saveComponentDetail] stores one and reports it on [updatedComponent], as a save in the
- * description dialog does. [hasUserGeneratedDetail] checks the current snapshot for a detail in
- * the package. The production repository observes changes to those details.
- */
+/** In-memory [ComponentDetailRepository]. Tests set the details with [sendComponentDetail]. */
 class TestComponentDetailRepository : ComponentDetailRepository {
-    private val updates = MutableSharedFlow<ComponentDetail>(extraBufferCapacity = 16)
-
-    override val updatedComponent: Flow<ComponentDetail> = updates.asSharedFlow()
-
     private val componentDetail: MutableSharedFlow<List<ComponentDetail>> =
         MutableSharedFlow(replay = 1, onBufferOverflow = DROP_OLDEST)
-
-    override fun hasUserGeneratedDetail(app: AppKey): Flow<Boolean> = flow {
-        emit(current().any { it.name.startsWith("${app.packageName}.") })
-    }
 
     override fun getLocalComponentDetails(names: Set<String>): Flow<Map<String, ComponentDetail>> = componentDetail.map { details ->
         details.filter { it.name in names }.associateBy(ComponentDetail::name)
     }
 
-    override fun saveComponentDetail(componentDetail: ComponentDetail): Flow<Boolean> = flow {
-        sendComponentDetail(current().filterNot { it.name == componentDetail.name } + componentDetail)
-        updates.emit(componentDetail)
-        emit(true)
-    }
-
     fun sendComponentDetail(componentDetail: List<ComponentDetail>) {
         this.componentDetail.tryEmit(componentDetail)
     }
-
-    private fun current(): List<ComponentDetail> = componentDetail.replayCache.firstOrNull().orEmpty()
 }

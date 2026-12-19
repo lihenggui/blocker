@@ -30,23 +30,12 @@
     <string name="feature_appdetail_api_data_dir">数据目录</string>
     <string name="feature_appdetail_api_block_all_of_this_page">阻止本页所有组件</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">启用本页所有组件</string>
-    <string name="feature_appdetail_api_recommended_blocking">推荐阻止</string>
     <string name="feature_appdetail_api_belonging_sdk">归属 SDK</string>
-    <string name="feature_appdetail_api_save">保存</string>
     <string name="feature_appdetail_api_search_components">搜索组件</string>
     <string name="feature_appdetail_api_select_mutiple">选择多项</string>
     <plurals name="feature_appdetail_api_selected_component_count">
         <item quantity="other">已选择 %1$d 个组件</item>
     </plurals>
-    <string name="feature_appdetail_api_share_your_rules">分享你的规则</string>
-    <string name="feature_appdetail_api_share_all_rules">共享所有规则</string>
-    <string name="feature_appdetail_api_share_rules_of_this_app">分享此应用的规则</string>
-    <string name="feature_appdetail_api_cannot_share_rule_report_issue">无法共享规则，请向我们报告问题。</string>
-    <string name="feature_appdetail_api_cannot_share_rule_no_apps_found">无法共享规则，找不到可共享的应用程序。</string>
-    <string name="feature_appdetail_api_rules_sharing_title">规则分享：%1$s</string>
-    <string name="feature_appdetail_api_provide_additional_details">（请提供关于您的规则的详细描述。）
-\n</string>
-    <string name="feature_appdetail_api_all_rules">所有规则</string>
     <string name="feature_appdetail_api_app_info">应用详情</string>
     <string name="feature_appdetail_api_app_info_with_libchecker_summary">使用 LibChecker 查看应用程序详细信息</string>
     <string name="feature_appdetail_api_sort_options">排序选项</string>

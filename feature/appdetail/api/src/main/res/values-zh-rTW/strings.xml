@@ -29,22 +29,12 @@
     <string name="feature_appdetail_api_data_dir">數據目錄</string>
     <string name="feature_appdetail_api_block_all_of_this_page">阻止本頁所有組件</string>
     <string name="feature_appdetail_api_enable_all_of_this_page">啟用本頁所有組件</string>
-    <string name="feature_appdetail_api_recommended_blocking">推薦阻止</string>
     <string name="feature_appdetail_api_belonging_sdk">歸屬SDK</string>
-    <string name="feature_appdetail_api_save">保存</string>
     <string name="feature_appdetail_api_search_components">搜索組件</string>
     <string name="feature_appdetail_api_select_mutiple">選擇多項</string>
     <plurals name="feature_appdetail_api_selected_component_count">
         <item quantity="other">已選擇%1$d個組件</item>
     </plurals>
-    <string name="feature_appdetail_api_share_your_rules">分享你的規則</string>
-    <string name="feature_appdetail_api_share_all_rules">共享所有規則</string>
-    <string name="feature_appdetail_api_share_rules_of_this_app">分享此應用的規則</string>
-    <string name="feature_appdetail_api_cannot_share_rule_report_issue">無法共享規則，請向我們報告問題。</string>
-    <string name="feature_appdetail_api_cannot_share_rule_no_apps_found">無法共享規則，找不到可共享的應用程序。</string>
-    <string name="feature_appdetail_api_rules_sharing_title">規則分享：%1$s</string>
-    <string name="feature_appdetail_api_provide_additional_details">(請提供關於您的規則的詳細描述。)\n</string>
-    <string name="feature_appdetail_api_all_rules">所有規則</string>
     <string name="feature_appdetail_api_import_rules">導入規則</string>
     <string name="feature_appdetail_api_app_info">應用詳情</string>
     <string name="feature_appdetail_api_app_info_with_libchecker_summary">使用LibChecker查看應用程序詳細信息</string>
