@@ -78,6 +78,7 @@ graph TB
   :core:system --> :core:model
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
+  :core:ui -.-> :core:sdk-hook-contract
   :core:wake -.-> :core:ifw-api
   :core:wake -.-> :core:model
   :feature:settings:api --> :core:navigation

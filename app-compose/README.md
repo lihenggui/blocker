@@ -154,6 +154,7 @@ graph TB
   :core:system --> :core:model
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
+  :core:ui -.-> :core:sdk-hook-contract
   :core:wake -.-> :core:ifw-api
   :core:wake -.-> :core:model
   :feature:appdetail:api --> :core:navigation
@@ -162,7 +163,6 @@ graph TB
   :feature:appdetail:impl -.-> :core:designsystem
   :feature:appdetail:impl -.-> :core:domain
   :feature:appdetail:impl -.-> :core:rule
-  :feature:appdetail:impl -.-> :core:sdk-hook-contract
   :feature:appdetail:impl -.-> :core:ui
   :feature:appdetail:impl -.-> :feature:appdetail:api
   :feature:appdetail:impl -.-> :feature:ruledetail:api

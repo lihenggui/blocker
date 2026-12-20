@@ -15,11 +15,13 @@ graph TB
     direction TB
     :core:designsystem[designsystem]:::android-library
     :core:model[model]:::android-library
+    :core:sdk-hook-contract[sdk-hook-contract]:::jvm-library
     :core:ui[ui]:::android-library
   end
 
   :core:ui --> :core:designsystem
   :core:ui --> :core:model
+  :core:ui -.-> :core:sdk-hook-contract
 
 classDef android-application fill:#CAFFBF,stroke:#000,stroke-width:2px,color:#000;
 classDef android-feature fill:#FFD6A5,stroke:#000,stroke-width:2px,color:#000;
