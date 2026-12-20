@@ -103,6 +103,9 @@
     <string name="core_ui_sdk_hook_install_title">Pasang Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_install_message">Memblokir inisialisasi SDK memerlukan Blocker Extension Pack yang diaktifkan di Vector atau LSPosed. Tanpanya, Anda tetap dapat meluaskan tiap SDK dan menonaktifkan komponennya.</string>
     <string name="core_ui_sdk_hook_download">Unduh</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">Tidak dapat terhubung ke Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack sudah terpasang, tetapi Blocker tidak dapat terhubung ke sana. Buka info aplikasinya untuk memastikan mulai otomatis, peluncuran terkait, dan aktivitas latar belakang diizinkan (serta tidak dibekukan atau dinonaktifkan). Jika masalah berlanjut, perbarui atau pasang ulang ekstensi lalu coba lagi.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Buka info aplikasi</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack tidak aktif</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack belum aktif. Untuk memblokir inisialisasi SDK, aktifkan di Vector atau LSPosed, pilih %1$s, lalu coba lagi.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Aplikasi di luar cakupan</string>

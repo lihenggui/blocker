@@ -72,6 +72,7 @@ sealed interface SdkHookEligibility {
 sealed interface SdkHookExtensionStatus {
     data object Unknown : SdkHookExtensionStatus
     data object NotInstalled : SdkHookExtensionStatus
+    data object BridgeUnavailable : SdkHookExtensionStatus
     data object NotActive : SdkHookExtensionStatus
     data object OutOfScope : SdkHookExtensionStatus
     data object Ready : SdkHookExtensionStatus

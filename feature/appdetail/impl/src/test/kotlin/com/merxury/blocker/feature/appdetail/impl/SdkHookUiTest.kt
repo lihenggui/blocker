@@ -186,6 +186,35 @@ class SdkHookUiTest {
     }
 
     @Test
+    fun givenBridgeUnavailableDialog_whenOpenAppInfoOrRecheckTapped_thenOpensSettingsOrKeepsDialogForRecheck() {
+        var settingsOpened = 0
+        var rechecks = 0
+        var dismissed = 0
+        composeTestRule.setContent {
+            BlockerTheme {
+                SdkHookStatusDialog(
+                    dialog = SdkHookDialog.BridgeUnavailable,
+                    appLabel = "Sample App",
+                    onDismiss = { dismissed++ },
+                    onOpenDownload = {},
+                    onRecheck = { rechecks++ },
+                    onOpenExtensionSettings = { settingsOpened++ },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_bridge_unavailable_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_open_app_info)).performClick()
+        assertThat(settingsOpened).isEqualTo(1)
+        assertThat(dismissed).isEqualTo(1)
+
+        // Recheck keeps the dialog visible until the ViewModel observes a status change.
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_recheck)).performClick()
+        assertThat(rechecks).isEqualTo(1)
+        assertThat(dismissed).isEqualTo(1)
+    }
+
+    @Test
     fun givenRestartSnackbarWithForceStop_whenActionPerformed_thenTriggersForceStop() {
         val snackbar = SnackbarHostState()
         var forceStopped = 0
@@ -216,6 +245,46 @@ class SdkHookUiTest {
         composeTestRule.waitForIdle()
         assertThat(consumed).isEqualTo(1)
         assertThat(forceStopped).isEqualTo(1)
+    }
+
+    @Test
+    fun givenTwoConsecutiveRestartPrompts_whenSecondReplacesFirst_thenPreservesSecondPrompt() {
+        val snackbar = SnackbarHostState()
+        val first = ListMessage.SdkHookRestartRequired(id = 1L, canForceStop = true)
+        val second = ListMessage.SdkHookRestartRequired(id = 2L, canForceStop = true)
+        var listState by mutableStateOf(
+            ComponentListUiState(
+                tabs = TabState(listOf(AppDetailTabs.Sdk, AppDetailTabs.Info), AppDetailTabs.Sdk),
+                message = first,
+            ),
+        )
+        val consumed = mutableListOf<ListMessage>()
+        composeTestRule.setContent {
+            ScreenMessages(
+                header = AppHeaderUiState(),
+                list = listState,
+                control = ControlUiState(),
+                snackbarHostState = snackbar,
+                onListMessageConsume = { shown ->
+                    consumed += shown
+                    if (listState.message == shown) listState = listState.copy(message = null)
+                },
+                onControlMessageConsume = {},
+                onGrantAccess = {},
+                onForceStopApp = {},
+                onRuleWorkConsume = {},
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        listState = listState.copy(message = second)
+        composeTestRule.waitForIdle()
+
+        assertThat(listState.message).isEqualTo(second)
+        assertThat(consumed).containsExactly(first)
+        val current = composeTestRule.runOnIdle { snackbar.currentSnackbarData }
+        assertThat(current?.visuals?.message).isEqualTo(text(uiString.core_ui_sdk_hook_restart_required))
+        assertThat(current?.visuals?.actionLabel).isEqualTo(text(uiString.core_ui_force_stop))
     }
 
     @Test

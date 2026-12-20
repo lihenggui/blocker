@@ -227,7 +227,8 @@ class AppHeaderViewModelTest {
         assertThat(capturedInput()).containsEntry("param_backup_app_package_name", PACKAGE)
         assertThat(viewModel.uiState.value.ruleWork).isEqualTo(RuleWorkEvent(RuleWorkType.EXPORT_BLOCKER_RULES, RuleWorkResult.FINISHED, changed = 1))
 
-        viewModel.onRuleWorkShown()
+        val shown = checkNotNull(viewModel.uiState.value.ruleWork)
+        viewModel.onRuleWorkShown(shown)
         assertThat(viewModel.uiState.value.ruleWork).isNull()
     }
 

@@ -69,7 +69,9 @@ import com.merxury.blocker.core.ui.rule.sdkRuleSubtitle
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
 import com.merxury.blocker.core.ui.sdkhook.SdkHookStatusDialog
+import com.merxury.blocker.core.ui.sdkhook.openSdkHookExtensionAppInfo
 import com.merxury.blocker.core.ui.sdkhook.openSdkHookReleases
+import com.merxury.blocker.core.ui.showTrackedSnackbar
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs
 import com.merxury.blocker.feature.ruledetail.impl.RuleInfoUiState.Error
@@ -158,12 +160,20 @@ fun RuleDetailScreen(
     uiState.sdkHookDialog?.let { dialogState ->
         val appLabel = dialogState.appLabel.takeIf { it.isNotBlank() }
             ?: stringResource(uiString.core_ui_sdk_hook_this_app)
+        val isRechecking = (
+            (uiState.ruleInfo as? RuleInfoUiState.Success)
+                ?.matchedAppsUiState as? MatchedAppsUiState.Loaded
+            )
+            ?.apps
+            ?.any { it.app == dialogState.app && it.initPending } == true
         SdkHookStatusDialog(
             dialog = dialogState.dialog,
             appLabel = appLabel,
             onDismiss = viewModel::dismissSdkHookDialog,
             onOpenDownload = { context.openSdkHookReleases() },
             onRecheck = { viewModel.recheckHookExtension(dialogState.app) },
+            onOpenExtensionSettings = { context.openSdkHookExtensionAppInfo() },
+            isRechecking = isRechecking,
         )
     }
     RuleSeedColor(
@@ -390,19 +400,21 @@ internal fun RuleSdkHookMessageSnackbar(
         null -> null
     }
     val forceStopLabel = stringResource(uiString.core_ui_force_stop)
+    val currentOnShow by rememberUpdatedState(onShow)
+    val currentOnForceStop by rememberUpdatedState(onForceStopApp)
     LaunchedEffect(current?.id) {
         val queued = current ?: return@LaunchedEffect
         val messageText = text ?: return@LaunchedEffect
         val restart = queued.message as? RuleSdkHookMessage.RestartRequired
-        val result = snackbarHostState.showSnackbar(
+        val result = snackbarHostState.showTrackedSnackbar(
             message = messageText,
             actionLabel = if (restart?.canForceStop == true) forceStopLabel else null,
             duration = if (restart != null) SnackbarDuration.Long else SnackbarDuration.Short,
             withDismissAction = true,
+            onShown = { currentOnShow(queued.id) },
         )
-        onShow(queued.id)
         if (restart != null && result == SnackbarResult.ActionPerformed) {
-            onForceStopApp(restart.app)
+            currentOnForceStop(restart.app)
         }
     }
 }

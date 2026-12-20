@@ -40,6 +40,9 @@
     <string name="core_ui_sdk_hook_install_title">Cài đặt Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_install_message">Chặn khởi tạo SDK yêu cầu cài Blocker Extension Pack và bật trong Vector hoặc LSPosed. Khi chưa cài, bạn vẫn có thể mở rộng từng SDK để tắt các thành phần.</string>
     <string name="core_ui_sdk_hook_download">Tải xuống</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">Không thể kết nối với Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack đã được cài đặt, nhưng Blocker không thể kết nối tới ứng dụng này. Hãy mở thông tin ứng dụng để kiểm tra quyền tự khởi chạy, khởi chạy liên kết và hoạt động nền (đồng thời đảm bảo ứng dụng không bị đóng băng hay tắt). Nếu sự cố vẫn tiếp diễn, hãy cập nhật hoặc cài đặt lại tiện ích mở rộng rồi thử lại.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Mở thông tin ứng dụng</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack chưa hoạt động</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack chưa được kích hoạt. Để chặn khởi tạo SDK, hãy bật mô-đun này trong Vector hoặc LSPosed, chọn %1$s rồi thử lại.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Ứng dụng chưa nằm trong phạm vi</string>

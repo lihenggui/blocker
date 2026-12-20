@@ -233,8 +233,9 @@ class RuleDetailViewModelTest {
         viewModel.launchActivity(ComponentKey(id("com.a", "Pm"), OWNER))
         settle()
 
-        assertThat(viewModel.uiState.value.actionFailure).isEqualTo(ActivityLaunchFailed("Pm", needsAccess = true))
-        viewModel.onActionFailureShown()
+        val shown = checkNotNull(viewModel.uiState.value.actionFailure)
+        assertThat(shown).isEqualTo(ActivityLaunchFailed("Pm", needsAccess = true))
+        viewModel.onActionFailureShown(shown)
         settle()
         assertThat(viewModel.uiState.value.actionFailure).isNull()
     }

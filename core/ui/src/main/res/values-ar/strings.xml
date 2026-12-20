@@ -133,6 +133,9 @@
     <string name="core_ui_sdk_hook_install_title">تثبيت Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_install_message">يتطلب حظر تهيئة SDK تفعيل Blocker Extension Pack في Vector أو LSPosed. بدونه، لا يزال بإمكانك توسيع كل SDK وتعطيل مكوناته.</string>
     <string name="core_ui_sdk_hook_download">تنزيل</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">تعذر الاتصال بحزمة إضافات Blocker</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">تم تثبيت حزمة إضافات Blocker، لكن تعذر على Blocker الاتصال بها. افتح معلومات التطبيق للتحقق من السماح بالتشغيل التلقائي والتشغيل المرتبط والنشاط في الخلفية (وتأكد من أنه غير مجمد أو معطل). إذا استمرت المشكلة، حدّث الإضافة أو أعد تثبيتها ثم حاول مرة أخرى.</string>
+    <string name="core_ui_sdk_hook_open_app_info">فتح معلومات التطبيق</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack غير نشط</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack غير نشط. لحظر تهيئة SDK، قم بتفعيله في Vector أو LSPosed واختر %1$s ثم حاول مرة أخرى.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">التطبيق خارج النطاق</string>

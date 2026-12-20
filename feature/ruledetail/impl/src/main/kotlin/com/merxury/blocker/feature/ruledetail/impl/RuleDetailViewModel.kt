@@ -343,8 +343,8 @@ class RuleDetailViewModel @AssistedInject constructor(
         }
     }
 
-    fun onActionFailureShown() {
-        actionFailure.value = null
+    fun onActionFailureShown(shown: ActivityLaunchFailed) {
+        actionFailure.update { current -> if (current == shown) null else current }
     }
 
     /** Asks for root or Shizuku access, which may show a prompt. */
@@ -462,6 +462,7 @@ class RuleDetailViewModel @AssistedInject constructor(
                     }
 
                     else -> {
+                        if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
                         enqueueHookMessage(RuleSdkHookMessage.Failed)
                     }
                 }

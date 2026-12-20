@@ -46,6 +46,7 @@ data class ComponentListUiState(
     val message: ListMessage? = null,
     val sdkHook: SdkHookAppState = SdkHookAppState(),
     val sdkHookDialog: SdkHookDialog? = null,
+    val isRecheckingSdkHook: Boolean = false,
 )
 
 /**

@@ -220,6 +220,90 @@ class SdkHookViewModelTest {
         assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
     }
 
+    @Test
+    fun givenBridgeUnavailable_whenTogglingAndRefreshing_thenShowsDialogAndRechecksExtension() = runTest {
+        val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        fixture.sdkHook.defaultStatus = SdkHookExtensionStatus.BridgeUnavailable
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.BridgeUnavailable))
+        fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch()))
+
+        show(fixture)
+
+        val refreshCountBefore = fixture.sdkHook.refreshCalls.size
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.BridgeUnavailable)
+
+        fixture.list.refresh()
+        assertThat(fixture.sdkHook.refreshCalls.size).isEqualTo(refreshCountBefore + 1)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.BridgeUnavailable)
+
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.NotActive))
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.NotActive)
+
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+    }
+
+    @Test
+    fun givenBridgeDialogOpenOffSdkTab_whenRechecking_thenStillReconcilesAndReportsStorageFailure() = runTest {
+        val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        fixture.sdkHook.defaultStatus = SdkHookExtensionStatus.BridgeUnavailable
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.BridgeUnavailable))
+        fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch()))
+
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.BridgeUnavailable)
+
+        // Switch away from the SDK tab while the dialog is open, then trigger explicit recheck.
+        fixture.list.selectTab(AppDetailTabs.Info)
+        val refreshCountBefore = fixture.sdkHook.refreshCalls.size
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.StorageFailed))
+        fixture.list.recheckHookExtension(resurfaceDialog = true)
+
+        assertThat(fixture.sdkHook.refreshCalls.size).isEqualTo(refreshCountBefore + 1)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+        assertThat(fixture.list.uiState.value.message).isEqualTo(ListMessage.SdkHookFailed)
+    }
+
+    @Test
+    fun givenRescanInProgressOffSdkTab_whenRechecking_thenReconcilesOnceScanFinishes() = runTest {
+        val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        fixture.sdkHook.defaultStatus = SdkHookExtensionStatus.BridgeUnavailable
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.BridgeUnavailable))
+        val secondScan = CompletableDeferred<SdkCodeResult>()
+        var scanCount = 0
+        fixture.sdkCode.handler = {
+            if (++scanCount == 1) fullScan(listOf(hookableSdkMatch())) else secondScan.await()
+        }
+
+        val keepFreshJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { fixture.list.keepFresh() }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { fixture.list.uiState.collect() }
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.BridgeUnavailable)
+
+        fixture.list.selectTab(AppDetailTabs.Info)
+        val refreshCountBefore = fixture.sdkHook.refreshCalls.size
+        fixture.list.refresh()
+        // Tap Recheck while the rescan is still Loading off the SDK tab; direct recheck runs immediately.
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+        fixture.list.recheckHookExtension(resurfaceDialog = true)
+        keepFreshJob.cancel()
+        assertThat(fixture.sdkHook.refreshCalls.size).isEqualTo(refreshCountBefore + 1)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { fixture.list.keepFresh() }
+        secondScan.complete(fullScan(listOf(hookableSdkMatch())))
+    }
+
     private fun fullScan(
         matches: List<SdkMatch>,
         fresh: Boolean = true,
