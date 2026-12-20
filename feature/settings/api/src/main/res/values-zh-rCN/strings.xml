@@ -121,9 +121,15 @@
     <string name="feature_settings_api_auto_rule_apply_confirm">应用</string>
     <string name="feature_settings_api_auto_rule_applying">正在应用 (%1$d/%2$d)…</string>
     <string name="feature_settings_api_auto_rule_apply_none_selected">请先选择至少一条规则</string>
-    <string name="feature_settings_api_auto_rule_apply_done_components">已在 %1$d 个应用中禁用 %2$d 个组件</string>
-    <string name="feature_settings_api_auto_rule_apply_done_both">已在 %1$d 个应用中禁用 %2$d 个组件、阻止 %3$d 个 SDK 初始化</string>
-    <string name="feature_settings_api_auto_rule_apply_done_init">已在 %1$d 个应用中阻止 %2$d 个 SDK 初始化</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="other">%1$d 个应用</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="other">%1$d 个 SDK 初始化</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">已在 %1$s 中禁用 %2$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">已在 %1$s 中禁用 %2$s、阻止 %3$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">已在 %1$s 中阻止 %2$s</string>
     <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
         <item quantity="other">%1$d 个应用未加入扩展包作用域</item>
     </plurals>

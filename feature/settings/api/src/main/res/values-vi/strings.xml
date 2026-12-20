@@ -81,4 +81,72 @@
     <string name="feature_settings_api_confirm_user_mat_import">Nhập luật từ MyAndroidTools cho %1$s?</string>
     <string name="feature_settings_api_choose_rule_backup">Chọn bản sao lưu luật để nhập vào %1$s</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nNgười dùng: %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Quy tắc tự động chặn</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Tắt</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="other">Bật · %1$d quy tắc</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="other">Tạm dừng · %1$d quy tắc</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Bật · Chưa chọn quy tắc</string>
+    <string name="feature_settings_api_auto_rule_master_title">Tự động chặn</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Tự động chặn các SDK đã chọn khi cài đặt hoặc cập nhật ứng dụng</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">Đang tạm dừng. Các quy tắc đã chọn vẫn được lưu</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Tự động chặn đang tạm dừng. Thay đổi bên dưới sẽ áp dụng khi bật lại.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">Tìm kiếm SDK</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Đã chọn (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">Hiển thị %1$d · Đã chọn %2$d</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Chọn quy tắc an toàn</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Bỏ chọn trong danh sách này</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Áp dụng cho ứng dụng đã cài</string>
+    <string name="feature_settings_api_auto_rule_export">Xuất quy tắc</string>
+    <string name="feature_settings_api_auto_rule_import">Nhập quy tắc</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Thành phần</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Khởi tạo</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Khởi tạo · Gói mở rộng</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Cẩn thận</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="other">%1$d thành phần</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">Chưa chọn quy tắc nào. Hãy chọn danh mục để thêm.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">Không tìm thấy SDK phù hợp.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">Tự động chặn %1$s?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Chặn SDK này có thể làm hỏng một số tính năng ứng dụng. Nếu bật, SDK sẽ tự động bị chặn trong các ứng dụng mới cài hoặc cập nhật.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Vẫn bật</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Áp dụng cho ứng dụng đã cài?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="other">Áp dụng %1$d quy tắc đã chọn cho ứng dụng người dùng đã cài trong hồ sơ này. Ứng dụng hệ thống và trình đồng bộ sẽ được bỏ qua.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Áp dụng</string>
+    <string name="feature_settings_api_auto_rule_applying">Đang áp dụng quy tắc (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Hãy chọn ít nhất một quy tắc trước</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="other">%1$d ứng dụng</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="other">%1$d khởi tạo SDK</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">Đã chặn %2$s trong %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">Đã chặn %2$s và %3$s trong %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">Đã chặn %2$s trong %1$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="other">%1$d ứng dụng chưa nằm trong phạm vi Extension Pack</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">Không cần thay đổi</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="other">%1$d ứng dụng thất bại</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Không thể áp dụng quy tắc. Kiểm tra quyền root hoặc Shizuku rồi thử lại.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Không thể tải danh sách ứng dụng đã cài. Hãy thử lại.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Đã xuất quy tắc</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Không thể xuất quy tắc</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="other">Đã nhập %1$d quy tắc</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Không thể đọc tệp quy tắc</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Cần Blocker Extension Pack</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">Chặn khởi tạo SDK yêu cầu cài và bật Blocker Extension Pack trong Vector hoặc LSPosed. Chặn thành phần vẫn hoạt động bình thường.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack đã cài nhưng chưa bật trong Vector hoặc LSPosed. Hãy bật lên rồi nhấn Kiểm tra lại.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Kiểm tra lại</string>
 </resources>

@@ -74,4 +74,72 @@
     <string name="feature_settings_api_confirm_user_mat_import">是否為 %1$s 匯入 MyAndroidTools 規則？</string>
     <string name="feature_settings_api_choose_rule_backup">請選擇要匯入至 %1$s 的規則備份</string>
     <string name="feature_settings_api_user_rule_result">%1$s\n使用者：%2$s</string>
+    <string name="feature_settings_api_auto_rule_title">自動停用規則</string>
+    <string name="feature_settings_api_auto_rule_summary_off">未啟用</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="other">已開啟 · %1$d 條規則</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="other">已暫停 · %1$d 條規則</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">已開啟 · 未選規則</string>
+    <string name="feature_settings_api_auto_rule_master_title">自動停用</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">新安裝或更新應用程式時自動停用所選 SDK</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">已暫停，已選規則仍會保留</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">自動停用已暫停，下方修改將在重新開啟後生效。</string>
+    <string name="feature_settings_api_auto_rule_search_hint">搜尋 SDK</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">已選 (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">顯示 %1$d · 已選 %2$d</string>
+    <string name="feature_settings_api_auto_rule_select_safe">全選安全規則</string>
+    <string name="feature_settings_api_auto_rule_clear_category">取消目前所選</string>
+    <string name="feature_settings_api_auto_rule_apply_now">套用至已安裝應用程式</string>
+    <string name="feature_settings_api_auto_rule_export">匯出規則</string>
+    <string name="feature_settings_api_auto_rule_import">匯入規則</string>
+    <string name="feature_settings_api_auto_rule_capability_components">元件</string>
+    <string name="feature_settings_api_auto_rule_capability_init">初始化</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">初始化 · 需擴充套件</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">謹慎</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="other">%1$d 個元件</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">尚未選擇任何規則，可切換分類進行新增。</string>
+    <string name="feature_settings_api_auto_rule_empty_search">沒有符合的 SDK。</string>
+    <string name="feature_settings_api_auto_rule_risk_title">自動停用 %1$s？</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">停用此 SDK 可能導致部分功能異常。開啟後，新安裝或更新的應用程式符合該 SDK 時會自動停用。</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">仍然開啟</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">套用至已安裝應用程式？</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="other">將已選的 %1$d 條規則套用至目前使用者的已安裝應用程式，系統應用程式和同步轉接器會自動略過。</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">套用</string>
+    <string name="feature_settings_api_auto_rule_applying">正在套用 (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">請先選擇至少一條規則</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="other">%1$d 個應用程式</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="other">%1$d 個 SDK 初始化</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">已在 %1$s 中停用 %2$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">已在 %1$s 中停用 %2$s、封鎖 %3$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">已在 %1$s 中封鎖 %2$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="other">%1$d 個應用程式未加入擴充套件作用域</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">無需變更</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="other">%1$d 個應用程式失敗</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">套用失敗，請檢查 Root 或 Shizuku 權限後重試</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">無法讀取已安裝應用程式清單，請稍後重試</string>
+    <string name="feature_settings_api_auto_rule_export_success">已匯出規則</string>
+    <string name="feature_settings_api_auto_rule_export_failed">匯出規則失敗</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="other">已匯入 %1$d 條規則</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">無法讀取規則檔案</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">需要 Blocker 擴充套件</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">封鎖 SDK 初始化需要安裝 Blocker 擴充套件，並在 Vector 或 LSPosed 中啟用。未安裝時仍可使用元件自動停用。</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">已安裝 Blocker 擴充套件，但尚未在 Vector 或 LSPosed 中啟用。啟用後點擊「重新檢查」即可。</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">重新檢查</string>
 </resources>

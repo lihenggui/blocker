@@ -66,4 +66,81 @@
     <string name="feature_settings_api_confirm_user_mat_import">%1$s için MyAndroidTools kuralları içe aktarılsın mı?</string>
     <string name="feature_settings_api_choose_rule_backup">%1$s kullanıcısına aktarılacak kural yedeğini seçin</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nKullanıcı: %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Otomatik engelleme kuralları</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Kapalı</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="one">Etkin · %1$d kural</item>
+        <item quantity="other">Etkin · %1$d kural</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="one">Duraklatıldı · %1$d kural</item>
+        <item quantity="other">Duraklatıldı · %1$d kural</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Etkin · Kural yok</string>
+    <string name="feature_settings_api_auto_rule_master_title">Otomatik engelleme</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Uygulamalar yüklendiğinde veya güncellendiğinde seçili SDK\'leri engeller</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">Duraklatıldı. Seçili kurallarınız kaydedildi</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Otomatik engelleme duraklatıldı. Aşağıdaki değişiklikler devam ettirildiğinde geçerli olur.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">SDK ara</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Seçili (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">%1$d gösteriliyor · %2$d seçili</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Güvenli kuralları seç</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Görünümdeki seçimi temizle</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Yüklü uygulamalara uygula</string>
+    <string name="feature_settings_api_auto_rule_export">Kuralları dışa aktar</string>
+    <string name="feature_settings_api_auto_rule_import">Kuralları içe aktar</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Bileşenler</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Başlatma</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Başlatma · Eklenti</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Dikkat</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="one">%1$d bileşen</item>
+        <item quantity="other">%1$d bileşen</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">Henüz kural seçilmedi. Eklemek için bir kategori seçin.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">Eşleşen SDK yok.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">%1$s otomatik engellensin mi?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Bu SDK\'yi engellemek bazı uygulama özelliklerini bozabilir. Etkinleştirilirse yeni yüklenen veya güncellenen uygulamalarda otomatik engellenir.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Yine de etkinleştir</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Yüklü uygulamalara uygulansın mı?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="one">Seçili %1$d kural bu profildeki yüklü kullanıcı uygulamalarına uygulanır. Sistem uygulamaları ve eşitleme bağdaştırıcıları atlanır.</item>
+        <item quantity="other">Seçili %1$d kural bu profildeki yüklü kullanıcı uygulamalarına uygulanır. Sistem uygulamaları ve eşitleme bağdaştırıcıları atlanır.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Uygula</string>
+    <string name="feature_settings_api_auto_rule_applying">Kurallar uygulanıyor (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Önce en az bir kural seçin</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="one">%1$d uygulama</item>
+        <item quantity="other">%1$d uygulama</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="one">%1$d SDK başlatma</item>
+        <item quantity="other">%1$d SDK başlatma</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">%1$s içinde %2$s engellendi</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">%1$s içinde %2$s ve %3$s engellendi</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">%1$s içinde %2$s engellendi</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="one">%1$d uygulama Extension Pack kapsamında değil</item>
+        <item quantity="other">%1$d uygulama Extension Pack kapsamında değil</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">Değişiklik gerekmiyor</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="one">%1$d uygulama başarısız</item>
+        <item quantity="other">%1$d uygulama başarısız</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Kurallar uygulanamadı. Root veya Shizuku erişimini kontrol edip tekrar deneyin.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Yüklü uygulamalar okunamadı. Tekrar deneyin.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Kurallar dışa aktarıldı</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Kurallar dışa aktarılamadı</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="one">%1$d kural içe aktarıldı</item>
+        <item quantity="other">%1$d kural içe aktarıldı</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Kural dosyası okunamadı</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Blocker Extension Pack gerekli</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">SDK başlatmayı engellemek için Vector veya LSPosed içinde etkinleştirilmiş Blocker Extension Pack gerekir. Bileşen engelleme onsuz da çalışır.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack yüklü ancak Vector veya LSPosed içinde etkin değil. Etkinleştirip Tekrar kontrol et\'e dokunun.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Tekrar kontrol et</string>
 </resources>

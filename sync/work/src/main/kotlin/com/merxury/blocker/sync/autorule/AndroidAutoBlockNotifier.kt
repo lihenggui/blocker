@@ -120,8 +120,16 @@ internal class AndroidAutoBlockNotifier @Inject constructor(
             context.getString(
                 R.string.sync_work_auto_block_title_both,
                 event.appLabel,
-                event.componentsBlocked,
-                event.blockedInitSdkIds.size,
+                context.resources.getQuantityString(
+                    R.plurals.sync_work_auto_block_component_count,
+                    event.componentsBlocked,
+                    event.componentsBlocked,
+                ),
+                context.resources.getQuantityString(
+                    R.plurals.sync_work_auto_block_init_count,
+                    event.blockedInitSdkIds.size,
+                    event.blockedInitSdkIds.size,
+                ),
             )
 
         event.componentsBlocked > 0 ->

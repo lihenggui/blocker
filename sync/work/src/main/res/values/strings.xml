@@ -28,7 +28,15 @@
         <item quantity="one">Blocked %2$d SDK initialization in %1$s</item>
         <item quantity="other">Blocked %2$d SDK initializations in %1$s</item>
     </plurals>
-    <string name="sync_work_auto_block_title_both">Blocked %2$d components and %3$d SDK init in %1$s</string>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="one">%1$d component</item>
+        <item quantity="other">%1$d components</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="one">%1$d SDK initialization</item>
+        <item quantity="other">%1$d SDK initializations</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Blocked %2$s and %3$s in %1$s</string>
     <string name="sync_work_auto_block_matched_rules">Matched: %1$s</string>
     <string name="sync_work_auto_block_out_of_scope_hint">Add this app to Blocker Extension Pack\'s scope to block SDK initialization.</string>
     <string name="sync_work_auto_block_action_undo">Undo</string>

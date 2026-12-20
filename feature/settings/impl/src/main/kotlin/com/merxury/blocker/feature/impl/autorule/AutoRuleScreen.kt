@@ -883,23 +883,51 @@ private fun formatMessage(
             summary.componentsBlocked > 0 && summary.initBlocked > 0 ->
                 resources.getString(
                     string.feature_settings_api_auto_rule_apply_done_both,
-                    summary.appsChanged,
-                    summary.componentsBlocked,
-                    summary.initBlocked,
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_apply_apps_count,
+                        summary.appsChanged,
+                        summary.appsChanged,
+                    ),
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_component_count,
+                        summary.componentsBlocked,
+                        summary.componentsBlocked,
+                    ),
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_apply_init_count,
+                        summary.initBlocked,
+                        summary.initBlocked,
+                    ),
                 )
 
             summary.componentsBlocked > 0 ->
                 resources.getString(
                     string.feature_settings_api_auto_rule_apply_done_components,
-                    summary.appsChanged,
-                    summary.componentsBlocked,
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_apply_apps_count,
+                        summary.appsChanged,
+                        summary.appsChanged,
+                    ),
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_component_count,
+                        summary.componentsBlocked,
+                        summary.componentsBlocked,
+                    ),
                 )
 
             summary.initBlocked > 0 ->
                 resources.getString(
                     string.feature_settings_api_auto_rule_apply_done_init,
-                    summary.appsChanged,
-                    summary.initBlocked,
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_apply_apps_count,
+                        summary.appsChanged,
+                        summary.appsChanged,
+                    ),
+                    resources.getQuantityString(
+                        plurals.feature_settings_api_auto_rule_apply_init_count,
+                        summary.initBlocked,
+                        summary.initBlocked,
+                    ),
                 )
 
             outOfScopeNote != null -> outOfScopeNote

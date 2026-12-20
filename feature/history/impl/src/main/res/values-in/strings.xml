@@ -23,6 +23,7 @@
     <string name="feature_history_impl_source_search">Cari</string>
     <string name="feature_history_impl_source_general_rule">Aturan umum</string>
     <string name="feature_history_impl_source_rule_detail">Detail aturan</string>
+    <string name="feature_history_impl_source_auto_rule">Aturan blokir otomatis</string>
     <string name="feature_history_impl_source_share_cleaner">Pembersih berbagi</string>
     <string name="feature_history_impl_source_provider">Aplikasi lain</string>
     <string name="feature_history_impl_source_import_blocker">Impor pengaturan Blocker</string>

@@ -80,4 +80,99 @@
     <string name="feature_settings_api_confirm_user_mat_import">Импортировать правила MyAndroidTools для %1$s?</string>
     <string name="feature_settings_api_choose_rule_backup">Выберите резервную копию правил для импорта в профиль %1$s</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nПользователь: %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Правила автоблокировки</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Выкл.</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="one">Включено · %1$d правило</item>
+        <item quantity="few">Включено · %1$d правила</item>
+        <item quantity="many">Включено · %1$d правил</item>
+        <item quantity="other">Включено · %1$d правила</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="one">Пауза · %1$d правило</item>
+        <item quantity="few">Пауза · %1$d правила</item>
+        <item quantity="many">Пауза · %1$d правил</item>
+        <item quantity="other">Пауза · %1$d правила</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Включено · Нет правил</string>
+    <string name="feature_settings_api_auto_rule_master_title">Автоблокировка</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Блокирует выбранные SDK при установке или обновлении приложений</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">Приостановлено. Выбранные правила сохранены</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Автоблокировка приостановлена. Изменения ниже вступят в силу после возобновления.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">Поиск SDK</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Выбрано (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">Показано: %1$d · Выбрано: %2$d</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Выбрать безопасные</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Снять выбор в списке</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Применить к установленным приложениям</string>
+    <string name="feature_settings_api_auto_rule_export">Экспорт правил</string>
+    <string name="feature_settings_api_auto_rule_import">Импорт правил</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Компоненты</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Инициализация</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Инит. · Расширение</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Осторожно</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="one">%1$d компонент</item>
+        <item quantity="few">%1$d компонента</item>
+        <item quantity="many">%1$d компонентов</item>
+        <item quantity="other">%1$d компонента</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">Правила еще не выбраны. Выберите категорию, чтобы добавить их.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">Подходящих SDK не найдено.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">Автоблокировать %1$s?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Блокировка этого SDK может нарушить часть функций приложений. При включении он будет автоматически блокироваться в новых и обновленных приложениях.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Все равно включить</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Применить к установленным приложениям?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="one">Применить %1$d выбранное правило к пользовательским приложениям в этом профиле. Системные приложения и адаптеры синхронизации пропускаются.</item>
+        <item quantity="few">Применить %1$d выбранных правила к пользовательским приложениям в этом профиле. Системные приложения и адаптеры синхронизации пропускаются.</item>
+        <item quantity="many">Применить %1$d выбранных правил к пользовательским приложениям в этом профиле. Системные приложения и адаптеры синхронизации пропускаются.</item>
+        <item quantity="other">Применить %1$d выбранных правила к пользовательским приложениям в этом профиле. Системные приложения и адаптеры синхронизации пропускаются.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Применить</string>
+    <string name="feature_settings_api_auto_rule_applying">Применение правил (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Сначала выберите хотя бы одно правило</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="one">%1$d приложении</item>
+        <item quantity="few">%1$d приложениях</item>
+        <item quantity="many">%1$d приложениях</item>
+        <item quantity="other">%1$d приложениях</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="one">%1$d инициализация SDK</item>
+        <item quantity="few">%1$d инициализации SDK</item>
+        <item quantity="many">%1$d инициализаций SDK</item>
+        <item quantity="other">%1$d инициализации SDK</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">Заблокировано %2$s в %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">Заблокировано %2$s и %3$s в %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">Заблокировано %2$s в %1$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="one">%1$d приложение вне области действия Extension Pack</item>
+        <item quantity="few">%1$d приложения вне области действия Extension Pack</item>
+        <item quantity="many">%1$d приложений вне области действия Extension Pack</item>
+        <item quantity="other">%1$d приложения вне области действия Extension Pack</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">Изменения не требуются</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="one">Ошибка в %1$d приложении</item>
+        <item quantity="few">Ошибка в %1$d приложениях</item>
+        <item quantity="many">Ошибка в %1$d приложениях</item>
+        <item quantity="other">Ошибка в %1$d приложениях</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Не удалось применить правила. Проверьте доступ root или Shizuku и повторите попытку.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Не удалось загрузить список установленных приложений. Повторите попытку.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Правила экспортированы</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Не удалось экспортировать правила</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="one">Импортировано %1$d правило</item>
+        <item quantity="few">Импортировано %1$d правила</item>
+        <item quantity="many">Импортировано %1$d правил</item>
+        <item quantity="other">Импортировано %1$d правила</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Не удалось прочитать файл правил</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Требуется Blocker Extension Pack</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">Для блокировки инициализации SDK требуется Blocker Extension Pack, включенный в Vector или LSPosed. Блокировка компонентов работает и без него.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack установлен, но не активен в Vector или LSPosed. Включите его и нажмите «Проверить снова».</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Проверить снова</string>
 </resources>
