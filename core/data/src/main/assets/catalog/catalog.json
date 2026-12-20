@@ -1,13 +1,13 @@
 {
   "format": 2,
-  "sequence": 32,
-  "sourceCommit": "d7aa1928138e4fd90a1f49c7dec732e0f224fad7",
-  "publishedAt": "2026-12-19T22:23:39Z",
+  "sequence": 40,
+  "sourceCommit": "e9254f10717e4975e0a1e805e813d68e23af4aa7",
+  "publishedAt": "2026-12-20T22:34:12Z",
   "files": [
     {
       "path": "components.jsonl",
-      "sha256": "5f417ad1be0680aadf68e68b77ca63f84a14394fa641b688a8387602fee912b2",
-      "size": 12337336
+      "sha256": "ec58dfa0d86f827906a811ee970ec2a371fc0fa5bb16d3c093c06107c895ee48",
+      "size": 39445295
     },
     {
       "path": "icon/acoustic.svg",
@@ -150,9 +150,19 @@
       "size": 562
     },
     {
+      "path": "icon/bigo.svg",
+      "sha256": "fb6e4849489a65a466bee049e7440c339af19e1eb9e88487be09255523639ba0",
+      "size": 4660
+    },
+    {
       "path": "icon/bilibili.svg",
       "sha256": "95b0bd923ba0ab00638b17cc27eb5709c455b75c6921d205aadef1523628a816",
       "size": 1521
+    },
+    {
+      "path": "icon/bitdrift.svg",
+      "sha256": "999fd740826895c36893515b5897ddeee87ec64d42e50d246f21398ae3c5ec58",
+      "size": 3012
     },
     {
       "path": "icon/bitly.svg",
@@ -265,6 +275,11 @@
       "size": 3138
     },
     {
+      "path": "icon/digital-turbine.svg",
+      "sha256": "4625c5b51eeac5f8ee5fa117725d1aa5c1bff5a4a1fe81e9fd1cb082088d4960",
+      "size": 894
+    },
+    {
       "path": "icon/dji.svg",
       "sha256": "5ff6a5064d8e91b60de2e2bd81c83c7f4007ddf2c12c214f9919f0296297cf42",
       "size": 1786
@@ -330,6 +345,11 @@
       "size": 1326
     },
     {
+      "path": "icon/google-play.svg",
+      "sha256": "952e91e8f21449e63f471b6d7f29d53e3420c6f4f8f42df4bc8bc13bdb798fd9",
+      "size": 452
+    },
+    {
       "path": "icon/google-tag-manager.svg",
       "sha256": "83534abc326d42c2ab35056f6d3c4d19a7725ac3e8814c0f7ff9da08e96827ce",
       "size": 763
@@ -355,6 +375,11 @@
       "size": 1094
     },
     {
+      "path": "icon/honor.svg",
+      "sha256": "8496df2eb3998c7dca310980b99899d30e998f09ab89d5417933ba5e297b6246",
+      "size": 1214
+    },
+    {
       "path": "icon/huawei.svg",
       "sha256": "0c4594a8a696f43a7e4f2663402af68be6a3d33bfde70fd76eecbc7fca7ce8f2",
       "size": 1336
@@ -363,6 +388,11 @@
       "path": "icon/hyprmx.png",
       "sha256": "6af4284f7fcef0c997f5c5e04c92f27784bb7c4b766b026dd0ab71219c7da426",
       "size": 3209
+    },
+    {
+      "path": "icon/iab.svg",
+      "sha256": "271b590c800dd928ce47da01f3f2999c8416cd8c4ec781d7a9bd2bb56b723e80",
+      "size": 1930
     },
     {
       "path": "icon/ibm.svg",
@@ -403,6 +433,11 @@
       "path": "icon/launchdarkly.svg",
       "sha256": "954b122c8046199e08104fcf6174243e853c126e52baa4060c101377d1d63fc2",
       "size": 527
+    },
+    {
+      "path": "icon/liftoff.svg",
+      "sha256": "8d73ce1a5ad58e20214900332ba79e5defd8d27f12d254adf7d57f3ffb6525a5",
+      "size": 1783
     },
     {
       "path": "icon/line.svg",
@@ -540,6 +575,16 @@
       "size": 510
     },
     {
+      "path": "icon/oppo.svg",
+      "sha256": "52eb6b6bdc67ee6851eaa69bfef2ad9c605712af0b448f38e0fcd411f8e7dac3",
+      "size": 1359
+    },
+    {
+      "path": "icon/optimizely.svg",
+      "sha256": "faa1111eaa12427990fad9044bd94614faf3e21cd1af1d2637de74d093aa476c",
+      "size": 895
+    },
+    {
       "path": "icon/oracle.svg",
       "sha256": "51feec032e7387ae3c9788f67781e3fba5ad1968d653a4814b3628c2c80b9b4f",
       "size": 284
@@ -558,6 +603,11 @@
       "path": "icon/posthog.svg",
       "sha256": "cd82542431355d4242481c4273e5f7b7a0ef81c5398f816a50209ebd80575c89",
       "size": 1136
+    },
+    {
+      "path": "icon/prebid.svg",
+      "sha256": "c5bd3f36582b507a6495896fadc01f11cd8090cd384d5144aa34e8c41396ac4f",
+      "size": 896
     },
     {
       "path": "icon/proton.svg",
@@ -618,6 +668,11 @@
       "path": "icon/salesforce.svg",
       "sha256": "d57babee4f8efe9cd8ef614130357976403886e71f91543adb505e5ce20e1236",
       "size": 684
+    },
+    {
+      "path": "icon/samsung.svg",
+      "sha256": "45f3afa861594b6486ffc6293d6c90d4a502cd04eda8dd1ac1c0e1faa8bc6461",
+      "size": 2285
     },
     {
       "path": "icon/sap.svg",
@@ -831,13 +886,13 @@
     },
     {
       "path": "rules.json",
-      "sha256": "514d49f2c09285c8e9276734e3d3bb1e625f4c0f4309e3b02793d02a024eaac3",
-      "size": 718652
+      "sha256": "d020051bb37513c5c31342d44c35ca2eea4618796bfc6f95a4fb74296ab2dd55",
+      "size": 690987
     },
     {
       "path": "sdks.json",
-      "sha256": "5f9fff7c64bfa6064a9216738645158c8359564e659a55a1dcd04974b32ccb23",
-      "size": 1772051
+      "sha256": "945994aa791bfd9006c1afa6f0a8b7d7801165e67220f3e0b56c98358abeef47",
+      "size": 1790993
     }
   ]
 }
