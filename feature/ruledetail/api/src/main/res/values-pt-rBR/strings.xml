@@ -6,4 +6,5 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Mais correspondentes</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Mais bloqueados</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Mais ativados</string>
+    <string name="feature_ruledetail_api_technical_info">Informações técnicas</string>
 </resources>

@@ -5,7 +5,6 @@
     <string name="feature_ruledetail_api_contributors">Kontributor</string>
     <string name="feature_ruledetail_api_yes">Ya</string>
     <string name="feature_ruledetail_api_no">Tidak</string>
-    <string name="feature_ruledetail_api_unknown">Tidak tahu</string>
     <string name="feature_ruledetail_api_no_description">Tanpa keterangan</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Blokir semua di laman ini</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Aktifkan semua di laman ini</string>
@@ -17,6 +16,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Paling cocok</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Paling banyak diblokir</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Paling banyak diaktifkan</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Tanpa komponen · Kontrol inisialisasi</string>
     <string name="feature_ruledetail_api_code_only_no_components">Terdeteksi di kode · Tanpa komponen</string>
+    <string name="feature_ruledetail_api_technical_info">Info teknis</string>
 </resources>

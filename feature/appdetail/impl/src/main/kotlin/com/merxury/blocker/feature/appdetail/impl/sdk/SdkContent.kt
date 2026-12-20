@@ -40,7 +40,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,17 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerBodySmallText
 import com.merxury.blocker.core.designsystem.component.BlockerListItemDefaults
 import com.merxury.blocker.core.designsystem.component.BlockerPullToRefreshBox
-import com.merxury.blocker.core.designsystem.component.BlockerSwitch
+import com.merxury.blocker.core.designsystem.component.expandable
 import com.merxury.blocker.core.designsystem.component.scrollbar.DraggableScrollbar
 import com.merxury.blocker.core.designsystem.component.scrollbar.rememberDraggableScroller
 import com.merxury.blocker.core.designsystem.component.scrollbar.scrollbarState
@@ -77,6 +70,8 @@ import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.component.NoComponentScreen
 import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.screen.LoadingScreen
+import com.merxury.blocker.core.ui.sdkhook.SdkInitToggleItem
+import com.merxury.blocker.core.ui.sdkhook.buildSdkControlSubtitle
 import com.merxury.blocker.feature.appdetail.api.R.plurals
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.MatchedRule
@@ -175,7 +170,7 @@ private fun MatchedRuleList(
     modifier: Modifier = Modifier,
 ) {
     val showScopeBanner = sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
-        rules.any { it.hookSupported || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
+        rules.any { it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds }
     val controllableRules = rules.filter { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val detectedOnlyRules = rules.filterNot { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val collapseDetectedOnly = controllableRules.isNotEmpty() && detectedOnlyRules.isNotEmpty()
@@ -283,17 +278,29 @@ private fun LazyListScope.sdkRuleItems(
     item(key = rule.key) {
         val blockedCount = rule.rows.count { !it.enabled }
         val enabledCount = rule.rows.count { it.enabled }
-        val initControlLabel = stringResource(string.feature_appdetail_api_sdk_hook_init_control)
-        val subtitle = buildSdkSubtitle(
-            hasExclusive = hasExclusive,
-            hasShared = hasShared,
-            hasHook = hasHook,
-            metadataReadable = rule.metadataReadable,
-            exclusiveCount = rule.rows.size,
+        val initBlocked = sdkId != null && sdkId in sdkHook.blockedSdkIds
+        val sharedPart = if (hasShared) {
+            listOf(
+                pluralStringResource(
+                    id = plurals.feature_appdetail_api_sdk_shared_components_count,
+                    count = rule.sharedRows.size,
+                    rule.sharedRows.size,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        val subtitle = buildSdkControlSubtitle(
+            componentCount = rule.rows.size,
             blockedCount = blockedCount,
-            enabledCount = enabledCount,
-            sharedCount = rule.sharedRows.size,
-            initControlLabel = initControlLabel,
+            hasHook = hasHook,
+            initBlocked = initBlocked,
+            extraParts = sharedPart,
+            fallbackText = if (!hasExclusive && !hasShared && !hasHook && !rule.metadataReadable) {
+                stringResource(string.feature_appdetail_api_sdk_metadata_unreadable)
+            } else {
+                null
+            },
         )
         Column(modifier = Modifier.animateExpressiveItem(this)) {
             CollapsibleHeader(
@@ -317,7 +324,7 @@ private fun LazyListScope.sdkRuleItems(
                 } else {
                     null
                 },
-                subtitle = subtitle,
+                annotatedSubtitle = subtitle,
                 expandable = expandable,
                 reserveExpandSlot = reserveExpandSlot,
                 showNavigation = rule.ruleId != null,
@@ -330,11 +337,11 @@ private fun LazyListScope.sdkRuleItems(
         if (hasHook) {
             item(key = "${rule.key}/init-hook") {
                 SdkInitToggleItem(
-                    sdkId = sdkId,
                     sdkTitle = rule.title,
                     checked = sdkId !in sdkHook.blockedSdkIds,
                     enabled = sdkId !in sdkHook.pendingSdkIds,
                     onToggle = { allow -> onToggleSdkInit(sdkId, allow) },
+                    testTag = "sdk:hookSwitch:$sdkId",
                     modifier = Modifier
                         .animateExpressiveItem(this)
                         .padding(
@@ -350,7 +357,7 @@ private fun LazyListScope.sdkRuleItems(
             item(key = "${rule.key}/components-header") {
                 BlockerBodySmallText(
                     text = stringResource(
-                        string.feature_appdetail_api_sdk_components_section,
+                        uiString.core_ui_sdk_components_section,
                         rule.rows.size,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -410,44 +417,6 @@ private fun LazyListScope.sdkRuleItems(
 }
 
 @Composable
-private fun buildSdkSubtitle(
-    hasExclusive: Boolean,
-    hasShared: Boolean,
-    hasHook: Boolean,
-    metadataReadable: Boolean,
-    exclusiveCount: Int,
-    blockedCount: Int,
-    enabledCount: Int,
-    sharedCount: Int,
-    initControlLabel: String,
-): String? {
-    val parts = buildList {
-        if (hasExclusive) {
-            add(stringResource(uiString.core_ui_matched, exclusiveCount, blockedCount, enabledCount))
-        }
-        if (hasShared) {
-            add(
-                pluralStringResource(
-                    id = plurals.feature_appdetail_api_sdk_shared_components_count,
-                    count = sharedCount,
-                    sharedCount,
-                ),
-            )
-        }
-        if (hasHook) {
-            add(initControlLabel)
-        }
-        if (!hasExclusive && !hasShared && !hasHook && !metadataReadable) {
-            add(stringResource(string.feature_appdetail_api_sdk_metadata_unreadable))
-        }
-    }
-    return when {
-        parts.isNotEmpty() -> parts.joinToString(" · ")
-        else -> ""
-    }
-}
-
-@Composable
 private fun DetectedOnlySectionHeader(
     count: Int,
     expanded: Boolean,
@@ -460,6 +429,7 @@ private fun DetectedOnlySectionHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("sdk:detectedOnlyToggle")
+                .expandable(expanded = expanded, onToggle = onClick)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
@@ -480,44 +450,5 @@ private fun DetectedOnlySectionHeader(
             )
         }
         HorizontalDivider()
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SdkInitToggleItem(
-    sdkId: String,
-    sdkTitle: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val label = stringResource(string.feature_appdetail_api_sdk_hook_allow_init)
-    val switchDescription = stringResource(
-        string.feature_appdetail_api_sdk_hook_switch_desc,
-        sdkTitle,
-    )
-    SegmentedListItem(
-        onClick = { onToggle(!checked) },
-        enabled = enabled,
-        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = BlockerListItemDefaults.segmentedColors(),
-        modifier = modifier
-            .testTag("sdk:hookSwitch:$sdkId")
-            .semantics(mergeDescendants = true) {
-                role = Role.Switch
-                toggleableState = ToggleableState(checked)
-                contentDescription = switchDescription
-            },
-        trailingContent = {
-            BlockerSwitch(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = null,
-            )
-        },
-    ) {
-        Text(text = label)
     }
 }

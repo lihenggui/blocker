@@ -136,4 +136,35 @@
     <string name="core_ui_sdk_capability_push_messaging">Push messaging</string>
     <string name="core_ui_sdk_capability_crash_reporting">Crash reporting</string>
     <string name="core_ui_sdk_capability_geofencing_proximity">Geofencing &amp; proximity</string>
+    <string name="core_ui_sdk_blocked_ratio" tools:ignore="PluralsCandidate">%1$d/%2$d blocked</string>
+    <string name="core_ui_sdk_hook_init_control">Initialization control</string>
+    <string name="core_ui_sdk_hook_init_blocked">Initialization blocked</string>
+    <string name="core_ui_found_with_count">Found (%1$d)</string>
+    <string name="core_ui_not_found_with_count">Not found (%1$d)</string>
+    <string name="core_ui_sdk_hook_install_title">Install Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_install_message">Blocking SDK initialization requires Blocker Extension Pack enabled in Vector or LSPosed. Without it, you can still expand each SDK and disable its components.</string>
+    <string name="core_ui_sdk_hook_download">Download</string>
+    <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack is inactive</string>
+    <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack is not active. To block SDK initialization, enable it in Vector or LSPosed, select %1$s, and try again.</string>
+    <string name="core_ui_sdk_hook_out_of_scope_title">App not in scope</string>
+    <string name="core_ui_sdk_hook_out_of_scope_message">This app is not in Blocker Extension Pack\'s scope. To block its SDK initialization, open Vector or LSPosed, enable Blocker Extension Pack, and select %1$s.</string>
+    <string name="core_ui_sdk_hook_recheck">Recheck</string>
+    <string name="core_ui_sdk_hook_untrusted_title">Blocker Extension Pack could not be verified</string>
+    <string name="core_ui_sdk_hook_untrusted_message">The installed Blocker Extension Pack signature does not match this Blocker build. Reinstall it from the official releases page.</string>
+    <string name="core_ui_sdk_hook_incompatible_title">Update Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_incompatible_message">The installed Blocker Extension Pack is incompatible with this version of Blocker. Update it from the official releases page.</string>
+    <string name="core_ui_sdk_hook_remote_prefs_title">Framework not supported</string>
+    <string name="core_ui_sdk_hook_remote_prefs_message">Your Xposed framework does not support remote preferences required by Blocker Extension Pack. Update Vector or LSPosed and try again.</string>
+    <string name="core_ui_sdk_hook_unsupported_profile_title">Available only in Blocker\'s profile</string>
+    <string name="core_ui_sdk_hook_unsupported_profile_message">Blocking SDK initialization is currently supported only in Blocker\'s own profile. You can still expand each SDK and manage its components.</string>
+    <string name="core_ui_sdk_hook_this_app">this app</string>
+    <string name="core_ui_sdk_hook_failed">Could not update SDK initialization setting. Try again.</string>
+    <string name="core_ui_sdk_hook_restart_required">Restart the app for changes to take effect</string>
+    <string name="core_ui_sdk_hook_force_stopped">App stopped</string>
+    <string name="core_ui_sdk_hook_force_stop_failed">Could not stop the app</string>
+    <string name="core_ui_sdk_hook_allow_init">Allow initialization</string>
+    <string name="core_ui_sdk_components_section">Components (%1$d)</string>
+    <string name="core_ui_sdk_hook_switch_desc">Allow %1$s initialization</string>
+    <string name="core_ui_sdk_hook_restart_app_required">Restart %1$s for changes to take effect</string>
+    <string name="core_ui_sdk_hook_unsupported_for_app">Initialization control is not available for this app</string>
 </resources>

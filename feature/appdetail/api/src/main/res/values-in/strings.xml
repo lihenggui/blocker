@@ -50,29 +50,5 @@
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
         <item quantity="other">%1$d komponen bersama</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_install_title">Pasang Blocker Extension Pack</string>
-    <string name="feature_appdetail_api_sdk_hook_install_message">Memblokir inisialisasi SDK memerlukan Blocker Extension Pack yang diaktifkan di Vector atau LSPosed. Tanpanya, Anda tetap dapat meluaskan tiap SDK dan menonaktifkan komponennya.</string>
-    <string name="feature_appdetail_api_sdk_hook_download">Unduh</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_title">Blocker Extension Pack tidak aktif</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_message">Blocker Extension Pack belum aktif. Untuk memblokir inisialisasi SDK, aktifkan di Vector atau LSPosed, pilih %1$s, lalu coba lagi.</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_title">Aplikasi di luar cakupan</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_message">Aplikasi ini belum masuk cakupan Blocker Extension Pack. Untuk memblokir inisialisasi SDK-nya, buka Vector atau LSPosed, aktifkan Blocker Extension Pack, lalu pilih %1$s.</string>
-    <string name="feature_appdetail_api_sdk_hook_recheck">Periksa ulang</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_title">Blocker Extension Pack tidak dapat diverifikasi</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_message">Tanda tangan Blocker Extension Pack yang terpasang tidak cocok dengan versi Blocker ini. Pasang ulang dari halaman rilis resmi.</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_title">Perbarui Blocker Extension Pack</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_message">Blocker Extension Pack yang terpasang tidak kompatibel dengan versi Blocker ini. Perbarui dari halaman rilis resmi.</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_title">Kerangka kerja tidak didukung</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_message">Kerangka kerja Xposed Anda tidak mendukung preferensi jarak jauh yang diperlukan Blocker Extension Pack. Perbarui Vector atau LSPosed lalu coba lagi.</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_title">Hanya tersedia di profil Blocker</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_message">Pemblokiran inisialisasi SDK saat ini hanya didukung di profil Blocker sendiri. Anda tetap dapat meluaskan tiap SDK dan mengelola komponennya.</string>
-    <string name="feature_appdetail_api_sdk_hook_this_app">aplikasi ini</string>
-    <string name="feature_appdetail_api_sdk_hook_failed">Gagal memperbarui pengaturan inisialisasi SDK. Coba lagi.</string>
-    <string name="feature_appdetail_api_sdk_hook_restart_required">Mulai ulang aplikasi agar perubahan diterapkan</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop">Paksa berhenti</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stopped">Aplikasi dihentikan</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop_failed">Tidak dapat menghentikan aplikasi</string>
-    <string name="feature_appdetail_api_sdk_hook_allow_init">Izinkan inisialisasi</string>
-    <string name="feature_appdetail_api_sdk_components_section">Komponen (%1$d)</string>
-    <string name="feature_appdetail_api_sdk_hook_switch_desc">Izinkan inisialisasi %1$s</string>
+    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">Aturan SDK yang diblokir tidak aktif — tambahkan %1$s ke cakupan Extension Pack</string>
 </resources>

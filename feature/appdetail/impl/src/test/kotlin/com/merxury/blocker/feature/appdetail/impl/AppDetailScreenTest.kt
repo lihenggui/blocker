@@ -704,7 +704,7 @@ class AppDetailScreenTest {
 
         composeTestRule.onNodeWithText("Example Ads SDK").assertIsDisplayed()
         composeTestRule.onNodeWithText(
-            "${text(uiString.core_ui_matched, 1, 1, 0)} · ${plural(plurals.feature_appdetail_api_sdk_shared_components_count, 1)}",
+            "${text(uiString.core_ui_sdk_blocked_ratio, 1, 1)} · ${plural(plurals.feature_appdetail_api_sdk_shared_components_count, 1)}",
         ).assertIsDisplayed()
         // Detected-only SDK is collapsed behind the bottom toggle when controllable SDKs are present.
         composeTestRule.onNodeWithText("Example Analytics").assertDoesNotExist()

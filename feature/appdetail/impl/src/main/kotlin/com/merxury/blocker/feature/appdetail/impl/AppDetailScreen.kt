@@ -16,9 +16,7 @@
 
 package com.merxury.blocker.feature.appdetail.impl
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
-import android.content.Intent
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -39,7 +37,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,20 +49,19 @@ import coil3.toBitmap
 import com.materialkolor.ktx.themeColorOrNull
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
 import com.merxury.blocker.core.rule.entity.resultMessage
-import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.control.text
+import com.merxury.blocker.core.ui.sdkhook.SdkHookStatusDialog
+import com.merxury.blocker.core.ui.sdkhook.openSdkHookReleases
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.bottomsheet.ComponentSortBottomSheetRoute
-import com.merxury.blocker.feature.appdetail.impl.sdk.SdkHookStatusDialog
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
 import com.merxury.blocker.feature.appdetail.impl.ui.needsAccess
 import com.merxury.blocker.feature.appdetail.impl.ui.text
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import com.merxury.blocker.core.rule.R.string as ruleString
 import com.merxury.blocker.core.ui.R.string as uiString
 
@@ -155,22 +151,13 @@ fun AppDetailScreen(
     }
     list.sdkHookDialog?.let { dialog ->
         val appLabel = header.app?.label?.takeIf { it.isNotBlank() }
-            ?: stringResource(string.feature_appdetail_api_sdk_hook_this_app)
+            ?: stringResource(uiString.core_ui_sdk_hook_this_app)
         SdkHookStatusDialog(
             dialog = dialog,
             appLabel = appLabel,
             onDismiss = listViewModel::dismissSdkHookDialog,
-            onOpenDownload = {
-                try {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, SdkHookContract.RELEASES_URL.toUri())
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                } catch (e: ActivityNotFoundException) {
-                    Timber.w(e, "No browser available to open %s", SdkHookContract.RELEASES_URL)
-                }
-            },
-            onRecheck = listViewModel::recheckHookExtension,
+            onOpenDownload = { context.openSdkHookReleases() },
+            onRecheck = { listViewModel.recheckHookExtension(resurfaceDialog = true) },
         )
     }
 }
@@ -306,7 +293,7 @@ internal fun ScreenMessages(
 ) {
     val restartMessage = list.message as? ListMessage.SdkHookRestartRequired
     val restartText = restartMessage?.text()
-    val forceStopLabel = stringResource(string.feature_appdetail_api_sdk_hook_force_stop)
+    val forceStopLabel = stringResource(uiString.core_ui_force_stop)
     LaunchedEffect(restartMessage) {
         if (restartMessage != null && restartText != null) {
             val result = snackbarHostState.showSnackbar(

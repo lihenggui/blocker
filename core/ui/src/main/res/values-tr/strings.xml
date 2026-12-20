@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright 2026 Blocker
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<resources>
+    <string name="core_ui_sdk_blocked_ratio">%1$d/%2$d engellendi</string>
+    <string name="core_ui_sdk_hook_init_control">Başlatma kontrolü</string>
+    <string name="core_ui_sdk_hook_init_blocked">Başlatma engellendi</string>
+    <string name="core_ui_found_with_count">Bulunan (%1$d)</string>
+    <string name="core_ui_not_found_with_count">Bulunmayan (%1$d)</string>
+    <string name="core_ui_sdk_hook_install_title">Blocker Extension Pack\'i yükleyin</string>
+    <string name="core_ui_sdk_hook_install_message">SDK başlatmasını engellemek için Vector veya LSPosed\'de etkinleştirilmiş Blocker Extension Pack gerekir. Onsuz da her SDK\'yı genişletip bileşenlerini devre dışı bırakabilirsiniz.</string>
+    <string name="core_ui_sdk_hook_download">İndir</string>
+    <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack etkin değil</string>
+    <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack etkin değil. SDK başlatmasını engellemek için Vector veya LSPosed\'de etkinleştirin, %1$s uygulamasını seçin ve tekrar deneyin.</string>
+    <string name="core_ui_sdk_hook_out_of_scope_title">Uygulama kapsam dışında</string>
+    <string name="core_ui_sdk_hook_out_of_scope_message">Bu uygulama Blocker Extension Pack kapsamında değil. SDK başlatmasını engellemek için Vector veya LSPosed\'i açın, Blocker Extension Pack\'i etkinleştirin ve %1$s uygulamasını seçin.</string>
+    <string name="core_ui_sdk_hook_recheck">Yeniden kontrol et</string>
+    <string name="core_ui_sdk_hook_untrusted_title">Blocker Extension Pack doğrulanamadı</string>
+    <string name="core_ui_sdk_hook_untrusted_message">Yüklü Blocker Extension Pack imzası bu Blocker derlemesiyle eşleşmiyor. Resmi sürümler sayfasından yeniden yükleyin.</string>
+    <string name="core_ui_sdk_hook_incompatible_title">Blocker Extension Pack\'i güncelleyin</string>
+    <string name="core_ui_sdk_hook_incompatible_message">Yüklü Blocker Extension Pack bu Blocker sürümüyle uyumsuz. Resmi sürümler sayfasından güncelleyin.</string>
+    <string name="core_ui_sdk_hook_remote_prefs_title">Çerçeve desteklenmiyor</string>
+    <string name="core_ui_sdk_hook_remote_prefs_message">Xposed çerçeveniz Blocker Extension Pack\'in gerektirdiği uzak tercihleri desteklemiyor. Vector veya LSPosed\'i güncelleyip tekrar deneyin.</string>
+    <string name="core_ui_sdk_hook_unsupported_profile_title">Yalnızca Blocker\'ın profilinde kullanılabilir</string>
+    <string name="core_ui_sdk_hook_unsupported_profile_message">SDK başlatmasını engelleme şu anda yalnızca Blocker\'ın kendi profilinde destekleniyor. Yine de her SDK\'yı genişletip bileşenlerini yönetebilirsiniz.</string>
+    <string name="core_ui_sdk_hook_this_app">bu uygulama</string>
+    <string name="core_ui_sdk_hook_failed">SDK başlatma ayarı güncellenemedi. Tekrar deneyin.</string>
+    <string name="core_ui_sdk_hook_restart_required">Değişikliklerin etkili olması için uygulamayı yeniden başlatın</string>
+    <string name="core_ui_sdk_hook_force_stopped">Uygulama durduruldu</string>
+    <string name="core_ui_sdk_hook_force_stop_failed">Uygulama durdurulamadı</string>
+    <string name="core_ui_sdk_hook_allow_init">Başlatmaya izin ver</string>
+    <string name="core_ui_sdk_components_section">Bileşenler (%1$d)</string>
+    <string name="core_ui_sdk_hook_switch_desc">%1$s başlatmasına izin ver</string>
+    <string name="core_ui_sdk_hook_restart_app_required">Değişikliklerin etkili olması için %1$s uygulamasını yeniden başlatın</string>
+    <string name="core_ui_sdk_hook_unsupported_for_app">Bu uygulama için başlatma kontrolü kullanılamıyor</string>
+</resources>

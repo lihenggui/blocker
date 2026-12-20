@@ -20,4 +20,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Enable all matched</string>
     <string name="feature_generalrule_api_block_all_confirmation">This will disable all components matched by SDK/Tracker rules across all apps. Continue?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">This will re-enable all components matched by SDK/Tracker rules across all apps. Continue?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Block all in %1$s</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Enable all in %1$s</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">This will disable all components matched by %1$s rules across all apps. Continue?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">This will re-enable all components matched by %1$s rules across all apps. Continue?</string>
 </resources>

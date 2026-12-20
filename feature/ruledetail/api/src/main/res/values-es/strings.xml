@@ -20,7 +20,6 @@
     <string name="feature_ruledetail_api_contributors">Colaboradores</string>
     <string name="feature_ruledetail_api_yes">Sí</string>
     <string name="feature_ruledetail_api_no">No</string>
-    <string name="feature_ruledetail_api_unknown">Desconocido</string>
     <string name="feature_ruledetail_api_no_description">Sin descripción</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Bloquear la página</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Activar la página</string>
@@ -32,6 +31,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Más coincidencias</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Más bloqueadas</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Más activadas</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Sin componentes · Control de inicialización</string>
     <string name="feature_ruledetail_api_code_only_no_components">Detectado en código · Sin componentes</string>
+    <string name="feature_ruledetail_api_technical_info">Información técnica</string>
 </resources>

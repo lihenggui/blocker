@@ -19,7 +19,6 @@
     <string name="feature_ruledetail_api_contributors">貢獻者</string>
     <string name="feature_ruledetail_api_yes">是</string>
     <string name="feature_ruledetail_api_no">否</string>
-    <string name="feature_ruledetail_api_unknown">未知</string>
     <string name="feature_ruledetail_api_no_description">無描述</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">阻止本頁所有組件</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">啟用本頁所有組件</string>
@@ -31,6 +30,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">最多匹配</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">最多阻止</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">最多啟用</string>
-    <string name="feature_ruledetail_api_code_only_init_control">無組件 · 可控制初始化</string>
     <string name="feature_ruledetail_api_code_only_no_components">僅程式碼偵測 · 無組件</string>
+    <string name="feature_ruledetail_api_technical_info">技術資訊</string>
 </resources>

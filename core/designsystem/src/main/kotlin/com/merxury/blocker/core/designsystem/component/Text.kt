@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +52,28 @@ fun BlockerBodySmallText(
 @Composable
 fun BlockerBodyMediumText(
     text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight? = FontWeight(400),
+) {
+    Text(
+        text = text,
+        maxLines = maxLines,
+        style = style,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+        fontSize = fontSize,
+        color = color,
+        fontWeight = fontWeight,
+    )
+}
+
+@Composable
+fun BlockerBodyMediumText(
+    text: AnnotatedString,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,

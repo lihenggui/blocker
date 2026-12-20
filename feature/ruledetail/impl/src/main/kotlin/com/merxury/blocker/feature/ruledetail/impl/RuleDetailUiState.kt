@@ -28,6 +28,7 @@ import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.core.ui.component.SwitchRequest
 import com.merxury.blocker.core.ui.control.QueuedControlMessage
 import com.merxury.blocker.core.ui.data.UiMessage
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs
 import java.io.File
@@ -56,6 +57,8 @@ data class RuleDetailUiState(
     val batch: ProcessingProgress? = null,
     val messages: List<QueuedControlMessage> = emptyList(),
     val actionFailure: ActivityLaunchFailed? = null,
+    val sdkHookDialog: RuleSdkHookDialogState? = null,
+    val sdkHookMessages: List<QueuedRuleSdkHookMessage> = emptyList(),
 ) {
     /** The sort and batch actions on the matched apps, which the description tab does not offer. */
     val appBarUiState: AppBarUiState
@@ -114,5 +117,35 @@ data class MatchedApp(
     val icon: ApkIcon?,
     val rows: List<ComponentRow>,
     val firstInstallTime: Instant? = null,
+    val hookSupported: Boolean = false,
+    val initBlocked: Boolean = false,
+    val initPending: Boolean = false,
     internal val declarations: List<ComponentDeclaration> = emptyList(),
 )
+
+/** On-demand SDK initialization guidance dialog scoped to a specific matched app. */
+data class RuleSdkHookDialogState(
+    val dialog: SdkHookDialog,
+    val app: AppKey,
+    val appLabel: String,
+)
+
+/** One queued SDK hook feedback item, shown in arrival order and dismissed by [id]. */
+data class QueuedRuleSdkHookMessage(
+    val id: Long,
+    val message: RuleSdkHookMessage,
+)
+
+/** Transient snackbar feedback for SDK initialization control actions in Rule Detail. */
+sealed interface RuleSdkHookMessage {
+    data class RestartRequired(
+        val app: AppKey,
+        val appLabel: String,
+        val canForceStop: Boolean,
+    ) : RuleSdkHookMessage
+
+    data object UnsupportedForApp : RuleSdkHookMessage
+    data object Failed : RuleSdkHookMessage
+    data object ForceStopped : RuleSdkHookMessage
+    data object ForceStopFailed : RuleSdkHookMessage
+}

@@ -4,7 +4,6 @@
     <string name="feature_ruledetail_api_block_all_of_this_page">Bloquer toute cette page</string>
     <string name="feature_ruledetail_api_yes">Oui</string>
     <string name="feature_ruledetail_api_safe_to_block">Blocage sûr</string>
-    <string name="feature_ruledetail_api_unknown">Inconnu</string>
     <string name="feature_ruledetail_api_no">Non</string>
     <string name="feature_ruledetail_api_side_effect">Effet secondaire</string>
     <string name="feature_ruledetail_api_no_description">Pas de description</string>
@@ -17,6 +16,6 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Plus de correspondances</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Plus de blocages</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Plus d\'activés</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Aucun composant · Contrôle d\'initialisation</string>
     <string name="feature_ruledetail_api_code_only_no_components">Détecté dans le code · Aucun composant</string>
+    <string name="feature_ruledetail_api_technical_info">Informations techniques</string>
 </resources>
