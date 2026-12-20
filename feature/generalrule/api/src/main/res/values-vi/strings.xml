@@ -20,4 +20,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Bật tất cả khớp</string>
     <string name="feature_generalrule_api_block_all_confirmation">Thao tác này sẽ vô hiệu hóa tất cả các thành phần khớp với quy tắc SDK/Trình theo dõi trên mọi ứng dụng. Tiếp tục?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">Thao tác này sẽ bật lại tất cả các thành phần khớp với quy tắc SDK/Trình theo dõi trên mọi ứng dụng. Tiếp tục?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Chặn tất cả trong %1$s</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Bật tất cả trong %1$s</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Thao tác này sẽ tắt tất cả thành phần khớp với quy tắc %1$s trên mọi ứng dụng. Tiếp tục?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Thao tác này sẽ bật lại tất cả thành phần khớp với quy tắc %1$s trên mọi ứng dụng. Tiếp tục?</string>
 </resources>

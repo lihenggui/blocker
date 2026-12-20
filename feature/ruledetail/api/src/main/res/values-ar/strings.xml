@@ -4,7 +4,6 @@
     <string name="feature_ruledetail_api_block_all_of_this_page">حظر كل هذه الصفحة</string>
     <string name="feature_ruledetail_api_yes">نعم</string>
     <string name="feature_ruledetail_api_safe_to_block">آمن للحظر</string>
-    <string name="feature_ruledetail_api_unknown">غير معروف</string>
     <string name="feature_ruledetail_api_no">لا</string>
     <string name="feature_ruledetail_api_side_effect">تأثير جانبي</string>
     <string name="feature_ruledetail_api_no_description">لا توجد وصف</string>
@@ -17,6 +16,8 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">الأكثر تطابقًا</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">الأكثر حظرًا</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">الأكثر تفعيلًا</string>
-    <string name="feature_ruledetail_api_code_only_init_control">لا توجد مكونات · التحكم في التهيئة</string>
     <string name="feature_ruledetail_api_code_only_no_components">تم الكشف في الشيفرة · لا توجد مكونات</string>
+    <string name="feature_ruledetail_api_technical_info">معلومات تقنية</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">أعد تشغيل %1$s لتطبيق التغييرات</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">التحكم في التهيئة غير متاح لهذا التطبيق</string>
 </resources>

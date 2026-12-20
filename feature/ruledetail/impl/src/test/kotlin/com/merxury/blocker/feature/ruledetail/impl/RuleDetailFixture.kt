@@ -20,6 +20,7 @@ import com.merxury.blocker.core.data.device.ComponentStatusRepository
 import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
 import com.merxury.blocker.core.data.history.OperationScope
+import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
@@ -59,6 +60,7 @@ import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppReposi
 import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
+import com.merxury.blocker.core.testing.repository.sdkhook.FakeSdkHookRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -147,6 +149,7 @@ internal class RuleDetailFixture(
     val channel = FakePrivilegedChannel(ChannelState.Ready(PrivilegedIdentity.ROOT))
     val rules = TestGeneralRuleRepository().apply { sendRuleList(listOf(TRACKER)) }
     val sdkCode = FakeSdkCodeRepository()
+    val sdkHook = FakeSdkHookRepository()
     val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     val appControl = FakeAppControl()
     val componentDetails = TestComponentDetailRepository().apply { sendComponentDetail(emptyList()) }
@@ -169,6 +172,9 @@ internal class RuleDetailFixture(
         componentStatuses = components,
         componentDetails = componentDetails,
         installedApps = installedApps,
+        sdkCode = sdkCode,
+        sdkHookRepository = sdkHook,
+        performAppAction = PerformAppActionUseCase(installedApps, appControl, channel),
         componentIndex = index,
         sdkIndex = sdkIndex,
         batches = batches,

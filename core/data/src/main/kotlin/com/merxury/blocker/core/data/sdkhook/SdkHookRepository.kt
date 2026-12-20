@@ -49,12 +49,14 @@ import com.merxury.blocker.core.utils.currentUserId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -73,6 +75,8 @@ import javax.inject.Singleton
  */
 interface SdkHookRepository {
     fun observeAppState(app: AppKey): Flow<SdkHookAppState>
+
+    fun observeAllAppStates(): Flow<Map<AppKey, SdkHookAppState>>
 
     /** Probes whether the Extension Pack is installed and active without targeting a specific app. */
     suspend fun probeExtensionStatus(): SdkHookExtensionStatus = SdkHookExtensionStatus.Unknown
@@ -133,6 +137,7 @@ internal class LocalSdkHookRepository internal constructor(
 
     private val appMutexes = ConcurrentHashMap<AppKey, Mutex>()
     private val runtimeStates = ConcurrentHashMap<AppKey, MutableStateFlow<RuntimeState>>()
+    private val runtimeStatesSnapshot = MutableStateFlow<Map<AppKey, RuntimeState>>(emptyMap())
     private val uncertainApps = ConcurrentHashMap.newKeySet<AppKey>()
     private val knownMaxPolicySchema = AtomicInteger(0)
 
@@ -158,6 +163,33 @@ internal class LocalSdkHookRepository internal constructor(
                 blockedSdkIds = stored?.blockedSdkIds.orEmpty(),
                 pendingSdkIds = runtime.pendingSdkIds,
             )
+        }
+    }
+
+    override fun observeAllAppStates(): Flow<Map<AppKey, SdkHookAppState>> {
+        val ownUser = ownUserIdProvider()
+        val resilientIntents = preferences.observeAllIntents().retryWhen { error, _ ->
+            if (error is IOException) {
+                Timber.w(error, "Cannot observe stored SDK hook intents; retrying")
+                delay(OBSERVE_RETRY_DELAY_MS)
+                true
+            } else {
+                false
+            }
+        }
+        return combine(resilientIntents, runtimeStatesSnapshot) { intents, runtime ->
+            val keys = buildSet {
+                intents.keys.filterTo(this) { it.userId == ownUser }
+                runtime.keys.filterTo(this) { it.userId == ownUser }
+            }
+            keys.associateWith { app ->
+                val rt = runtime[app]
+                SdkHookAppState(
+                    status = rt?.status ?: SdkHookExtensionStatus.Unknown,
+                    blockedSdkIds = intents[app]?.blockedSdkIds.orEmpty(),
+                    pendingSdkIds = rt?.pendingSdkIds.orEmpty(),
+                )
+            }
         }
     }
 
@@ -732,18 +764,27 @@ internal class LocalSdkHookRepository internal constructor(
     private fun runtimeStateFlow(app: AppKey): MutableStateFlow<RuntimeState> = runtimeStates.computeIfAbsent(app) { MutableStateFlow(RuntimeState()) }
 
     private fun updateStatus(app: AppKey, status: SdkHookExtensionStatus) {
-        runtimeStateFlow(app).update { it.copy(status = status) }
+        val updated = runtimeStateFlow(app).let { flow ->
+            flow.update { it.copy(status = status) }
+            flow.value
+        }
+        runtimeStatesSnapshot.update { it + (app to updated) }
     }
 
     private fun markPending(app: AppKey, sdkId: String, pending: Boolean) {
-        runtimeStateFlow(app).update { current ->
-            val next = if (pending) current.pendingSdkIds + sdkId else current.pendingSdkIds - sdkId
-            current.copy(pendingSdkIds = next)
+        val updated = runtimeStateFlow(app).let { flow ->
+            flow.update { current ->
+                val next = if (pending) current.pendingSdkIds + sdkId else current.pendingSdkIds - sdkId
+                current.copy(pendingSdkIds = next)
+            }
+            flow.value
         }
+        runtimeStatesSnapshot.update { it + (app to updated) }
     }
 
     private companion object {
-        private const val EXTENSION_PROBE_PACKAGE = SdkHookContract.BLOCKER_PACKAGE_RELEASE
+        const val OBSERVE_RETRY_DELAY_MS = 2_000L
+        const val EXTENSION_PROBE_PACKAGE = SdkHookContract.BLOCKER_PACKAGE_RELEASE
     }
 }
 

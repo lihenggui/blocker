@@ -19,7 +19,6 @@
     <string name="feature_ruledetail_api_contributors">Соавторы</string>
     <string name="feature_ruledetail_api_yes">Да</string>
     <string name="feature_ruledetail_api_no">Нет</string>
-    <string name="feature_ruledetail_api_unknown">Неизвестно</string>
     <string name="feature_ruledetail_api_no_description">Нет описания</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Заблокировать все на странице</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Включить все на странице</string>
@@ -31,6 +30,8 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Больше всего совпадений</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Больше всего заблокировано</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Больше всего включено</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Нет компонентов · Контроль инициализации</string>
     <string name="feature_ruledetail_api_code_only_no_components">Обнаружено в коде · Нет компонентов</string>
+    <string name="feature_ruledetail_api_technical_info">Технические сведения</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Перезапустите %1$s, чтобы изменения вступили в силу</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Контроль инициализации недоступен для этого приложения</string>
 </resources>

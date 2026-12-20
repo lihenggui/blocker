@@ -45,6 +45,7 @@ import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.model.sdk.SdkHookAppState
+import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.model.sdk.SdkHookToggleResult
 import com.merxury.blocker.core.model.system.AppAction
 import com.merxury.blocker.core.model.system.InstalledApp
@@ -53,12 +54,14 @@ import com.merxury.blocker.core.model.system.ReadResult
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.core.ui.component.toRow
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import com.merxury.blocker.feature.appdetail.api.navigation.FIRST_COMPONENT_TAB
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -73,6 +76,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -134,6 +138,7 @@ class ComponentListViewModel @AssistedInject constructor(
     private val message = MutableStateFlow<ListMessage?>(null)
     private var refreshJob: Job? = null
     private var accessCheckJob: Job? = null
+    private var hookRecheckJob: Job? = null
 
     // The access keepFresh last saw, and whether it refreshed since the screen was opened.
     private var lastAccess: Access? = null
@@ -419,8 +424,37 @@ class ComponentListViewModel @AssistedInject constructor(
         }
     }
 
-    fun recheckHookExtension() {
-        hookRecheck.update { it + 1 }
+    fun recheckHookExtension(resurfaceDialog: Boolean = false) {
+        if (hookRecheckJob?.isActive == true) return
+        hookRecheckJob = viewModelScope.launch {
+            try {
+                val (cachedInstalled, cachedScan) = latestScan.value ?: (null to null)
+                val installed = cachedInstalled ?: installedApps.app(app).first() ?: run {
+                    hookRecheck.update { it + 1 }
+                    return@launch
+                }
+                val status = sdkHookRepository.refreshAndReconcile(installed, cachedScan)
+                val blockingDialog = SdkHookDialog.fromStatus(status)
+                when {
+                    status == SdkHookExtensionStatus.Ready -> {
+                        sdkHookDialog.value = null
+                    }
+
+                    resurfaceDialog && blockingDialog != null -> {
+                        sdkHookDialog.value = blockingDialog
+                    }
+
+                    status == SdkHookExtensionStatus.StorageFailed || status == SdkHookExtensionStatus.Unknown -> {
+                        message.value = ListMessage.SdkHookFailed
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Cannot recheck SDK hook extension for %s", app)
+                message.value = ListMessage.SdkHookFailed
+            }
+        }
     }
 
     fun dismissSdkHookDialog() {

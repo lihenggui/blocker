@@ -19,7 +19,6 @@
     <string name="feature_ruledetail_api_contributors">Contributors</string>
     <string name="feature_ruledetail_api_yes">Yes</string>
     <string name="feature_ruledetail_api_no">No</string>
-    <string name="feature_ruledetail_api_unknown">Unknown</string>
     <string name="feature_ruledetail_api_no_description">No description</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Block all of this page</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Enable all of this page</string>
@@ -35,8 +34,9 @@
     <string name="feature_ruledetail_api_capabilities">Verified capabilities</string>
     <string name="feature_ruledetail_api_init_control">Initialization control</string>
     <string name="feature_ruledetail_api_init_control_supported">Supported with Blocker Extension Pack</string>
-    <string name="feature_ruledetail_api_declared_components">Declared components</string>
     <string name="feature_ruledetail_api_website">Website</string>
-    <string name="feature_ruledetail_api_code_only_init_control">No components · Initialization control</string>
     <string name="feature_ruledetail_api_code_only_no_components">Detected in code · No components</string>
+    <string name="feature_ruledetail_api_technical_info">Technical info</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Restart %1$s for changes to take effect</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Initialization control is not available for this app</string>
 </resources>

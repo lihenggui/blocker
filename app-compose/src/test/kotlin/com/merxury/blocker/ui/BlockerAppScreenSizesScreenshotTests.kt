@@ -56,8 +56,11 @@ import com.merxury.blocker.core.data.test.repository.FakeOperationHistoryReposit
 import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.component.AppKey
+import com.merxury.blocker.core.model.component.ComponentDeclaration
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
+import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.IfwBlock
 import com.merxury.blocker.core.model.component.PmSetting
@@ -65,7 +68,11 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.history.Operation
 import com.merxury.blocker.core.model.history.OperationEntry
 import com.merxury.blocker.core.model.history.OperationSource
+import com.merxury.blocker.core.model.system.AppEnabledSetting
+import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.navigation.Navigator
+import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
+import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.util.DefaultRoborazziOptions
 import com.merxury.blocker.feature.history.api.navigation.navigateToHistoryOperation
 import com.merxury.blocker.feature.settings.api.navigation.navigateToSettings
@@ -121,6 +128,12 @@ class BlockerAppScreenSizesScreenshotTests {
 
     @Inject
     lateinit var operationHistory: FakeOperationHistoryRepository
+
+    @Inject
+    lateinit var installedApps: FakeInstalledAppRepository
+
+    @Inject
+    lateinit var componentStatuses: FakeComponentStatusRepository
 
     @Before
     fun setup() {
@@ -256,8 +269,49 @@ class BlockerAppScreenSizesScreenshotTests {
 
     @Test
     fun givenLandscapePhoneSize_whenViewingRulesScreen_thenOverflowMenuStaysAtRightEdge() {
+        val owner = UserId.SYSTEM
+        val pkg = "com.example.matched"
+        installedApps.sendApps(
+            listOf(
+                InstalledApp(
+                    key = AppKey(pkg, owner),
+                    uid = 10_000,
+                    label = "Matched App",
+                    versionName = "1.0",
+                    versionCode = 1,
+                    isSystem = false,
+                    enabled = true,
+                    enabledSetting = AppEnabledSetting.DEFAULT,
+                    apkPath = "/data/app/$pkg/base.apk",
+                    dataDir = "/data/user/0/$pkg",
+                    firstInstallTime = Instant.fromEpochMilliseconds(1_000),
+                    lastUpdateTime = Instant.fromEpochMilliseconds(2_000),
+                    minSdk = 21,
+                    targetSdk = 34,
+                ),
+            ),
+        )
+        componentStatuses.sendComponents(
+            owner,
+            listOf(
+                ComponentStatus(
+                    declaration = ComponentDeclaration(
+                        id = ComponentId(pkg, "com.bytedance.sdk.openadsdk.AdService"),
+                        type = ComponentType.SERVICE,
+                        exported = false,
+                        enabledInManifest = true,
+                    ),
+                    state = ControlState(PmSetting.DEFAULT, IfwBlock.NOT_BLOCKED),
+                ),
+            ),
+        )
         showApp(widthDp = 900f, heightDp = 400f)
         destination(R.string.rules).performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodes(hasContentDescription(text(uiString.core_ui_more_menu)))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
         val rootRight = composeTestRule.onRoot().getUnclippedBoundsInRoot().right
         val menuRight = composeTestRule.onNodeWithContentDescription(text(uiString.core_ui_more_menu))

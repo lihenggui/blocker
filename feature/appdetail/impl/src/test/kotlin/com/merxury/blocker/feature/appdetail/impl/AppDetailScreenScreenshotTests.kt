@@ -227,7 +227,10 @@ class AppDetailScreenScreenshotTests {
                 ),
             ),
         ).copy(
-            sdkHook = SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope),
+            sdkHook = SdkHookAppState(
+                status = SdkHookExtensionStatus.OutOfScope,
+                blockedSdkIds = setOf("com.google.firebase.analytics"),
+            ),
         ),
     )
 

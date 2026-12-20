@@ -91,7 +91,7 @@ fun BlockerDropdownMenu(
     ) {
         menuList.forEach { item ->
             DropdownMenuItem(
-                text = { Text(stringResource(id = item.textRes)) },
+                text = { Text(item.text ?: stringResource(id = item.textRes)) },
                 onClick = {
                     item.onClick()
                     if (dismissOnItemClick) onDismissRequest()
@@ -267,7 +267,20 @@ data class DropDownMenuItem(
     val textRes: Int,
     val onClick: () -> Unit,
     val enabled: Boolean = true,
-)
+    val text: String? = null,
+) {
+    constructor(
+        text: String,
+        onClick: () -> Unit,
+        enabled: Boolean = true,
+    ) : this(textRes = 0, onClick = onClick, enabled = enabled, text = text)
+
+    init {
+        require(text != null || textRes != 0) {
+            "DropDownMenuItem requires either a non-null text or a valid textRes"
+        }
+    }
+}
 
 /**
  * Blocker dropdown menu default values.
