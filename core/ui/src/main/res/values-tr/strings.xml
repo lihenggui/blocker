@@ -23,6 +23,9 @@
     <string name="core_ui_sdk_hook_install_title">Blocker Extension Pack\'i yükleyin</string>
     <string name="core_ui_sdk_hook_install_message">SDK başlatmasını engellemek için Vector veya LSPosed\'de etkinleştirilmiş Blocker Extension Pack gerekir. Onsuz da her SDK\'yı genişletip bileşenlerini devre dışı bırakabilirsiniz.</string>
     <string name="core_ui_sdk_hook_download">İndir</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">Blocker Uzantı Paketi\'ne bağlanılamıyor</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Uzantı Paketi yüklü ancak Blocker ona bağlanamadı. Otomatik başlatma, ilişkili başlatma ve arka plan etkinliğine izin verildiğini (ve dondurulmadığını ya da devre dışı bırakılmadığını) kontrol etmek için uygulama bilgilerini açın. Sorun devam ederse uzantıyı güncelleyin veya yeniden yükleyin ve tekrar deneyin.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Uygulama bilgilerini aç</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack etkin değil</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack etkin değil. SDK başlatmasını engellemek için Vector veya LSPosed\'de etkinleştirin, %1$s uygulamasını seçin ve tekrar deneyin.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Uygulama kapsam dışında</string>

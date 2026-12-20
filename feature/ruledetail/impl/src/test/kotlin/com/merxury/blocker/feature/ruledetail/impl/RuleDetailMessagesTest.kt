@@ -57,9 +57,9 @@ class RuleDetailMessagesTest {
                 ActivityLaunchFailedSnackbar(
                     failure = current,
                     snackbarHostState = hostState,
-                    onShow = {
+                    onShow = { shownFailure ->
                         shown++
-                        current = null
+                        if (current == shownFailure) current = null
                     },
                     onGrantAccess = { granted++ },
                 )

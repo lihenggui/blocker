@@ -18,6 +18,8 @@ package com.merxury.blocker.feature.ruledetail.impl
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
@@ -57,15 +59,16 @@ fun ActivityLaunchFailed.text(): String = withAccessHint(stringResource(uiString
 fun ActivityLaunchFailedSnackbar(
     failure: ActivityLaunchFailed?,
     snackbarHostState: SnackbarHostState,
-    onShow: () -> Unit,
+    onShow: (ActivityLaunchFailed) -> Unit,
     onGrantAccess: () -> Unit,
 ) {
+    val currentOnShow by rememberUpdatedState(onShow)
     AccessMessageSnackbar(
         key = failure,
         text = failure?.text(),
         needsAccess = failure?.needsAccess == true,
         snackbarHostState = snackbarHostState,
-        onShow = onShow,
+        onShow = { failure?.let(currentOnShow) },
         onGrantAccess = onGrantAccess,
     )
 }

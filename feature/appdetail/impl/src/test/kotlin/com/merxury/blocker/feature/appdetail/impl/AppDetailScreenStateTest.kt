@@ -99,9 +99,9 @@ class AppDetailScreenStateTest {
                 onListMessageConsume = {},
                 onControlMessageConsume = {},
                 onGrantAccess = {},
-                onRuleWorkConsume = {
+                onRuleWorkConsume = { shown ->
                     consumed++
-                    header = header.copy(ruleWork = null)
+                    if (header.ruleWork == shown) header = header.copy(ruleWork = null)
                 },
             )
         }
@@ -113,6 +113,37 @@ class AppDetailScreenStateTest {
 
         assertThat(consumed).isEqualTo(1)
         assertThat(shownMessage()).isNull()
+    }
+
+    @Test
+    fun givenRuleWorkTransitionsFromStartedToFinished_whenRecomposed_thenFinishedResultIsPreserved() {
+        val started = RuleWorkEvent(RuleWorkType.EXPORT_BLOCKER_RULES, RuleWorkResult.STARTED)
+        val finished = RuleWorkEvent(RuleWorkType.EXPORT_BLOCKER_RULES, RuleWorkResult.FINISHED, changed = 3)
+        var header by mutableStateOf(AppHeaderUiState(ruleWork = started))
+        val consumed = mutableListOf<RuleWorkEvent>()
+        composeTestRule.setContent {
+            ScreenMessages(
+                header = header,
+                list = list,
+                control = ControlUiState(),
+                snackbarHostState = snackbar,
+                onListMessageConsume = {},
+                onControlMessageConsume = {},
+                onGrantAccess = {},
+                onRuleWorkConsume = { shown ->
+                    consumed += shown
+                    if (header.ruleWork == shown) header = header.copy(ruleWork = null)
+                },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        header = header.copy(ruleWork = finished)
+        composeTestRule.waitForIdle()
+
+        assertThat(header.ruleWork).isEqualTo(finished)
+        assertThat(shownMessage()).isEqualTo(finished.resultMessage(composeTestRule.activity.resources))
+        assertThat(consumed).containsExactly(started)
     }
 
     @Test

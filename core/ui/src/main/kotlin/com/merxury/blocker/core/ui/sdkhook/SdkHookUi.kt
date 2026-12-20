@@ -20,6 +20,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -51,10 +52,14 @@ import com.merxury.blocker.core.ui.R.string
 import timber.log.Timber
 
 private const val BLOCKER_RELEASES_URL = "https://github.com/lihenggui/blocker/releases/latest"
+private const val BLOCKER_PACKAGE_DEBUG = "com.merxury.blocker.debug"
+private const val EXTENSION_PACKAGE_RELEASE = "li.mercury.blocker.sdkhook"
+private const val EXTENSION_PACKAGE_DEBUG = "li.mercury.blocker.sdkhook.debug"
 
 /** On-demand guidance dialog shown when toggling an SDK initialization switch cannot apply yet. */
 enum class SdkHookDialog {
     NotInstalled,
+    BridgeUnavailable,
     NotActive,
     OutOfScope,
     Untrusted,
@@ -66,6 +71,8 @@ enum class SdkHookDialog {
     companion object {
         fun fromStatus(status: SdkHookExtensionStatus): SdkHookDialog? = when (status) {
             SdkHookExtensionStatus.NotInstalled -> NotInstalled
+
+            SdkHookExtensionStatus.BridgeUnavailable -> BridgeUnavailable
 
             SdkHookExtensionStatus.NotActive -> NotActive
 
@@ -194,9 +201,12 @@ fun SdkHookStatusDialog(
     onDismiss: () -> Unit,
     onOpenDownload: () -> Unit,
     onRecheck: () -> Unit,
+    onOpenExtensionSettings: () -> Unit = {},
+    isRechecking: Boolean = false,
 ) {
     val title = when (dialog) {
         SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_title)
+        SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_title)
         SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_title)
         SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_title)
         SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_title)
@@ -206,6 +216,7 @@ fun SdkHookStatusDialog(
     }
     val body = when (dialog) {
         SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_message)
+        SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_message)
         SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_message, appLabel)
         SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_message, appLabel)
         SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_message)
@@ -238,6 +249,15 @@ fun SdkHookStatusDialog(
                     Text(text = stringResource(string.core_ui_sdk_hook_download))
                 }
 
+                dialog == SdkHookDialog.BridgeUnavailable -> BlockerTextButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenExtensionSettings()
+                    },
+                ) {
+                    Text(text = stringResource(string.core_ui_sdk_hook_open_app_info))
+                }
+
                 dialog == SdkHookDialog.OutOfScope -> BlockerTextButton(
                     onClick = {
                         onDismiss()
@@ -252,18 +272,35 @@ fun SdkHookStatusDialog(
                 }
             }
         },
-        dismissButton = if (offersDownload || dialog == SdkHookDialog.OutOfScope) {
-            {
-                BlockerTextButton(onClick = onDismiss) {
-                    Text(
-                        text = stringResource(
-                            id = if (offersDownload) android.R.string.cancel else android.R.string.ok,
-                        ),
-                    )
+        dismissButton = when {
+            offersDownload -> {
+                {
+                    BlockerTextButton(onClick = onDismiss) {
+                        Text(text = stringResource(id = android.R.string.cancel))
+                    }
                 }
             }
-        } else {
-            null
+
+            dialog == SdkHookDialog.BridgeUnavailable -> {
+                {
+                    BlockerTextButton(
+                        onClick = onRecheck,
+                        enabled = !isRechecking,
+                    ) {
+                        Text(text = stringResource(string.core_ui_sdk_hook_recheck))
+                    }
+                }
+            }
+
+            dialog == SdkHookDialog.OutOfScope -> {
+                {
+                    BlockerTextButton(onClick = onDismiss) {
+                        Text(text = stringResource(id = android.R.string.ok))
+                    }
+                }
+            }
+
+            else -> null
         },
     )
 }
@@ -277,5 +314,26 @@ fun Context.openSdkHookReleases() {
         )
     } catch (e: ActivityNotFoundException) {
         Timber.w(e, "No browser available to open %s", BLOCKER_RELEASES_URL)
+    }
+}
+
+/** Opens Android's App Info screen for Blocker Extension Pack so users can check permissions. */
+fun Context.openSdkHookExtensionAppInfo() {
+    val extensionPackage = if (packageName == BLOCKER_PACKAGE_DEBUG) {
+        EXTENSION_PACKAGE_DEBUG
+    } else {
+        EXTENSION_PACKAGE_RELEASE
+    }
+    try {
+        startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", extensionPackage, null),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (e: ActivityNotFoundException) {
+        Timber.w(e, "Cannot open app info for %s", extensionPackage)
+    } catch (e: SecurityException) {
+        Timber.w(e, "Permission denied opening app info for %s", extensionPackage)
     }
 }

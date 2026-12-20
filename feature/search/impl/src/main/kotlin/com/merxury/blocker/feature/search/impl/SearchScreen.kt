@@ -58,6 +58,7 @@ import com.merxury.blocker.core.ui.applist.PendingConfirmation
 import com.merxury.blocker.core.ui.applist.PendingConfirmationSaver
 import com.merxury.blocker.core.ui.applist.needsConfirmation
 import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
+import com.merxury.blocker.core.ui.control.snackbarDuration
 import com.merxury.blocker.core.ui.profile.ProfileSwitcher
 import com.merxury.blocker.core.ui.screen.EmptyScreen
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
@@ -123,13 +124,18 @@ private fun KeepFreshWhileStarted(keepFresh: suspend () -> Unit) {
 @Composable
 private fun SearchMessages(uiState: SearchUiState, snackbarHostState: SnackbarHostState, onConsume: (Long) -> Unit, onGrantAccess: () -> Unit) {
     val queued = uiState.messages.firstOrNull()
+    val currentOnConsume by rememberUpdatedState(onConsume)
+    val messageId = queued?.id
+    val duration = (queued?.message as? SearchMessage.Control)?.message?.snackbarDuration()
+        ?: SnackbarDuration.Long
     AccessMessageSnackbar(
-        key = queued?.id,
+        key = messageId,
         text = queued?.message?.text(),
         needsAccess = queued?.message?.needsAccess == true,
         snackbarHostState = snackbarHostState,
-        onShow = { queued?.let { onConsume(it.id) } },
+        onShow = { messageId?.let(currentOnConsume) },
         onGrantAccess = onGrantAccess,
+        duration = duration,
     )
 }
 

@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -133,8 +134,8 @@ class AppHeaderViewModel @AssistedInject constructor(
         ResetIfwWorker.clearIfwWork(packageName = app.packageName)
     }
 
-    fun onRuleWorkShown() {
-        ruleWork.value = null
+    fun onRuleWorkShown(shown: RuleWorkEvent) {
+        ruleWork.update { current -> if (current == shown) null else current }
     }
 
     /** Enqueues the work [request] makes and reports its events until the screen goes away. */

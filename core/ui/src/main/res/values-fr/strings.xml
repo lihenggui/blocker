@@ -129,6 +129,9 @@
     <string name="core_ui_sdk_hook_install_title">Installer Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_install_message">Le blocage de l\'initialisation des SDK nécessite Blocker Extension Pack activé dans Vector ou LSPosed. Sans lui, vous pouvez toujours déplier chaque SDK et désactiver ses composants.</string>
     <string name="core_ui_sdk_hook_download">Télécharger</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">Impossible de se connecter à Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack est installé, mais Blocker n\'a pas pu s\'y connecter. Ouvrez les informations de l\'application pour vérifier que le démarrage automatique, le lancement associé et l\'activité en arrière-plan sont autorisés (et qu\'elle n\'est ni gelée ni désactivée). Si le problème persiste, mettez à jour ou réinstallez l\'extension, puis réessayez.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Ouvrir les infos de l\'appli</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack est inactif</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack n\'est pas actif. Pour bloquer l\'initialisation des SDK, activez-le dans Vector ou LSPosed, sélectionnez %1$s et réessayez.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Application hors périmètre</string>

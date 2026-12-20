@@ -164,7 +164,8 @@ class ComponentListViewModelTest {
         assertThat(state.message).isEqualTo(ListMessage.RefreshFailed(ReadFailure.RulesUnreadable(PACKAGE)))
         assertThat(state.isRefreshing).isFalse()
 
-        viewModel.onMessageShown()
+        val shown = checkNotNull(state.message)
+        viewModel.onMessageShown(shown)
         assertThat(viewModel.uiState.value.message).isNull()
     }
 

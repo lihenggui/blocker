@@ -5,8 +5,13 @@ package com.merxury.blocker.core.ui.control
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -121,6 +126,111 @@ class ControlMessageSnackbarTest {
         composeTestRule.onNodeWithText(text(R.string.core_ui_grant_access)).assertIsDisplayed().performClick()
 
         composeTestRule.runOnIdle { assertThat(callbacks).containsExactly("grant", "shown").inOrder() }
+    }
+
+    @Test
+    fun givenBatchSuccessSnackbarIsShowing_whenLeavingAndReturningToScreen_thenConsumesMessageAndDoesNotReplay() {
+        val hostState = SnackbarHostState()
+        val shownIds = mutableListOf<Long>()
+        var visible by mutableStateOf(true)
+        var messages by mutableStateOf(
+            listOf(QueuedControlMessage(7L, ControlMessage.BatchDone(notChanged = 0))),
+        )
+        composeTestRule.setContent {
+            MaterialTheme {
+                SnackbarHost(hostState)
+                if (visible) {
+                    ControlMessageSnackbar(
+                        messages = messages,
+                        snackbarHostState = hostState,
+                        onShow = { id ->
+                            shownIds += id
+                            messages = messages.filterNot { it.id == id }
+                        },
+                        onGrantAccess = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText(text(R.string.core_ui_operation_completed)).assertIsDisplayed()
+        composeTestRule.runOnIdle {
+            assertThat(hostState.currentSnackbarData?.visuals?.duration).isEqualTo(SnackbarDuration.Short)
+            assertThat(shownIds).isEmpty()
+        }
+
+        // Simulate navigating away before the snackbar auto-dismisses.
+        visible = false
+        composeTestRule.waitForIdle()
+        assertThat(shownIds).containsExactly(7L)
+        assertThat(messages).isEmpty()
+
+        // Returning to the screen must not replay the consumed message.
+        visible = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(text(R.string.core_ui_operation_completed)).assertDoesNotExist()
+        assertThat(shownIds).containsExactly(7L)
+    }
+
+    @Test
+    fun givenAMessageIsReplacedWhileShowing_whenRecomposed_thenConsumesOnlyPreviousId() {
+        val hostState = SnackbarHostState()
+        val shownIds = mutableListOf<Long>()
+        var messages by mutableStateOf(
+            listOf(QueuedControlMessage(1L, ControlMessage.NoComponents)),
+        )
+        composeTestRule.setContent {
+            MaterialTheme {
+                SnackbarHost(hostState)
+                ControlMessageSnackbar(
+                    messages = messages,
+                    snackbarHostState = hostState,
+                    onShow = { shownIds += it },
+                    onGrantAccess = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(text(R.string.core_ui_no_components)).assertIsDisplayed()
+
+        messages = listOf(QueuedControlMessage(2L, ControlMessage.BatchDone(notChanged = 0)))
+        composeTestRule.waitForIdle()
+
+        assertThat(shownIds).containsExactly(1L)
+        composeTestRule.onNodeWithText(text(R.string.core_ui_operation_completed)).assertIsDisplayed()
+    }
+
+    @Test
+    fun givenOccupiedSnackbarHost_whenLeavingCompositionWhileWaiting_thenDoesNotConsumeUnseenMessage() {
+        val hostState = SnackbarHostState()
+        val shownIds = mutableListOf<Long>()
+        var visible by mutableStateOf(true)
+        val messages = listOf(QueuedControlMessage(10L, ControlMessage.NoComponents))
+        composeTestRule.setContent {
+            MaterialTheme {
+                SnackbarHost(hostState)
+                LaunchedEffect(Unit) {
+                    hostState.showSnackbar("Unrelated banner", duration = SnackbarDuration.Indefinite)
+                }
+                if (visible) {
+                    ControlMessageSnackbar(
+                        messages = messages,
+                        snackbarHostState = hostState,
+                        onShow = { shownIds += it },
+                        onGrantAccess = {},
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Unrelated banner").assertIsDisplayed()
+        assertThat(shownIds).isEmpty()
+
+        // Leaving composition while still waiting behind the unrelated snackbar must keep ID 10 pending.
+        visible = false
+        composeTestRule.waitForIdle()
+        assertThat(shownIds).isEmpty()
+        composeTestRule.onNodeWithText("Unrelated banner").assertIsDisplayed()
     }
 
     private fun text(id: Int) = composeTestRule.activity.getString(id)

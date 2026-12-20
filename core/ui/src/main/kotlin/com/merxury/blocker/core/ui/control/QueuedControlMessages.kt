@@ -18,7 +18,6 @@ package com.merxury.blocker.core.ui.control
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.ui.R.string
+import com.merxury.blocker.core.ui.showTrackedSnackbar
 
 /**
  * A message waiting to be told. Two equal messages, such as the same switch failing twice, are
@@ -49,6 +49,13 @@ fun List<QueuedControlMessage>.enqueue(queued: QueuedControlMessage): List<Queue
     return take(1) + waiting + queued
 }
 
+/** How long [this] control message stays visible: short for clean batch completion, long otherwise. */
+fun ControlMessage.snackbarDuration(): SnackbarDuration = if (this is ControlMessage.BatchDone && !hasIssues) {
+    SnackbarDuration.Short
+} else {
+    SnackbarDuration.Long
+}
+
 /**
  * Shows the first of [messages] in a snackbar for its whole duration, with an action to grant
  * access when missing access caused it, then reports it as shown, so each is told once.
@@ -63,13 +70,17 @@ fun ControlMessageSnackbar(
     onGrantAccess: () -> Unit,
 ) {
     val queued = messages.firstOrNull()
+    val currentOnShow by rememberUpdatedState(onShow)
+    val messageId = queued?.id
+    val duration = queued?.message?.snackbarDuration() ?: SnackbarDuration.Long
     AccessMessageSnackbar(
-        key = queued?.id,
+        key = messageId,
         text = queued?.message?.text(),
         needsAccess = queued?.message?.needsAccess == true,
         snackbarHostState = snackbarHostState,
-        onShow = { queued?.let { onShow(it.id) } },
+        onShow = { messageId?.let(currentOnShow) },
         onGrantAccess = onGrantAccess,
+        duration = duration,
     )
 }
 
@@ -86,19 +97,20 @@ fun AccessMessageSnackbar(
     snackbarHostState: SnackbarHostState,
     onShow: () -> Unit,
     onGrantAccess: () -> Unit,
+    duration: SnackbarDuration = SnackbarDuration.Long,
 ) {
     val grantLabel = stringResource(string.core_ui_grant_access)
     val currentGrant by rememberUpdatedState(onGrantAccess)
-    val currentShow by rememberUpdatedState(onShow)
     LaunchedEffect(key) {
         val message = text ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
+        val consume = onShow
+        snackbarHostState.showTrackedSnackbar(
             message = message,
             actionLabel = grantLabel.takeIf { needsAccess },
-            duration = SnackbarDuration.Long,
+            duration = duration,
             withDismissAction = true,
+            onAction = { currentGrant() },
+            onShown = consume,
         )
-        if (result == SnackbarResult.ActionPerformed) currentGrant()
-        currentShow()
     }
 }
