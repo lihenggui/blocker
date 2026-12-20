@@ -23,7 +23,7 @@
     <string name="feature_history_impl_source_search">Search</string>
     <string name="feature_history_impl_source_general_rule">General rules</string>
     <string name="feature_history_impl_source_rule_detail">Rule details</string>
-    <string name="feature_history_impl_source_auto_rule">Auto-block rule</string>
+    <string name="feature_history_impl_source_auto_rule">Auto-block rules</string>
     <string name="feature_history_impl_source_share_cleaner">Share cleaner</string>
     <string name="feature_history_impl_source_provider">Another app</string>
     <string name="feature_history_impl_source_import_blocker">Import Blocker rules</string>
