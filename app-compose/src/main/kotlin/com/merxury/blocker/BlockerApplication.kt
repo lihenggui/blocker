@@ -39,6 +39,7 @@ import com.merxury.blocker.core.model.preference.RuleServerProvider.GITHUB
 import com.merxury.blocker.core.model.preference.RuleServerProvider.GITLAB
 import com.merxury.blocker.core.utils.AppDebugChecker
 import com.merxury.blocker.sync.initializers.Sync
+import com.merxury.blocker.sync.workers.AutoBlockWork
 import com.merxury.blocker.sync.workers.WakeWork
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineDispatcher
@@ -60,6 +61,9 @@ class BlockerApplication :
     Configuration.Provider {
     @Inject
     lateinit var wakeWork: WakeWork
+
+    @Inject
+    lateinit var autoBlockWork: AutoBlockWork
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -130,7 +134,7 @@ class BlockerApplication :
         addApiExemptions()
         packageChangeMonitor.start()
         profileVerifierLogger()
-        Sync.initialize(context = this, wakeWork = wakeWork)
+        Sync.initialize(context = this, wakeWork = wakeWork, autoBlockWork = autoBlockWork)
     }
 
     override fun newImageLoader(context: Context): ImageLoader = imageLoader.get()

@@ -20,6 +20,7 @@ package com.merxury.blocker.sync.initializers
 import android.content.Context
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import com.merxury.blocker.sync.workers.AutoBlockWork
 import com.merxury.blocker.sync.workers.CatalogSeedWorker
 import com.merxury.blocker.sync.workers.SyncWorker
 import com.merxury.blocker.sync.workers.WakeWork
@@ -28,12 +29,13 @@ import timber.log.Timber
 object Sync {
     // This method is initializes sync, the process that keeps the app's data current.
     // It is called from the app module's Application.onCreate() and should be only done once.
-    fun initialize(context: Context, wakeWork: WakeWork) {
+    fun initialize(context: Context, wakeWork: WakeWork, autoBlockWork: AutoBlockWork) {
         if (context.isDeviceProtectedStorage) {
             Timber.e("Cannot initialize WorkManager in direct boot mode")
             return
         }
         wakeWork.initialize()
+        autoBlockWork.initialize()
         WorkManager.getInstance(context).apply {
             enqueueUniqueWork(
                 CatalogSeedWorker.WORK_NAME,

@@ -50,4 +50,5 @@ message UserPreferences {
     bool is_first_time_initialization_completed = 16;
     string app_display_language = 18;
     string lib_display_language = 19;
+    bool auto_block_enabled = 21;
 }

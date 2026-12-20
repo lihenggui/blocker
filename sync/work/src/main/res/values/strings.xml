@@ -18,4 +18,20 @@
     <string name="sync_work_notification_title" translatable="false">Blocker</string>
     <string name="sync_work_notification_channel_name">Sync</string>
     <string name="sync_work_notification_channel_description">Background sync for Blocker</string>
+    <string name="sync_work_auto_block_channel_name">Auto-block rules</string>
+    <string name="sync_work_auto_block_channel_description">Notifications when configured SDK rules automatically block components or initialization</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="one">Blocked %2$d component in %1$s</item>
+        <item quantity="other">Blocked %2$d components in %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="one">Blocked %2$d SDK initialization in %1$s</item>
+        <item quantity="other">Blocked %2$d SDK initializations in %1$s</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Blocked %2$d components and %3$d SDK init in %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Matched: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Add this app to the Extension Pack scope to also block SDK initialization.</string>
+    <string name="sync_work_auto_block_action_undo">Undo</string>
+    <string name="sync_work_auto_block_undone_title">Undid auto-block changes for %1$s</string>
+    <string name="sync_work_auto_block_undo_failed_title">Could not undo auto-block changes for %1$s</string>
 </resources>

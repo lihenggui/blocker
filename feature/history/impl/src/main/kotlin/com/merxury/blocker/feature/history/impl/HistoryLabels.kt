@@ -111,7 +111,7 @@ internal fun Operation.historyRow(
         operation = this,
         headline = headline(device, rules),
         appIcon = when (source) {
-            OperationSource.APP_DETAIL -> ref?.takeIf(String::isNotBlank)?.let(device::appIcon)
+            OperationSource.APP_DETAIL, OperationSource.AUTO_RULE -> ref?.takeIf(String::isNotBlank)?.let(device::appIcon)
             else -> null
         },
         undoTarget = target,
@@ -121,7 +121,7 @@ internal fun Operation.historyRow(
 private fun Operation.headline(device: DeviceLabels, rules: Map<String, String>): OperationHeadline = OperationHeadline(
     source = source,
     reference = when (source) {
-        OperationSource.APP_DETAIL, OperationSource.EXTERNAL_PROVIDER ->
+        OperationSource.APP_DETAIL, OperationSource.AUTO_RULE, OperationSource.EXTERNAL_PROVIDER ->
             ref?.takeIf(String::isNotBlank)?.let(device::appLabel)
 
         OperationSource.RULE_DETAIL -> ruleId?.let(rules::get)

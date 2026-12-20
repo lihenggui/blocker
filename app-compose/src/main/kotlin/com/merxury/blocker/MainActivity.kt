@@ -38,6 +38,7 @@ import com.merxury.blocker.core.data.device.DeviceUserMonitor
 import com.merxury.blocker.core.data.device.PackageChangeMonitor
 import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
+import com.merxury.blocker.sync.workers.AutoBlockWork
 import com.merxury.blocker.ui.BlockerApp
 import com.merxury.blocker.ui.ComponentBlockDialog
 import com.merxury.blocker.ui.rememberBlockerAppState
@@ -67,6 +68,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var packageChangeMonitor: PackageChangeMonitor
+
+    @Inject
+    lateinit var autoBlockWork: AutoBlockWork
 
     val viewModel: MainActivityViewModel by viewModels()
 
@@ -147,6 +151,7 @@ class MainActivity : AppCompatActivity() {
         // A work profile may have been added or removed while Blocker was in the background.
         deviceUserMonitor.onForeground()
         packageChangeMonitor.onForeground()
+        autoBlockWork.onForeground()
     }
 
     override fun onResume() {

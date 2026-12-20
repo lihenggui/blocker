@@ -81,4 +81,66 @@
     <string name="feature_settings_api_confirm_user_mat_import">是否为 %1$s 导入 MyAndroidTools 规则？</string>
     <string name="feature_settings_api_choose_rule_backup">请选择要导入到 %1$s 的规则备份</string>
     <string name="feature_settings_api_user_rule_result">%1$s\n用户：%2$s</string>
+    <string name="feature_settings_api_auto_rule_title">自动禁用规则</string>
+    <string name="feature_settings_api_auto_rule_summary_off">未启用</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="other">已启用 · %1$d 条规则</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="other">已暂停 · %1$d 条规则</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">已启用 · 尚未选择规则</string>
+    <string name="feature_settings_api_auto_rule_master_title">启用自动禁用</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">新装或更新应用引入所选 SDK 时自动禁用</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">已暂停，开启后自动应用已选规则</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">自动禁用已暂停，仍可编辑下方规则清单。</string>
+    <string name="feature_settings_api_auto_rule_search_hint">搜索 SDK 名称或厂商</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">已选 (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">显示 %1$d 条 · 已选 %2$d 条</string>
+    <string name="feature_settings_api_auto_rule_select_safe">勾选安全项</string>
+    <string name="feature_settings_api_auto_rule_clear_category">取消勾选当前分类</string>
+    <string name="feature_settings_api_auto_rule_apply_now">立即应用到已安装应用</string>
+    <string name="feature_settings_api_auto_rule_export">导出自动规则</string>
+    <string name="feature_settings_api_auto_rule_import">导入自动规则</string>
+    <string name="feature_settings_api_auto_rule_capability_components">组件</string>
+    <string name="feature_settings_api_auto_rule_capability_init">初始化</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">初始化 · 需扩展包</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">谨慎</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="other">%1$d 组件</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">还没有选择任何自动禁用规则，可切换到「广告」等分类快速勾选。</string>
+    <string name="feature_settings_api_auto_rule_empty_search">没有找到匹配的 SDK 规则。</string>
+    <string name="feature_settings_api_auto_rule_risk_title">确认自动禁用「%1$s」？</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">禁用此 SDK 可能影响应用正常功能。开启后，新安装或更新应用首次命中该 SDK 时将自动禁用。</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">仍然开启</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">立即应用到已安装应用？</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="other">将扫描当前用户空间中已安装的用户应用并立即应用已选的 %1$d 条规则（自动跳过系统应用与同步适配器）。</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">开始应用</string>
+    <string name="feature_settings_api_auto_rule_applying">正在应用规则 (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">请先选择至少一条 SDK 规则</string>
+    <string name="feature_settings_api_auto_rule_apply_done_components">已完成：更新 %1$d 个应用，禁用 %2$d 个组件</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">已完成：更新 %1$d 个应用，禁用 %2$d 个组件、阻止 %3$d 个初始化</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">已完成：更新 %1$d 个应用，阻止 %2$d 个 SDK 初始化</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="other">%1$d 个应用需加入扩展包作用域才能阻止 SDK 初始化</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">所有已安装应用均已符合当前规则</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="other">%1$d 个应用失败</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">无法应用规则，请检查特权授权后重试</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">无法读取已安装应用以建立自动禁用基线，请稍后重试</string>
+    <string name="feature_settings_api_auto_rule_export_success">已导出自动禁用规则</string>
+    <string name="feature_settings_api_auto_rule_export_failed">导出自动禁用规则失败</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="other">已导入 %1$d 条自动禁用规则</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">无法读取或解析自动禁用规则文件</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">需要 Blocker 扩展包</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">自动阻止 SDK 初始化需要安装并激活 Blocker Extension Pack（LSPosed 模块）。未安装时仍可正常使用「组件」自动禁用。</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">已安装 Blocker 扩展包，但尚未在 LSPosed/Vector 中激活。激活后点击重新检查即可启用初始化自动禁用。</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">重新检查</string>
 </resources>

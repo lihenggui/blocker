@@ -135,6 +135,10 @@ class TestUserDataRepository : UserDataRepository {
 
     override suspend fun getLibDisplayLanguage(): String = currentUserData.libDisplayLanguage.ifBlank { "en" }
 
+    override suspend fun setAutoBlockEnabled(enabled: Boolean) {
+        _userData.tryEmit(currentUserData.copy(autoBlockEnabled = enabled))
+    }
+
     fun sendUserData(userData: UserPreferenceData) {
         _userData.tryEmit(userData)
     }

@@ -389,9 +389,9 @@ data class GeneralRuleMatches(private val byRule: Map<String, List<RuleAppMatch>
             .toList()
 }
 
-private fun ComponentDeclaration.manifestFact(): String = "component:${type.name.lowercase()}:${id.className}"
+internal fun ComponentDeclaration.manifestFact(): String = "component:${type.name.lowercase()}:${id.className}"
 
-private fun String.foldKeywordCase(): String {
+internal fun String.foldKeywordCase(): String {
     if (all { it.code < 128 }) {
         if (none { it in 'A'..'Z' }) return this
         return buildString(length) {
