@@ -28,6 +28,7 @@ import com.merxury.blocker.core.model.sdk.SdkMatchClause
 import com.merxury.blocker.core.model.sdk.SdkRule
 import com.merxury.blocker.core.model.sdk.SdkStartup
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -193,6 +194,29 @@ class SdkHookViewModelTest {
         assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.OutOfScope)
 
         fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+    }
+
+    @Test
+    fun givenOutOfScopeDialogRechecked_whenStillOutOfScope_thenResurfacesGuidanceDialog() = runTest {
+        val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        fixture.sdkHook.defaultStatus = SdkHookExtensionStatus.OutOfScope
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
+        fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch()))
+
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.OutOfScope)
+
+        fixture.list.dismissSdkHookDialog()
+        fixture.list.recheckHookExtension(resurfaceDialog = true)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.OutOfScope)
+
+        fixture.sdkHook.refreshHandler = { _, _ -> SdkHookExtensionStatus.Ready }
+        fixture.list.recheckHookExtension(resurfaceDialog = true)
         assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
     }
 

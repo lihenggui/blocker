@@ -5,4 +5,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Aktifkan semua yang cocok</string>
     <string name="feature_generalrule_api_block_all_confirmation">Ini akan menonaktifkan semua komponen yang cocok dengan aturan SDK/Tracker di semua aplikasi. Lanjutkan?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">Ini akan mengaktifkan kembali semua komponen yang cocok dengan aturan SDK/Tracker di semua aplikasi. Lanjutkan?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Blokir semua di %1$s</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Aktifkan semua di %1$s</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Tindakan ini akan menonaktifkan semua komponen yang cocok dengan aturan %1$s di semua aplikasi. Lanjutkan?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Tindakan ini akan mengaktifkan kembali semua komponen yang cocok dengan aturan %1$s di semua aplikasi. Lanjutkan?</string>
 </resources>

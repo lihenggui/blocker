@@ -5,7 +5,6 @@
     <string name="feature_ruledetail_api_contributors">Katkıda Bulunanlar</string>
     <string name="feature_ruledetail_api_yes">Evet</string>
     <string name="feature_ruledetail_api_no">Hayır</string>
-    <string name="feature_ruledetail_api_unknown">Bilinmiyor</string>
     <string name="feature_ruledetail_api_no_description">Açıklama Yok</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Bu Sayfadaki Tümünü Engelle</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Bu Sayfadaki Tümünü Etkinleştir</string>
@@ -17,6 +16,8 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">En Çok Eşleşen</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">En Çok Engellenen</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">En Çok Etkinleştirilen</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Bileşen yok · Başlatma kontrolü</string>
     <string name="feature_ruledetail_api_code_only_no_components">Kodda tespit edildi · Bileşen yok</string>
+    <string name="feature_ruledetail_api_technical_info">Teknik bilgiler</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Değişikliklerin etkili olması için %1$s uygulamasını yeniden başlatın</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Bu uygulama için başlatma kontrolü kullanılamıyor</string>
 </resources>

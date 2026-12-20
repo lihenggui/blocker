@@ -19,4 +19,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Включить все совпадения</string>
     <string name="feature_generalrule_api_block_all_confirmation">Это заблокирует все компоненты, совпадающие с правилами SDK/трекеров, во всех приложениях. Продолжить?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">Это повторно включит все компоненты, совпадающие с правилами SDK/трекеров, во всех приложениях. Продолжить?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Заблокировать всё в «%1$s»</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Включить всё в «%1$s»</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Это отключит все компоненты, соответствующие правилам «%1$s», во всех приложениях. Продолжить?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Это снова включит все компоненты, соответствующие правилам «%1$s», во всех приложениях. Продолжить?</string>
 </resources>

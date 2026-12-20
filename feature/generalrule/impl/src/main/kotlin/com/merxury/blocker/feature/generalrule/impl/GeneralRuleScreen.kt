@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +59,6 @@ import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.data.UiMessage
 import com.merxury.blocker.core.ui.previewparameter.RuleListPreviewParameterProvider
 import com.merxury.blocker.core.ui.rule.GeneralRulesList
-import com.merxury.blocker.core.ui.rule.SDK_CATEGORY_ORDER
 import com.merxury.blocker.core.ui.rule.sdkCategoryLabelRes
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
@@ -92,8 +90,9 @@ fun GeneralRulesScreen(
                 viewModel.onRuleClick(it)
                 navigateToRuleDetail(it)
             },
-            onBlockAllClick = { viewModel.controlAllComponents(false) },
-            onEnableAllClick = { viewModel.controlAllComponents(true) },
+            onSelectCategory = viewModel::selectCategory,
+            onBlockAllClick = { category -> viewModel.controlAllComponents(enable = false, expectedCategory = category) },
+            onEnableAllClick = { category -> viewModel.controlAllComponents(enable = true, expectedCategory = category) },
         )
         ProcessingProgressSnackbar(
             progress = uiState.batch,
@@ -124,13 +123,24 @@ fun GeneralRulesScreen(
     title: String? = null,
     highlightSelectedRule: Boolean = false,
     navigateToRuleDetail: (String) -> Unit = {},
-    onBlockAllClick: () -> Unit = {},
-    onEnableAllClick: () -> Unit = {},
+    onSelectCategory: (String?) -> Unit = {},
+    onBlockAllClick: (String?) -> Unit = {},
+    onEnableAllClick: (String?) -> Unit = {},
     isProcessing: Boolean = false,
 ) {
-    var showBlockAllDialog by rememberSaveable { mutableStateOf(false) }
-    var showEnableAllDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingBatchEnable by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var pendingBatchCategory by rememberSaveable { mutableStateOf<String?>(null) }
     val topBarTitle = title ?: stringResource(id = generalruleString.feature_generalrule_api_sdk_trackers)
+    val currentCategory = (uiState as? GeneralRuleUiState.Success)?.selectedCategory
+    val selectedCategoryLabel = currentCategory
+        ?.let(::sdkCategoryLabelRes)
+        ?.let { stringResource(it) }
+    LaunchedEffect(currentCategory) {
+        if (pendingBatchEnable != null && pendingBatchCategory != currentCategory) {
+            pendingBatchEnable = null
+            pendingBatchCategory = null
+        }
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Top,
@@ -148,8 +158,15 @@ fun GeneralRulesScreen(
                     if (uiState is GeneralRuleUiState.Success) {
                         GeneralRulesMoreActionMenu(
                             enabled = uiState.batchActionsEnabled && !isProcessing,
-                            onBlockAllClick = { showBlockAllDialog = true },
-                            onEnableAllClick = { showEnableAllDialog = true },
+                            selectedCategoryLabel = selectedCategoryLabel,
+                            onBlockAllClick = {
+                                pendingBatchEnable = false
+                                pendingBatchCategory = uiState.selectedCategory
+                            },
+                            onEnableAllClick = {
+                                pendingBatchEnable = true
+                                pendingBatchCategory = uiState.selectedCategory
+                            },
                         )
                     }
                 },
@@ -161,31 +178,16 @@ fun GeneralRulesScreen(
             }
 
             is GeneralRuleUiState.Success -> {
-                var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
-                val availableCategories = remember(uiState.matchedRules, uiState.unmatchedRules) {
-                    val present = buildSet {
-                        uiState.matchedRules.forEach { it.category?.let(::add) }
-                        uiState.unmatchedRules.forEach { it.category?.let(::add) }
-                    }
-                    SDK_CATEGORY_ORDER.filter { it in present }
-                }
-                val activeCategory = selectedCategory?.takeIf { it in availableCategories }
-                if (availableCategories.isNotEmpty()) {
+                if (uiState.availableCategories.isNotEmpty()) {
                     RuleCategoryFilterRow(
-                        categories = availableCategories,
-                        selectedCategory = activeCategory,
-                        onSelectCategory = { selectedCategory = it },
+                        categories = uiState.availableCategories,
+                        selectedCategory = uiState.selectedCategory,
+                        onSelectCategory = onSelectCategory,
                     )
                 }
-                val filteredMatched = remember(uiState.matchedRules, activeCategory) {
-                    if (activeCategory == null) uiState.matchedRules else uiState.matchedRules.filter { it.category == activeCategory }
-                }
-                val filteredUnmatched = remember(uiState.unmatchedRules, activeCategory) {
-                    if (activeCategory == null) uiState.unmatchedRules else uiState.unmatchedRules.filter { it.category == activeCategory }
-                }
                 GeneralRulesList(
-                    matchedRules = filteredMatched,
-                    unmatchedRules = filteredUnmatched,
+                    matchedRules = uiState.matchedRules,
+                    unmatchedRules = uiState.unmatchedRules,
                     highlightSelectedRule = highlightSelectedRule,
                     selectedRuleId = uiState.selectedRuleId,
                     onClick = navigateToRuleDetail,
@@ -195,25 +197,48 @@ fun GeneralRulesScreen(
             is GeneralRuleUiState.Error -> ErrorScreen(error = uiState.error)
         }
     }
-    if (showBlockAllDialog) {
+    pendingBatchEnable?.let { enable ->
+        val confirmedCategory = pendingBatchCategory
+        val confirmedCategoryLabel = confirmedCategory
+            ?.let(::sdkCategoryLabelRes)
+            ?.let { stringResource(it) }
+        val dialogTitle = when {
+            !enable && confirmedCategoryLabel != null ->
+                stringResource(generalruleString.feature_generalrule_api_block_all_in_category, confirmedCategoryLabel)
+
+            !enable ->
+                stringResource(generalruleString.feature_generalrule_api_block_all_matched)
+
+            confirmedCategoryLabel != null ->
+                stringResource(generalruleString.feature_generalrule_api_enable_all_in_category, confirmedCategoryLabel)
+
+            else ->
+                stringResource(generalruleString.feature_generalrule_api_enable_all_matched)
+        }
+        val dialogText = when {
+            !enable && confirmedCategoryLabel != null ->
+                stringResource(generalruleString.feature_generalrule_api_block_all_in_category_confirmation, confirmedCategoryLabel)
+
+            !enable ->
+                stringResource(generalruleString.feature_generalrule_api_block_all_confirmation)
+
+            confirmedCategoryLabel != null ->
+                stringResource(generalruleString.feature_generalrule_api_enable_all_in_category_confirmation, confirmedCategoryLabel)
+
+            else ->
+                stringResource(generalruleString.feature_generalrule_api_enable_all_confirmation)
+        }
         BlockerWarningAlertDialog(
-            title = stringResource(generalruleString.feature_generalrule_api_block_all_matched),
-            text = stringResource(generalruleString.feature_generalrule_api_block_all_confirmation),
-            onDismissRequest = { showBlockAllDialog = false },
-            onConfirmRequest = {
-                showBlockAllDialog = false
-                onBlockAllClick()
+            title = dialogTitle,
+            text = dialogText,
+            onDismissRequest = {
+                pendingBatchEnable = null
+                pendingBatchCategory = null
             },
-        )
-    }
-    if (showEnableAllDialog) {
-        BlockerWarningAlertDialog(
-            title = stringResource(generalruleString.feature_generalrule_api_enable_all_matched),
-            text = stringResource(generalruleString.feature_generalrule_api_enable_all_confirmation),
-            onDismissRequest = { showEnableAllDialog = false },
             onConfirmRequest = {
-                showEnableAllDialog = false
-                onEnableAllClick()
+                pendingBatchEnable = null
+                pendingBatchCategory = null
+                if (enable) onEnableAllClick(confirmedCategory) else onBlockAllClick(confirmedCategory)
             },
         )
     }
@@ -254,19 +279,30 @@ private fun RuleCategoryFilterRow(
 @Composable
 private fun GeneralRulesMoreActionMenu(
     enabled: Boolean,
+    selectedCategoryLabel: String?,
     onBlockAllClick: () -> Unit,
     onEnableAllClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!enabled) return
+    val blockLabel = if (selectedCategoryLabel != null) {
+        stringResource(generalruleString.feature_generalrule_api_block_all_in_category, selectedCategoryLabel)
+    } else {
+        stringResource(generalruleString.feature_generalrule_api_block_all_matched)
+    }
+    val enableLabel = if (selectedCategoryLabel != null) {
+        stringResource(generalruleString.feature_generalrule_api_enable_all_in_category, selectedCategoryLabel)
+    } else {
+        stringResource(generalruleString.feature_generalrule_api_enable_all_matched)
+    }
     val items = listOf(
         DropDownMenuItem(
-            generalruleString.feature_generalrule_api_block_all_matched,
-            onBlockAllClick,
+            text = blockLabel,
+            onClick = onBlockAllClick,
         ),
         DropDownMenuItem(
-            generalruleString.feature_generalrule_api_enable_all_matched,
-            onEnableAllClick,
+            text = enableLabel,
+            onClick = onEnableAllClick,
         ),
     )
     BlockerAppTopBarMenu(

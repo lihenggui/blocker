@@ -18,6 +18,7 @@ package com.merxury.blocker.core.datastore
 
 import androidx.datastore.core.DataStore
 import com.merxury.blocker.core.model.component.AppKey
+import com.merxury.blocker.core.model.component.UserId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -38,6 +39,15 @@ class SdkHookPreferencesDataSource @Inject constructor(
 ) {
     fun observeIntent(app: AppKey): Flow<StoredSdkHookIntent?> = sdkHookPreferences.data.map { prefs ->
         prefs.appIntentsMap[storageKey(app)]?.toStored(app)
+    }
+
+    fun observeAllIntents(): Flow<Map<AppKey, StoredSdkHookIntent>> = sdkHookPreferences.data.map { prefs ->
+        buildMap(prefs.appIntentsMap.size) {
+            prefs.appIntentsMap.values.forEach { entry ->
+                val app = AppKey(entry.packageName, UserId(entry.userId))
+                put(app, entry.toStored(app))
+            }
+        }
     }
 
     suspend fun getIntent(app: AppKey): StoredSdkHookIntent? = sdkHookPreferences.data.first().appIntentsMap[storageKey(app)]?.toStored(app)

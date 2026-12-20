@@ -5,4 +5,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Activer toutes les correspondances</string>
     <string name="feature_generalrule_api_block_all_confirmation">Cela désactivera tous les composants correspondant aux règles SDK/trackers dans toutes les applications. Continuer ?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">Cela réactivera tous les composants correspondant aux règles SDK/trackers dans toutes les applications. Continuer ?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Tout bloquer dans %1$s</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Tout activer dans %1$s</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Cela désactivera tous les composants correspondant aux règles %1$s dans toutes les applications. Continuer ?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Cela réactivera tous les composants correspondant aux règles %1$s dans toutes les applications. Continuer ?</string>
 </resources>

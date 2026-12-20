@@ -19,7 +19,6 @@
     <string name="feature_ruledetail_api_contributors">贡献者</string>
     <string name="feature_ruledetail_api_yes">是</string>
     <string name="feature_ruledetail_api_no">否</string>
-    <string name="feature_ruledetail_api_unknown">未知</string>
     <string name="feature_ruledetail_api_no_description">无描述</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">阻止本页所有组件</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">启用本页所有组件</string>
@@ -35,8 +34,9 @@
     <string name="feature_ruledetail_api_capabilities">已验证能力</string>
     <string name="feature_ruledetail_api_init_control">初始化控制</string>
     <string name="feature_ruledetail_api_init_control_supported">支持通过 Blocker 扩展包阻止初始化</string>
-    <string name="feature_ruledetail_api_declared_components">声明组件数</string>
     <string name="feature_ruledetail_api_website">官网</string>
-    <string name="feature_ruledetail_api_code_only_init_control">无组件 · 可控制初始化</string>
     <string name="feature_ruledetail_api_code_only_no_components">仅代码检测 · 无组件</string>
+    <string name="feature_ruledetail_api_technical_info">技术信息</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">重启 %1$s 后生效</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">此应用不支持初始化控制</string>
 </resources>

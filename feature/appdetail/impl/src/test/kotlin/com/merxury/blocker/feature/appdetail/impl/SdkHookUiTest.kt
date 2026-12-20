@@ -28,22 +28,24 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.sdk.SdkHookAppState
 import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.component.ComponentRowActions
-import com.merxury.blocker.feature.appdetail.api.R.string
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
+import com.merxury.blocker.core.ui.sdkhook.SdkHookStatusDialog
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent
-import com.merxury.blocker.feature.appdetail.impl.sdk.SdkHookStatusDialog
 import dagger.hilt.android.testing.HiltTestApplication
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.merxury.blocker.core.ui.R.string as uiString
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class)
@@ -105,25 +107,29 @@ class SdkHookUiTest {
             }
         }
 
-        // Collapsed rows never show initialization switches; NotInstalled hides top banner.
+        // Collapsed rows show compact ratio + initialization state and never show switches.
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.firebase").assertDoesNotExist()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertDoesNotExist()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.plain").assertDoesNotExist()
+        composeTestRule.onNodeWithText(
+            "${text(uiString.core_ui_sdk_blocked_ratio, 0, 1)} · ${text(uiString.core_ui_sdk_hook_init_control)}",
+        ).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_init_control)).assertIsDisplayed()
 
         // Expanding a component+hook SDK reveals Allow initialization + Components (1) + component row.
         composeTestRule.onNodeWithText("Firebase Analytics").performClick()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_allow_init)).assertIsDisplayed()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.firebase").assertIsDisplayed().assertIsOn()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_components_section, 1)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_components_section, 1)).assertIsDisplayed()
         composeTestRule.onNodeWithText(previewServiceRows.first().id.simpleName).assertIsDisplayed()
 
         // Collapse Firebase so we can assert a 0-component hookable SDK shows only Allow initialization.
         composeTestRule.onNodeWithText("Firebase Analytics").performClick()
         composeTestRule.onNodeWithText("Example Ads").performClick()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_allow_init)).assertIsDisplayed()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsDisplayed().assertIsOn()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_components_section, 0)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_components_section, 0)).assertDoesNotExist()
 
         // Non-hookable 0-component SDK lives behind the collapsed Detected only toggle and renders no switch.
         composeTestRule.onNodeWithText("Plain SDK").assertDoesNotExist()
@@ -132,7 +138,7 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.plain").assertDoesNotExist()
 
         // Tapping anywhere on the Allow initialization row toggles once.
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_allow_init)).performClick()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_allow_init)).performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
         // Pending row rejects taps.
@@ -141,16 +147,20 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
-        // OutOfScope -> tonal banner appears with Recheck action, switch reflects blocked state.
+        // OutOfScope with hookable SDK -> dismissible tonal banner appears; recheck & dismiss work.
         hookState = SdkHookAppState(
             status = SdkHookExtensionStatus.OutOfScope,
             blockedSdkIds = setOf("com.example.ads"),
         )
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_init_blocked)).assertIsDisplayed()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsOff()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_recheck)).performClick()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_recheck)).performClick()
         assertThat(rechecks).isEqualTo(1)
+        composeTestRule.onNodeWithTag("app:sdkScopeBannerDismiss").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
     }
 
     @Test
@@ -169,8 +179,8 @@ class SdkHookUiTest {
             }
         }
 
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_install_title)).assertIsDisplayed()
-        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_download)).performClick()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_install_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_download)).performClick()
         assertThat(downloads).isEqualTo(1)
         assertThat(dismissed).isEqualTo(1)
     }
@@ -199,8 +209,8 @@ class SdkHookUiTest {
         }
 
         val current = composeTestRule.runOnIdle { snackbar.currentSnackbarData }
-        assertThat(current?.visuals?.message).isEqualTo(text(string.feature_appdetail_api_sdk_hook_restart_required))
-        assertThat(current?.visuals?.actionLabel).isEqualTo(text(string.feature_appdetail_api_sdk_hook_force_stop))
+        assertThat(current?.visuals?.message).isEqualTo(text(uiString.core_ui_sdk_hook_restart_required))
+        assertThat(current?.visuals?.actionLabel).isEqualTo(text(uiString.core_ui_force_stop))
 
         composeTestRule.runOnIdle { current?.performAction() }
         composeTestRule.waitForIdle()

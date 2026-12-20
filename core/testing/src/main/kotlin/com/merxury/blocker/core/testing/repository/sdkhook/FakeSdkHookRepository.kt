@@ -33,22 +33,31 @@ import javax.inject.Inject
 /** In-memory [SdkHookRepository] for unit and UI tests. */
 class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
     private val states = ConcurrentHashMap<AppKey, MutableStateFlow<SdkHookAppState>>()
+    private val allStates = MutableStateFlow<Map<AppKey, SdkHookAppState>>(emptyMap())
 
     var defaultStatus: SdkHookExtensionStatus = SdkHookExtensionStatus.NotInstalled
     var toggleHandler: (suspend (InstalledApp, SdkCodeResult.Scanned, SdkMatch, Boolean) -> SdkHookToggleResult)? = null
+    var refreshHandler: (suspend (InstalledApp, SdkCodeResult.Scanned?) -> SdkHookExtensionStatus)? = null
     val refreshCalls = mutableListOf<AppKey>()
     val toggleCalls = mutableListOf<Triple<AppKey, String, Boolean>>()
 
     override fun observeAppState(app: AppKey): Flow<SdkHookAppState> = stateFor(app)
+
+    override fun observeAllAppStates(): Flow<Map<AppKey, SdkHookAppState>> = allStates
 
     override suspend fun refreshAndReconcile(
         app: InstalledApp,
         scan: SdkCodeResult.Scanned?,
     ): SdkHookExtensionStatus {
         refreshCalls += app.key
+        refreshHandler?.let { handler ->
+            val status = handler(app, scan)
+            updateAppState(app.key) { it.copy(status = status) }
+            return status
+        }
         val current = stateFor(app.key).value.status
         val next = if (current == SdkHookExtensionStatus.Unknown) defaultStatus else current
-        stateFor(app.key).update { it.copy(status = next) }
+        updateAppState(app.key) { it.copy(status = next) }
         return next
     }
 
@@ -63,11 +72,11 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
         val status = stateFor(app.key).value.status.let {
             if (it == SdkHookExtensionStatus.Unknown) defaultStatus else it
         }
-        stateFor(app.key).update { it.copy(status = status) }
+        updateAppState(app.key) { it.copy(status = status) }
         if (status != SdkHookExtensionStatus.Ready) {
             return SdkHookToggleResult.BlockedByStatus(status)
         }
-        stateFor(app.key).update { current ->
+        updateAppState(app.key) { current ->
             val next = if (blocked) current.blockedSdkIds + match.sdkId else current.blockedSdkIds - match.sdkId
             current.copy(blockedSdkIds = next)
         }
@@ -76,6 +85,13 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
 
     fun setAppState(app: AppKey, state: SdkHookAppState) {
         stateFor(app).value = state
+        allStates.update { it + (app to state) }
+    }
+
+    private fun updateAppState(app: AppKey, transform: (SdkHookAppState) -> SdkHookAppState) {
+        val flow = stateFor(app)
+        flow.update(transform)
+        allStates.update { it + (app to flow.value) }
     }
 
     private fun stateFor(app: AppKey): MutableStateFlow<SdkHookAppState> = states.computeIfAbsent(app) { MutableStateFlow(SdkHookAppState(status = defaultStatus)) }

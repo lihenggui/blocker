@@ -5,4 +5,8 @@
     <string name="feature_generalrule_api_enable_all_matched">Ativar todas as correspondências</string>
     <string name="feature_generalrule_api_block_all_confirmation">Isso desativará todos os componentes correspondentes às regras de SDK/rastreadores em todos os aplicativos. Continuar?</string>
     <string name="feature_generalrule_api_enable_all_confirmation">Isso reativará todos os componentes correspondentes às regras de SDK/rastreadores em todos os aplicativos. Continuar?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Bloquear tudo em %1$s</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Ativar tudo em %1$s</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Isso desativará todos os componentes correspondentes às regras de %1$s em todos os aplicativos. Continuar?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Isso reativará todos os componentes correspondentes às regras de %1$s em todos os aplicativos. Continuar?</string>
 </resources>

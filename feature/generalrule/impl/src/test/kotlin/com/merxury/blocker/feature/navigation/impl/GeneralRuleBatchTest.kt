@@ -329,4 +329,74 @@ class GeneralRuleBatchTest {
         assertThat(viewModel.uiState.value.batch).isNull()
         assertThat(summary()).isEqualTo(ControlMessage.BatchDone(notChanged = 3, needsAccess = true))
     }
+
+    @Test
+    fun givenCategorySelected_whenBlockAll_thenOnlyMatchedComponentsInThatCategoryChange() = runTest {
+        fixture.rules.sendRuleList(
+            listOf(
+                rule(1, "com.tracker.").copy(category = "analytics"),
+                rule(2, "com.ads.").copy(category = "advertising"),
+                rule(4, "com.absent.").copy(category = "push"),
+            ),
+        )
+        show()
+
+        // Available category chips prefer matched rules (advertising, analytics) and omit unmatched-only (push).
+        val allState = viewModel.uiState.value.rules as GeneralRuleUiState.Success
+        assertThat(allState.availableCategories).containsExactly("advertising", "analytics").inOrder()
+
+        viewModel.selectCategory("advertising")
+        settle()
+
+        val filtered = viewModel.uiState.value.rules as GeneralRuleUiState.Success
+        assertThat(filtered.selectedCategory).isEqualTo("advertising")
+        assertThat(filtered.matchedRules.map { it.legacyRuleId }).containsExactly(2)
+        assertThat(filtered.batchActionsEnabled).isTrue()
+
+        viewModel.controlAllComponents(enable = false)
+        settle()
+
+        val request = fixture.components.requests.single()
+        assertThat(request.components.map { it.id }).containsExactly(adsA)
+        assertThat(summary()).isEqualTo(ControlMessage.BatchDone(notChanged = 0))
+    }
+
+    @Test
+    fun givenCategoryDisappearsBeforeConfirmation_whenControlAllConfirmedForStaleCategory_thenDoesNotExpandToAllCategories() = runTest {
+        fixture.rules.sendRuleList(
+            listOf(
+                rule(1, "com.tracker.").copy(category = "analytics"),
+                rule(2, "com.ads.").copy(category = "advertising"),
+            ),
+        )
+        show()
+        viewModel.selectCategory("advertising")
+        settle()
+
+        // Catalog refresh removes the advertising rule so active category resets to null.
+        fixture.rules.sendRuleList(listOf(rule(1, "com.tracker.").copy(category = "analytics")))
+        settle()
+
+        // Confirming a stale dialog captured for "advertising" must NOT block analytics.
+        viewModel.controlAllComponents(enable = false, expectedCategory = "advertising")
+        settle()
+
+        assertThat(fixture.components.requests).isEmpty()
+    }
+
+    @Test
+    fun givenNoMatchedRules_whenShown_thenFallsBackToUnmatchedCategoriesAndDisablesBatchActions() = runTest {
+        fixture.rules.sendRuleList(
+            listOf(
+                rule(1, "com.absent.ads.").copy(category = "advertising"),
+                rule(2, "com.absent.push.").copy(category = "push"),
+            ),
+        )
+        show()
+
+        val state = viewModel.uiState.value.rules as GeneralRuleUiState.Success
+        assertThat(state.matchedRules).isEmpty()
+        assertThat(state.availableCategories).containsExactly("advertising", "push").inOrder()
+        assertThat(state.batchActionsEnabled).isFalse()
+    }
 }

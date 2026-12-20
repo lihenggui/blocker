@@ -69,29 +69,5 @@
         <item quantity="many">%1$d componentes compartidos</item>
         <item quantity="other">%1$d componentes compartidos</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_install_title">Instalar Blocker Extension Pack</string>
-    <string name="feature_appdetail_api_sdk_hook_install_message">Para bloquear la inicialización de SDK se requiere Blocker Extension Pack activado en Vector o LSPosed. Sin él, aún puedes expandir cada SDK y desactivar sus componentes.</string>
-    <string name="feature_appdetail_api_sdk_hook_download">Descargar</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_title">Blocker Extension Pack está inactivo</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_message">Blocker Extension Pack no está activo. Para bloquear la inicialización de SDK, actívalo en Vector o LSPosed, selecciona %1$s e inténtalo de nuevo.</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_title">Aplicación fuera del ámbito</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_message">Esta aplicación no está en el ámbito de Blocker Extension Pack. Para bloquear la inicialización de sus SDK, abre Vector o LSPosed, activa Blocker Extension Pack y selecciona %1$s.</string>
-    <string name="feature_appdetail_api_sdk_hook_recheck">Volver a comprobar</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_title">No se pudo verificar Blocker Extension Pack</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_message">La firma de Blocker Extension Pack no coincide con esta compilación de Blocker. Reinstálalo desde la página oficial de lanzamientos.</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_title">Actualizar Blocker Extension Pack</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_message">La versión instalada de Blocker Extension Pack es incompatible con esta versión de Blocker. Actualízala desde la página oficial de lanzamientos.</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_title">Marco no compatible</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_message">Tu marco Xposed no admite las preferencias remotas que requiere Blocker Extension Pack. Actualiza Vector o LSPosed e inténtalo de nuevo.</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_title">Disponible solo en el perfil de Blocker</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_message">El bloqueo de inicialización de SDK actualmente solo se admite en el perfil propio de Blocker. Aún puedes expandir cada SDK y administrar sus componentes.</string>
-    <string name="feature_appdetail_api_sdk_hook_this_app">esta aplicación</string>
-    <string name="feature_appdetail_api_sdk_hook_failed">No se pudo actualizar la configuración de inicialización del SDK. Inténtalo de nuevo.</string>
-    <string name="feature_appdetail_api_sdk_hook_restart_required">Reinicia la aplicación para aplicar los cambios</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop">Forzar detención</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stopped">Aplicación detenida</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop_failed">No se pudo detener la aplicación</string>
-    <string name="feature_appdetail_api_sdk_hook_allow_init">Permitir inicialización</string>
-    <string name="feature_appdetail_api_sdk_components_section">Componentes (%1$d)</string>
-    <string name="feature_appdetail_api_sdk_hook_switch_desc">Permitir la inicialización de %1$s</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">Descartar</string>
 </resources>

@@ -19,7 +19,6 @@
     <string name="feature_ruledetail_api_contributors">Người đóng góp</string>
     <string name="feature_ruledetail_api_yes">Có</string>
     <string name="feature_ruledetail_api_no">Không</string>
-    <string name="feature_ruledetail_api_unknown">Không rõ</string>
     <string name="feature_ruledetail_api_no_description">Khongbietnoigi</string>
     <string name="feature_ruledetail_api_block_all_of_this_page">Chặn hết những gì có trong trang này</string>
     <string name="feature_ruledetail_api_enable_all_of_this_page">Kích hoạt những gì có trong trang này</string>
@@ -31,6 +30,8 @@
     <string name="feature_ruledetail_api_sort_by_most_matched">Nhiều kết quả nhất</string>
     <string name="feature_ruledetail_api_sort_by_most_blocked">Nhiều chặn nhất</string>
     <string name="feature_ruledetail_api_sort_by_most_enabled">Nhiều kích hoạt nhất</string>
-    <string name="feature_ruledetail_api_code_only_init_control">Không có thành phần · Kiểm soát khởi tạo</string>
     <string name="feature_ruledetail_api_code_only_no_components">Phát hiện trong mã · Không có thành phần</string>
+    <string name="feature_ruledetail_api_technical_info">Thông tin kỹ thuật</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Khởi động lại %1$s để thay đổi có hiệu lực</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Kiểm soát khởi tạo không khả dụng cho ứng dụng này</string>
 </resources>

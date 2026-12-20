@@ -32,6 +32,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -64,6 +65,7 @@ class RuleMatchedAppListTest {
     private val opened = mutableListOf<AppKey>()
     private val switched = mutableListOf<Pair<ComponentKey, Boolean>>()
     private val blocked = mutableListOf<AppKey>()
+    private val toggledInit = mutableListOf<Pair<AppKey, Boolean>>()
     private val component = id("com.w", "Work")
     private val workApp = MatchedApp(
         app = AppKey("com.w", WORK),
@@ -77,6 +79,7 @@ class RuleMatchedAppListTest {
         onSwitchSettled = { id, request -> settled += id to request },
         onBlockAll = { blocked += it.app },
         onOpenApp = { opened += it },
+        onToggleSdkInit = { app, allow -> toggledInit += app to allow },
     )
 
     private val key = ComponentKey(component, WORK)
@@ -94,7 +97,7 @@ class RuleMatchedAppListTest {
         }
     }
 
-    private fun text(id: Int) = composeTestRule.activity.getString(id)
+    private fun text(id: Int, vararg args: Any) = composeTestRule.activity.getString(id, *args)
 
     @Test
     fun givenWorkApp_whenOpened_thenItsDetailOpensForTheWorkProfile() {
@@ -257,18 +260,72 @@ class RuleMatchedAppListTest {
     }
 
     @Test
-    fun givenZeroComponentMatchedAppWithInitControl_whenShown_thenExplainsInitializationControl() {
-        val dexOnlyApp = workApp.copy(rows = emptyList())
+    fun givenZeroComponentMatchedAppWithInitControl_whenExpandedAndToggled_thenShowsInitSwitchAndBlockedSubtitle() {
+        var hookApp by mutableStateOf(
+            MatchedApp(
+                app = AppKey("com.a", OWNER),
+                label = "Alpha",
+                icon = null,
+                rows = emptyList(),
+                hookSupported = true,
+                initBlocked = false,
+            ),
+        )
         composeTestRule.setContent {
             BlockerTheme {
                 RuleMatchedAppList(
-                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(dexOnlyApp)),
-                    hasInitControl = true,
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(hookApp)),
+                    ruleName = "Firebase Analytics",
                     actions = actions,
                 )
             }
         }
 
-        composeTestRule.onNodeWithText(text(ruledetailString.feature_ruledetail_api_code_only_init_control)).assertIsDisplayed()
+        // Collapsed row shows "Initialization control" and does not navigate to app detail on tap.
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_init_control)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rule:hookSwitch:com.a").assertDoesNotExist()
+
+        // Expanding reveals the Allow initialization switch directly inside Rule Detail.
+        composeTestRule.onNodeWithText("Alpha").performClick()
+        assertThat(opened).isEmpty()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_allow_init)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rule:hookSwitch:com.a").assertIsDisplayed().assertIsOn().performClick()
+        assertThat(toggledInit).containsExactly(AppKey("com.a", OWNER) to false)
+
+        // Updating state to blocked updates switch and row subtitle to "Initialization blocked".
+        hookApp = hookApp.copy(initBlocked = true)
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("rule:hookSwitch:com.a").assertIsOff()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_init_blocked)).assertIsDisplayed()
+    }
+
+    @Test
+    fun givenHookableAppWithComponents_whenExpanded_thenShowsInitSwitchComponentsHeaderAndCompactSubtitle() {
+        val ownApp = MatchedApp(
+            app = AppKey("com.a", OWNER),
+            label = "Alpha",
+            icon = null,
+            rows = listOf(ComponentRow(id("com.a", "Main"), ComponentType.SERVICE, enabled = true)),
+            hookSupported = true,
+            initBlocked = true,
+        )
+        composeTestRule.setContent {
+            BlockerTheme {
+                RuleMatchedAppList(
+                    ruleMatchedAppListUiState = MatchedAppsUiState.Loaded(listOf(ownApp)),
+                    ruleName = "Firebase Analytics",
+                    actions = actions,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(
+            "${text(uiString.core_ui_sdk_blocked_ratio, 0, 1)} · ${text(uiString.core_ui_sdk_hook_init_blocked)}",
+        ).assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Alpha").performClick()
+        composeTestRule.onNodeWithTag("rule:hookSwitch:com.a").assertIsDisplayed().assertIsOff()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_components_section, 1)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Main").assertIsDisplayed()
     }
 }

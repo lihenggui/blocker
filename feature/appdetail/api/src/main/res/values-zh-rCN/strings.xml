@@ -64,31 +64,6 @@
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
         <item quantity="other">%1$d 个共享组件</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_install_title">安装 Blocker 扩展包</string>
-    <string name="feature_appdetail_api_sdk_hook_install_message">阻止 SDK 初始化需要安装 Blocker 扩展包，并在 Vector 或 LSPosed 中启用。未安装时，仍可展开下方列表禁用组件。</string>
-    <string name="feature_appdetail_api_sdk_hook_download">前往下载</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_title">Blocker 扩展包未激活</string>
-    <string name="feature_appdetail_api_sdk_hook_not_active_message">Blocker 扩展包尚未激活。如需阻止 SDK 初始化，请在 Vector 或 LSPosed 中启用它并勾选 %1$s，然后重试。</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_title">未启用此应用作用域</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_message">此应用尚未加入 Blocker 扩展包作用域。如需阻止其 SDK 初始化，请在 Vector 或 LSPosed 中启用 Blocker 扩展包并勾选 %1$s。</string>
-    <string name="feature_appdetail_api_sdk_hook_recheck">重新检查</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_title">无法验证 Blocker 扩展包</string>
-    <string name="feature_appdetail_api_sdk_hook_untrusted_message">已安装的 Blocker 扩展包签名与当前 Blocker 版本不匹配，请从官方发布页重新安装。</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_title">需要更新 Blocker 扩展包</string>
-    <string name="feature_appdetail_api_sdk_hook_incompatible_message">已安装的 Blocker 扩展包与当前 Blocker 版本不兼容，请从官方发布页更新。</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_title">框架暂不支持</string>
-    <string name="feature_appdetail_api_sdk_hook_remote_prefs_message">当前 Xposed 框架不支持 Blocker 扩展包所需的远程配置能力，请更新 Vector 或 LSPosed 后重试。</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_title">仅支持 Blocker 所在的用户</string>
-    <string name="feature_appdetail_api_sdk_hook_unsupported_profile_message">阻止 SDK 初始化目前仅支持 Blocker 所在的用户配置。你仍可展开下方列表管理组件。</string>
-    <string name="feature_appdetail_api_sdk_hook_this_app">此应用</string>
-    <string name="feature_appdetail_api_sdk_hook_failed">无法更新 SDK 初始化设置，请重试。</string>
-    <string name="feature_appdetail_api_sdk_hook_restart_required">重启应用后生效</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop">强行停止</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stopped">已强行停止应用</string>
-    <string name="feature_appdetail_api_sdk_hook_force_stop_failed">无法强行停止应用</string>
-    <string name="feature_appdetail_api_sdk_hook_allow_init">允许初始化</string>
-    <string name="feature_appdetail_api_sdk_components_section">组件 (%1$d)</string>
-    <string name="feature_appdetail_api_sdk_hook_switch_desc">允许 %1$s 初始化</string>
-    <string name="feature_appdetail_api_sdk_hook_init_control">可控制初始化</string>
     <string name="feature_appdetail_api_sdk_detected_only_section">仅检测到 (%1$d)</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">忽略</string>
 </resources>

@@ -31,12 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerAppTopBarMenu
 import com.merxury.blocker.core.designsystem.component.BlockerBodyLargeText
 import com.merxury.blocker.core.designsystem.component.BlockerBodyMediumText
 import com.merxury.blocker.core.designsystem.component.DropDownMenuItem
 import com.merxury.blocker.core.designsystem.component.PreviewThemes
+import com.merxury.blocker.core.designsystem.component.expandable
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.ui.R.string
@@ -69,6 +71,7 @@ fun CollapsibleHeader(
     onCardArrowClick: () -> Unit = {},
     batchActionsEnabled: Boolean = true,
     subtitle: String? = null,
+    annotatedSubtitle: AnnotatedString? = null,
     expandable: Boolean = true,
     reserveExpandSlot: Boolean = true,
     category: String? = null,
@@ -99,6 +102,7 @@ fun CollapsibleHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .then(if (expandable) Modifier.expandable(expanded = expanded, onToggle = onCardArrowClick) else Modifier)
             .then(if (headerClick != null) Modifier.clickable(onClick = headerClick) else Modifier)
             .padding(vertical = 8.dp),
     ) {
@@ -124,12 +128,17 @@ fun CollapsibleHeader(
         Spacer(modifier = Modifier.width(16.dp))
         MatchedAppInfo(
             label = title,
-            subtitle = subtitle ?: stringResource(
-                id = string.core_ui_matched,
-                matchedCount,
-                blockedCount,
-                enabledCount,
-            ),
+            subtitle = if (annotatedSubtitle == null) {
+                subtitle ?: stringResource(
+                    id = string.core_ui_matched,
+                    matchedCount,
+                    blockedCount,
+                    enabledCount,
+                )
+            } else {
+                ""
+            },
+            annotatedSubtitle = annotatedSubtitle,
             modifier = Modifier
                 .weight(1f)
                 .padding(end = if (items.isEmpty()) 16.dp else 0.dp),
@@ -149,12 +158,19 @@ private fun MatchedAppInfo(
     label: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    annotatedSubtitle: AnnotatedString? = null,
 ) {
     Column(modifier) {
         BlockerBodyLargeText(
             text = label,
         )
-        if (subtitle.isNotEmpty()) {
+        if (annotatedSubtitle != null) {
+            if (annotatedSubtitle.isNotEmpty()) {
+                BlockerBodyMediumText(
+                    text = annotatedSubtitle,
+                )
+            }
+        } else if (subtitle.isNotEmpty()) {
             BlockerBodyMediumText(
                 text = subtitle,
             )
