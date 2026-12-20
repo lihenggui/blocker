@@ -84,6 +84,7 @@ graph TB
   :core:testing -.-> :core:rule
   :core:wake -.-> :core:ifw-api
   :core:wake -.-> :core:model
+  :sync:work -.-> :core:component-controller
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore
   :sync:work -.-> :core:domain

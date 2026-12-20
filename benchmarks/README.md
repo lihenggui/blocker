@@ -224,6 +224,7 @@ graph TB
   :feature:wake:impl -.-> :core:ui
   :feature:wake:impl -.-> :feature:appdetail:api
   :feature:wake:impl -.-> :feature:wake:api
+  :sync:work -.-> :core:component-controller
   :sync:work -.-> :core:data
   :sync:work -.-> :core:datastore
   :sync:work -.-> :core:domain
