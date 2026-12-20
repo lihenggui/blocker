@@ -64,5 +64,5 @@
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
         <item quantity="other">%1$d 個共用元件</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">已阻擋的 SDK 規則未生效，請將 %1$s 加入擴充套件作用域</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">略過</string>
 </resources>

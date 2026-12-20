@@ -32,4 +32,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">Nhiều kích hoạt nhất</string>
     <string name="feature_ruledetail_api_code_only_no_components">Phát hiện trong mã · Không có thành phần</string>
     <string name="feature_ruledetail_api_technical_info">Thông tin kỹ thuật</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Khởi động lại %1$s để thay đổi có hiệu lực</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Kiểm soát khởi tạo không khả dụng cho ứng dụng này</string>
 </resources>

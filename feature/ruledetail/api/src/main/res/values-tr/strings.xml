@@ -18,4 +18,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">En Çok Etkinleştirilen</string>
     <string name="feature_ruledetail_api_code_only_no_components">Kodda tespit edildi · Bileşen yok</string>
     <string name="feature_ruledetail_api_technical_info">Teknik bilgiler</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Değişikliklerin etkili olması için %1$s uygulamasını yeniden başlatın</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Bu uygulama için başlatma kontrolü kullanılamıyor</string>
 </resources>

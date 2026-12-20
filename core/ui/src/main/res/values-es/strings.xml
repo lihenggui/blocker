@@ -150,6 +150,4 @@
     <string name="core_ui_sdk_hook_allow_init">Permitir inicialización</string>
     <string name="core_ui_sdk_components_section">Componentes (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Permitir la inicialización de %1$s</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Reinicia %1$s para aplicar los cambios</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">El control de inicialización no está disponible para esta aplicación</string>
 </resources>

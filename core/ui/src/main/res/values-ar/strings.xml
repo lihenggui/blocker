@@ -154,6 +154,4 @@
     <string name="core_ui_sdk_hook_allow_init">السماح بالتهيئة</string>
     <string name="core_ui_sdk_components_section">المكونات (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">السماح بتهيئة %1$s</string>
-    <string name="core_ui_sdk_hook_restart_app_required">أعد تشغيل %1$s لتطبيق التغييرات</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">التحكم في التهيئة غير متاح لهذا التطبيق</string>
 </resources>

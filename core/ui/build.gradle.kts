@@ -30,7 +30,6 @@ dependencies {
     api(projects.core.designsystem)
     api(projects.core.model)
 
-    implementation(projects.core.sdkHookContract)
     implementation(libs.androidx.metrics)
     implementation(libs.coil.kt)
     implementation(libs.coil.kt.compose)

@@ -70,5 +70,5 @@
         <item quantity="other">%1$d shared components</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_detected_only_section">Detected only (%1$d)</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">Blocked SDK rules inactive — add %1$s to Extension Pack scope</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">Dismiss</string>
 </resources>

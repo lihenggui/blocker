@@ -156,6 +156,4 @@
     <string name="core_ui_sdk_hook_allow_init">Разрешить инициализацию</string>
     <string name="core_ui_sdk_components_section">Компоненты (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Разрешить инициализацию %1$s</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Перезапустите %1$s, чтобы изменения вступили в силу</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">Контроль инициализации недоступен для этого приложения</string>
 </resources>

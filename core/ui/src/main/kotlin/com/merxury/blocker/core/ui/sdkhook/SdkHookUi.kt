@@ -47,9 +47,10 @@ import com.merxury.blocker.core.designsystem.component.BlockerListItemDefaults
 import com.merxury.blocker.core.designsystem.component.BlockerSwitch
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
 import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
-import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.ui.R.string
 import timber.log.Timber
+
+private const val BLOCKER_RELEASES_URL = "https://github.com/lihenggui/blocker/releases/latest"
 
 /** On-demand guidance dialog shown when toggling an SDK initialization switch cannot apply yet. */
 enum class SdkHookDialog {
@@ -271,10 +272,10 @@ fun SdkHookStatusDialog(
 fun Context.openSdkHookReleases() {
     try {
         startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(SdkHookContract.RELEASES_URL))
+            Intent(Intent.ACTION_VIEW, Uri.parse(BLOCKER_RELEASES_URL))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } catch (e: ActivityNotFoundException) {
-        Timber.w(e, "No browser available to open %s", SdkHookContract.RELEASES_URL)
+        Timber.w(e, "No browser available to open %s", BLOCKER_RELEASES_URL)
     }
 }

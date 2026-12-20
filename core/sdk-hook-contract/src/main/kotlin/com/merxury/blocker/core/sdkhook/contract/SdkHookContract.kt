@@ -34,8 +34,6 @@ object SdkHookContract {
     const val EXTENSION_PACKAGE_RELEASE: String = "li.mercury.blocker.sdkhook"
     const val EXTENSION_PACKAGE_DEBUG: String = "li.mercury.blocker.sdkhook.debug"
 
-    const val RELEASES_URL: String = "https://github.com/lihenggui/blocker/releases/latest"
-
     /** ContentProvider.call() methods exposed by the Extension Pack bridge. */
     const val METHOD_GET_STATUS: String = "get_status"
     const val METHOD_SYNC_POLICY: String = "sync_policy"

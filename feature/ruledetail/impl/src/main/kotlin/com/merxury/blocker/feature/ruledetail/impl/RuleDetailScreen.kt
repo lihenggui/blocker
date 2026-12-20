@@ -78,6 +78,7 @@ import com.merxury.blocker.feature.ruledetail.impl.component.RuleDescription
 import com.merxury.blocker.feature.ruledetail.impl.component.RuleMatchedAppList
 import kotlinx.coroutines.launch
 import com.merxury.blocker.core.ui.R.string as uiString
+import com.merxury.blocker.feature.ruledetail.api.R.string as ruledetailString
 
 /**
  * Opens the detail screen of an app.
@@ -373,12 +374,12 @@ internal fun RuleSdkHookMessageSnackbar(
     val current = messages.firstOrNull()
     val text = when (val msg = current?.message) {
         is RuleSdkHookMessage.RestartRequired -> if (msg.appLabel.isNotBlank()) {
-            stringResource(uiString.core_ui_sdk_hook_restart_app_required, msg.appLabel)
+            stringResource(ruledetailString.feature_ruledetail_api_sdk_hook_restart_app_required, msg.appLabel)
         } else {
             stringResource(uiString.core_ui_sdk_hook_restart_required)
         }
 
-        RuleSdkHookMessage.UnsupportedForApp -> stringResource(uiString.core_ui_sdk_hook_unsupported_for_app)
+        RuleSdkHookMessage.UnsupportedForApp -> stringResource(ruledetailString.feature_ruledetail_api_sdk_hook_unsupported_for_app)
 
         RuleSdkHookMessage.Failed -> stringResource(uiString.core_ui_sdk_hook_failed)
 

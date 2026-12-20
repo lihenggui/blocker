@@ -18,4 +18,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">Plus d\'activés</string>
     <string name="feature_ruledetail_api_code_only_no_components">Détecté dans le code · Aucun composant</string>
     <string name="feature_ruledetail_api_technical_info">Informations techniques</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Redémarrez %1$s pour appliquer les modifications</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Le contrôle d\'initialisation n\'est pas disponible pour cette application</string>
 </resources>

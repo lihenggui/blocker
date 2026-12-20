@@ -65,5 +65,5 @@
     <plurals name="feature_appdetail_api_sdk_shared_components_count">
         <item quantity="other">%1$d thành phần dùng chung</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">Quy tắc SDK đã chặn chưa hoạt động — thêm %1$s vào phạm vi Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">Bỏ qua</string>
 </resources>

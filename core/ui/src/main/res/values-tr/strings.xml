@@ -44,6 +44,4 @@
     <string name="core_ui_sdk_hook_allow_init">Başlatmaya izin ver</string>
     <string name="core_ui_sdk_components_section">Bileşenler (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">%1$s başlatmasına izin ver</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Değişikliklerin etkili olması için %1$s uygulamasını yeniden başlatın</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">Bu uygulama için başlatma kontrolü kullanılamıyor</string>
 </resources>

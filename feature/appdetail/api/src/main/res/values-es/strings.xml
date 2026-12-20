@@ -69,5 +69,5 @@
         <item quantity="many">%1$d componentes compartidos</item>
         <item quantity="other">%1$d componentes compartidos</item>
     </plurals>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">Las reglas de SDK bloqueadas están inactivas: añade %1$s al ámbito de Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">Descartar</string>
 </resources>

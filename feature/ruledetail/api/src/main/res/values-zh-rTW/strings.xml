@@ -32,4 +32,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">最多啟用</string>
     <string name="feature_ruledetail_api_code_only_no_components">僅程式碼偵測 · 無組件</string>
     <string name="feature_ruledetail_api_technical_info">技術資訊</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">重新啟動 %1$s 後生效</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">此應用程式不支援初始化控制</string>
 </resources>

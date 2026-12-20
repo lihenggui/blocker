@@ -42,6 +42,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -109,6 +110,12 @@ internal fun SdkContent(
 ) {
     var expanded by rememberSaveable { mutableStateOf(initialExpandedKeys) }
     var detectedOnlyExpanded by rememberSaveable { mutableStateOf(false) }
+    var scopeBannerDismissed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(sdkHook.status) {
+        if (sdkHook.status != SdkHookExtensionStatus.OutOfScope) {
+            scopeBannerDismissed = false
+        }
+    }
     val listState = rememberLazyListState()
     BlockerPullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -129,6 +136,8 @@ internal fun SdkContent(
                         expanded = if (key in expanded) expanded - key else expanded + key
                     },
                     onToggleDetectedOnly = { detectedOnlyExpanded = !detectedOnlyExpanded },
+                    scopeBannerDismissed = scopeBannerDismissed,
+                    onDismissScopeBanner = { scopeBannerDismissed = true },
                     listState = listState,
                     inBatch = inBatch,
                     switches = switches,
@@ -155,6 +164,8 @@ private fun MatchedRuleList(
     detectedOnlyExpanded: Boolean,
     onToggleExpand: (String) -> Unit,
     onToggleDetectedOnly: () -> Unit,
+    scopeBannerDismissed: Boolean,
+    onDismissScopeBanner: () -> Unit,
     listState: LazyListState,
     inBatch: Set<ComponentId>,
     switches: Map<ComponentId, SwitchRequest>,
@@ -169,8 +180,9 @@ private fun MatchedRuleList(
     onRecheckHookExtension: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val showScopeBanner = sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
-        rules.any { it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds }
+    val showScopeBanner = !scopeBannerDismissed &&
+        sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
+        rules.any { it.hookSupported || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val controllableRules = rules.filter { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val detectedOnlyRules = rules.filterNot { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val collapseDetectedOnly = controllableRules.isNotEmpty() && detectedOnlyRules.isNotEmpty()
@@ -186,6 +198,7 @@ private fun MatchedRuleList(
                     SdkHookOutOfScopeBanner(
                         appLabel = appLabel,
                         onRecheck = onRecheckHookExtension,
+                        onDismiss = onDismissScopeBanner,
                         modifier = Modifier.animateExpressiveItem(this),
                     )
                 }

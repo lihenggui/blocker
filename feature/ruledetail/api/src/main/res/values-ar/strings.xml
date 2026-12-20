@@ -18,4 +18,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">الأكثر تفعيلًا</string>
     <string name="feature_ruledetail_api_code_only_no_components">تم الكشف في الشيفرة · لا توجد مكونات</string>
     <string name="feature_ruledetail_api_technical_info">معلومات تقنية</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">أعد تشغيل %1$s لتطبيق التغييرات</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">التحكم في التهيئة غير متاح لهذا التطبيق</string>
 </resources>

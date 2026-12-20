@@ -15,5 +15,5 @@
      limitations under the License.
 -->
 <resources>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">Regras de SDK bloqueadas inativas — adicione %1$s ao escopo do Extension Pack</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">Dispensar</string>
 </resources>

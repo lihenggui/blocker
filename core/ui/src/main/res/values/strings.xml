@@ -165,6 +165,4 @@
     <string name="core_ui_sdk_hook_allow_init">Allow initialization</string>
     <string name="core_ui_sdk_components_section">Components (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Allow %1$s initialization</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Restart %1$s for changes to take effect</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">Initialization control is not available for this app</string>
 </resources>

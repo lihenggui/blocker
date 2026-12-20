@@ -28,6 +28,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.core.model.sdk.SdkHookAppState
@@ -146,15 +147,7 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
-        // OutOfScope WITHOUT blocked SDKs does not spam the top banner.
-        hookState = SdkHookAppState(
-            status = SdkHookExtensionStatus.OutOfScope,
-            blockedSdkIds = emptySet(),
-        )
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
-
-        // OutOfScope WITH blocked SDK -> compact tonal warning banner appears and subtitle highlights blocked state.
+        // OutOfScope with hookable SDK -> dismissible tonal banner appears; recheck & dismiss work.
         hookState = SdkHookAppState(
             status = SdkHookExtensionStatus.OutOfScope,
             blockedSdkIds = setOf("com.example.ads"),
@@ -165,6 +158,9 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsOff()
         composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_recheck)).performClick()
         assertThat(rechecks).isEqualTo(1)
+        composeTestRule.onNodeWithTag("app:sdkScopeBannerDismiss").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
     }
 
     @Test

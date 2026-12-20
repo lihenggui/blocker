@@ -16,13 +16,15 @@
 
 package com.merxury.blocker.feature.appdetail.impl.sdk
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,52 +41,62 @@ import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.core.ui.R.string as uiString
 
 /**
- * Compact tonal warning banner shown at the top of the SDK tab only when this app has blocked SDK
- * initialization rules that are currently inactive because the app is outside the Extension Pack's
- * Vector/LSPosed scope.
+ * Dismissible tonal banner shown at the top of the SDK tab when the Extension Pack is active but
+ * the current target app has not yet been selected in Vector/LSPosed scope.
  */
 @Composable
 internal fun SdkHookOutOfScopeBanner(
     appLabel: String,
     onRecheck: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val label = appLabel.ifBlank { stringResource(uiString.core_ui_sdk_hook_this_app) }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("app:sdkScopeBanner"),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
         ) {
-            Icon(
-                imageVector = BlockerIcons.Error,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            Spacer(modifier = Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = BlockerIcons.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(uiString.core_ui_sdk_hook_out_of_scope_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = stringResource(string.feature_appdetail_api_sdk_hook_out_of_scope_banner, label),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
+                text = stringResource(uiString.core_ui_sdk_hook_out_of_scope_message, label),
+                style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(modifier = Modifier.width(4.dp))
-            BlockerTextButton(
-                onClick = onRecheck,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
-                Text(text = stringResource(uiString.core_ui_sdk_hook_recheck))
+                BlockerTextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("app:sdkScopeBannerDismiss"),
+                ) {
+                    Text(text = stringResource(string.feature_appdetail_api_sdk_hook_dismiss))
+                }
+                BlockerTextButton(onClick = onRecheck) {
+                    Text(text = stringResource(uiString.core_ui_sdk_hook_recheck))
+                }
             }
         }
     }

@@ -33,4 +33,6 @@
     <string name="feature_ruledetail_api_sort_by_most_enabled">Más activadas</string>
     <string name="feature_ruledetail_api_code_only_no_components">Detectado en código · Sin componentes</string>
     <string name="feature_ruledetail_api_technical_info">Información técnica</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Reinicia %1$s para aplicar los cambios</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">El control de inicialización no está disponible para esta aplicación</string>
 </resources>

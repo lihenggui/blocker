@@ -156,6 +156,4 @@
     <string name="core_ui_sdk_hook_allow_init">允许初始化</string>
     <string name="core_ui_sdk_components_section">组件 (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">允许 %1$s 初始化</string>
-    <string name="core_ui_sdk_hook_restart_app_required">重启 %1$s 后生效</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">此应用不支持初始化控制</string>
 </resources>

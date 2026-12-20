@@ -124,6 +124,4 @@
     <string name="core_ui_sdk_hook_allow_init">Izinkan inisialisasi</string>
     <string name="core_ui_sdk_components_section">Komponen (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Izinkan inisialisasi %1$s</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Mulai ulang %1$s agar perubahan diterapkan</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">Kontrol inisialisasi tidak tersedia untuk aplikasi ini</string>
 </resources>

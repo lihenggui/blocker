@@ -65,5 +65,5 @@
         <item quantity="other">%1$d 个共享组件</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_detected_only_section">仅检测到 (%1$d)</string>
-    <string name="feature_appdetail_api_sdk_hook_out_of_scope_banner">已阻止的 SDK 规则未生效，请将 %1$s 加入扩展包作用域</string>
+    <string name="feature_appdetail_api_sdk_hook_dismiss">忽略</string>
 </resources>

@@ -37,4 +37,6 @@
     <string name="feature_ruledetail_api_website">官网</string>
     <string name="feature_ruledetail_api_code_only_no_components">仅代码检测 · 无组件</string>
     <string name="feature_ruledetail_api_technical_info">技术信息</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">重启 %1$s 后生效</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">此应用不支持初始化控制</string>
 </resources>

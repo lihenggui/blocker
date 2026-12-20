@@ -12,4 +12,6 @@
     <string name="feature_ruledetail_api_select_a_rule">Selecionar uma regra</string>
     <string name="feature_ruledetail_api_code_only_no_components">Detectado no código · Sem componentes</string>
     <string name="feature_ruledetail_api_technical_info">Informações técnicas</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Reinicie %1$s para que as alterações tenham efeito</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">O controle de inicialização não está disponível para este aplicativo</string>
 </resources>

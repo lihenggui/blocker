@@ -150,6 +150,4 @@
     <string name="core_ui_sdk_hook_allow_init">Autoriser l\'initialisation</string>
     <string name="core_ui_sdk_components_section">Composants (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Autoriser l\'initialisation de %1$s</string>
-    <string name="core_ui_sdk_hook_restart_app_required">Redémarrez %1$s pour appliquer les modifications</string>
-    <string name="core_ui_sdk_hook_unsupported_for_app">Le contrôle d\'initialisation n\'est pas disponible pour cette application</string>
 </resources>

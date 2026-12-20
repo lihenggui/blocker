@@ -37,4 +37,6 @@
     <string name="feature_ruledetail_api_website">Website</string>
     <string name="feature_ruledetail_api_code_only_no_components">Detected in code · No components</string>
     <string name="feature_ruledetail_api_technical_info">Technical info</string>
+    <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Restart %1$s for changes to take effect</string>
+    <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Initialization control is not available for this app</string>
 </resources>
