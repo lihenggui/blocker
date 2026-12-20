@@ -20,10 +20,7 @@
         "com.byazt."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pangolin Advertising SDK",
@@ -46,10 +43,7 @@
         ".supersonicads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SuperSonic game advertisement",
@@ -73,10 +67,7 @@
         "com.apm.applog."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "DataFinder analysis",
@@ -99,10 +90,7 @@
         "com.sensorsdata.analytics."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sensors Data",
@@ -125,10 +113,7 @@
         "com.alibaba.analytics."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ali Mobile Data Analysis",
@@ -154,10 +139,7 @@
         "org.android.agoo.accs."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ali Mobile push",
@@ -180,10 +162,7 @@
         "com.umeng.message."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Umeng Push Platform",
@@ -207,10 +186,7 @@
         "com.tencent.klevin.ads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Advertising",
@@ -233,10 +209,7 @@
         "com.tencent.tpns."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Mobile Push",
@@ -258,10 +231,7 @@
         "com.tencent.mid.api.MidProvider."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Mobile Analytics",
@@ -283,10 +253,7 @@
         "com.tencent.bugly."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Bugly",
@@ -309,10 +276,7 @@
         "com.tencent.rfix."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Tinker hot update",
@@ -334,10 +298,7 @@
         "com.tencent.smtt."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Browser Service (X5 Kernel)",
@@ -362,10 +323,7 @@
         ".gtpush"
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Getui SDK",
@@ -390,10 +348,7 @@
         "cn.android.service."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Aurora Push",
@@ -423,10 +378,7 @@
         "com.kuaishou.weapon."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kuaishou Advertising Alliance",
@@ -452,11 +404,7 @@
         "kntr.app.ad."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury",
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bilibili advertisement",
@@ -479,10 +427,7 @@
         "com.jd.ad."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "JD CPS Alliance SDK",
@@ -505,10 +450,7 @@
         "com.baidu.mobads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Mobile App Promotion",
@@ -531,10 +473,7 @@
         "com.baidu.android.pushservice."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Cloud Push",
@@ -557,10 +496,7 @@
         "com.baidu.swan.game.ad."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Advertising",
@@ -583,10 +519,7 @@
         "com.facebook.ads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook advertisement",
@@ -609,10 +542,7 @@
         ".amazon.device.ads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amazon Ads",
@@ -640,10 +570,7 @@
         "com.google.firebase.firebase_ads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Ads",
@@ -667,10 +594,7 @@
         "com.unity3d.ads"
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Unity Ads",
@@ -692,10 +616,7 @@
         "com.qamob.hads."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "qamob Ads",
@@ -716,10 +637,7 @@
         "com.mopub."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "Mercury",
-        "溯澜染汐"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MoPub Ads",
@@ -741,10 +659,7 @@
         "io.rong.push."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Rongyun push",
@@ -769,10 +684,7 @@
         "com.xiaomi.channel."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xiaomi Push",
@@ -795,10 +707,7 @@
         "com.market.sdk."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xiaomi Application Check Update SDK",
@@ -821,10 +730,7 @@
         ".meizu.cloud.pushsdk."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Meizu message push service",
@@ -847,10 +753,7 @@
         "com.vivo.push.sdk."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vivo message push service",
@@ -875,10 +778,7 @@
         "com.vivo.ic."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vivo Advertising Alliance",
@@ -902,10 +802,7 @@
         ".coloros.mcssdk."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Oppo Push Service",
@@ -930,10 +827,7 @@
         ".OppoAdsAppActivity"
       ],
       "safeToBlock": true,
-      "contributors": [
-        "溯澜染汐",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Oppo Advertising Alliance",
@@ -955,9 +849,7 @@
       "keywords": [
         "com.ad4screen.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ad4Screen",
@@ -974,9 +866,7 @@
       "icon": "icon/google-campaign-manager.svg",
       "website": "https://www.doubleclickbygoogle.com/",
       "keywords": [],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google DoubleClick",
@@ -994,9 +884,7 @@
       "keywords": [
         "com.weborama."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Weborama",
@@ -1014,9 +902,7 @@
       "keywords": [
         "com.smartadserver."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Smart",
@@ -1034,9 +920,7 @@
       "keywords": [
         "com.longtailvideo.jwplayer."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "JW Player",
@@ -1056,9 +940,7 @@
         "com.github.tony19.loggly",
         "com.visiware.sync2ad.logger.loggly."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Loggly",
@@ -1074,9 +956,7 @@
       "id": 44,
       "website": "http://Xiti.com",
       "keywords": [],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xiti",
@@ -1094,9 +974,7 @@
       "keywords": [
         "com.outbrain."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OutBrain",
@@ -1115,9 +993,7 @@
       "keywords": [
         "com.appsflyer."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppsFlyer",
@@ -1137,9 +1013,7 @@
         ".LigatusViewClient",
         "com.ligatus.android.adframework"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ligatus",
@@ -1157,9 +1031,7 @@
       "keywords": [
         "com.widespace."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Widespace",
@@ -1178,9 +1050,7 @@
       "keywords": [
         "com.appnexus.opensdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppNexus",
@@ -1200,9 +1070,7 @@
         "com.localytics.androidx",
         "com.localytics.react."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Localytics",
@@ -1220,9 +1088,7 @@
       "keywords": [
         "com.appboy"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Braze (formerly Appboy)",
@@ -1241,9 +1107,7 @@
       "keywords": [
         "com.mparticle"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "mParticle",
@@ -1262,9 +1126,7 @@
         "com.sam4mobile.",
         ".S4MAnalytic"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "S4M",
@@ -1283,9 +1145,7 @@
       "keywords": [
         ".sizmek."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sizmek",
@@ -1303,9 +1163,7 @@
       "keywords": [
         "com.batch.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Batch",
@@ -1323,9 +1181,7 @@
       "keywords": [
         "com.visiware.sync2ad.dmp."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sync2Ad",
@@ -1340,9 +1196,7 @@
       "keywords": [
         "com.flurry."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Flurry",
@@ -1361,9 +1215,7 @@
       "keywords": [
         "net.hockeyapp."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HockeyApp",
@@ -1385,9 +1237,7 @@
         "com.google.firebase.crash.",
         "io.invertase.firebase.crashlytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Crashlytics",
@@ -1406,9 +1256,7 @@
       "keywords": [
         "com.leanplum."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "LeanPlum",
@@ -1427,9 +1275,7 @@
         "com.tinder.analytics",
         "com.tinder.ads"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tinder Analytics",
@@ -1447,9 +1293,7 @@
       "keywords": [
         ".schibsted."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Schibsted",
@@ -1467,9 +1311,7 @@
       "keywords": [
         "com.atinternet."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ATInternet",
@@ -1487,9 +1329,7 @@
       "keywords": [
         ".tealium."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tealium",
@@ -1509,9 +1349,7 @@
         "com.nexage.android.",
         "org.nexage."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Nexage",
@@ -1531,9 +1369,7 @@
         "io.presage.",
         "com.ogury."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ogury Presage",
@@ -1551,9 +1387,7 @@
       "keywords": [
         "com.intentsoftware.addapptr."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Add Apt Tr",
@@ -1571,9 +1405,7 @@
       "keywords": [
         "io.vectaury."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vectaury",
@@ -1593,9 +1425,7 @@
         "com.tune",
         "com.mobileapptracker"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tune",
@@ -1614,9 +1444,7 @@
       "keywords": [
         "com.pushwoosh"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pushwoosh",
@@ -1636,9 +1464,7 @@
         "com.adobe.mobile.Analytics",
         "com.adobe.mobile.Config."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Demdex",
@@ -1656,9 +1482,7 @@
       "keywords": [
         ".adswizz."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdsWizz",
@@ -1677,9 +1501,7 @@
       "keywords": [
         "com.exacttarget."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ExactTarget",
@@ -1699,9 +1521,7 @@
         "com.omniture.",
         "com.adobe.adms.measurement."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Omniture",
@@ -1720,9 +1540,7 @@
         "com.safegraph.",
         "com.openlocate"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OpenLocate",
@@ -1740,9 +1558,7 @@
       "keywords": [
         "com.tagcommander."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TagCommander (Commanders Act.)",
@@ -1759,9 +1575,7 @@
       "icon": "icon/meta.svg",
       "website": "https://www.crowdtangle.com/",
       "keywords": [],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "CrowdTangle",
@@ -1780,9 +1594,7 @@
       "keywords": [
         "com.facebook.audiencenetwork"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Audience",
@@ -1803,9 +1615,7 @@
         "com.google.android.gms.analytics.",
         "com.google.analytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Analytics",
@@ -1826,9 +1636,7 @@
         "com.google.android.gms.measurement.",
         "com.google.firebase.firebase_analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Firebase Analytics",
@@ -1846,9 +1654,7 @@
       "keywords": [
         "com.eulerian.android.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Eulerian",
@@ -1868,9 +1674,7 @@
         "com.adjust.sdk.",
         "com.adjust.android.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adjust",
@@ -1888,9 +1692,7 @@
       "keywords": [
         "com.chartboost.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ChartBoost",
@@ -1909,9 +1711,7 @@
         "com.backelite.android.",
         "com.backelite.bkdroid."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Backelite",
@@ -1930,9 +1730,7 @@
         "com.areametrics.areametricssdk",
         "com.areametrics.nosdkandroid"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Areametrics",
@@ -1950,9 +1748,7 @@
       "keywords": [
         "com.comscore."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ComScore",
@@ -1971,9 +1767,7 @@
         "com.cuebiq.cuebiqsdk.model.Collector",
         "com.cuebiq.cuebiqsdk.receiver.CoverageReceiver"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cuebiq",
@@ -1992,9 +1786,7 @@
       "keywords": [
         "com.helpshift"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HelpShift",
@@ -2012,9 +1804,7 @@
       "keywords": [
         "com.kontakt.sdk.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kontakt",
@@ -2032,9 +1822,7 @@
       "keywords": [
         "com.locuslabs.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Locuslabs",
@@ -2053,9 +1841,7 @@
       "keywords": [
         "com.moat.analytics.mobile."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Moat",
@@ -2074,9 +1860,7 @@
       "keywords": [
         "com.segment.analytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Segment",
@@ -2096,9 +1880,7 @@
         "com.ubikod.capptain.",
         "com.microsoft.azure.engagement."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mobile Engagement",
@@ -2116,9 +1898,7 @@
       "keywords": [
         "net.crowdconnected.androidcolocator"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Colocator",
@@ -2139,9 +1919,7 @@
         "com.facebook.marketing.",
         "com.facebook.CampaignTrackingReceiver"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Analytics",
@@ -2160,9 +1938,7 @@
       "keywords": [
         "com.facebook.login"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Login",
@@ -2181,9 +1957,7 @@
       "keywords": [
         "com.facebook.notifications"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Notifications",
@@ -2202,9 +1976,7 @@
       "keywords": [
         "com.facebook.places"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Places",
@@ -2223,9 +1995,7 @@
       "keywords": [
         "com.facebook.share"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Share",
@@ -2242,9 +2012,7 @@
       "icon": "icon/google-ads.svg",
       "website": "https://developers.google.com/admob/android",
       "keywords": [],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Ads",
@@ -2263,9 +2031,7 @@
       "keywords": [
         "com.applovin"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppLovin (MAX and SparkLabs)",
@@ -2284,9 +2050,7 @@
       "keywords": [
         "com.avocarrot.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Glispa Connect (Formerly Avocarrot)",
@@ -2304,9 +2068,7 @@
       "keywords": [
         "com.nativex"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "NativeX",
@@ -2325,9 +2087,7 @@
       "keywords": [
         "com.baidu.BaiduMap"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Maps",
@@ -2350,10 +2110,7 @@
         "com.tencent.mm.plugin.location_soso.",
         "com.tencent.mm.plugin.location_google"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "WeChat Location",
@@ -2374,9 +2131,7 @@
         "com.hypertracklive.",
         "io.hypertrack"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HyperTrack",
@@ -2396,9 +2151,7 @@
         "com.ubercab.library.metrics.analytics.",
         "com.ubercab.client.core.analytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Uber Analytics",
@@ -2416,9 +2169,7 @@
       "keywords": [
         "com.lisnr."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Lisnr",
@@ -2436,9 +2187,7 @@
       "keywords": [
         "com.silverpush."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SilverPush",
@@ -2457,9 +2206,7 @@
         "com.shopkick.sdk.api.",
         "com.shopkick.fetchers."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Shopkick",
@@ -2477,9 +2224,7 @@
       "keywords": [
         "tv.alphonso.service"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alphonso",
@@ -2497,9 +2242,7 @@
       "keywords": [
         "com.smaato."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Smaato",
@@ -2517,9 +2260,7 @@
       "keywords": [
         "com.scandit."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Scandit",
@@ -2537,9 +2278,7 @@
       "keywords": [
         "com.inrix.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Inrix",
@@ -2559,9 +2298,7 @@
         "com.sonicnotify.sdk.core.",
         "com.rnsignal360"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Signal360",
@@ -2579,9 +2316,7 @@
       "keywords": [
         "com.telequid."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TeleQuid",
@@ -2599,9 +2334,7 @@
       "keywords": [
         "com.retency.sdk.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Retency",
@@ -2621,9 +2354,7 @@
         "com.mngads.views",
         "com.mngads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MAdvertise",
@@ -2642,9 +2373,7 @@
         "com.adcolony.",
         "com.jirbo.adcolony."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdColony",
@@ -2663,9 +2392,7 @@
       "keywords": [
         "com.facebook.accountkit"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AccountKit",
@@ -2684,9 +2411,7 @@
       "keywords": [
         "com.amazon.device.associates"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amazon Mobile Associates",
@@ -2704,9 +2429,7 @@
       "keywords": [
         "com.radiusnetworks"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Radius Networks",
@@ -2727,9 +2450,7 @@
         "com.amazonaws.mobileconnectors.pinpoint.analytics.",
         "com.amazonaws.mobileconnectors.amazonmobileanalytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amazon Analytics (Amazon insights)",
@@ -2748,9 +2469,7 @@
       "keywords": [
         "com.baidu.appx"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu APPX",
@@ -2769,9 +2488,7 @@
       "keywords": [
         "com.baidu.location"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Location",
@@ -2790,9 +2507,7 @@
       "keywords": [
         "com.baidu.mapapi"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Map",
@@ -2811,9 +2526,7 @@
       "keywords": [
         "com.baidu.mobstat"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Mobile Stat",
@@ -2831,9 +2544,7 @@
       "keywords": [
         "com.estimote."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Estimote",
@@ -2852,9 +2563,7 @@
       "keywords": [
         "com.baidu.navi"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Navigation",
@@ -2872,9 +2581,7 @@
       "keywords": [
         "com.fyber."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Fyber",
@@ -2894,9 +2601,7 @@
         "com.google.tagmanager",
         "com.google.android.gms.tagmanager"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Tag Manager",
@@ -2916,9 +2621,7 @@
         "com.inmobi",
         "in.inmobi."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Inmobi",
@@ -2937,9 +2640,7 @@
       "keywords": [
         "com.millennialmedia."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Millennial Media",
@@ -2957,9 +2658,7 @@
       "keywords": [
         "com.snowplowanalytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Snowplow",
@@ -2977,9 +2676,7 @@
       "keywords": [
         "com.sponsorpay"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Fyber SponsorPay",
@@ -2998,9 +2695,7 @@
         "com.carnival.sdk",
         "com.carnivalmobile"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Carnival",
@@ -3018,9 +2713,7 @@
       "keywords": [
         "com.tencent.lbs"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Map LBS",
@@ -3038,9 +2731,7 @@
       "keywords": [
         "com.tencent.mobwin"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent MobWin",
@@ -3058,9 +2749,7 @@
       "keywords": [
         "com.tencent.mta"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent MTA",
@@ -3078,9 +2767,7 @@
       "keywords": [
         "com.apptentive."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Apptentive",
@@ -3099,9 +2786,7 @@
         "com.tencent.stat",
         "com.tencent.wxop.stat"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Stats",
@@ -3119,9 +2804,7 @@
       "keywords": [
         "com.tencent.weiyun"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Weiyun",
@@ -3140,9 +2823,7 @@
       "keywords": [
         "com.mixpanel."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MixPanel",
@@ -3161,9 +2842,7 @@
       "keywords": [
         "com.umeng.analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Umeng Analytics",
@@ -3182,9 +2861,7 @@
       "keywords": [
         "com.umeng.fb"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Umeng Feedback",
@@ -3202,9 +2879,7 @@
       "keywords": [
         "ly.count.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Countly",
@@ -3223,9 +2898,7 @@
       "keywords": [
         "com.urbanairship"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Urbanairship",
@@ -3244,9 +2917,7 @@
       "keywords": [
         "com.yandex.mobile.ads"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Yandex Ad",
@@ -3264,9 +2935,7 @@
       "keywords": [
         "com.amplitude."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amplitude",
@@ -3284,9 +2953,7 @@
       "keywords": [
         "com.appsee."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppSee",
@@ -3306,9 +2973,7 @@
         "com.kochava.android.tracker.",
         ".kochavaccpa."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kochava",
@@ -3327,9 +2992,7 @@
         "com.webtrends.mobile.analytics.",
         "com.webtrends.mobile.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Webtrends",
@@ -3349,9 +3012,7 @@
         "com.newrelic.agent.",
         "com.newrelic.mobile."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "New Relic",
@@ -3369,9 +3030,7 @@
       "keywords": [
         "io.appanalytics.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppAnalytics",
@@ -3389,9 +3048,7 @@
       "keywords": [
         "com.applause.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Applause",
@@ -3409,9 +3066,7 @@
       "keywords": [
         "com.quantcast.measurement.service."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Quantcast",
@@ -3430,9 +3085,7 @@
       "keywords": [
         "com.apptimize."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Apptimize",
@@ -3450,9 +3103,7 @@
       "keywords": [
         "com.appbrain."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppBrain",
@@ -3473,9 +3124,7 @@
         "com.dynatrace.agent",
         "com.dynatrace.tools"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Dynatrace",
@@ -3496,9 +3145,7 @@
         "org.piwik.mobile",
         "org.matomo"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Matomo (Piwik)",
@@ -3518,9 +3165,7 @@
         "com.yandex.metrica.",
         "io.appmetrica."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppMetrica",
@@ -3538,9 +3183,7 @@
       "keywords": [
         "com.sptproximitykit."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Singlespot",
@@ -3559,9 +3202,7 @@
         "com.sensoro.beacon.kit.",
         "com.sensoro.cloud"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sensoro",
@@ -3579,9 +3220,7 @@
       "keywords": [
         "com.sense360.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sense360",
@@ -3599,9 +3238,7 @@
       "keywords": [
         "com.rfm.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Rubicon Project",
@@ -3621,9 +3258,7 @@
         "com.ironsource.",
         "com.unity3d.ironsourceads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ironSource",
@@ -3642,9 +3277,7 @@
         "com.heyzap.sdk.ads.",
         "com.heyzap.mediation."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Heyzap (bought by Fyber)",
@@ -3663,9 +3296,7 @@
       "keywords": [
         "com.gigya."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Gigya",
@@ -3683,9 +3314,7 @@
       "keywords": [
         "com.foresee.sdk.ForeSee"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Foresee",
@@ -3703,9 +3332,7 @@
       "keywords": [
         "com.fiksu.asotracking"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Fiksu",
@@ -3723,9 +3350,7 @@
       "keywords": [
         "com.ensighten."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ensighten",
@@ -3744,9 +3369,7 @@
       "keywords": [
         "com.dynamicyield."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Dynamic Yield",
@@ -3765,9 +3388,7 @@
       "keywords": [
         "com.bluekai.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BlueKai (acquired by Oracle)",
@@ -3785,9 +3406,7 @@
       "keywords": [
         "com.blueconic"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BlueConic",
@@ -3805,9 +3424,7 @@
       "keywords": [
         "com.crittercism.app.Crittercism"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Apteligent by VMWare (formerly Crittercism)",
@@ -3825,9 +3442,7 @@
       "keywords": [
         "com.kakao.adfit."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdFit (Daum)",
@@ -3845,9 +3460,7 @@
       "keywords": [
         "com.adform.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adform",
@@ -3866,9 +3479,7 @@
         "jp.tjkapp.adfurikunsdk.",
         "com.glossomads.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adfurikun",
@@ -3886,9 +3497,7 @@
       "keywords": [
         "com.mobvista."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mobvista",
@@ -3907,9 +3516,7 @@
       "keywords": [
         "com.placed.client"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Placed",
@@ -3928,9 +3535,7 @@
       "keywords": [
         "com.adotmob"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adot",
@@ -3950,9 +3555,7 @@
         "com.appodeal.ads.",
         "com.appodealx."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appodeal",
@@ -3970,9 +3573,7 @@
       "keywords": [
         "com.monet."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppMonet",
@@ -3991,9 +3592,7 @@
       "keywords": [
         "com.soomla."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Soomla",
@@ -4012,9 +3611,7 @@
       "keywords": [
         "com.adincube.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adincube",
@@ -4032,9 +3629,7 @@
       "keywords": [
         "ly.persona.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Persona.ly",
@@ -4053,9 +3648,7 @@
       "keywords": [
         "io.branch."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Branch",
@@ -4073,9 +3666,7 @@
       "keywords": [
         "com.cmcm."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cheetah Ads",
@@ -4094,9 +3685,7 @@
         "com.vungle.publisher.",
         "com.vungle.warren."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vungle",
@@ -4114,9 +3703,7 @@
       "keywords": [
         "com.criteo."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Criteo",
@@ -4137,9 +3724,7 @@
         "com.mapbox.mapboxsdk.maps.TelemetryDefinition",
         "com.mapbox.android.telemetry."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mapbox",
@@ -4157,9 +3742,7 @@
       "keywords": [
         "com.optimizely."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Optimizely",
@@ -4177,9 +3760,7 @@
       "keywords": [
         "com.taboola."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Taboola",
@@ -4198,9 +3779,7 @@
       "keywords": [
         "com.clevertap."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "CleverTap",
@@ -4219,9 +3798,7 @@
       "keywords": [
         "com.my.tracker."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "myTracker",
@@ -4239,9 +3816,7 @@
       "keywords": [
         "com.cloudtech."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cloudmobi",
@@ -4259,9 +3834,7 @@
       "keywords": [
         "com.mocoplex.adlib."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ADLIB",
@@ -4279,9 +3852,7 @@
       "keywords": [
         "com.brightcove"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Brightcove",
@@ -4299,9 +3870,7 @@
       "keywords": [
         "com.dv.DVSDK"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "DOV-E",
@@ -4315,9 +3884,7 @@
       "keywords": [
         "com.inmarket"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "InMarket",
@@ -4337,9 +3904,7 @@
         "com.foursquare.pilgrim",
         "com.foursquare.pilgrimsdk.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pilgrim by Foursquare",
@@ -4357,9 +3922,7 @@
       "keywords": [
         "com.otherlevels."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OtherLevels",
@@ -4377,9 +3940,7 @@
       "keywords": [
         "net.pubnative"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PubNative",
@@ -4397,9 +3958,7 @@
       "keywords": [
         "com.appnext.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appnext",
@@ -4418,9 +3977,7 @@
         "com.mobfox.",
         "com.adsdk.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MobFox",
@@ -4439,9 +3996,7 @@
         "com.jm.co.shallwead.sdk.",
         "com.co.shallwead.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ShallWeAD",
@@ -4460,9 +4015,7 @@
       "keywords": [
         "com.deltadna"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "deltaDNA",
@@ -4480,9 +4033,7 @@
       "keywords": [
         "io.display."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Display",
@@ -4501,9 +4052,7 @@
       "keywords": [
         "com.hyprmx.android.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HyprMX",
@@ -4522,9 +4071,7 @@
       "keywords": [
         "com.duapps."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Duapps",
@@ -4543,9 +4090,7 @@
       "keywords": [
         "com.swrve.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Swrve",
@@ -4564,9 +4109,7 @@
       "keywords": [
         "com.onesignal."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OneSignal",
@@ -4584,9 +4127,7 @@
       "keywords": [
         "com.appdynamics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appdynamics",
@@ -4605,9 +4146,7 @@
       "keywords": [
         "com.startapp."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Startapp",
@@ -4626,9 +4165,7 @@
       "keywords": [
         "com.aerserv.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AerServ",
@@ -4646,9 +4183,7 @@
       "keywords": [
         "de.infonline."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "INFOnline",
@@ -4667,9 +4202,7 @@
       "keywords": [
         "com.my.target."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "myTarget",
@@ -4688,9 +4221,7 @@
       "keywords": [
         "com.tapjoy."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tapjoy",
@@ -4709,9 +4240,7 @@
         "com.mintegral.",
         "com.mbridge.msdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mintegral",
@@ -4730,9 +4259,7 @@
         "com.gimbal.android",
         "com.qsl.faar."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Gimbal",
@@ -4750,9 +4277,7 @@
       "keywords": [
         "com.conviva."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Conviva",
@@ -4771,9 +4296,7 @@
       "keywords": [
         "com.auditude.ads"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Auditude",
@@ -4791,9 +4314,7 @@
       "keywords": [
         "com.instreamatic"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Instreamatic (Adman)",
@@ -4811,9 +4332,7 @@
       "keywords": [
         "com.gameanalytics.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "GameAnalytics",
@@ -4832,9 +4351,7 @@
       "keywords": [
         "com.instabug."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Instabug",
@@ -4853,9 +4370,7 @@
       "keywords": [
         "com.bugsnag."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bugsnag",
@@ -4873,9 +4388,7 @@
       "keywords": [
         "com.moodmedia"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Moodmedia",
@@ -4893,9 +4406,7 @@
       "keywords": [
         "com.hound"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Houndify",
@@ -4914,9 +4425,7 @@
         "com.openx.view.plugplay",
         "com.openx.android_sdk_openx"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OpenX",
@@ -4934,9 +4443,7 @@
       "keywords": [
         "com.taplytics.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Taplytics",
@@ -4954,9 +4461,7 @@
       "keywords": [
         "com.yinzcam.sobek"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Yinzcam Sobek",
@@ -4974,9 +4479,7 @@
       "keywords": [
         "com.ooyala"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ooyala",
@@ -4994,9 +4497,7 @@
       "keywords": [
         "me.kiip.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kiip",
@@ -5014,9 +4515,7 @@
       "keywords": [
         "com.mobpower."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MobPower",
@@ -5034,9 +4533,7 @@
       "keywords": [
         "com.purplebrain.adbuddiz.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdBuddiz",
@@ -5054,9 +4551,7 @@
       "keywords": [
         "com.integralads.avid.library"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Integral Ad Science",
@@ -5076,9 +4571,7 @@
         "com.altbeacon.beacon.",
         "org.altbeacon.bluetooth."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AltBeacon",
@@ -5097,9 +4590,7 @@
       "keywords": [
         "com.salesforce.marketingcloud"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Salesforce Marketing Cloud",
@@ -5122,9 +4613,7 @@
         "org.mozilla.fenix.GleanMetrics",
         "org.mozilla.fenix.components.metrics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mozilla Telemetry",
@@ -5143,9 +4632,7 @@
         "net.nend.android",
         "net.nend.unity."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "nend",
@@ -5163,9 +4650,7 @@
       "keywords": [
         "com.pusher.client."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pusher",
@@ -5183,9 +4668,7 @@
       "keywords": [
         "tv.freewheel.ad."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "FreeWheel",
@@ -5203,9 +4686,7 @@
       "keywords": [
         "com.tnkfactory.ad"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TNK Factory",
@@ -5224,9 +4705,7 @@
         "com.axonix.android.sdk",
         "com.mobclix.android.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Axonix",
@@ -5244,9 +4723,7 @@
       "keywords": [
         "com.gemius.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Gemius HeatMap",
@@ -5264,9 +4741,7 @@
       "keywords": [
         "com.youappi.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "YouAppi",
@@ -5285,9 +4760,7 @@
       "keywords": [
         "com.adobe.marketing.mobile"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adobe Experience Cloud",
@@ -5306,9 +4779,7 @@
         "tv.teads.",
         "teads.tv."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Teads",
@@ -5326,9 +4797,7 @@
       "keywords": [
         "com.inlocomedia.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "In Loco",
@@ -5346,9 +4815,7 @@
       "keywords": [
         "com.iqzone"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IQzone",
@@ -5366,9 +4833,7 @@
       "keywords": [
         "com.bugfender.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bugfender",
@@ -5387,9 +4852,7 @@
       "keywords": [
         "com.wootric.androidsdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Wootric",
@@ -5407,9 +4870,7 @@
       "keywords": [
         "com.kidoz.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "KIDOZ",
@@ -5427,9 +4888,7 @@
       "keywords": [
         "com.pubmatic.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PubMatic",
@@ -5447,9 +4906,7 @@
       "keywords": [
         "com.kissmetrics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kissmetrics",
@@ -5468,9 +4925,7 @@
       "keywords": [
         "com.microsoft.appcenter.crashes"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Microsoft Visual Studio App Center Crashes",
@@ -5489,9 +4944,7 @@
       "keywords": [
         "com.webtrekk.webtrekksdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Webtrekk",
@@ -5510,9 +4963,7 @@
       "keywords": [
         "com.danielcwilson.plugins.analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Google Analytics Plugin (Cordova)",
@@ -5530,9 +4981,7 @@
       "keywords": [
         "com.bugsee.library.Bugsee"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bugsee",
@@ -5550,9 +4999,7 @@
       "keywords": [
         "com.splunk.mint"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Splunk MINT",
@@ -5572,9 +5019,7 @@
         "com.microsoft.appcenter.analytics",
         "com.microsoft.azure.mobile.analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Microsoft Visual Studio App Center Analytics",
@@ -5592,9 +5037,7 @@
       "keywords": [
         "com.nielsen.app"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Nielsen",
@@ -5612,9 +5055,7 @@
       "keywords": [
         "com.stepleaderdigital.reveal"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Reveal Mobile",
@@ -5632,9 +5073,7 @@
       "keywords": [
         "com.codahale.metrics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Metrics",
@@ -5648,9 +5087,7 @@
       "keywords": [
         "io.repro.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Repro",
@@ -5668,9 +5105,7 @@
       "keywords": [
         "com.tenjin.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tenjin",
@@ -5688,9 +5123,7 @@
       "keywords": [
         "com.tapstream.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tapstream",
@@ -5708,9 +5141,7 @@
       "keywords": [
         "com.singular.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Singular",
@@ -5728,9 +5159,7 @@
       "keywords": [
         "com.calldorado.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "CallDorado",
@@ -5748,9 +5177,7 @@
       "keywords": [
         "com.uxcam."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "UXCam",
@@ -5768,9 +5195,7 @@
       "keywords": [
         "com.upsight.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Upsight",
@@ -5785,9 +5210,7 @@
         "com.appcelerator.aps.",
         "org.appcelerator.titanium.analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appcelerator Analytics",
@@ -5805,9 +5228,7 @@
       "keywords": [
         "com.igaworks.adbrix"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adbrix",
@@ -5827,9 +5248,7 @@
         "com.trid.tridad",
         "com.cauly.android.ad."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cauly",
@@ -5849,9 +5268,7 @@
         "com.tapdaq.sdk.",
         "com.tapdaq.adapters."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tapdaq",
@@ -5869,9 +5286,7 @@
       "keywords": [
         "com.vervewireless.advert."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Verve",
@@ -5889,9 +5304,7 @@
       "keywords": [
         "com.apsalar.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Apsalar",
@@ -5909,9 +5322,7 @@
       "keywords": [
         "com.pingstart.adsdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PingStart",
@@ -5929,9 +5340,7 @@
       "keywords": [
         "io.keen.client."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Keen",
@@ -5949,9 +5358,7 @@
       "keywords": [
         "com.revmob.ads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Revmob",
@@ -5970,9 +5377,7 @@
       "keywords": [
         "com.emarsys.predict"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Emarsys Predict",
@@ -5990,9 +5395,7 @@
       "keywords": [
         "com.lotame.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Lotame",
@@ -6010,9 +5413,7 @@
       "keywords": [
         "com.followanalytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "FollowAnalytics",
@@ -6030,9 +5431,7 @@
       "keywords": [
         "com.chartbeat.androidsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Chartbeat",
@@ -6052,9 +5451,7 @@
         "com.moengage.",
         "com.moe.pushlibrary."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MoEngage",
@@ -6072,9 +5469,7 @@
       "keywords": [
         "com.altamob.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Altamob",
@@ -6093,9 +5488,7 @@
       "keywords": [
         "com.tl.uic.Tealeaf"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tealeaf",
@@ -6113,9 +5506,7 @@
       "keywords": [
         "com.amoad."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AMoAd",
@@ -6133,9 +5524,7 @@
       "keywords": [
         "com.adadapted.android.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdAdapted",
@@ -6153,9 +5542,7 @@
       "keywords": [
         "com.admuing.danmaku."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdMuing",
@@ -6173,9 +5560,7 @@
       "keywords": [
         "com.adcash.mobileads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adcash",
@@ -6194,9 +5579,7 @@
         "com.admixer",
         "net.admixer.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Admixer",
@@ -6215,9 +5598,7 @@
         "admost.sdk.",
         "admost.adserver."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Admost",
@@ -6235,9 +5616,7 @@
       "keywords": [
         "org.alohalytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alohalytics",
@@ -6255,9 +5634,7 @@
       "keywords": [
         "com.amobee."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amobee",
@@ -6275,9 +5652,7 @@
       "keywords": [
         "com.anagog.jedai"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Anagog",
@@ -6295,9 +5670,7 @@
       "keywords": [
         "com.bazaarvoice.bvandroidsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bazaarvoice",
@@ -6315,9 +5688,7 @@
       "keywords": [
         "com.beaconsinspace.android.beacon.detector."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BeaconsInSpace (Fysical)",
@@ -6336,9 +5707,7 @@
         "com.conversantmedia",
         "com.greystripe.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Conversant",
@@ -6356,9 +5725,7 @@
       "keywords": [
         "com.glympse.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Glympse",
@@ -6376,9 +5743,7 @@
       "keywords": [
         "com.connecthings.herow"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Herow",
@@ -6396,9 +5761,7 @@
       "keywords": [
         "com.placer.client.Placer"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Placer",
@@ -6417,9 +5780,7 @@
       "keywords": [
         "com.pushspring.sdk.PushSpring"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PushSpring",
@@ -6437,9 +5798,7 @@
       "keywords": [
         "com.pyze."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pyze",
@@ -6458,9 +5817,7 @@
       "keywords": [
         "io.radar.sdk.Radar"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Radar",
@@ -6478,9 +5835,7 @@
       "keywords": [
         "com.roximity.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Roximity",
@@ -6498,9 +5853,7 @@
       "keywords": [
         "com.sentiance.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sentiance",
@@ -6518,9 +5871,7 @@
       "keywords": [
         "com.smartlook.sdk.smartlook."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SmartLook",
@@ -6538,9 +5889,7 @@
       "keywords": [
         "com.beaconinside.proximitysdk.ProximityService"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Square Metrics",
@@ -6564,9 +5913,7 @@
         "com.apptalkingdata.push.",
         "com.gametalkingdata.push."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TalkingData",
@@ -6584,9 +5931,7 @@
       "keywords": [
         "com.flymob.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "flymob",
@@ -6604,9 +5949,7 @@
       "keywords": [
         "com.noqoush.adfalcon.android.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdFalcon",
@@ -6625,9 +5968,7 @@
       "keywords": [
         "com.bitly.Bitly"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bitly",
@@ -6645,9 +5986,7 @@
       "keywords": [
         "co.enhance.Enhance"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Enhance",
@@ -6666,9 +6005,7 @@
       "keywords": [
         "com.esri.arcgisruntime."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Esri ArcGIS",
@@ -6688,9 +6025,7 @@
         "com.giphy.sdk.analytics",
         "com.giphy.sdk.tracking"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "GIPHY Analytics",
@@ -6708,9 +6043,7 @@
       "keywords": [
         "com.heapanalytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Heap",
@@ -6728,9 +6061,7 @@
       "keywords": [
         "com.inneractive.api.ads"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Inneractive",
@@ -6748,9 +6079,7 @@
       "keywords": [
         "com.mdotm.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MDOTM",
@@ -6768,9 +6097,7 @@
       "keywords": [
         "com.metaps"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Metaps",
@@ -6789,9 +6116,7 @@
       "keywords": [
         "com.parsely.parselyandroid"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Parse.ly",
@@ -6809,9 +6134,7 @@
       "keywords": [
         "com.pollfish"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pollfish",
@@ -6830,9 +6153,7 @@
       "keywords": [
         "com.qualtrics.digital."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Qualtrics",
@@ -6850,9 +6171,7 @@
       "keywords": [
         "com.tamoco.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tamoco",
@@ -6873,9 +6192,7 @@
         "com.vpadn.ads.",
         "com.vpadn.widget."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vpon",
@@ -6893,9 +6210,7 @@
       "keywords": [
         "com.yume.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "YuMe",
@@ -6913,9 +6228,7 @@
       "keywords": [
         "com.redbricklane.zapr"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Zapr",
@@ -6934,9 +6247,7 @@
         "com.mediba.jp",
         "mediba.ad.sdk.android.openx"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "mediba",
@@ -6955,9 +6266,7 @@
         "com.pure.internal.",
         "com.pure.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Unacast Pure",
@@ -6977,9 +6286,7 @@
         "com.factual.engine",
         "com.factual.Factual"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Factual",
@@ -6997,9 +6304,7 @@
       "keywords": [
         "com.footmarks.footmarkssdkm2"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Footmarks",
@@ -7017,9 +6322,7 @@
       "keywords": [
         "au.com.oztam."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OzTAM",
@@ -7037,9 +6340,7 @@
       "keywords": [
         "com.mediabrix.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Receptiv (formerly Mediabrix)",
@@ -7057,9 +6358,7 @@
       "keywords": [
         "com.tutelatechnologies.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tutela",
@@ -7077,9 +6376,7 @@
       "keywords": [
         "com.twine.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Twine Data",
@@ -7100,9 +6397,7 @@
         "com.verizondigitalmedia.mobile.",
         "com.oath.mobile."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Verizon Ads",
@@ -7121,9 +6416,7 @@
         "com.igaworks.adpopcorn",
         "com.igaworks.ssp."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "adPOPcorn",
@@ -7141,9 +6434,7 @@
       "keywords": [
         "jp.maio.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "maio by i-mobile",
@@ -7161,9 +6452,7 @@
       "keywords": [
         "com.threesixtydialog.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "360Dialog",
@@ -7181,9 +6470,7 @@
       "keywords": [
         "com.abtasty"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ABTasty",
@@ -7201,9 +6488,7 @@
       "keywords": [
         "com.acrcloud"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ACRCloud",
@@ -7221,9 +6506,7 @@
       "keywords": [
         "com.aarki"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Aarki",
@@ -7241,9 +6524,7 @@
       "keywords": [
         "me.actv8"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Actv8me",
@@ -7263,9 +6544,7 @@
         "com.prime31.util.IabHelperImpl",
         "com.prime31.IAB."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IAB Open Measurement",
@@ -7290,9 +6569,7 @@
         "com.huawei.hms.support.api.push.",
         "com.huawei.hms.flutter.analytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Huawei Mobile Services (HMS) Core Library",
@@ -7313,9 +6590,7 @@
       "keywords": [
         "com.akamai.android.sdk.AkaMap"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Akamai MAP",
@@ -7335,9 +6610,7 @@
         "ru.mail.mrgservice.advertising",
         "ru.mail.mrgservice.analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mail.ru",
@@ -7355,9 +6628,7 @@
       "keywords": [
         "com.airpush."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Airpush",
@@ -7377,9 +6648,7 @@
         "com.adsmogo.",
         "com.alimama."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alimama (formerly AdsMogo)",
@@ -7399,9 +6668,7 @@
         "com.anysdk.framework.AnalyticsWrapper",
         "com.anysdk.framework.AdsWrapper"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AnySDK",
@@ -7419,9 +6686,7 @@
       "keywords": [
         "com.usebutton.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Button",
@@ -7440,9 +6705,7 @@
         "com.nutiteq",
         "com.carto"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Carto (formerly Nutiteq)",
@@ -7460,9 +6723,7 @@
       "keywords": [
         "io.didomi.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Didomi",
@@ -7480,9 +6741,7 @@
       "keywords": [
         "com.jumio.MobileSDK"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Jumio",
@@ -7500,9 +6759,7 @@
       "keywords": [
         "com.lenddo.mobile"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Lenddo",
@@ -7520,9 +6777,7 @@
       "keywords": [
         "com.pokkt.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "POKKT",
@@ -7540,9 +6795,7 @@
       "keywords": [
         "org.prebid.mobile"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Prebid Mobile",
@@ -7560,9 +6813,7 @@
       "keywords": [
         "com.skplanet.tad"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SK planet Tad",
@@ -7580,9 +6831,7 @@
       "keywords": [
         "io.split.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Split",
@@ -7602,9 +6851,7 @@
         "com.exponea.sdk",
         "com.sygic.aura."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Exponea",
@@ -7622,9 +6869,7 @@
       "keywords": [
         "com.ipqualityscore."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IPQualityScore",
@@ -7642,9 +6887,7 @@
       "keywords": [
         "com.opensignal.datacollection."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Opensignal",
@@ -7662,9 +6905,7 @@
       "keywords": [
         "com.wirelessregistry.observersdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SignalFrame",
@@ -7684,9 +6925,7 @@
         "io.xmode.locationsdk",
         "io.mysdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "X-Mode",
@@ -7704,9 +6943,7 @@
       "keywords": [
         "com.oneaudience.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OneAudience",
@@ -7721,9 +6958,7 @@
       "keywords": [
         "com.openback"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OpenBack",
@@ -7742,9 +6977,7 @@
         "com.telescope.android",
         "io.predic.tracker"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PredicIO",
@@ -7760,9 +6993,7 @@
         "com.hyxen.adlocusaar.",
         "com.hyxen.privateadlocus."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdLocus",
@@ -7776,9 +7007,7 @@
       "keywords": [
         "com.adcenix."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adcenix",
@@ -7792,9 +7021,7 @@
       "keywords": [
         "ru.tachos.admitadstatisticsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Admitad",
@@ -7813,9 +7040,7 @@
       "keywords": [
         "com.amap.api"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AutoNavi / Amap",
@@ -7833,9 +7058,7 @@
       "keywords": [
         "com.digitalanalytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IBM Digital Analytics",
@@ -7853,9 +7076,7 @@
       "keywords": [
         "com.yoc.visx"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "YOC VIS.X",
@@ -7873,9 +7094,7 @@
       "keywords": [
         "com.socdm.d.adgeneration."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Ad Generation",
@@ -7894,9 +7113,7 @@
         "io.adjoe.sdk.",
         "io.adjoe.protection."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adjoe",
@@ -7914,9 +7131,7 @@
       "keywords": [
         "com.appvador.ads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppVador",
@@ -7935,9 +7150,7 @@
       "keywords": [
         "com.explorestack."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appodeal Stack",
@@ -7956,9 +7169,7 @@
         "com.appsgeyser.sdk",
         "com.appsgeyser.multiTabApp.VideoPlayerActivity"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AppsGeyser",
@@ -7976,9 +7187,7 @@
       "keywords": [
         "io.bidmachine."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BidMachine",
@@ -7996,9 +7205,7 @@
       "keywords": [
         "com.bugsense.trace."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BugSense",
@@ -8016,9 +7223,7 @@
       "keywords": [
         "com.buzzvil."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BuzzAd Benefit",
@@ -8036,9 +7241,7 @@
       "keywords": [
         "com.gomfactory.adpie."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "GOM Factory AdPie",
@@ -8057,9 +7260,7 @@
       "keywords": [
         "com.jumptap.adtag."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "JumpTap",
@@ -8077,9 +7278,7 @@
       "keywords": [
         "com.loopme."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "LoopMe",
@@ -8097,9 +7296,7 @@
       "keywords": [
         "com.mindscapehq.android.raygun4android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Raygun",
@@ -8118,9 +7315,7 @@
         "com.rjfun.cordova.ad",
         "com.rjfun.cordova.admob"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "RjFun",
@@ -8135,9 +7330,7 @@
         "tv.superawesome.sdk",
         "tv.superawesome.lib."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SuperAwesome",
@@ -8157,9 +7350,7 @@
         "com.tapr.internal.",
         "com.tapr.helpers."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TapResearch",
@@ -8177,9 +7368,7 @@
       "keywords": [
         "com.tappx.sdk.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tappx",
@@ -8197,9 +7386,7 @@
       "keywords": [
         "cn.thinkingdata."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ThinkingData Analytics",
@@ -8219,9 +7406,7 @@
         "com.vk.sdk.",
         "com.vk.api.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "VKontakte SDK",
@@ -8239,9 +7424,7 @@
       "keywords": [
         "com.virgo.ads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Virgo Mobile",
@@ -8255,9 +7438,7 @@
       "keywords": [
         "com.zoho.zanalytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Zoho Analytics",
@@ -8275,9 +7456,7 @@
       "keywords": [
         "com.fineboost."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "fineboost",
@@ -8295,9 +7474,7 @@
       "keywords": [
         "com.acuant.acuantcamera"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Acuant",
@@ -8316,9 +7493,7 @@
       "keywords": [
         "com.anvato.androidsdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Anvato (A Google Company)",
@@ -8336,9 +7511,7 @@
       "keywords": [
         "com.blesh.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Blesh",
@@ -8356,9 +7529,7 @@
       "keywords": [
         "com.bluecats.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bluecats",
@@ -8376,9 +7547,7 @@
       "keywords": [
         "com.cooladata.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "CoolaData",
@@ -8396,9 +7565,7 @@
       "keywords": [
         "com.fluzo.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "FLUZO",
@@ -8417,9 +7584,7 @@
       "keywords": [
         "com.facebook.flipper"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Facebook Flipper",
@@ -8437,9 +7602,7 @@
       "keywords": [
         "com.gpshopper"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "GPShopper",
@@ -8457,9 +7620,7 @@
       "keywords": [
         "com.indooratlas.android.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IndoorAtlas",
@@ -8480,9 +7641,7 @@
         "com.janrain.android.engage",
         "com.janrain.android.capture"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Janrain",
@@ -8500,9 +7659,7 @@
       "keywords": [
         "com.innoquant.moca"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "MOCA",
@@ -8520,9 +7677,7 @@
       "keywords": [
         "com.pointinside"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Point Inside",
@@ -8540,9 +7695,7 @@
       "keywords": [
         "io.proximi.proximiiolibrary"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Proximi.io",
@@ -8561,9 +7714,7 @@
       "keywords": [
         "com.scoreloop.client.android"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ScoreLoop",
@@ -8582,9 +7733,7 @@
       "keywords": [
         "com.github.aloomaio.androidsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alooma",
@@ -8602,9 +7751,7 @@
       "keywords": [
         "com.npaw.youbora."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Analytics by NPAW (Youbora Suite)",
@@ -8622,9 +7769,7 @@
       "keywords": [
         "com.beintoo.nucleon"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Beintoo",
@@ -8643,9 +7788,7 @@
       "keywords": [
         "com.parse.bolts"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Bolts",
@@ -8664,9 +7807,7 @@
       "keywords": [
         "com.cedexis"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cedexis Radar",
@@ -8684,9 +7825,7 @@
       "keywords": [
         "com.cifrasoft."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cifrasoft",
@@ -8704,9 +7843,7 @@
       "keywords": [
         "com.flowsense.flowsensesdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Flowsense",
@@ -8724,9 +7861,7 @@
       "keywords": [
         "jp.co.geniee.gnadsdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Geniee",
@@ -8744,9 +7879,7 @@
       "keywords": [
         "io.huq.sourcekit."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Huq Sourcekit",
@@ -8764,9 +7897,7 @@
       "keywords": [
         "com.useinsider.insider"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Insider",
@@ -8784,9 +7915,7 @@
       "keywords": [
         "com.mopinion.mopinionsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mopinion",
@@ -8804,9 +7933,7 @@
       "keywords": [
         "com.offertoro.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OfferToro",
@@ -8825,9 +7952,7 @@
         "io.opencensus",
         "io.opentelemetry"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OpenTelemetry (OpenCensus, OpenTracing)",
@@ -8842,9 +7967,7 @@
       "keywords": [
         "com.snapchat.kit.sdk.SnapLogin"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Snapchat Login Kit",
@@ -8862,9 +7985,7 @@
       "keywords": [
         "com.zendrive.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Zendrive",
@@ -8887,9 +8008,7 @@
         "com.fullstory.rust.",
         "com.fullstory.FSSessionData"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "fullstory",
@@ -8908,9 +8027,7 @@
         "sdk.insert.io.",
         "sdk.pendo.io."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pendo",
@@ -8928,9 +8045,7 @@
       "keywords": [
         "co.vmob.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Plexure",
@@ -8948,9 +8063,7 @@
       "keywords": [
         "com.swirl"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Swirl",
@@ -8968,9 +8081,7 @@
       "keywords": [
         "com.treasuredata"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Treasure Data",
@@ -8992,9 +8103,7 @@
         "com.xtify.mce.sdk.",
         "com.xtify.android.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "IBM Mobile Marketing (Acoustic)",
@@ -9012,9 +8121,7 @@
       "keywords": [
         "com.ansca.corona"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Solar2D (Corona)",
@@ -9029,9 +8136,7 @@
       "keywords": [
         "com.amplifyframework.analytics."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Amazon Mobile Analytics (Amplify)",
@@ -9050,9 +8155,7 @@
         "com.adxcorp.ads",
         "com.adxcorp.nativead"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AD(X)",
@@ -9070,9 +8173,7 @@
       "keywords": [
         "com.adgatemedia."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdGateMedia",
@@ -9090,9 +8191,7 @@
       "keywords": [
         "com.admarvel."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdMarvel",
@@ -9111,9 +8210,7 @@
         "com.aiming.mdt.",
         "com.adtiming."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdTiming",
@@ -9132,9 +8229,7 @@
       "keywords": [
         "com.unbotify.mobile.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Adjust Unbotify",
@@ -9152,9 +8247,7 @@
       "keywords": [
         "com.lotadata.moments."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "LotaData",
@@ -9173,9 +8266,7 @@
       "keywords": [
         "com.marketo."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Marketo (an Adobe Company)",
@@ -9193,9 +8284,7 @@
       "keywords": [
         "com.playtestcloud.Analytics"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PlaytestCloud Event Tracking",
@@ -9214,9 +8303,7 @@
       "keywords": [
         "com.rollbar.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Rollbar",
@@ -9236,9 +8323,7 @@
         "com.snap.adkit",
         "com.snap.appadskit"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Snap Ad Kit",
@@ -9256,9 +8341,7 @@
       "keywords": [
         "com.synerise.sdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Synerise",
@@ -9277,9 +8360,7 @@
       "keywords": [
         "com.userexperior"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "UserExperior",
@@ -9298,9 +8379,7 @@
         "com.vdopia.client.android.",
         "com.vdopia.ads."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Vdopia",
@@ -9318,9 +8397,7 @@
       "keywords": [
         "com.adgem.android."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdGem",
@@ -9338,9 +8415,7 @@
       "keywords": [
         "com.adtrial.sdk."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "AdTrial",
@@ -9358,9 +8433,7 @@
       "keywords": [
         "com.pincrux."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pincrux",
@@ -9379,9 +8452,7 @@
         "org.lasque.tusdk.core",
         "org.lasque.tusdkpulse.core"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tutucloud",
@@ -9399,9 +8470,7 @@
       "keywords": [
         "net.veloxity."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Veloxity",
@@ -9419,9 +8488,7 @@
       "keywords": [
         "com.yoadx.yoadx."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Yoadx",
@@ -9435,9 +8502,7 @@
       "keywords": [
         "coelib.c.couluslibrary"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Coulus Coelib",
@@ -9459,9 +8524,7 @@
         "com.tencent.mm.plugin.sns.ui.SnsAd",
         "com.tencent.mm.plugin.sns.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "WeChat advertisement",
@@ -9486,9 +8549,7 @@
         "com.meizu.customizecenter.frame.activity.StartAppAdActivity"
       ],
       "safeToBlock": true,
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Meizu Ads",
@@ -9511,9 +8572,7 @@
         "com.alibaba.baichuan."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alibaba Baichuan Advertising",
@@ -9543,9 +8602,7 @@
         "com.dragon.read.component.biz.impl.gamedetail.MiniGameDetailActivity"
       ],
       "safeToBlock": true,
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tomato Free Novel Advertising Component",
@@ -9567,10 +8624,7 @@
       "keywords": [
         "com.tencent.mm.plugin.nfc_open.ui.NfcWebViewUI"
       ],
-      "contributors": [
-        "@Mygod",
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "WeChat NFC",
@@ -9590,9 +8644,7 @@
       "keywords": [
         "com.huawei.openalliance.ad."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HMS Core Ads SDK",
@@ -9612,9 +8664,7 @@
         "com.beizi.ad.",
         "com.beizi.fusion."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BeiZi SDK",
@@ -9633,9 +8683,7 @@
       "keywords": [
         "com.sigmob.sdk."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sigmob",
@@ -9655,9 +8703,7 @@
         "com.anythink."
       ],
       "safeToBlock": true,
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TopOn SDK",
@@ -9677,9 +8723,7 @@
       "keywords": [
         "cn.admobiletop.adsuyi."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ADSuyi SDK",
@@ -9699,9 +8743,7 @@
       "keywords": [
         "com.miui.zeus.mimo.sdk."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xiaomi Mobile Ads Alliance (Mimo Ad SDK)",
@@ -9721,9 +8763,7 @@
       "keywords": [
         "com.zookingsoft.wrapper.ad."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Zooking SDK",
@@ -9743,9 +8783,7 @@
       "keywords": [
         "com.xunmeng.amiibo.rewardvideo."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pinduoduo Rewarded Video Ads",
@@ -9765,9 +8803,7 @@
       "keywords": [
         "com.sohu.app.ads."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sohu In-App Ads",
@@ -9787,9 +8823,7 @@
       "keywords": [
         "com.hihonor.adsdk."
       ],
-      "contributors": [
-        "Mercury"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Honor Ad Alliance",
@@ -9810,9 +8844,7 @@
         "com.databerries.",
         "com.geolocstation."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Teemo",
@@ -9830,9 +8862,7 @@
       "keywords": [
         "com.fidzup."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "FidZup",
@@ -9847,9 +8877,7 @@
       "keywords": [
         "com.krux.androidsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Audience Studio (Krux)",
@@ -9868,9 +8896,7 @@
         "org.acra.",
         "ch.acra."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ACRA",
@@ -9886,9 +8912,7 @@
         "com.github.backtrace-labs.",
         "backtraceio.library."
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Backtrace",
@@ -9908,9 +8932,7 @@
         "io.sentry.",
         "com.joshdholtz.sentry"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Sentry",
@@ -9930,9 +8952,7 @@
         "com.uc.crashsdk",
         "com.uc2.crashsdk"
       ],
-      "contributors": [
-        "Exodus Tracker Investigation Platform"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Yueying Crash SDK",
@@ -9949,9 +8969,7 @@
       "keywords": [
         "com.ubix.ssp."
       ],
-      "contributors": [
-        "saresam"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "UBiX Ads",
@@ -9970,9 +8988,7 @@
       "keywords": [
         "com.octopus.ad."
       ],
-      "contributors": [
-        "saresam"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Octopus Ads",
@@ -9991,9 +9007,7 @@
       "keywords": [
         "com.tapsdk.tapad."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TapTap Ads",
@@ -10012,9 +9026,7 @@
       "keywords": [
         "com.ushareit.ads."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "SHAREit Ads",
@@ -10033,9 +9045,7 @@
       "keywords": [
         "com.junion."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "JUnion Ads",
@@ -10053,9 +9063,7 @@
       "keywords": [
         "com.tianmu."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tianmu Ads",
@@ -10074,9 +9082,7 @@
       "keywords": [
         "net.youmi."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Youmi Ads",
@@ -10097,9 +9103,7 @@
       "keywords": [
         "com.umeng.union."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Umeng Union Ads",
@@ -10119,9 +9123,7 @@
       "keywords": [
         "com.growingio."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "GrowingIO",
@@ -10141,9 +9143,7 @@
       "keywords": [
         "com.contentsquare."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Contentsquare",
@@ -10164,9 +9164,7 @@
       "keywords": [
         "com.neura."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Neura",
@@ -10185,9 +9183,7 @@
       "keywords": [
         "com.streethawk."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "StreetHawk",
@@ -10207,9 +9203,7 @@
       "keywords": [
         "com.relateddigital."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Related Digital",
@@ -10228,9 +9222,7 @@
       "keywords": [
         "cloud.proxi."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Proxi.cloud",
@@ -10250,9 +9242,7 @@
       "keywords": [
         "org.infobip.mobile."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Infobip Mobile Messaging",
@@ -10273,9 +9263,7 @@
       "keywords": [
         "com.appoxee."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Mapp Engage (Appoxee)",
@@ -10295,9 +9283,7 @@
       "keywords": [
         "com.pulsatehq."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pulsate",
@@ -10317,9 +9303,7 @@
       "keywords": [
         "co.pushe."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pushe",
@@ -10338,9 +9322,7 @@
       "keywords": [
         "com.pushpole."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "PushPole",
@@ -10362,9 +9344,7 @@
         "net.indigitall.",
         "com.indigitall."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Indigitall",
@@ -10384,9 +9364,7 @@
       "keywords": [
         "com.cordial."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cordial",
@@ -10406,9 +9384,7 @@
       "keywords": [
         "com.notifyvisitors."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "NotifyVisitors",
@@ -10427,9 +9403,7 @@
       "keywords": [
         "com.pulseid."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Pulse iD",
@@ -10448,9 +9422,7 @@
       "keywords": [
         "net.donky."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Donky",
@@ -10469,9 +9441,7 @@
       "keywords": [
         "com.engagelab."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "EngageLab",
@@ -10492,9 +9462,7 @@
       "keywords": [
         "com.tradplus."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TradPlus",
@@ -10514,9 +9482,7 @@
       "keywords": [
         "ir.metrix."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Metrix",
@@ -10536,9 +9502,7 @@
       "keywords": [
         "com.naver.gfpsdk."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "NAVER GFP Ads",
@@ -10558,9 +9522,7 @@
       "keywords": [
         "com.najva."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Najva",
@@ -10579,9 +9541,7 @@
       "keywords": [
         "com.selligent."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Selligent Mobile",
@@ -10601,9 +9561,7 @@
       "keywords": [
         "com.chalkdigital."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Chalk Digital Ads",
@@ -10623,9 +9581,7 @@
       "keywords": [
         "sg.bigo.ads."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "BIGO Ads",
@@ -10645,9 +9601,7 @@
       "keywords": [
         "com.taurusx."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "TaurusX Ads",
@@ -10666,9 +9620,7 @@
       "keywords": [
         "com.nasmedia.nap."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "NasMedia NAP",
@@ -10689,9 +9641,7 @@
       "keywords": [
         "com.wonderpush."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "WonderPush",
@@ -10711,9 +9661,7 @@
       "keywords": [
         "com.reteno."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Reteno",
@@ -10733,9 +9681,7 @@
       "keywords": [
         "com.letscooee."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Cooee",
@@ -10754,9 +9700,7 @@
       "keywords": [
         "com.popdeem."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Popdeem",
@@ -10776,9 +9720,7 @@
       "keywords": [
         "com.webgeoservices.woosmapgeofencing."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Woosmap Geofencing",
@@ -10797,9 +9739,7 @@
       "keywords": [
         "io.proxsee."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ProxSee",
@@ -10820,9 +9760,7 @@
       "keywords": [
         "com.appier."
       ],
-      "contributors": [
-        "blocker-component-index"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Appier",
@@ -10841,9 +9779,7 @@
       "keywords": [
         "com.alliance.ssp.ad.core."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Alliance SSP",
@@ -10864,9 +9800,7 @@
       "keywords": [
         "cn.vlion.ad.inland.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "VLion Ads",
@@ -10891,9 +9825,7 @@
         "com.ltmb.ltsdk.core.view.ad.",
         "com.ltmb.ltsdk.art.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "LTMB Ads",
@@ -10914,9 +9846,7 @@
       "keywords": [
         "com.gameley.templatesdk.ad.impl."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Gameley TemplateSDK Ads",
@@ -10937,9 +9867,7 @@
       "keywords": [
         "cj.mobile.ad.supply."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "CJ Mobile Ads",
@@ -10960,9 +9888,7 @@
       "keywords": [
         "com.baihemob.ad.h5."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baihe Ads",
@@ -10983,9 +9909,7 @@
       "keywords": [
         "com.netease.cloudmusic.module.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "NetEase Cloud Music advertisement",
@@ -11006,9 +9930,7 @@
       "keywords": [
         "com.coolapk.market.view.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Coolapk advertisement",
@@ -11030,9 +9952,7 @@
       "keywords": [
         "com.shuqi.controller.ad.huichuan."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Shuqi Novel advertisement",
@@ -11053,9 +9973,7 @@
       "keywords": [
         "com.xingin.advert."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xiaohongshu advertisement",
@@ -11078,9 +9996,7 @@
         "com.taobao.fleamarket.splashad.",
         "com.taobao.idlefish.ads."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Xianyu advertisement",
@@ -11101,9 +10017,7 @@
       "keywords": [
         "com.qidian.QDReader.ui.activity.SplashADActivity"
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Qidian advertisement",
@@ -11124,9 +10038,7 @@
       "keywords": [
         "com.dianping.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Dianping advertisement",
@@ -11148,9 +10060,7 @@
       "keywords": [
         "com.baidu.searchbox.ad.dazzle."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu advertisement",
@@ -11171,9 +10081,7 @@
       "keywords": [
         "com.sankuai.meituan.msv.page.outsidead.splashad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Meituan advertisement",
@@ -11194,9 +10102,7 @@
       "keywords": [
         "com.yupao.launch.yp.HotSplashAdActivity"
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Yupao advertisement",
@@ -11217,9 +10123,7 @@
       "keywords": [
         "com.wx.desktop.bathmos.ui.SplashAdActivity"
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "HeyTap Theme Store advertisement",
@@ -11240,9 +10144,7 @@
       "keywords": [
         "com.tencentmusic.ad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Tencent Music Ads",
@@ -11263,9 +10165,7 @@
       "keywords": [
         "com.smartdigimkt.sdk.basead.ui."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Kuying Ads",
@@ -11286,9 +10186,7 @@
       "keywords": [
         "com.insightvision.openadsdk.template.rendering.reward.activity."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "OneAd Rewarded Ads",
@@ -11311,9 +10209,7 @@
         "com.noah.adn.huichuan.view.rewardvideo.",
         "com.noah.sdk.business.rewardfeed.feed."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Super Huichuan Ads",
@@ -11334,9 +10230,7 @@
       "keywords": [
         "com.zj.adx.sdk.lz.activity."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ZJ ADX",
@@ -11355,9 +10249,7 @@
       "keywords": [
         "com.zj.adpro.activity."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "ZJ AdPro",
@@ -11376,9 +10268,7 @@
       "keywords": [
         "com.asjdhjhd.mgd.p5.kwad."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Suspected ad components (kwad)",
@@ -11397,9 +10287,7 @@
       "keywords": [
         "com.transsion.athena.aidl."
       ],
-      "contributors": [
-        "@hamzamaqsood877"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Transsion Athena Telemetry",
@@ -11420,9 +10308,7 @@
       "keywords": [
         "com.meishu.sdk.activity."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Meishu Ads",
@@ -11444,9 +10330,7 @@
       "keywords": [
         "com.baidu.netdisk.advertise.ui."
       ],
-      "contributors": [
-        "@nmsglmg"
-      ],
+      "contributors": [],
       "i18n": {
         "en": {
           "name": "Baidu Netdisk advertisement",
