@@ -50,7 +50,9 @@
     <string name="feature_settings_api_light">日间模式</string>
     <string name="feature_settings_api_dark">暗黑模式</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall（意图防火墙）</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall（意图防火墙） (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager（系统包管理器）</string>
+    <string name="feature_settings_api_shizuku">Package Manager（系统包管理器） (Shizuku/Sui)</string>
     <string name="feature_settings_api_dynamic_color">动态主题颜色</string>
     <string name="feature_settings_api_report_bugs_or_submit_ideas">问题反馈 &amp; 我有新点子</string>
     <string name="feature_settings_api_designers_homepage">设计师主页</string>

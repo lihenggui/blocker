@@ -24,4 +24,6 @@ enum ControllerTypeProto {
   PM = 1;
   SHIZUKU = 2;
   IFW_PLUS_PM = 3;
+  IFW_SHIZUKU = 4;
+  IFW_PLUS_PM_SHIZUKU = 5;
 }

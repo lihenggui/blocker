@@ -43,7 +43,9 @@
     <string name="feature_settings_api_export_error_log">導出錯誤日誌</string>
     <string name="feature_settings_api_dark_mode">夜間主題</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall（意圖防火牆）</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall（意圖防火牆） (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager（系統包管理器）</string>
+    <string name="feature_settings_api_shizuku">Package Manager（系統包管理器） (Shizuku/Sui)</string>
     <string name="feature_settings_api_dynamic_color">動態主題顏色</string>
     <string name="feature_settings_api_report_bugs_or_submit_ideas">問題反饋 &amp; 我有新點子</string>
     <string name="feature_settings_api_designers_homepage">設計師主頁</string>

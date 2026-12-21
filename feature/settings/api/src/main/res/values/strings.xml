@@ -56,9 +56,11 @@
     <string name="feature_settings_api_options_github" translatable="false">GitHub</string>
     <string name="feature_settings_api_options_gitlab" translatable="false">GitLab</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager</string>
-    <string name="feature_settings_api_shizuku" translatable="false">Shizuku/Sui</string>
+    <string name="feature_settings_api_shizuku">Package Manager (Shizuku/Sui)</string>
     <string name="feature_settings_api_ifw_plus_pm" translatable="false">IFW + PM</string>
+    <string name="feature_settings_api_ifw_plus_pm_shizuku" translatable="false">IFW + PM (Shizuku/Sui)</string>
     <string name="feature_settings_api_telegram_group">Telegram group</string>
     <string name="feature_settings_api_export_error_log">Export error log</string>
     <string name="feature_settings_api_dynamic_color">Dynamic color</string>

@@ -66,6 +66,10 @@ class BlockerPreferencesDataSource @Inject constructor(
                 ControllerTypeProto.SHIZUKU -> ControllerType.SHIZUKU
 
                 ControllerTypeProto.IFW_PLUS_PM -> ControllerType.IFW_PLUS_PM
+
+                ControllerTypeProto.IFW_SHIZUKU -> ControllerType.IFW_SHIZUKU
+
+                ControllerTypeProto.IFW_PLUS_PM_SHIZUKU -> ControllerType.IFW_PLUS_PM_SHIZUKU
             },
             ruleServerProvider = when (it.ruleServerProvider) {
                 null,
@@ -174,6 +178,8 @@ class BlockerPreferencesDataSource @Inject constructor(
                     ControllerType.PM -> ControllerTypeProto.PM
                     ControllerType.SHIZUKU -> ControllerTypeProto.SHIZUKU
                     ControllerType.IFW_PLUS_PM -> ControllerTypeProto.IFW_PLUS_PM
+                    ControllerType.IFW_SHIZUKU -> ControllerTypeProto.IFW_SHIZUKU
+                    ControllerType.IFW_PLUS_PM_SHIZUKU -> ControllerTypeProto.IFW_PLUS_PM_SHIZUKU
                 }
             }
         }

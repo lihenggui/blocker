@@ -21,4 +21,20 @@ enum class ControllerType {
     PM,
     SHIZUKU,
     IFW_PLUS_PM,
+    IFW_SHIZUKU,
+    IFW_PLUS_PM_SHIZUKU,
 }
+
+/** Whether this controller type reaches the system through Shizuku/Sui instead of direct root. */
+val ControllerType.usesShizuku: Boolean
+    get() = when (this) {
+        ControllerType.SHIZUKU,
+        ControllerType.IFW_SHIZUKU,
+        ControllerType.IFW_PLUS_PM_SHIZUKU,
+        -> true
+
+        ControllerType.IFW,
+        ControllerType.PM,
+        ControllerType.IFW_PLUS_PM,
+        -> false
+    }

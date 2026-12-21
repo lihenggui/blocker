@@ -47,7 +47,9 @@
     <string name="feature_settings_api_project_homepage">Página de inicio del proyecto</string>
     <string name="feature_settings_api_rule_repository">Repositorio de reglas</string>
     <string name="feature_settings_api_intent_firewall">Cortafuego de Intent</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Cortafuego de Intent (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Gestor de Paquetes</string>
+    <string name="feature_settings_api_shizuku">Gestor de Paquetes (Shizuku/Sui)</string>
     <string name="feature_settings_api_telegram_group">Grupo de Telegram</string>
     <string name="feature_settings_api_export_error_log">Exportación del registro de errores</string>
     <string name="feature_settings_api_dynamic_color">Color dinámico</string>

@@ -22,7 +22,6 @@ import com.merxury.blocker.core.privileged.calls.DeleteIfwRuleFile
 import com.merxury.blocker.core.privileged.calls.ListIfwRuleFiles
 import com.merxury.blocker.core.privileged.calls.ReadIfwRuleFile
 import com.merxury.blocker.core.privileged.calls.ReplaceIfwRuleFile
-import com.merxury.blocker.core.privileged.root.RootTransport
 import com.merxury.blocker.core.wake.WAKE_MANAGED_FILE_PREFIXES
 import com.merxury.core.ifw.IfwAccessException
 import com.merxury.core.ifw.IfwFileSystem
@@ -33,10 +32,10 @@ import java.io.IOException
 import javax.inject.Inject
 
 /**
- * The Intent Firewall rule files, reached through the privileged channel the user chose: the root
- * process, or Shizuku's user service when Shizuku runs as root or the system uid. Never falls
- * back from one to the other. The rule editors explicitly use the same root transport
- * in every mode.
+ * The Intent Firewall rule files, reached through the privileged channel the user chose: direct
+ * root (with Shizuku/Sui root fallback), or Shizuku's user service when Shizuku runs as root,
+ * the system uid, or a shell that can elevate via `su`. The rule editors use the root-with-Shizuku
+ * fallback transport in every mode.
  *
  * Writes and [readRules] connect the channel when needed, which may show a permission prompt;
  * [readRulesIfConnected] never does. A channel that is unavailable, or whose identity may not
@@ -47,7 +46,10 @@ internal class ChannelIfwFileSystem(
     private val rootExecutor: PrivilegedExecutor = executor,
 ) : IfwFileSystem {
 
-    @Inject constructor(executor: PrivilegedExecutor, rootTransport: RootTransport) : this(executor, rootExecutor = rootTransport)
+    @Inject constructor(
+        executor: PrivilegedExecutor,
+        rootWithFallback: RootWithShizukuFallbackTransport,
+    ) : this(executor, rootExecutor = rootWithFallback)
 
     private suspend fun editorOrSelectedExecutor() = if (isIfwEditorAccess()) rootExecutor else executor
 

@@ -84,8 +84,8 @@ data class ControlRequest(
 val ControllerType.blockLayers: Set<ControlLayer>
     get() = when (this) {
         ControllerType.PM, ControllerType.SHIZUKU -> setOf(ControlLayer.PACKAGE_MANAGER)
-        ControllerType.IFW -> setOf(ControlLayer.INTENT_FIREWALL)
-        ControllerType.IFW_PLUS_PM -> setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL)
+        ControllerType.IFW, ControllerType.IFW_SHIZUKU -> setOf(ControlLayer.INTENT_FIREWALL)
+        ControllerType.IFW_PLUS_PM, ControllerType.IFW_PLUS_PM_SHIZUKU -> setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL)
     }
 
 /**

@@ -19,11 +19,11 @@ package com.merxury.blocker.core.privileged
 import com.merxury.blocker.core.datastore.BlockerPreferencesDataSource
 import com.merxury.blocker.core.di.ApplicationScope
 import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.data.usesShizuku
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.UnavailableReason
-import com.merxury.blocker.core.privileged.root.RootTransport
 import com.merxury.blocker.core.privileged.shizuku.ShizukuTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,19 +46,21 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The channel for the controller type the user chose: the root transport for the types that work
- * through root, the Shizuku transport for Shizuku. It never falls back from one to the other.
- * When the choice changes, [state] follows the newly chosen transport.
+ * The channel for the controller type the user chose: [RootWithShizukuFallbackTransport] for the
+ * traditional root types (trying direct `su` first, and falling back to Shizuku/Sui when Shizuku
+ * provides root or system access), and the Shizuku transport for the Shizuku/Sui types (which
+ * never falls back to direct `su`). When the choice changes, [state] follows the newly chosen
+ * transport.
  *
  * Each time the choice selects a transport, at process start and when the user switches between
  * root and Shizuku, [scope] runs [connectIfGranted] on it, so work started in the background and
- * the first screen get the privilege the user granted before under the quiet policy. Switching between
- * the types that share the root transport changes nothing to acquire.
+ * the first screen get the privilege the user granted before under the quiet policy. Switching
+ * between types that share a transport changes nothing to acquire.
  */
 @Singleton
 internal class ActivePrivilegedChannel(
     controllerTypes: Flow<ControllerType>,
-    private val root: PrivilegedTransport,
+    root: PrivilegedTransport,
     private val shizuku: PrivilegedTransport,
     scope: CoroutineScope,
 ) : PrivilegedChannel,
@@ -66,10 +68,13 @@ internal class ActivePrivilegedChannel(
 
     @Inject constructor(
         preferences: BlockerPreferencesDataSource,
-        root: RootTransport,
+        rootWithFallback: RootWithShizukuFallbackTransport,
         shizuku: ShizukuTransport,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(preferences.userData.map { it.controllerType }, root, shizuku, scope)
+    ) : this(preferences.userData.map { it.controllerType }, rootWithFallback, shizuku, scope)
+
+    private val rootTransport: PrivilegedTransport =
+        if (root is RootWithShizukuFallbackTransport) root else RootWithShizukuFallbackTransport(root, shizuku, scope)
 
     private val transports: Flow<PrivilegedTransport> = controllerTypes.map(::transportFor).distinctUntilChanged()
 
@@ -115,10 +120,7 @@ internal class ActivePrivilegedChannel(
         null
     }
 
-    private fun transportFor(type: ControllerType): PrivilegedTransport = when (type) {
-        ControllerType.PM, ControllerType.IFW, ControllerType.IFW_PLUS_PM -> root
-        ControllerType.SHIZUKU -> shizuku
-    }
+    private fun transportFor(type: ControllerType): PrivilegedTransport = if (type.usesShizuku) shizuku else rootTransport
 
     private companion object {
         val NOT_CHECKED = ChannelState.Unavailable(UnavailableReason.NOT_CHECKED)

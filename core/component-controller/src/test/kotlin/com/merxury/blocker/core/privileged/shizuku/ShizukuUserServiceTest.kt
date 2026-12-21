@@ -17,13 +17,16 @@
 package com.merxury.blocker.core.privileged.shizuku
 
 import com.google.common.truth.Truth.assertThat
+import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
+import com.merxury.blocker.core.privileged.ConsumeOnce
 import com.merxury.blocker.core.privileged.EchoInPrivilegedProcess
 import com.merxury.blocker.core.privileged.FailInPrivilegedProcess
 import com.merxury.blocker.core.privileged.FakeSystemServices
 import com.merxury.blocker.core.privileged.MeasureInPrivilegedProcess
 import com.merxury.blocker.core.privileged.PrivilegedProcessUnavailableException
+import com.merxury.blocker.core.privileged.calls.ForceStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -222,5 +225,65 @@ class ShizukuUserServiceTest {
         advanceTimeBy(61.seconds)
 
         assertThat(connector.unbinds).containsExactly(true)
+    }
+
+    @Test
+    fun givenSuAvailableInShell_whenCanElevateToRoot_thenReturnsTrue() = scope.runTest {
+        connector.suRootAvailable = true
+
+        assertThat(userService.canElevateToRoot()).isTrue()
+        assertThat(connector.binds).isEqualTo(1)
+        assertThat(connector.services.single().suRootChecks).isEqualTo(1)
+    }
+
+    @Test
+    fun givenShizukuBefore13_whenCanElevateToRoot_thenReturnsFalseWithoutBinding() = scope.runTest {
+        connector.version = 12
+        connector.suRootAvailable = true
+
+        assertThat(userService.canElevateToRoot()).isFalse()
+        assertThat(connector.binds).isEqualTo(0)
+    }
+
+    @Test
+    fun givenSuRootAvailable_whenRunAsSuRoot_thenExecutesInSuRootSession() = scope.runTest {
+        connector.suRootAvailable = true
+        val call = ForceStop("com.example", UserId(0))
+
+        assertThat(userService.runAsSuRoot(call)).isEqualTo(CallResult.Success(Unit))
+        assertThat(connector.suRootSystem.activityManager.forceStopped).hasSize(1)
+        assertThat(system.activityManager.forceStopped).isEmpty()
+    }
+
+    @Test
+    fun givenRetryableCallAndSuHelperDiesOnce_whenRunAsSuRoot_thenRetriesAndSucceeds() = scope.runTest {
+        connector.suRootAvailable = true
+        connector.suRootFailures += SuRootUnavailableException("helper died")
+
+        assertThat(userService.runAsSuRoot(CALL)).isEqualTo(CallResult.Success("hello for ${connector.suRootSystem.callerPackage}"))
+        assertThat(connector.services.single().suRootCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun givenRetryableCallAndSuHelperDiesTwice_whenRunAsSuRoot_thenThrowsUnavailable() = scope.runTest {
+        connector.suRootAvailable = true
+        connector.suRootFailures += SuRootUnavailableException("first death")
+        connector.suRootFailures += SuRootUnavailableException("second death")
+
+        val thrown = runCatching { userService.runAsSuRoot(CALL) }.exceptionOrNull()
+
+        assertThat(thrown).isInstanceOf(PrivilegedProcessUnavailableException::class.java)
+        assertThat(connector.services.single().suRootCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun givenNonRetryableCallAndSuHelperDiesOnce_whenRunAsSuRoot_thenUnavailableWithoutRetry() = scope.runTest {
+        connector.suRootAvailable = true
+        connector.suRootFailures += SuRootUnavailableException("helper died")
+
+        val thrown = runCatching { userService.runAsSuRoot(ConsumeOnce("report")) }.exceptionOrNull()
+
+        assertThat(thrown).isInstanceOf(PrivilegedProcessUnavailableException::class.java)
+        assertThat(connector.services.single().suRootCalls).isEqualTo(1)
     }
 }
