@@ -98,7 +98,10 @@ sealed interface SearchResults {
         val matchedRules: List<GeneralRule> = emptyList(),
         val unmatchedRules: List<GeneralRule> = emptyList(),
         val rulesLoading: Boolean = false,
-    ) : SearchResults
+    ) : SearchResults {
+        val rules: List<GeneralRule>?
+            get() = if (rulesLoading) null else matchedRules + unmatchedRules
+    }
 }
 
 /** The components of one app whose class name contains the keyword. */

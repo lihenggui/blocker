@@ -54,6 +54,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import timber.log.Timber
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE)
@@ -227,6 +228,37 @@ class GeneralRuleMatcherTest {
                 listOf(status("com.alpha", "com.tracker.New"), status("com.alpha", "com.other.Gone"), status("com.beta", "com.tracker.B")),
             )
             assertThat(awaitItem().componentsOf(TRACKER.id).map { it.declaration.id.className }).containsExactly("com.tracker.New", "com.tracker.B")
+        }
+    }
+
+    @Test
+    fun givenMatchingStopped_whenCollectedAgain_thenOnlyChangedPackagesAreMatchedAgain() = runTest {
+        val passes = mutableListOf<String>()
+        val tree = object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                if (message.startsWith("Matched ")) passes += message.substringAfterLast(", ")
+            }
+        }
+        apps.sendApps(listOf(installedApp("com.alpha"), installedApp("com.beta")))
+        components.sendComponents(OWNER, listOf(status("com.alpha", "com.tracker.Old"), status("com.beta", "com.tracker.B")))
+        val matcher = matcher()
+        Timber.plant(tree)
+        try {
+            matcher.matches(OWNER).first()
+            advanceTimeBy(GeneralRuleMatcher.KEEP_MATCHING_MILLIS + 1_000)
+            components.sendComponents(OWNER, listOf(status("com.alpha", "com.tracker.New"), status("com.beta", "com.tracker.B")))
+
+            val updated = matcher.matches(OWNER).first()
+            assertThat(updated.componentsOf(TRACKER.id).map { it.declaration.id.className }).containsExactly("com.tracker.New", "com.tracker.B")
+            assertThat(passes).containsExactly("0 unchanged", "1 unchanged").inOrder()
+
+            advanceTimeBy(GeneralRuleMatcher.KEEP_MATCHING_MILLIS + 1_000)
+            rules.sendRuleList(listOf(TRACKER.copy(searchKeyword = listOf(".New"))))
+            val changedRules = matcher.matches(OWNER).first()
+            assertThat(changedRules.componentsOf(TRACKER.id).map { it.declaration.id.className }).containsExactly("com.tracker.New")
+            assertThat(passes.last()).isEqualTo("0 unchanged")
+        } finally {
+            Timber.uproot(tree)
         }
     }
 

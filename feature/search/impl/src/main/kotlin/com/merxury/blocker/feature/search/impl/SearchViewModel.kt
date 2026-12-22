@@ -75,6 +75,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
@@ -119,6 +120,7 @@ class SearchViewModel @Inject internal constructor(
     private val serviceCounts = MutableStateFlow<Map<AppKey, ServiceCounts>>(emptyMap())
     private val queued = MutableStateFlow<List<QueuedSearchMessage>>(emptyList())
     private var nextMessageId = 0L
+    private var shownResults: ShownResults? = null
 
     // Users whose apps this screen has read from the system.
     private val refreshedUsers = mutableSetOf<UserId>()
@@ -161,8 +163,9 @@ class SearchViewModel @Inject internal constructor(
             if (keyword.isEmpty()) {
                 flowOf(keyword to SearchResults.Idle)
             } else {
-                combine(appResults(user, keyword), componentResults(user, keyword), ruleResults(user, keyword)) { apps, components, rules ->
-                    keyword to SearchResults.Loaded(
+                val shown = shownResults?.takeIf { it.user == user && it.keyword == keyword }?.results
+                combine(appResults(user, keyword), componentResults(user, keyword), ruleResults(user, keyword, shown?.rules)) { apps, components, rules ->
+                    SearchResults.Loaded(
                         apps = apps.first,
                         showServiceInfo = apps.second,
                         components = components,
@@ -170,7 +173,10 @@ class SearchViewModel @Inject internal constructor(
                         unmatchedRules = rules.orEmpty().filter { it.matchedAppCount == 0 },
                         rulesLoading = rules == null,
                     )
-                }.onStart<Pair<String, SearchResults>> { emit(keyword to SearchResults.Loading) }
+                }
+                    .onEach { shownResults = ShownResults(user, keyword, it) }
+                    .onStart<SearchResults> { emit(shown ?: SearchResults.Loading) }
+                    .map { keyword to it }
             }
         }
 
@@ -380,7 +386,7 @@ class SearchViewModel @Inject internal constructor(
      * The rules with their matches for [user], or null until the rules are matched, which the
      * first time takes longer than the apps and components need, so they do not wait for it.
      */
-    private fun ruleResults(user: UserId, keyword: String): Flow<List<GeneralRule>?> = searchRules(user, keyword)
+    private fun ruleResults(user: UserId, keyword: String, shown: List<GeneralRule>?): Flow<List<GeneralRule>?> = searchRules(user, keyword)
         .map {
             ruleSearchFailures.remove(user)
             it.rules
@@ -392,7 +398,7 @@ class SearchViewModel @Inject internal constructor(
             delay(RULE_RETRY_MILLIS)
             true
         }
-        .onStart<List<GeneralRule>?> { emit(null) }
+        .onStart<List<GeneralRule>?> { emit(shown) }
 
     private fun componentResults(user: UserId, keyword: String) = combine(
         componentStatuses.search(user, keyword),
@@ -402,6 +408,8 @@ class SearchViewModel @Inject internal constructor(
 
     /** Components chosen in selection mode, of the [user] selected when the selection began. */
     private data class Selection(val active: Boolean = false, val ids: Set<ComponentId> = emptySet(), val user: UserId? = null)
+
+    private data class ShownResults(val user: UserId, val keyword: String, val results: SearchResults.Loaded)
 
     private data class Activity(
         val batch: ProcessingProgress?,
