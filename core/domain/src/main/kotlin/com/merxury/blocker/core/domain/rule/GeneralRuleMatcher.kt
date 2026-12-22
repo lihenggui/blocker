@@ -99,7 +99,8 @@ class GeneralRuleMatcher @Inject constructor(
      * later gets the matching that started over.
      */
     fun matches(user: UserId): Flow<GeneralRuleMatches> = shared.computeIfAbsent(user) {
-        matching(it, generalRules.getGeneralRules()).shareIn(
+        val memo = MatchMemo()
+        matching(it, generalRules.getGeneralRules()) { memo }.shareIn(
             scope,
             SharingStarted.WhileSubscribed(KEEP_MATCHING_MILLIS, replayExpirationMillis = 0),
             replay = 1,
@@ -113,7 +114,7 @@ class GeneralRuleMatcher @Inject constructor(
      */
     fun matchedApps(user: UserId, ruleId: String): Flow<List<RuleAppMatch>> {
         val canonicalId = normalizeGeneralRuleId(ruleId)
-        return matching(user, generalRules.getGeneralRule(canonicalId).map(::listOf))
+        return matching(user, generalRules.getGeneralRule(canonicalId).map(::listOf), ::MatchMemo)
             .map { it.getOrThrow().appsOf(canonicalId) }
             .distinctUntilChanged()
     }
@@ -127,8 +128,8 @@ class GeneralRuleMatcher @Inject constructor(
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun matching(user: UserId, rules: Flow<List<GeneralRule>>): Flow<Result<GeneralRuleMatches>> = flow {
-        val memo = MatchMemo()
+    private fun matching(user: UserId, rules: Flow<List<GeneralRule>>, memoFor: () -> MatchMemo): Flow<Result<GeneralRuleMatches>> = flow {
+        val memo = memoFor()
         val manifestCatalogFlow = combine(
             rules,
             sdkCode.catalogVersion.map { it?.revision }.distinctUntilChanged(),
@@ -235,11 +236,11 @@ class GeneralRuleMatcher @Inject constructor(
             val started = TimeSource.Monotonic.markNow()
             val ruleKeywords = input.rules.map { normalizeGeneralRuleId(it.id) to it.searchKeyword }
             if (ruleKeywords != keywords || input.manifestCatalog != manifestCatalog) {
-                keywords = ruleKeywords
-                manifestCatalog = input.manifestCatalog
                 ruleIds = input.rules.mapTo(HashSet(input.rules.size)) { normalizeGeneralRuleId(it.id) }
                 foldedKeywords = foldKeywords(input.rules)
                 packages.clear()
+                keywords = ruleKeywords
+                manifestCatalog = input.manifestCatalog
             }
             val shown = input.shownApps.mapTo(HashSet(input.shownApps.size)) { it.key.packageName }
             // ruleId -> (packageName -> matched (ComponentStatus, priority))

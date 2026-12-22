@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
@@ -104,6 +105,7 @@ class GeneralRulesViewModel @AssistedInject constructor(
     private val gathering = MutableStateFlow<ControlGoal?>(null)
     private val messages = MutableStateFlow<List<QueuedControlMessage>>(emptyList())
     private var nextMessageId = 0L
+    private var shownRules: Pair<UserId, GeneralRuleUiState.Success>? = null
 
     // Key used to save and retrieve the currently selected rule id from saved state.
     private val selectedRuleIdKey = "selectedRuleIdKey"
@@ -127,6 +129,7 @@ class GeneralRulesViewModel @AssistedInject constructor(
         .retryWhen { e, _ ->
             if (e is CancellationException) return@retryWhen false
             Timber.e(e, "Cannot load the general rules")
+            shownRules = null
             emit(GeneralRuleUiState.Error(e.toErrorMessage()))
             delay(RETRY_MILLIS)
             true
@@ -317,7 +320,8 @@ class GeneralRulesViewModel @AssistedInject constructor(
             )
         }
     }
-        .onStart { emit(GeneralRuleUiState.Loading) }
+        .onEach { state -> shownRules = (state as? GeneralRuleUiState.Success)?.let { user to it } }
+        .onStart { emit(shownRules?.takeIf { it.first == user }?.second ?: GeneralRuleUiState.Loading) }
 
     private fun tell(message: ControlMessage) {
         val queued = QueuedControlMessage(nextMessageId++, message)

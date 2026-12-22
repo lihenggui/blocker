@@ -209,6 +209,48 @@ class GeneralRuleViewModelTest {
     }
 
     @Test
+    fun givenRulesShown_whenShownAgainMuchLater_thenTheyStayUntilTheNewCounts() = runTest {
+        showThenLeave()
+        fixture.components.sendComponents(OWNER, listOf(component("com.a", "com.tracker.A")))
+
+        val shown = showAgain()
+
+        assertThat(shown).doesNotContain(GeneralRuleUiState.Loading)
+        val counts = shown.map { state -> (state as GeneralRuleUiState.Success).matchedRules.map { it.id to it.matchedAppCount } }
+        assertThat(counts.first()).containsExactly(legacyGeneralRuleId(1) to 2, legacyGeneralRuleId(2) to 1).inOrder()
+        assertThat(counts.last()).containsExactly(legacyGeneralRuleId(1) to 1)
+    }
+
+    @Test
+    fun givenRulesShown_whenAnotherUserIsSelectedWhileAway_thenLoadingShowsUntilItsOwnCounts() = runTest {
+        showThenLeave()
+        fixture.selectedUsers.select(WORK)
+
+        val shown = showAgain()
+
+        assertThat(shown).contains(GeneralRuleUiState.Loading)
+        val counts = shown.dropWhile { it != GeneralRuleUiState.Loading }
+            .filterIsInstance<GeneralRuleUiState.Success>()
+            .map { state -> state.matchedRules.map { it.id } }
+        assertThat(counts.distinct()).containsExactly(listOf(legacyGeneralRuleId(3)))
+    }
+
+    private fun TestScope.showThenLeave() {
+        val screen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        settle()
+        screen.cancel()
+        advanceTimeBy(30_000)
+        runCurrent()
+    }
+
+    private fun TestScope.showAgain(): List<GeneralRuleUiState> {
+        val shown = mutableListOf<GeneralRuleUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { shown += it.rules } }
+        settle()
+        return shown
+    }
+
+    @Test
     fun givenRulesThatCannotBeRead_whenShown_thenTheErrorShowsUntilTheyCanBeReadAgain() = runTest {
         fixture.rules.readFailure = IllegalStateException("The rule file is damaged")
         show()
