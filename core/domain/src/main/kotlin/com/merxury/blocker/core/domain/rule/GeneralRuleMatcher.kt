@@ -228,8 +228,7 @@ class GeneralRuleMatcher @Inject constructor(
         private var manifestCatalog: SdkManifestCatalog? = null
         private var ruleIds: Set<String> = emptySet()
 
-        // Each distinct keyword with the rules that list it and where each lists it.
-        private var foldedKeywords: Map<String, List<KeywordOf>> = emptyMap()
+        private var keywordTree = KeywordNode()
         private val packages = HashMap<String, PackageMatch>()
 
         suspend fun matchStageA(input: StageAInput): StageAResult {
@@ -237,7 +236,7 @@ class GeneralRuleMatcher @Inject constructor(
             val ruleKeywords = input.rules.map { normalizeGeneralRuleId(it.id) to it.searchKeyword }
             if (ruleKeywords != keywords || input.manifestCatalog != manifestCatalog) {
                 ruleIds = input.rules.mapTo(HashSet(input.rules.size)) { normalizeGeneralRuleId(it.id) }
-                foldedKeywords = foldKeywords(input.rules)
+                keywordTree = keywordTreeOf(input.rules)
                 packages.clear()
                 keywords = ruleKeywords
                 manifestCatalog = input.manifestCatalog
@@ -302,29 +301,48 @@ class GeneralRuleMatcher @Inject constructor(
             if (exclusiveOwner != null && exclusiveOwner in ruleIds) {
                 matched[exclusiveOwner] = EXCLUSIVE_PRIORITY
             }
-            if (declaration.id.className !in catalog.reservedComponentClasses && foldedKeywords.isNotEmpty()) {
-                val folded = declaration.id.className.foldKeywordCase()
-                foldedKeywords.forEach { (keyword, rules) ->
-                    if (folded.contains(keyword)) rules.forEach { matched.merge(it.ruleId, it.position, ::minOf) }
+            if (declaration.id.className !in catalog.reservedComponentClasses) {
+                keywordTree.forEachIn(declaration.id.className.foldKeywordCase()) {
+                    matched.merge(it.ruleId, it.position, ::minOf)
                 }
             }
             return matched
         }
 
-        private fun foldKeywords(rules: List<GeneralRule>): Map<String, List<KeywordOf>> {
-            val rulesByKeyword = LinkedHashMap<String, MutableList<KeywordOf>>()
+        private fun keywordTreeOf(rules: List<GeneralRule>): KeywordNode {
+            val root = KeywordNode()
             rules.forEach { rule ->
                 val canonicalId = normalizeGeneralRuleId(rule.id)
                 rule.searchKeyword.forEachIndexed { position, keyword ->
-                    rulesByKeyword.getOrPut(keyword.foldKeywordCase()) { mutableListOf() } += KeywordOf(canonicalId, position)
+                    root.add(keyword.foldKeywordCase(), KeywordOf(canonicalId, position))
                 }
             }
-            return rulesByKeyword
+            return root
         }
     }
 
     /** The rules that match each of [facts], in the same order, see [MatchMemo.rulesOf]. */
     private class PackageMatch(val facts: List<String>, val rules: List<Map<String, Int>>)
+
+    private class KeywordNode {
+        private val next = HashMap<Char, KeywordNode>()
+        private val rules = mutableListOf<KeywordOf>()
+
+        fun add(keyword: String, rule: KeywordOf) {
+            keyword.fold(this) { node, char -> node.next.getOrPut(char, ::KeywordNode) }.rules += rule
+        }
+
+        inline fun forEachIn(text: String, action: (KeywordOf) -> Unit) {
+            rules.forEach(action)
+            for (start in text.indices) {
+                var node = this
+                for (index in start until text.length) {
+                    node = node.next[text[index]] ?: break
+                    node.rules.forEach(action)
+                }
+            }
+        }
+    }
 
     /** A rule that lists a keyword, at [position] among its keywords. */
     private data class KeywordOf(val ruleId: String, val position: Int)

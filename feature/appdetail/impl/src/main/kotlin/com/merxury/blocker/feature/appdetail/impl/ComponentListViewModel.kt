@@ -133,6 +133,8 @@ class ComponentListViewModel @AssistedInject constructor(
     private val sdkHookRechecking = MutableStateFlow(false)
     private var completedHookRecheck = 0L
     private val latestScan = MutableStateFlow<Pair<InstalledApp, SdkCodeResult.Scanned>?>(null)
+    private var finishedScan: Pair<SdkScanInput, SdkScanState.Done>? = null
+    private var shownRules: MatchedRulesUiState.Loaded? = null
     private var nextRestartMessageId = 0L
 
     // What the system last answered; null when it could not be read.
@@ -219,15 +221,18 @@ class ComponentListViewModel @AssistedInject constructor(
                 }
 
                 else -> flow {
-                    latestScan.value = null
-                    emit(SdkScanState.Scanning)
+                    val finished = finishedScan?.takeIf { it.first == input }?.second
+                    latestScan.value = (finished?.result as? SdkCodeResult.Scanned)?.let { installed to it }
+                    emit(finished ?: SdkScanState.Scanning)
                     val result = sdkCode.scan(installed, includeStartup = true)
                     latestScan.value = (result as? SdkCodeResult.Scanned)?.let { installed to it }
-                    emit(SdkScanState.Done(installed, result))
+                    val done = SdkScanState.Done(installed, result)
+                    finishedScan = input to done
+                    emit(done)
                 }
             }
         }
-        .onStart { emit(SdkScanState.Scanning) }
+        .onStart { if (finishedScan == null) emit(SdkScanState.Scanning) }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // Combines dynamic SDK detection with live component rows and optional general-rule metadata,
@@ -244,7 +249,8 @@ class ComponentListViewModel @AssistedInject constructor(
             else -> MatchedRulesUiState.Loading
         }
     }
-        .onStart { emit(MatchedRulesUiState.Loading) }
+        .onEach { shownRules = it as? MatchedRulesUiState.Loaded }
+        .onStart { emit(shownRules ?: MatchedRulesUiState.Loading) }
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)
 

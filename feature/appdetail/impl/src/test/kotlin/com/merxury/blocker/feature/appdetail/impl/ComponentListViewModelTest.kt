@@ -941,6 +941,68 @@ class ComponentListViewModelTest {
     }
 
     @Test
+    fun givenSdksShown_whenShownAgainMuchLater_thenTheyStayWhileTheAppIsScannedAgain() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("ad.AdActivity", type = ComponentType.ACTIVITY))
+        fixture.sdkCode.result = SdkCodeResult.Scanned(listOf(sdkMatch("com.example.ads")), 1, 1L, true)
+        showThenLeave()
+        val rescan = CompletableDeferred<SdkCodeResult>()
+        fixture.sdkCode.handler = { rescan.await() }
+
+        val shown = showAgain()
+        runCurrent()
+        assertThat(fixture.sdkCode.scannedApps).hasSize(2)
+        assertThat(shown).doesNotContain(MatchedRulesUiState.Loading)
+        rescan.complete(SdkCodeResult.Scanned(listOf(sdkMatch("com.example.ads"), sdkMatch("com.example.maps")), 2, 1L, true))
+        runCurrent()
+
+        assertThat(shown).doesNotContain(MatchedRulesUiState.Loading)
+        assertThat(shown.map { state -> (state as MatchedRulesUiState.Loaded).rules.map { it.sdkId } }.distinct())
+            .containsExactly(listOf("com.example.ads"), listOf("com.example.ads", "com.example.maps")).inOrder()
+    }
+
+    @Test
+    fun givenSdksShown_whenTheCatalogChangesWhileAway_thenLoadingShowsUntilTheNewScan() = runTest {
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("ad.AdActivity", type = ComponentType.ACTIVITY))
+        fixture.sdkCode.result = SdkCodeResult.Scanned(listOf(sdkMatch("com.example.ads")), 1, 1L, true)
+        showThenLeave()
+        val rescan = CompletableDeferred<SdkCodeResult>()
+        fixture.sdkCode.handler = { rescan.await() }
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/2:new", fresh = true))
+
+        val shown = showAgain()
+        runCurrent()
+
+        assertThat(shown.last()).isEqualTo(MatchedRulesUiState.Loading)
+    }
+
+    private fun TestScope.showThenLeave() {
+        val screen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        runCurrent()
+        screen.cancel()
+        advanceTimeBy(30_000)
+        runCurrent()
+    }
+
+    private fun TestScope.showAgain(): List<MatchedRulesUiState> {
+        val shown = mutableListOf<MatchedRulesUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { shown += it.matchedRules } }
+        return shown
+    }
+
+    private fun sdkMatch(id: String) = SdkMatch(
+        app = OWN_APP,
+        rule = SdkRule(id = id, name = id, match = listOf(SdkMatchClause(listOf("class:$id.Sdk")))),
+        initialization = emptyList(),
+        metadataReadable = true,
+        callers = emptyList(),
+        callersTruncated = false,
+        apkSetRevision = "apk-rev-1",
+        recognitionRevision = "sdk-scanner/2:old",
+    )
+
+    @Test
     fun givenRescanInProgress_whenCatalogChanges_thenClearsStaleMatchesUntilReplacementFinishes() = runTest {
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         val adActivity = component("ad.AdActivity", type = ComponentType.ACTIVITY)

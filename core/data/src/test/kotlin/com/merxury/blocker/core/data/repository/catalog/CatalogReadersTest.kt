@@ -62,7 +62,7 @@ class CatalogReadersTest {
                 error("Unexpected catalog download")
             },
         )
-        rules = CatalogGeneralRuleRepository(dao, catalog, sdkCatalog, userData)
+        rules = CatalogGeneralRuleRepository(dao, catalog, sdkCatalog, userData, Dispatchers.IO)
         details = LocalComponentDetailRepository(CatalogComponentDetailDataSource(dao), catalog, userData, Dispatchers.IO)
     }
 

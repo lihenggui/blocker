@@ -36,6 +36,7 @@ import androidx.metrics.performance.JankStats
 import com.merxury.blocker.MainActivityUiState.Loading
 import com.merxury.blocker.core.data.device.DeviceUserMonitor
 import com.merxury.blocker.core.data.device.PackageChangeMonitor
+import com.merxury.blocker.core.data.device.SdkCodeRepository
 import com.merxury.blocker.core.data.util.PermissionMonitor
 import com.merxury.blocker.core.designsystem.theme.BlockerTheme
 import com.merxury.blocker.ui.BlockerApp
@@ -43,8 +44,10 @@ import com.merxury.blocker.ui.ComponentBlockDialog
 import com.merxury.blocker.ui.rememberBlockerAppState
 import com.merxury.blocker.util.isSystemInDarkTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -67,6 +70,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var packageChangeMonitor: PackageChangeMonitor
+
+    @Inject
+    lateinit var lazySdkCode: dagger.Lazy<SdkCodeRepository>
 
     val viewModel: MainActivityViewModel by viewModels()
 
@@ -119,6 +125,7 @@ class MainActivity : AppCompatActivity() {
                     }
             }
         }
+        lifecycleScope.launch { preloadSdkCatalog() }
         // Keep the splash screen on-screen until the UI state is loaded. This condition is
         // evaluated each time the app needs to be redrawn so it should be fast to avoid blocking
         // the UI.
@@ -140,6 +147,12 @@ class MainActivity : AppCompatActivity() {
                 ComponentBlockDialog(uiState.blockDialog, viewModel::onBlockDecision)
             }
         }
+    }
+
+    private suspend fun preloadSdkCatalog() {
+        viewModel.uiState.first { !it.shouldKeepSplashScreen() }
+        repeat(2) { awaitFrame() }
+        lazySdkCode.get().manifestCatalog()
     }
 
     override fun onStart() {
