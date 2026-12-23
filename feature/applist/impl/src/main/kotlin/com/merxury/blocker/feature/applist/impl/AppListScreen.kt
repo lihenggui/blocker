@@ -28,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +66,7 @@ import com.merxury.blocker.core.ui.profile.ProfileSwitcher
 import com.merxury.blocker.core.ui.screen.EmptyScreen
 import com.merxury.blocker.core.ui.screen.ErrorScreen
 import com.merxury.blocker.core.ui.screen.LoadingScreen
+import com.merxury.blocker.core.ui.showTrackedSnackbar
 import com.merxury.blocker.feature.applist.api.R.string
 import com.merxury.blocker.feature.applist.impl.component.AppSortBottomSheetRoute
 import com.merxury.blocker.feature.applist.impl.component.TopAppBarMoreMenu
@@ -86,18 +86,25 @@ fun AppListScreen(
     val syncError = stringResource(string.feature_applist_api_sync_unblock_failed)
     LaunchedEffect(uiState.syncAction) {
         if (uiState.syncAction == SyncAction.FAILED) {
-            snackbarHostState.showSnackbar(syncError)
-            viewModel.dismissSyncError()
+            snackbarHostState.showTrackedSnackbar(
+                message = syncError,
+                onShown = viewModel::dismissSyncError,
+            )
         }
     }
-    val messageText = uiState.message?.text()
-    val needsAccess = uiState.message?.needsAccess == true
+    val message = uiState.message
+    val messageText = message?.text()
+    val needsAccess = message?.needsAccess == true
     val grantLabel = stringResource(uiString.core_ui_grant_access)
-    LaunchedEffect(messageText) {
-        if (messageText != null) {
-            val result = snackbarHostState.showSnackbar(messageText, actionLabel = grantLabel.takeIf { needsAccess }, duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed) viewModel.grantAccess()
-            viewModel.onMessageShown()
+    LaunchedEffect(message) {
+        if (message != null && messageText != null) {
+            snackbarHostState.showTrackedSnackbar(
+                message = messageText,
+                actionLabel = grantLabel.takeIf { needsAccess },
+                duration = SnackbarDuration.Long,
+                onAction = viewModel::grantAccess,
+                onShown = { viewModel.onMessageShown(message) },
+            )
         }
     }
     AppListScreen(

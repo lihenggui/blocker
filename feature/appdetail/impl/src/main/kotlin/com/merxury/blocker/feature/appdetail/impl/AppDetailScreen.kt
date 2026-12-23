@@ -48,6 +48,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.materialkolor.ktx.themeColorOrNull
 import com.merxury.blocker.core.designsystem.theme.IconThemingState
+import com.merxury.blocker.core.rule.entity.RuleWorkEvent
 import com.merxury.blocker.core.rule.entity.resultMessage
 import com.merxury.blocker.core.ui.coil.ApkIcon
 import com.merxury.blocker.core.ui.component.ComponentRowActions
@@ -55,7 +56,9 @@ import com.merxury.blocker.core.ui.control.AccessMessageSnackbar
 import com.merxury.blocker.core.ui.control.ControlMessageSnackbar
 import com.merxury.blocker.core.ui.control.text
 import com.merxury.blocker.core.ui.sdkhook.SdkHookStatusDialog
+import com.merxury.blocker.core.ui.sdkhook.openSdkHookExtensionAppInfo
 import com.merxury.blocker.core.ui.sdkhook.openSdkHookReleases
+import com.merxury.blocker.core.ui.showTrackedSnackbar
 import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.impl.bottomsheet.ComponentSortBottomSheetRoute
 import com.merxury.blocker.feature.appdetail.impl.ui.TopBarActions
@@ -158,6 +161,8 @@ fun AppDetailScreen(
             onDismiss = listViewModel::dismissSdkHookDialog,
             onOpenDownload = { context.openSdkHookReleases() },
             onRecheck = { listViewModel.recheckHookExtension(resurfaceDialog = true) },
+            onOpenExtensionSettings = { context.openSdkHookExtensionAppInfo() },
+            isRechecking = list.isRecheckingSdkHook,
         )
     }
 }
@@ -285,26 +290,28 @@ internal fun ScreenMessages(
     list: ComponentListUiState,
     control: ControlUiState,
     snackbarHostState: SnackbarHostState,
-    onListMessageConsume: () -> Unit,
+    onListMessageConsume: (ListMessage) -> Unit,
     onControlMessageConsume: (Long) -> Unit,
     onGrantAccess: () -> Unit,
-    onRuleWorkConsume: () -> Unit,
+    onRuleWorkConsume: (RuleWorkEvent) -> Unit,
     onForceStopApp: () -> Unit = {},
 ) {
     val restartMessage = list.message as? ListMessage.SdkHookRestartRequired
     val restartText = restartMessage?.text()
     val forceStopLabel = stringResource(uiString.core_ui_force_stop)
+    val currentListMessageConsume by rememberUpdatedState(onListMessageConsume)
+    val currentForceStopApp by rememberUpdatedState(onForceStopApp)
     LaunchedEffect(restartMessage) {
         if (restartMessage != null && restartText != null) {
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showTrackedSnackbar(
                 message = restartText,
                 actionLabel = if (restartMessage.canForceStop) forceStopLabel else null,
                 duration = SnackbarDuration.Long,
                 withDismissAction = true,
+                onShown = { currentListMessageConsume(restartMessage) },
             )
-            onListMessageConsume()
             if (result == SnackbarResult.ActionPerformed) {
-                onForceStopApp()
+                currentForceStopApp()
             }
         }
     }
@@ -314,7 +321,7 @@ internal fun ScreenMessages(
         text = standardListMessage?.text(),
         needsAccess = standardListMessage?.needsAccess == true,
         snackbarHostState = snackbarHostState,
-        onShow = onListMessageConsume,
+        onShow = { standardListMessage?.let(currentListMessageConsume) },
         onGrantAccess = onGrantAccess,
     )
     ControlMessageSnackbar(
@@ -325,12 +332,17 @@ internal fun ScreenMessages(
     )
     val ruleWork = header.ruleWork
     val ruleWorkText = ruleWork?.let { it.resultMessage(LocalResources.current) ?: stringResource(ruleString.core_rule_processing_please_wait) }
+    val currentRuleWorkConsume by rememberUpdatedState(onRuleWorkConsume)
     LaunchedEffect(ruleWork) {
-        if (ruleWorkText != null) {
+        if (ruleWork != null && ruleWorkText != null) {
             // The latest result replaces whatever is shown.
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(ruleWorkText, duration = SnackbarDuration.Short, withDismissAction = true)
-            onRuleWorkConsume()
+            snackbarHostState.showTrackedSnackbar(
+                message = ruleWorkText,
+                duration = SnackbarDuration.Short,
+                withDismissAction = true,
+                onShown = { currentRuleWorkConsume(ruleWork) },
+            )
         }
     }
 }

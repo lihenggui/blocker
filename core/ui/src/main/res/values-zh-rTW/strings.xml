@@ -118,6 +118,9 @@
     <string name="core_ui_sdk_hook_install_title">安裝 Blocker 擴充套件</string>
     <string name="core_ui_sdk_hook_install_message">封鎖 SDK 初始化需要安裝 Blocker 擴充套件，並在 Vector 或 LSPosed 中啟用。未安裝時，仍可展開下方清單停用元件。</string>
     <string name="core_ui_sdk_hook_download">前往下載</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">無法連線至 Blocker 擴充套件</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">已安裝 Blocker 擴充套件，但無法連線至它。請開啟擴充套件的應用程式資訊，檢查是否允許自動啟動、關聯啟動與背景執行（並確認未被凍結或停用）；若仍無法連線，請更新或重新安裝擴充套件後重試。</string>
+    <string name="core_ui_sdk_hook_open_app_info">開啟應用程式資訊</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker 擴充套件未啟用</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker 擴充套件尚未啟用。如需封鎖 SDK 初始化，請在 Vector 或 LSPosed 中啟用並勾選 %1$s，然後重試。</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">未啟用此應用程式作用域</string>

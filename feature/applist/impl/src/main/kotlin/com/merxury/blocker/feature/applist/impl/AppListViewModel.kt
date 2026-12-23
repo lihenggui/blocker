@@ -204,8 +204,8 @@ class AppListViewModel @Inject internal constructor(
         if (channel.connect() !is ChannelState.Ready) Timber.i("Access was not granted from the app list")
     }
 
-    fun onMessageShown() {
-        message.value = null
+    fun onMessageShown(shown: AppActionFailed) {
+        message.update { current -> if (current == shown) null else current }
     }
 
     private fun startRefresh(restart: Boolean) {

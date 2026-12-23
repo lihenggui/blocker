@@ -135,6 +135,9 @@
     <string name="core_ui_sdk_hook_install_title">Установите Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_install_message">Для блокировки инициализации SDK требуется Blocker Extension Pack, включенный в Vector или LSPosed. Без него можно раскрывать SDK и блокировать их компоненты вручную.</string>
     <string name="core_ui_sdk_hook_download">Скачать</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">Не удалось подключиться к Blocker Extension Pack</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack установлен, но Blocker не удалось подключиться к нему. Откройте сведения о приложении и проверьте, разрешены ли автозапуск, связанный запуск и работа в фоне (и не заморожено ли оно и не отключено). Если проблема сохраняется, обновите или переустановите расширение и повторите попытку.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Открыть о приложении</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack не активен</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack не активен. Чтобы блокировать инициализацию SDK, включите его в Vector или LSPosed, выберите %1$s и повторите попытку.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Приложение не в области действия</string>

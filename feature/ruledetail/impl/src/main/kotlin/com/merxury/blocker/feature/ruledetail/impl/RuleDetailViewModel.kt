@@ -152,16 +152,19 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val unsupportedHookApps = MutableStateFlow<Set<AppKey>>(emptySet())
     private var nextMessageId = 0L
     private var nextHookMessageId = 0L
+    private var shownApps: Pair<UserId, SortedApps>? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val matched: Flow<MatchedAppsUiState> = selectedUsers.selectedUser.flatMapLatest { user ->
+        val shown = shownApps?.takeIf { it.first == user }?.second
         matchedAppsOf(user)
             .combine(sortType, ::Pair)
-            .runningFold(SortedApps.NONE) { sorted, (apps, sort) -> sorted.next(apps, sort) }
+            .runningFold(shown ?: SortedApps.NONE) { sorted, (apps, sort) -> sorted.next(apps, sort) }
             .drop(1)
+            .onEach { shownApps = user to it }
             .map<SortedApps, MatchedAppsUiState> { MatchedAppsUiState.Loaded(it.apps) }
             // Another user's apps are never shown, nor acted on, while this user's are matched.
-            .onStart { emit(MatchedAppsUiState.Loading) }
+            .onStart { emit(shown?.let { MatchedAppsUiState.Loaded(it.apps) } ?: MatchedAppsUiState.Loading) }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -220,6 +223,7 @@ class RuleDetailViewModel @AssistedInject constructor(
         if (e is CancellationException) return@retryWhen false
         // Shown until the rule and its matches can be read again.
         Timber.e(e, "Cannot load general rule $ruleId")
+        shownApps = null
         emit(RuleInfoUiState.Error(e.toErrorMessage()))
         delay(RETRY_MILLIS)
         true
@@ -343,8 +347,8 @@ class RuleDetailViewModel @AssistedInject constructor(
         }
     }
 
-    fun onActionFailureShown() {
-        actionFailure.value = null
+    fun onActionFailureShown(shown: ActivityLaunchFailed) {
+        actionFailure.update { current -> if (current == shown) null else current }
     }
 
     /** Asks for root or Shizuku access, which may show a prompt. */
@@ -462,6 +466,7 @@ class RuleDetailViewModel @AssistedInject constructor(
                     }
 
                     else -> {
+                        if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
                         enqueueHookMessage(RuleSdkHookMessage.Failed)
                     }
                 }

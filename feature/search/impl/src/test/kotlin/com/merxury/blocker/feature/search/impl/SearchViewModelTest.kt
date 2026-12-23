@@ -332,6 +332,28 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun givenResultsShown_whenShownAgainMuchLater_thenTheyStayUntilTheNewResults() = runTest {
+        fixture.rules.sendRuleList(listOf(rule(1, "Push SDK", keywords = listOf("com.push."))))
+        fixture.installedApps.sendApps(listOf(installedApp("com.push")))
+        fixture.components.sendComponents(OWNER, listOf(component("com.push", "PushA")))
+        val screen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        searchNow("push")
+        screen.cancel()
+        advanceTimeBy(30_000)
+        fixture.installedApps.sendApps(listOf(installedApp("com.push"), installedApp("com.push.other")))
+
+        val shown = mutableListOf<SearchResults>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { shown += it.results } }
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        val loaded = shown.map { it as SearchResults.Loaded }
+        assertThat(loaded.none { it.rulesLoading }).isTrue()
+        assertThat(loaded.map { results -> results.matchedRules.map { it.id } }.distinct()).containsExactly(listOf(legacyGeneralRuleId(1)))
+        assertThat(loaded.last().apps.map { it.key.packageName }).containsExactly("com.push", "com.push.other")
+    }
+
+    @Test
     fun givenAppRemovedFromTheCache_whenShown_thenItLeavesTheResults() = runTest {
         fixture.installedApps.sendApps(listOf(installedApp("com.a"), installedApp("com.b")))
         collectState()

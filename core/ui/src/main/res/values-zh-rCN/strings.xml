@@ -135,6 +135,9 @@
     <string name="core_ui_sdk_hook_install_title">安装 Blocker 扩展包</string>
     <string name="core_ui_sdk_hook_install_message">阻止 SDK 初始化需要安装 Blocker 扩展包，并在 Vector 或 LSPosed 中启用。未安装时，仍可展开下方列表禁用组件。</string>
     <string name="core_ui_sdk_hook_download">前往下载</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_title">无法连接到 Blocker 扩展包</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">已安装 Blocker 扩展包，但无法连接到它。请打开扩展包的应用信息，检查是否允许自启动、关联启动和后台运行（并确认未被冻结或禁用）；若仍无法连接，请更新或重新安装扩展包后重试。</string>
+    <string name="core_ui_sdk_hook_open_app_info">打开应用信息</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker 扩展包未激活</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker 扩展包尚未激活。如需阻止 SDK 初始化，请在 Vector 或 LSPosed 中启用它并勾选 %1$s，然后重试。</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">未启用此应用作用域</string>

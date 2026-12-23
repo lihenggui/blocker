@@ -12,13 +12,17 @@ import com.merxury.blocker.core.data.repository.userdata.observeLibDisplayLangua
 import com.merxury.blocker.core.database.catalog.CatalogDao
 import com.merxury.blocker.core.database.catalog.CatalogRuleTextEntity
 import com.merxury.blocker.core.database.catalog.CatalogRuleWithText
+import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
+import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.model.data.legacyGeneralRuleIdOrNull
 import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import javax.inject.Inject
 
@@ -27,6 +31,7 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
     private val catalog: CatalogRepository,
     private val sdkCatalog: SdkSnapshotSource,
     private val userData: UserDataRepository,
+    @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
 ) : GeneralRuleRepository {
 
     override fun getGeneralRules(): Flow<List<GeneralRule>> = combine(
@@ -42,7 +47,7 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
         }
         if (sdkSnapshot == null) return@combine legacyRules
         mergeCatalogRules(legacyRules, sdkSnapshot.index.summaries, language, sequence)
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(ioDispatcher)
 
     override fun getGeneralRule(id: String): Flow<GeneralRule> {
         val canonicalId = normalizeGeneralRuleId(id)
@@ -93,7 +98,7 @@ internal class CatalogGeneralRuleRepository @Inject constructor(
                 .map { it.toStandaloneGeneralRule(language, sequence) }
                 .sortedWith(STANDALONE_SDK_ORDER)
             legacyRules + standaloneMatches
-        }.distinctUntilChanged()
+        }.distinctUntilChanged().flowOn(ioDispatcher)
     }
 
     private suspend fun mergeCatalogRules(

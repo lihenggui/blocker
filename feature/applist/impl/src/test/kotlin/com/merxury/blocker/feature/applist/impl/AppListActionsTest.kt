@@ -178,8 +178,26 @@ class AppListActionsTest {
         fixture.installedApps.callFailure = CallFailure.SystemError(null)
         viewModel.setEnabled(workApp, enabled = true)
 
-        viewModel.onMessageShown()
+        val shown = checkNotNull(failure())
+        viewModel.onMessageShown(shown)
 
         assertThat(failure()).isNull()
+    }
+
+    @Test
+    fun givenReplacementFailure_whenPreviousFailureConsumed_thenReplacementIsPreserved() = runTest {
+        showWorkApp()
+        fixture.installedApps.callFailure = CallFailure.SystemError("first")
+        viewModel.setEnabled(workApp, enabled = false)
+        val first = checkNotNull(failure())
+
+        fixture.appControl.failures["forceStop"] = CallFailure.ChannelUnavailable
+        viewModel.forceStop(workApp)
+        val second = checkNotNull(failure())
+        assertThat(second).isNotEqualTo(first)
+
+        viewModel.onMessageShown(first)
+
+        assertThat(failure()).isEqualTo(second)
     }
 }

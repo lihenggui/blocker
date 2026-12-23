@@ -19,7 +19,7 @@ import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.model.data.legacyGeneralRuleId
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
-import kotlinx.coroutines.Dispatchers
+import com.merxury.blocker.core.testing.util.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -36,6 +36,8 @@ import kotlin.time.Instant
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CatalogReadersTest {
+    @get:Rule val dispatcherRule = MainDispatcherRule()
+
     @get:Rule val folder = TemporaryFolder()
 
     private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData.copy(libDisplayLanguage = "en")) }
@@ -50,20 +52,20 @@ class CatalogReadersTest {
         database = Room.inMemoryDatabaseBuilder(context, CatalogDatabase::class.java).build()
         val dao = database.catalogDao()
         val icons = CatalogStorage(folder.root)
-        val sdkCatalog = InstalledSdkCatalog(dao, icons, folder.root, Dispatchers.IO)
-        installer = CatalogInstaller(dao, icons, sdkCatalog, Dispatchers.IO)
+        val sdkCatalog = InstalledSdkCatalog(dao, icons, folder.root, dispatcherRule.testDispatcher)
+        installer = CatalogInstaller(dao, icons, sdkCatalog, dispatcherRule.testDispatcher)
         val catalog = LocalCatalogRepository(
             dao,
             installer,
             BundledCatalogSource(context),
             icons,
-            Dispatchers.IO,
-            CatalogDownloader(folder.root, dao, installer, sdkCatalog, Dispatchers.IO) { _, _ ->
+            dispatcherRule.testDispatcher,
+            CatalogDownloader(folder.root, dao, installer, sdkCatalog, dispatcherRule.testDispatcher) { _, _ ->
                 error("Unexpected catalog download")
             },
         )
-        rules = CatalogGeneralRuleRepository(dao, catalog, sdkCatalog, userData)
-        details = LocalComponentDetailRepository(CatalogComponentDetailDataSource(dao), catalog, userData, Dispatchers.IO)
+        rules = CatalogGeneralRuleRepository(dao, catalog, sdkCatalog, userData, dispatcherRule.testDispatcher)
+        details = LocalComponentDetailRepository(CatalogComponentDetailDataSource(dao), catalog, userData, dispatcherRule.testDispatcher)
     }
 
     @After

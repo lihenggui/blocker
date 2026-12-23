@@ -201,6 +201,55 @@ class RuleDetailViewModelTest {
     }
 
     @Test
+    fun givenAppsShown_whenShownAgainMuchLater_thenTheyStayInPlaceUntilTheNewStates() = runTest {
+        viewModel.updateSortType(RuleDetailSortType.MOST_BLOCKED)
+        showThenLeave()
+        fixture.components.sendComponents(
+            OWNER,
+            listOf(
+                component("com.a", "Pm"),
+                component("com.b", "Open", pm = PmSetting.DISABLED),
+            ),
+        )
+
+        val shown = showAgain()
+
+        assertThat(shown).doesNotContain(MatchedAppsUiState.Loading)
+        val apps = shown.map { (it as MatchedAppsUiState.Loaded).apps }
+        assertThat(apps.map { list -> list.map { it.label } }.distinct()).containsExactly(listOf("alpha", "Bravo"))
+        assertThat(apps.last().map { app -> app.rows.map { it.enabled } }).containsExactly(listOf(true), listOf(false)).inOrder()
+    }
+
+    @Test
+    fun givenAppsShown_whenAnotherUserIsSelectedWhileAway_thenLoadingShowsUntilItsOwnApps() = runTest {
+        showThenLeave()
+        fixture.selectedUsers.select(WORK)
+
+        val shown = showAgain()
+
+        assertThat(shown).contains(MatchedAppsUiState.Loading)
+        val apps = shown.dropWhile { it != MatchedAppsUiState.Loading }.filterIsInstance<MatchedAppsUiState.Loaded>()
+        assertThat(apps.flatMap { it.apps }.map { it.app }.distinct()).containsExactly(AppKey("com.w", WORK))
+    }
+
+    private fun TestScope.showThenLeave() {
+        val screen = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        settle()
+        screen.cancel()
+        advanceTimeBy(30_000)
+        runCurrent()
+    }
+
+    private fun TestScope.showAgain(): List<MatchedAppsUiState> {
+        val shown = mutableListOf<MatchedAppsUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { shown += (it.ruleInfo as RuleInfoUiState.Success).matchedAppsUiState }
+        }
+        settle()
+        return shown
+    }
+
+    @Test
     fun givenDescriptionTab_whenSwitched_thenTheAppBarHasNoActions() = runTest {
         show()
         assertThat(viewModel.uiState.value.appBarUiState.actions).containsExactly(AppBarAction.SORT, AppBarAction.MORE)
@@ -233,8 +282,9 @@ class RuleDetailViewModelTest {
         viewModel.launchActivity(ComponentKey(id("com.a", "Pm"), OWNER))
         settle()
 
-        assertThat(viewModel.uiState.value.actionFailure).isEqualTo(ActivityLaunchFailed("Pm", needsAccess = true))
-        viewModel.onActionFailureShown()
+        val shown = checkNotNull(viewModel.uiState.value.actionFailure)
+        assertThat(shown).isEqualTo(ActivityLaunchFailed("Pm", needsAccess = true))
+        viewModel.onActionFailureShown(shown)
         settle()
         assertThat(viewModel.uiState.value.actionFailure).isNull()
     }

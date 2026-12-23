@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="12.4 12.38 39.25 39.25">
+  <defs>
+    <path d="M28.44 15.01v10.83c0 .41-.49.61-.78.32l-7.64-7.64-1.8 1.8 7.57 7.57c.29.29.08.78-.32.78H14.72v2.53H24c3.83 0 6.94-3.11 6.94-6.94v-9.25h-2.5z" id="a" />
+  </defs>
+  <clipPath id="b">
+    <use xlink:href="#a" />
+  </clipPath>
+  <linearGradient gradientTransform="rotate(45.001 -1088.409 830.761)" gradientUnits="userSpaceOnUse" id="c" x1="-874.817" x2="-847.062" y1="-540.2" y2="-512.445">
+    <stop offset="0" stop-color="#7EBC62" />
+    <stop offset="1" stop-color="#4E71B3" />
+  </linearGradient>
+  <path clip-path="url(#b)" d="M18.06 45.97c-7.54-7.54-7.54-19.78 0-27.32l.62-.62c7.54-7.54 19.78-7.54 27.32 0 7.54 7.54 7.54 19.78 0 27.32l-.62.62c-7.55 7.54-19.78 7.54-27.32 0z" fill="url(#c)" />
+  <defs>
+    <path d="M49.51 28.71H38.68c-.41 0-.61-.49-.32-.78L46 20.29l-1.8-1.8-7.57 7.57c-.29.29-.78.08-.78-.32V14.99h-2.53v9.27c0 3.83 3.11 6.94 6.94 6.94h9.25v-2.49z" id="d" />
+  </defs>
+  <clipPath id="e">
+    <use xlink:href="#d" />
+  </clipPath>
+  <linearGradient gradientTransform="rotate(45.001 -1088.409 830.761)" gradientUnits="userSpaceOnUse" id="f" x1="-874.817" x2="-847.062" y1="-540.2" y2="-512.445">
+    <stop offset="0" stop-color="#7EBC62" />
+    <stop offset="1" stop-color="#4E71B3" />
+  </linearGradient>
+  <path clip-path="url(#e)" d="M18.06 45.97c-7.54-7.54-7.54-19.78 0-27.32l.62-.62c7.54-7.54 19.78-7.54 27.32 0 7.54 7.54 7.54 19.78 0 27.32l-.62.62c-7.55 7.54-19.78 7.54-27.32 0z" fill="url(#f)" />
+  <defs>
+    <path d="M35.8 49.77V38.94c0-.41.49-.61.78-.32l7.64 7.64 1.8-1.8-7.57-7.57a.457.457 0 0 1 .32-.78h10.75v-2.53h-9.27c-3.83 0-6.94 3.11-6.94 6.94v9.25h2.49z" id="g" />
+  </defs>
+  <clipPath id="h">
+    <use xlink:href="#g" />
+  </clipPath>
+  <linearGradient gradientTransform="rotate(45.001 -1088.409 830.761)" gradientUnits="userSpaceOnUse" id="i" x1="-874.817" x2="-847.062" y1="-540.2" y2="-512.445">
+    <stop offset="0" stop-color="#7EBC62" />
+    <stop offset="1" stop-color="#4E71B3" />
+  </linearGradient>
+  <path clip-path="url(#h)" d="M18.06 45.97c-7.54-7.54-7.54-19.78 0-27.32l.62-.62c7.54-7.54 19.78-7.54 27.32 0 7.54 7.54 7.54 19.78 0 27.32l-.62.62c-7.55 7.54-19.78 7.54-27.32 0z" fill="url(#i)" />
+  <defs>
+    <path d="M14.72 36.07h10.83c.41 0 .61.49.32.78l-7.64 7.64 1.8 1.8 7.57-7.57c.29-.29.78-.08.78.32v10.75h2.53v-9.27c0-3.83-3.11-6.94-6.94-6.94h-9.25v2.49z" id="j" />
+  </defs>
+  <clipPath id="k">
+    <use xlink:href="#j" />
+  </clipPath>
+  <linearGradient gradientTransform="rotate(45.001 -1088.409 830.761)" gradientUnits="userSpaceOnUse" id="l" x1="-874.817" x2="-847.062" y1="-540.2" y2="-512.445">
+    <stop offset="0" stop-color="#7EBC62" />
+    <stop offset="1" stop-color="#4E71B3" />
+  </linearGradient>
+  <path clip-path="url(#k)" d="M18.06 45.97c-7.54-7.54-7.54-19.78 0-27.32l.62-.62c7.54-7.54 19.78-7.54 27.32 0 7.54 7.54 7.54 19.78 0 27.32l-.62.62c-7.55 7.54-19.78 7.54-27.32 0z" fill="url(#l)" />
+</svg>

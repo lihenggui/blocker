@@ -130,7 +130,10 @@ class ComponentListViewModel @AssistedInject constructor(
     private val hookRecheck = MutableStateFlow(0L)
     private val accessCheckTimedOut = MutableStateFlow(false)
     private val sdkHookDialog = MutableStateFlow<SdkHookDialog?>(null)
+    private val sdkHookRechecking = MutableStateFlow(false)
+    private var completedHookRecheck = 0L
     private val latestScan = MutableStateFlow<Pair<InstalledApp, SdkCodeResult.Scanned>?>(null)
+    private var scannedInput: SdkScanInput? = null
     private var nextRestartMessageId = 0L
 
     // What the system last answered; null when it could not be read.
@@ -217,15 +220,17 @@ class ComponentListViewModel @AssistedInject constructor(
                 }
 
                 else -> flow {
-                    latestScan.value = null
-                    emit(SdkScanState.Scanning)
+                    if (input != scannedInput) {
+                        latestScan.value = null
+                        emit(SdkScanState.Scanning)
+                    }
                     val result = sdkCode.scan(installed, includeStartup = true)
                     latestScan.value = (result as? SdkCodeResult.Scanned)?.let { installed to it }
+                    scannedInput = input
                     emit(SdkScanState.Done(installed, result))
                 }
             }
         }
-        .onStart { emit(SdkScanState.Scanning) }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // Combines dynamic SDK detection with live component rows and optional general-rule metadata,
@@ -242,7 +247,7 @@ class ComponentListViewModel @AssistedInject constructor(
             else -> MatchedRulesUiState.Loading
         }
     }
-        .onStart { emit(MatchedRulesUiState.Loading) }
+        .onStart { emit(uiState.value.matchedRules) }
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)
 
@@ -257,15 +262,20 @@ class ComponentListViewModel @AssistedInject constructor(
         )
     }
 
-    private val sdkHookUi: Flow<Pair<SdkHookAppState, SdkHookDialog?>> = combine(
+    private val sdkHookUi: Flow<Triple<SdkHookAppState, SdkHookDialog?, Boolean>> = combine(
         sdkHookRepository.observeAppState(app).onEach { hookState ->
             val openDialog = sdkHookDialog.value
-            if (openDialog != null && SdkHookDialog.fromStatus(hookState.status) != openDialog) {
-                sdkHookDialog.value = null
+            val nextDialog = SdkHookDialog.fromStatus(hookState.status)
+            if (openDialog != null && nextDialog != openDialog) {
+                sdkHookDialog.value = nextDialog
+                if (hookState.status == SdkHookExtensionStatus.StorageFailed) {
+                    message.value = ListMessage.SdkHookFailed
+                }
             }
         },
         sdkHookDialog,
-        ::Pair,
+        sdkHookRechecking,
+        ::Triple,
     )
 
     val uiState: StateFlow<ComponentListUiState> = combine(
@@ -274,7 +284,7 @@ class ComponentListViewModel @AssistedInject constructor(
         selection,
         message,
         sdkHookUi,
-    ) { lists, requestedTab, selection, message, (sdkHook, hookDialog) ->
+    ) { lists, requestedTab, selection, message, (sdkHook, hookDialog, isRechecking) ->
         val tabs = tabsOf(lists.components, lists.matchedRules, requestedTab, lists.declaredComponentTabs)
         val effectiveSelection = if (tabs.selectedItem.listsComponents) selection else Selection()
         ComponentListUiState(
@@ -289,6 +299,7 @@ class ComponentListViewModel @AssistedInject constructor(
             message = message,
             sdkHook = sdkHook,
             sdkHookDialog = hookDialog,
+            isRecheckingSdkHook = isRechecking,
         )
     }
         .onEach { state ->
@@ -350,12 +361,22 @@ class ComponentListViewModel @AssistedInject constructor(
             val onSdkTab = uiState.map { it.tabs.selectedItem == AppDetailTabs.Sdk }.distinctUntilChanged()
             combine(sdkScan, onSdkTab, hookRecheck, ::Triple)
                 .distinctUntilChanged()
-                .collect { (scanState, isSdkTab, _) ->
-                    if (isSdkTab && scanState is SdkScanState.Done && scanState.installed != null) {
-                        sdkHookRepository.refreshAndReconcile(
-                            app = scanState.installed,
-                            scan = scanState.result as? SdkCodeResult.Scanned,
-                        )
+                .collect { (scanState, isSdkTab, recheckCount) ->
+                    val explicitRecheck = recheckCount != completedHookRecheck
+                    if ((isSdkTab || explicitRecheck) && scanState is SdkScanState.Done && scanState.installed != null) {
+                        sdkHookRechecking.value = true
+                        try {
+                            val status = sdkHookRepository.refreshAndReconcile(
+                                app = scanState.installed,
+                                scan = scanState.result as? SdkCodeResult.Scanned,
+                            )
+                            completedHookRecheck = recheckCount
+                            if (explicitRecheck && status == SdkHookExtensionStatus.StorageFailed) {
+                                message.value = ListMessage.SdkHookFailed
+                            }
+                        } finally {
+                            sdkHookRechecking.value = false
+                        }
                     }
                 }
         }
@@ -427,6 +448,7 @@ class ComponentListViewModel @AssistedInject constructor(
     fun recheckHookExtension(resurfaceDialog: Boolean = false) {
         if (hookRecheckJob?.isActive == true) return
         hookRecheckJob = viewModelScope.launch {
+            sdkHookRechecking.value = true
             try {
                 val (cachedInstalled, cachedScan) = latestScan.value ?: (null to null)
                 val installed = cachedInstalled ?: installedApps.app(app).first() ?: run {
@@ -445,6 +467,7 @@ class ComponentListViewModel @AssistedInject constructor(
                     }
 
                     status == SdkHookExtensionStatus.StorageFailed || status == SdkHookExtensionStatus.Unknown -> {
+                        sdkHookDialog.value = null
                         message.value = ListMessage.SdkHookFailed
                     }
                 }
@@ -453,6 +476,8 @@ class ComponentListViewModel @AssistedInject constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Cannot recheck SDK hook extension for %s", app)
                 message.value = ListMessage.SdkHookFailed
+            } finally {
+                sdkHookRechecking.value = false
             }
         }
     }
@@ -519,8 +544,8 @@ class ComponentListViewModel @AssistedInject constructor(
         readRunning()
     }
 
-    fun onMessageShown() {
-        message.value = null
+    fun onMessageShown(shown: ListMessage) {
+        message.update { current -> if (current == shown) null else current }
     }
 
     /**

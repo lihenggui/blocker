@@ -460,6 +460,7 @@ internal class LocalSdkHookRepository internal constructor(
                     } else {
                         when (reply.status) {
                             SdkHookExtensionStatus.NotInstalled,
+                            SdkHookExtensionStatus.BridgeUnavailable,
                             SdkHookExtensionStatus.NotActive,
                             SdkHookExtensionStatus.OutOfScope,
                             SdkHookExtensionStatus.RemotePrefsUnavailable,
@@ -516,6 +517,7 @@ internal class LocalSdkHookRepository internal constructor(
             SdkHookExtensionStatus.OutOfScope -> nextBlocked.isNotEmpty()
 
             SdkHookExtensionStatus.NotInstalled,
+            SdkHookExtensionStatus.BridgeUnavailable,
             SdkHookExtensionStatus.NotActive,
             SdkHookExtensionStatus.RemotePrefsUnavailable,
             SdkHookExtensionStatus.Untrusted,
