@@ -34,6 +34,9 @@ import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
+import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.autorule.FakeAutoRuleRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.sync.autorule.AndroidAutoBlockNotifier
 import com.merxury.blocker.sync.autorule.AutoBlockUndoReceiver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +57,8 @@ import org.robolectric.annotation.Config
 class AutoBlockWorkTest {
     private val context get() = RuntimeEnvironment.getApplication() as Application
     private val channel = FakePrivilegedChannel(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
+    private val autoRules = FakeAutoRuleRepository()
+    private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val receivedPackages = mutableListOf<String?>()
 
     @After
@@ -62,7 +67,7 @@ class AutoBlockWorkTest {
         shadowOf(Looper.getMainLooper()).idle()
     }
 
-    private fun TestScope.initializeWork(work: AutoBlockWork = AutoBlockWork(context, channel, backgroundScope)): WorkManager {
+    private fun TestScope.initializeWork(work: AutoBlockWork = AutoBlockWork(context, channel, autoRules, userData, backgroundScope)): WorkManager {
         val factory = object : WorkerFactory() {
             override fun createWorker(
                 appContext: Context,
@@ -118,6 +123,31 @@ class AutoBlockWorkTest {
         runCurrent()
 
         assertThat(receivedPackages).containsExactly(null)
+    }
+
+    @Test
+    fun givenInitRuleAdded_whenAutoBlockIsEnabled_thenSchedulesAnInitScan() = runTest {
+        val workManager = initializeWork()
+        fun scans() = workManager.getWorkInfosForUniqueWork(AutoBlockBaselineWorker.INIT_SCAN_WORK).get()
+
+        autoRules.setRule("sdk-components", blockComponents = true, blockInit = false)
+        autoRules.setRule("sdk-init", blockComponents = false, blockInit = true)
+        runCurrent()
+        assertThat(scans()).isEmpty()
+
+        userData.setAutoBlockEnabled(true)
+        runCurrent()
+        assertThat(scans()).hasSize(1)
+    }
+
+    @Test
+    fun givenInitRuleAlreadySaved_whenInitialized_thenNoScanIsScheduled() = runTest {
+        autoRules.setRule("sdk-init", blockComponents = false, blockInit = true)
+        userData.setAutoBlockEnabled(true)
+
+        val workManager = initializeWork()
+
+        assertThat(workManager.getWorkInfosForUniqueWork(AutoBlockBaselineWorker.INIT_SCAN_WORK).get()).isEmpty()
     }
 
     @Test

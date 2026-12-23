@@ -88,6 +88,9 @@ internal class SyncWorker @AssistedInject constructor(
 
     private suspend fun syncCatalog(provider: RuleServerProvider): Result = traceAsync("Sync", 0) {
         val result = catalogRepository.update(provider)
+        if (result is CatalogUpdateResult.Updated) {
+            AutoBlockBaselineWorker.enqueueCatalogChange(appContext)
+        }
         currentCoroutineContext().ensureActive()
 
         when (result) {

@@ -46,10 +46,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -74,6 +74,12 @@ class AutoRuleViewModel @Inject constructor(
     private val message = MutableStateFlow<QueuedAutoRuleMessage?>(null)
     private var nextMessageId = 0L
 
+    /**
+     * The latest rules the user chose here, by ID. They are shown over the stored rules because
+     * recording the SDKs of installed apps delays saving.
+     */
+    private val chosenRules = MutableStateFlow<Map<String, AutoBlockRule>>(emptyMap())
+
     private val exclusiveComponentOwners: Flow<Set<String>> = sdkCodeRepository.catalogVersion
         .map { it?.revision }
         .distinctUntilChanged()
@@ -88,7 +94,9 @@ class AutoRuleViewModel @Inject constructor(
 
     private val baseData = combine(
         userDataRepository.userData.map { it.autoBlockEnabled }.distinctUntilChanged(),
-        autoRuleRepository.rules,
+        combine(autoRuleRepository.rules, chosenRules) { stored, chosen ->
+            (stored.associateBy { it.ruleId } + chosen).values.filter { it.isActive }
+        },
         generalRuleRepository.getGeneralRules().catch { error ->
             Timber.e(error, "Cannot read general rules for auto-rule settings")
             emit(emptyList())
@@ -191,7 +199,7 @@ class AutoRuleViewModel @Inject constructor(
         val current = uiState.value.rules.firstOrNull { it.ruleId == pending.ruleId }
         val nextComponents = if (pending.capability == AutoRuleCapability.COMPONENTS) true else current?.blockComponents == true
         val nextInit = if (pending.capability == AutoRuleCapability.INIT) true else current?.blockInit == true
-        persistToggle(pending.ruleId, nextComponents, nextInit, turningOn = true)
+        saveRules(listOf(AutoBlockRule(pending.ruleId, nextComponents, nextInit)))
     }
 
     /** Bulk-selects only rules explicitly rated `safeToBlock == true` in the current filter. */
@@ -213,22 +221,12 @@ class AutoRuleViewModel @Inject constructor(
                 )
             }
         }
-        if (updates.isEmpty()) return
-        viewModelScope.launch {
-            val hadActiveRules = autoRuleRepository.getRules().any { it.isActive }
-            autoRuleRepository.setRules(updates)
-            ensureEnabledAndSeeded(hadActiveRulesBefore = hadActiveRules)
-        }
+        saveRules(updates)
     }
 
     fun clearCurrentCategory() {
         val targets = uiState.value.rules.filter { it.isSelected }
-        if (targets.isEmpty()) return
-        viewModelScope.launch {
-            autoRuleRepository.setRules(
-                targets.map { AutoBlockRule(it.ruleId, blockComponents = false, blockInit = false) },
-            )
-        }
+        saveRules(targets.map { AutoBlockRule(it.ruleId, blockComponents = false, blockInit = false) })
     }
 
     fun requestApplyNow() {
@@ -270,15 +268,11 @@ class AutoRuleViewModel @Inject constructor(
                 postMessage(AutoRuleMessage.ImportFailed)
                 return@launch
             }
-            val hadActiveRules = autoRuleRepository.getRules().any { it.isActive }
-            autoRuleRepository.replaceRules(imported)
-            val ready = if (imported.isNotEmpty()) {
-                ensureEnabledAndSeeded(hadActiveRulesBefore = hadActiveRules)
-            } else {
-                true
-            }
-            if (ready) {
+            if (autoBlockEngine.replaceRules(imported, selectedUsers.ownUser)) {
+                chosenRules.value = emptyMap()
                 postMessage(AutoRuleMessage.ImportSuccess(imported.size))
+            } else {
+                postMessage(AutoRuleMessage.BaselineFailed)
             }
         }
     }
@@ -296,37 +290,19 @@ class AutoRuleViewModel @Inject constructor(
     private fun applyRuleToggle(rule: AutoRuleRowItem, capability: AutoRuleCapability, turningOn: Boolean) {
         val nextComponents = if (capability == AutoRuleCapability.COMPONENTS) turningOn else rule.blockComponents
         val nextInit = if (capability == AutoRuleCapability.INIT) turningOn else rule.blockInit
-        persistToggle(rule.ruleId, nextComponents, nextInit, turningOn)
+        saveRules(listOf(AutoBlockRule(rule.ruleId, nextComponents, nextInit)))
     }
 
-    private fun persistToggle(
-        ruleId: String,
-        blockComponents: Boolean,
-        blockInit: Boolean,
-        turningOn: Boolean,
-    ) {
+    private fun saveRules(rules: List<AutoBlockRule>) {
+        if (rules.isEmpty()) return
+        val chosen = rules.associateBy { it.ruleId }
+        chosenRules.update { it + chosen }
         viewModelScope.launch {
-            val hadActiveRules = if (turningOn) autoRuleRepository.getRules().any { it.isActive } else true
-            autoRuleRepository.setRule(ruleId, blockComponents, blockInit)
-            if (turningOn) {
-                ensureEnabledAndSeeded(hadActiveRulesBefore = hadActiveRules)
+            if (!autoBlockEngine.saveRules(rules, selectedUsers.ownUser)) {
+                chosenRules.update { latest -> latest.filterNot { (id, rule) -> rule === chosen[id] } }
+                postMessage(AutoRuleMessage.BaselineFailed)
             }
         }
-    }
-
-    private suspend fun ensureEnabledAndSeeded(hadActiveRulesBefore: Boolean): Boolean {
-        val enabled = userDataRepository.userData.first().autoBlockEnabled
-        val ok = if (!enabled) {
-            autoBlockEngine.enableWithBaseline(selectedUsers.ownUser)
-        } else if (!hadActiveRulesBefore) {
-            autoBlockEngine.seedBaseline(selectedUsers.ownUser)
-        } else {
-            true
-        }
-        if (!ok) {
-            postMessage(AutoRuleMessage.BaselineFailed)
-        }
-        return ok
     }
 
     private fun postMessage(content: AutoRuleMessage) {

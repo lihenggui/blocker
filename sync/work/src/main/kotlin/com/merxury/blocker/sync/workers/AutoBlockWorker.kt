@@ -30,6 +30,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.merxury.blocker.core.data.repository.autorule.AutoRuleRepository
+import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.di.ApplicationScope
 import com.merxury.blocker.core.domain.autorule.AutoBlockEngine
 import com.merxury.blocker.core.model.privileged.ChannelState
@@ -39,7 +41,9 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -75,12 +79,15 @@ class AutoBlockWorker @AssistedInject constructor(
 
 /**
  * Coordinates automatic SDK blocking across live package installs/updates, channel readiness
- * transitions, foreground entry, and a periodic safety-net reconciliation.
+ * transitions, foreground entry, and a periodic safety-net reconciliation. Scans installed apps
+ * when the rules that block SDK initialization change.
  */
 @Singleton
 class AutoBlockWork @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val channel: PrivilegedChannel,
+    private val autoRules: AutoRuleRepository,
+    private val userData: UserDataRepository,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val initialized = AtomicBoolean(false)
@@ -117,6 +124,21 @@ class AutoBlockWork @Inject constructor(
                     if (identity != null) {
                         enqueueAll(context, ExistingWorkPolicy.KEEP)
                     }
+                }
+        }
+        scope.launch {
+            combine(autoRules.rules, userData.userData) { rules, preferences ->
+                if (preferences.autoBlockEnabled) {
+                    rules.filter { it.blockInit }.mapTo(hashSetOf()) { it.ruleId }
+                } else {
+                    emptySet()
+                }
+            }
+                .distinctUntilChanged()
+                // The first value is what the previous process already enqueued a scan for.
+                .drop(1)
+                .collect { initRuleIds ->
+                    if (initRuleIds.isNotEmpty()) AutoBlockBaselineWorker.enqueueInitScan(context)
                 }
         }
     }

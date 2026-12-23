@@ -23,6 +23,7 @@ import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.model.ComponentType
+import com.merxury.blocker.core.model.autorule.AutoBlockRule
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.ComponentDeclaration
 import com.merxury.blocker.core.model.component.ComponentId
@@ -56,6 +57,7 @@ import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.TestGeneralRuleRepository
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.autorule.FakeAutoRuleRepository
+import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
 import com.merxury.blocker.core.testing.repository.device.FakeInstalledAppRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSdkCodeRepository
@@ -63,21 +65,25 @@ import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserReposi
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import com.merxury.blocker.core.testing.repository.sdkhook.FakeSdkHookRepository
 import com.merxury.blocker.core.testing.util.TestAutoBlockNotifier
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoBlockEngineTest {
     private val autoRules = FakeAutoRuleRepository()
-    private val userData = TestUserDataRepository()
+    private val userData = TestUserDataRepository().apply { sendUserData(defaultUserData) }
     private val generalRules = TestGeneralRuleRepository()
     private val installedApps = FakeInstalledAppRepository()
     private val componentStatuses = FakeComponentStatusRepository()
@@ -92,8 +98,10 @@ class AutoBlockEngineTest {
     private var undoCalls = mutableListOf<Long>()
     private var undoResult = UndoResult(restored = 1, alreadyAtTarget = 0, skipped = 0, failed = 0)
 
-    private fun createEngine(clockMillis: () -> Long = { 5_000L }): AutoBlockEngine {
-        val dispatcher = UnconfinedTestDispatcher()
+    private fun createEngine(
+        dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(),
+        clockMillis: () -> Long = { 5_000L },
+    ): AutoBlockEngine {
         val recorder = fakeOperationRecorder()
         val historyRepo = object : OperationHistoryRepository {
             override fun observeOperations(): Flow<List<Operation>> = flowOf(emptyList())
@@ -189,7 +197,7 @@ class AutoBlockEngineTest {
         componentStatuses.sendComponents(UserId.SYSTEM, listOf(oldAd))
 
         val engine = createEngine()
-        engine.seedBaseline()
+        assertThat(engine.enableWithBaseline()).isTrue()
         engine.reconcile()
 
         assertThat(componentStatuses.component(ComponentKey(oldAd.declaration.id, UserId.SYSTEM)).first()?.state?.pm).isEqualTo(PmSetting.DEFAULT)
@@ -584,6 +592,356 @@ class AutoBlockEngineTest {
         assertThat(state?.appliedRuleIds).isEmpty()
     }
 
+    @Test
+    fun givenActiveRule_whenAnotherRuleIsSavedAndOldAppUpdates_thenExistingSdkIsNotBlocked() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val pangle = component(oldApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        val gdt = component(oldApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle, gdt))
+        val engine = createEngine()
+
+        assertThat(engine.saveRules(listOf(componentRule(PANGLE_ID)))).isTrue()
+        assertThat(engine.saveRules(listOf(componentRule(GDT_ID)))).isTrue()
+        installedApps.sendApps(listOf(updated(oldApp)))
+        assertThat(engine.reconcile(targetPackage = OLD_APP)).isTrue()
+
+        assertThat(stateOf(pangle)).isEqualTo(pangle.state)
+        assertThat(stateOf(gdt)).isEqualTo(gdt.state)
+        assertThat(notifier.events).isEmpty()
+    }
+
+    @Test
+    fun givenSecondRuleSaved_whenUpdateAddsItsSdk_thenOnlyTheAddedSdkIsBlocked() = runTest {
+        userData.setControllerType(ControllerType.PM)
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val pangle = component(oldApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle))
+        val engine = createEngine()
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+        engine.saveRules(listOf(componentRule(GDT_ID)))
+
+        val gdt = component(oldApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        installedApps.sendApps(listOf(updated(oldApp)))
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle, gdt))
+        engine.reconcile(targetPackage = OLD_APP)
+
+        assertThat(stateOf(pangle)).isEqualTo(pangle.state)
+        assertThat(stateOf(gdt)?.pm).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenInstalledAppStillPending_whenAnotherRuleIsSaved_thenOnlyTheEarlierRuleIsApplied() = runTest {
+        userData.setControllerType(ControllerType.PM)
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val engine = createEngine()
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+
+        // The app is installed while privileged access is missing, so it waits to be evaluated.
+        val newApp = app("com.example.waiting", firstInstall = 300L, lastUpdate = 300L, versionCode = 1L)
+        installedApps.sendApps(listOf(newApp))
+        val pangle = component(newApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        val gdt = component(newApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle, gdt))
+        channel.setState(ChannelState.Unavailable(UnavailableReason.DENIED))
+        assertThat(engine.reconcile()).isFalse()
+        engine.saveRules(listOf(componentRule(GDT_ID)))
+        channel.setState(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(engine.reconcile()).isTrue()
+
+        assertThat(stateOf(pangle)?.pm).isEqualTo(PmSetting.DISABLED)
+        assertThat(stateOf(gdt)).isEqualTo(gdt.state)
+    }
+
+    @Test
+    fun givenInstalledAppsCannotBeRead_whenSavingFirstRule_thenNothingIsSaved() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        installedApps.refreshFailure = ReadFailure.ChannelUnavailable
+
+        assertThat(createEngine().saveRules(listOf(componentRule(PANGLE_ID)))).isFalse()
+
+        assertThat(autoRules.getRules()).isEmpty()
+        assertThat(userData.userData.first().autoBlockEnabled).isFalse()
+    }
+
+    @Test
+    fun givenComponentsCannotBeRead_whenOldAppUpdates_thenItIsAssumedToContainTheSdk() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        componentStatuses.refreshFailure = ReadFailure.ChannelUnavailable
+        val engine = createEngine()
+        assertThat(engine.saveRules(listOf(componentRule(PANGLE_ID)))).isTrue()
+
+        componentStatuses.refreshFailure = null
+        installedApps.sendApps(listOf(updated(oldApp)))
+        val pangle = component(oldApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle))
+        engine.reconcile(targetPackage = OLD_APP)
+
+        assertThat(stateOf(pangle)).isEqualTo(pangle.state)
+    }
+
+    @Test
+    fun givenImportedRules_whenOldAppUpdates_thenExistingSdkIsNotBlocked() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val gdt = component(oldApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(gdt))
+        val engine = createEngine()
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+
+        assertThat(engine.replaceRules(listOf(componentRule(GDT_ID)))).isTrue()
+        installedApps.sendApps(listOf(updated(oldApp)))
+        assertThat(engine.reconcile(targetPackage = OLD_APP)).isTrue()
+
+        assertThat(autoRules.getRules().map { it.ruleId }).containsExactly(GDT_ID)
+        assertThat(stateOf(gdt)).isEqualTo(gdt.state)
+    }
+
+    @Test
+    fun givenCatalogRecognizesExistingSdk_whenOldAppUpdates_thenItIsNotBlocked() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule().copy(searchKeyword = listOf("com.unrelated"))))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val pangle = component(oldApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle))
+        val engine = createEngine()
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+        assertThat(autoRules.getPackageState(oldApp.key)?.appliedRuleIds).isEmpty()
+
+        generalRules.sendRuleList(listOf(pangleRule()))
+        assertThat(engine.recordCatalogChange()).isTrue()
+        installedApps.sendApps(listOf(updated(oldApp)))
+        assertThat(engine.reconcile(targetPackage = OLD_APP)).isTrue()
+
+        assertThat(stateOf(pangle)).isEqualTo(pangle.state)
+    }
+
+    @Test
+    fun givenAppWaitingForEvaluation_whenCatalogChanges_thenItsRulesAreStillApplied() = runTest {
+        userData.setControllerType(ControllerType.PM)
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val engine = createEngine()
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+
+        val pangle = component(oldApp.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        installedApps.sendApps(listOf(updated(oldApp)))
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(pangle))
+        generalRules.sendRuleList(listOf(pangleRule().copy(searchKeyword = listOf("com.bytedance.sdk"))))
+        assertThat(engine.recordCatalogChange()).isTrue()
+        assertThat(engine.reconcile(targetPackage = OLD_APP)).isTrue()
+
+        assertThat(stateOf(pangle)?.pm).isEqualTo(PmSetting.DISABLED)
+    }
+
+    @Test
+    fun givenInitRuleSavedBeforeScan_whenOldAppUpdates_thenInitIsNotBlocked() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        sdkHooks.defaultStatus = SdkHookExtensionStatus.Ready
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        sdkCode.result = scanOf(hookableMatch(oldApp.key, PANGLE_ID))
+        val engine = createEngine()
+
+        assertThat(engine.saveRules(listOf(initRule(PANGLE_ID)))).isTrue()
+        installedApps.sendApps(listOf(updated(oldApp)))
+        engine.reconcile(targetPackage = OLD_APP)
+
+        assertThat(sdkHooks.getBlockedSdkIds(oldApp.key)).isEmpty()
+        assertThat(notifier.events).isEmpty()
+    }
+
+    @Test
+    fun givenScanFoundNoInit_whenUpdateAddsTheSdk_thenInitIsBlocked() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        sdkHooks.defaultStatus = SdkHookExtensionStatus.Ready
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        sdkCode.result = scanOf()
+        val engine = createEngine()
+        engine.saveRules(listOf(initRule(PANGLE_ID)))
+        engine.resolveInitBaseline()
+
+        installedApps.sendApps(listOf(updated(oldApp)))
+        sdkCode.result = scanOf(hookableMatch(oldApp.key, PANGLE_ID))
+        engine.reconcile(targetPackage = OLD_APP)
+
+        assertThat(sdkHooks.getBlockedSdkIds(oldApp.key)).containsExactly(PANGLE_ID)
+    }
+
+    @Test
+    fun givenIncompleteScan_whenResolvingInitBaseline_thenSdkIsStillAssumedPresent() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val engine = createEngine()
+        engine.saveRules(listOf(initRule(PANGLE_ID)))
+
+        sdkCode.result = scanOf().copy(dexCoverage = SdkDexCoverage.PARTIAL)
+        engine.resolveInitBaseline()
+        assertThat(autoRules.getPackageState(oldApp.key)?.appliedInitRuleIds).containsExactly(PANGLE_ID)
+
+        sdkCode.result = SdkCodeResult.Unavailable()
+        engine.resolveInitBaseline()
+        assertThat(autoRules.getPackageState(oldApp.key)?.appliedInitRuleIds).containsExactly(PANGLE_ID)
+    }
+
+    @Test
+    fun givenAppCacheIsStale_whenSavingAnotherRule_thenTheInstalledVersionIsRecorded() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val engine = createEngine()
+        val updatedApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 200L, versionCode = 2L)
+        installedApps.sendApps(listOf(updatedApp.copy(versionCode = 1L, lastUpdateTime = Instant.fromEpochMilliseconds(100L))))
+        val unrelated = component(updatedApp.key, "com.example.old.MainActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(unrelated))
+        engine.saveRules(listOf(componentRule(PANGLE_ID)))
+
+        // The caches still describe version 1 when the rule for an SDK in version 2 is saved.
+        val newApp = app("com.example.unseen", firstInstall = 200L, lastUpdate = 200L, versionCode = 1L)
+        installedApps.appsOnRefresh = listOf(updatedApp, newApp)
+        val gdt = component(updatedApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        val unseenGdt = component(newApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)
+        componentStatuses.onRefresh = { componentStatuses.sendComponents(UserId.SYSTEM, listOf(unrelated, gdt, unseenGdt)) }
+        assertThat(engine.saveRules(listOf(componentRule(GDT_ID)))).isTrue()
+        assertThat(engine.reconcile()).isTrue()
+
+        assertThat(stateOf(gdt)).isEqualTo(gdt.state)
+        assertThat(stateOf(unseenGdt)).isEqualTo(unseenGdt.state)
+    }
+
+    @Test
+    fun givenCatalogChangesDuringScan_whenScanFindsNoSdk_thenItsResultIsDropped() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        val engine = createEngine()
+        engine.saveRules(listOf(initRule(PANGLE_ID)))
+        sdkCode.handler = {
+            sdkCode.manifestSnapshot = SdkManifestCatalog(catalogRevision = "new-rev")
+            engine.recordCatalogChange()
+            scanOf()
+        }
+
+        engine.resolveInitBaseline()
+
+        assertThat(autoRules.getPackageState(oldApp.key)?.appliedInitRuleIds).containsExactly(PANGLE_ID)
+    }
+
+    @Test
+    fun givenComponentRuleSavedDuringScan_whenScanFindsNoSdk_thenBothResultsAreKept() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        val oldApp = app(OLD_APP, firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(oldApp))
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(component(oldApp.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)))
+        val engine = createEngine()
+        engine.saveRules(listOf(initRule(PANGLE_ID)))
+        sdkCode.handler = {
+            engine.saveRules(listOf(componentRule(GDT_ID)))
+            scanOf()
+        }
+
+        engine.resolveInitBaseline()
+
+        val state = autoRules.getPackageState(oldApp.key)
+        assertThat(state?.appliedInitRuleIds).isEmpty()
+        assertThat(state?.appliedRuleIds).containsExactly(GDT_ID)
+    }
+
+    @Test
+    fun givenRuleTurnedOnThenOff_whenBackgroundWorkIsReordered_thenItStaysOff() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val background = LastInFirstOutDispatcher()
+        val engine = createEngine(dispatcher = background)
+
+        val on = launch(UnconfinedTestDispatcher(testScheduler)) { engine.saveRules(listOf(componentRule(PANGLE_ID))) }
+        val off = launch(UnconfinedTestDispatcher(testScheduler)) {
+            engine.saveRules(listOf(AutoBlockRule(PANGLE_ID, blockComponents = false, blockInit = false)))
+        }
+        background.runAll()
+
+        assertThat(on.isCompleted && off.isCompleted).isTrue()
+        assertThat(autoRules.getRules()).isEmpty()
+    }
+
+    @Test
+    fun givenInitAppliedButComponentsFailed_whenRetriedWithoutExtension_thenEvaluationCompletes() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule()))
+        val engine = createEngine()
+        engine.saveRules(listOf(AutoBlockRule(PANGLE_ID, blockComponents = true, blockInit = true)))
+        val newApp = app("com.example.partial", firstInstall = 300L, lastUpdate = 300L, versionCode = 1L)
+        installedApps.sendApps(listOf(newApp))
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(component(newApp.key, "com.bytedance.sdk.openadsdk.AdService", ComponentType.SERVICE)))
+        sdkHooks.defaultStatus = SdkHookExtensionStatus.Ready
+        sdkCode.result = scanOf(hookableMatch(newApp.key, PANGLE_ID))
+        syncAdapterSet = null
+        assertThat(engine.reconcile()).isFalse()
+        assertThat(sdkHooks.getBlockedSdkIds(newApp.key)).containsExactly(PANGLE_ID)
+
+        syncAdapterSet = emptySet()
+        sdkHooks.defaultStatus = SdkHookExtensionStatus.NotActive
+        assertThat(engine.reconcile()).isTrue()
+
+        assertThat(autoRules.getPackageState(newApp.key)?.versionCode).isEqualTo(1L)
+    }
+
+    @Test
+    fun givenReinstalledAppWithOldHook_whenAnotherRuleIsSavedBeforeEvaluation_thenTheHookIsStillReconciled() = runTest {
+        generalRules.sendRuleList(listOf(pangleRule(), gdtRule()))
+        sdkHooks.defaultStatus = SdkHookExtensionStatus.Ready
+        val engine = createEngine()
+        engine.saveRules(listOf(initRule(PANGLE_ID)))
+        val reinstalled = app("com.example.reinstalled", firstInstall = 500L, lastUpdate = 500L, versionCode = 1L)
+        val scan = scanOf(hookableMatch(reinstalled.key, PANGLE_ID))
+        sdkHooks.setSdkBlocked(reinstalled, scan, scan.matches.single(), blocked = true)
+        sdkCode.result = scan
+        installedApps.sendApps(listOf(reinstalled))
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(component(reinstalled.key, "com.qq.e.ads.ADActivity", ComponentType.ACTIVITY)))
+        engine.saveRules(listOf(componentRule(GDT_ID)))
+
+        assertThat(engine.reconcile()).isTrue()
+
+        assertThat(sdkHooks.refreshCalls).containsExactly(reinstalled.key)
+        assertThat(autoRules.getPackageState(reinstalled.key)?.versionCode).isEqualTo(1L)
+    }
+
+    /** Runs the most recently queued work first. */
+    private class LastInFirstOutDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runAll() {
+            while (queue.isNotEmpty()) queue.removeLast().run()
+        }
+    }
+
+    private fun componentRule(id: String) = AutoBlockRule(id, blockComponents = true, blockInit = false)
+
+    private fun initRule(id: String) = AutoBlockRule(id, blockComponents = false, blockInit = true)
+
+    private fun updated(app: InstalledApp) = app.copy(
+        versionCode = app.versionCode + 1,
+        lastUpdateTime = Instant.fromEpochMilliseconds(app.lastUpdateTime.toEpochMilliseconds() + 100L),
+    )
+
+    private suspend fun stateOf(component: ComponentStatus) = componentStatuses.component(ComponentKey(component.declaration.id, UserId.SYSTEM)).first()?.state
+
+    private fun scanOf(vararg matches: SdkMatch) = SdkCodeResult.Scanned(
+        matches = matches.toList(),
+        supportedCount = 1,
+        sequence = 1L,
+        fresh = true,
+    )
+
     private fun pangleRule() = GeneralRule(
         id = PANGLE_ID,
         name = "Pangle",
@@ -659,6 +1017,7 @@ class AutoBlockEngineTest {
     )
 
     private companion object {
+        const val OLD_APP = "com.example.old"
         const val PANGLE_ID = "com.bytedance.pangle"
         const val GDT_ID = "com.qq.e.ads"
     }

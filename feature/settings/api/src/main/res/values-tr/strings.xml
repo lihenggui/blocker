@@ -78,7 +78,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Etkin · Kural yok</string>
     <string name="feature_settings_api_auto_rule_master_title">Otomatik engelleme</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Uygulamalar yüklendiğinde veya güncellendiğinde seçili SDK\'leri engeller</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Seçili SDK\'leri yeni yüklenen uygulamalarda ve bir uygulama güncellemesi bunları eklediğinde engeller</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">Duraklatıldı. Seçili kurallarınız kaydedildi</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Otomatik engelleme duraklatıldı. Aşağıdaki değişiklikler devam ettirildiğinde geçerli olur.</string>
     <string name="feature_settings_api_auto_rule_search_hint">SDK ara</string>
@@ -100,7 +100,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Henüz kural seçilmedi. Eklemek için bir kategori seçin.</string>
     <string name="feature_settings_api_auto_rule_empty_search">Eşleşen SDK yok.</string>
     <string name="feature_settings_api_auto_rule_risk_title">%1$s otomatik engellensin mi?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Bu SDK\'yi engellemek bazı uygulama özelliklerini bozabilir. Etkinleştirilirse yeni yüklenen veya güncellenen uygulamalarda otomatik engellenir.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Bu SDK\'yi engellemek bazı uygulama özelliklerini bozabilir. Etkinleştirilirse yeni yüklenen uygulamalarda ve bu SDK\'yi bir güncellemeyle ekleyen uygulamalarda otomatik olarak engellenir.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Yine de etkinleştir</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Yüklü uygulamalara uygulansın mı?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

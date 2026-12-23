@@ -7,9 +7,11 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker.Result
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.CatalogInstallResult
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
@@ -21,6 +23,7 @@ import com.merxury.blocker.core.testing.repository.TestCatalogRepository
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -45,6 +48,11 @@ class CatalogSeedWorkerTest {
         }
     }
 
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+    }
+
     @Test
     fun givenBundledCatalogIsInstalled_whenCleanupSucceeds_thenWorkSucceeds() = runTest {
         installResult = CatalogInstallResult.Installed(CatalogState(2, 2, "fixture", "2026-01-01T00:00:00Z"))
@@ -53,6 +61,7 @@ class CatalogSeedWorkerTest {
         assertThat(worker().doWork()).isEqualTo(Result.success())
         assertThat(installs).isEqualTo(1)
         assertThat(checkout.exists()).isFalse()
+        assertThat(WorkManager.getInstance(context).getWorkInfosForUniqueWork(AutoBlockBaselineWorker.CATALOG_WORK).get()).hasSize(2)
     }
 
     @Test
@@ -62,6 +71,7 @@ class CatalogSeedWorkerTest {
         assertThat(worker().doWork()).isEqualTo(Result.success())
         assertThat(installs).isEqualTo(1)
         assertThat(checkout.exists()).isFalse()
+        assertThat(WorkManager.getInstance(context).getWorkInfosForUniqueWork(AutoBlockBaselineWorker.CATALOG_WORK).get()).isEmpty()
     }
 
     @Test

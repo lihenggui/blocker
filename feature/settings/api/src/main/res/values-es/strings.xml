@@ -94,7 +94,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Activado · Sin reglas</string>
     <string name="feature_settings_api_auto_rule_master_title">Bloqueo automático</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Bloquea los SDK seleccionados al instalar o actualizar aplicaciones</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Bloquea los SDK seleccionados en las aplicaciones recién instaladas y cuando una actualización los añade</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">En pausa. Tus reglas seleccionadas están guardadas</string>
     <string name="feature_settings_api_auto_rule_paused_hint">El bloqueo automático está en pausa. Los cambios de abajo se aplicarán al reanudarlo.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Buscar SDK</string>
@@ -117,7 +117,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Aún no hay reglas seleccionadas. Elige una categoría para añadir algunas.</string>
     <string name="feature_settings_api_auto_rule_empty_search">No se encontraron SDK coincidentes.</string>
     <string name="feature_settings_api_auto_rule_risk_title">¿Bloquear automáticamente %1$s?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Bloquear este SDK puede afectar algunas funciones de las aplicaciones. Si se activa, se bloqueará automáticamente en aplicaciones recién instaladas o actualizadas.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Bloquear este SDK puede afectar algunas funciones de las aplicaciones. Si se activa, se bloqueará automáticamente en las aplicaciones recién instaladas y en las que lo añadan en una actualización.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Activar de todos modos</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">¿Aplicar a aplicaciones instaladas?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

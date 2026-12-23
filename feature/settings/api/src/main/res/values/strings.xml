@@ -97,7 +97,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Enabled · No rules</string>
     <string name="feature_settings_api_auto_rule_master_title">Auto-blocking</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Blocks selected SDKs when apps are installed or updated</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Blocks selected SDKs in newly installed apps and when an app update adds them</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">Paused. Your selected rules are saved</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Auto-blocking is paused. Changes below take effect once resumed.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Search SDKs</string>
@@ -119,7 +119,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">No rules selected yet. Choose a category to add some.</string>
     <string name="feature_settings_api_auto_rule_empty_search">No matching SDKs.</string>
     <string name="feature_settings_api_auto_rule_risk_title">Auto-block %1$s?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Blocking this SDK may break some app features. If enabled, it will be blocked automatically in newly installed or updated apps.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Blocking this SDK may break some app features. If enabled, it will be blocked automatically in newly installed apps and in apps that add it in an update.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Enable anyway</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Apply to installed apps?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

@@ -88,9 +88,9 @@ import javax.inject.Singleton
  * Evaluates configured [AutoBlockRule] entries against newly installed and updated user apps.
  *
  * Each capability (components vs. SDK initialization) is tracked independently per installation so
- * fresh installs and reinstalls evaluate all selected rules, while app updates only apply rules
- * not yet applied on that installation (preserving manual resets) and refresh existing SDK
- * initialization hooks for the new APK.
+ * fresh installs and reinstalls evaluate all selected rules, while app updates only apply rules for
+ * SDKs that the update added (preserving manual resets) and refresh existing SDK initialization
+ * hooks for the new APK. [AutoBlockBaseline] records the SDKs that installed apps already contain.
  */
 @Singleton
 class AutoBlockEngine internal constructor(
@@ -151,6 +151,16 @@ class AutoBlockEngine internal constructor(
     )
 
     private val mutex = Mutex()
+    private val baseline = AutoBlockBaseline(
+        autoRules = autoRules,
+        generalRules = generalRules,
+        installedApps = installedApps,
+        componentStatuses = componentStatuses,
+        sdkCode = sdkCode,
+        sdkHooks = sdkHooks,
+        ownUser = selectedUsers.ownUser,
+        nowMillis = nowMillis,
+    )
     private val activeApplyLock = Any()
     private var activeApply: Deferred<AutoBlockApplySummary>? = null
 
@@ -161,21 +171,13 @@ class AutoBlockEngine internal constructor(
     val applyCompletions: SharedFlow<AutoBlockApplySummary> = _applyCompletions.asSharedFlow()
 
     /**
-     * Records a baseline for every installed user app that does not yet have one, returning false
-     * when the installed-app list could not be refreshed.
-     */
-    suspend fun seedBaseline(user: UserId = selectedUsers.ownUser): Boolean = withContext(ioDispatcher) {
-        mutex.withLock { seedBaselineLocked(user) }
-    }
-
-    /**
      * Seeds baselines for existing installed apps first, then persists `autoBlockEnabled = true`.
      * Runs non-cancellably in application scope so leaving the settings screen mid-seed cannot
      * leave automatic blocking enabled without baselines.
      */
     suspend fun enableWithBaseline(user: UserId = selectedUsers.ownUser): Boolean = withContext(appScope.coroutineContext + ioDispatcher + NonCancellable) {
         mutex.withLock {
-            if (!seedBaselineLocked(user)) {
+            if (!baseline.seed(user, activeRules())) {
                 Timber.w("Could not refresh installed apps to seed auto-block baseline for user %d", user.value)
                 return@withLock false
             }
@@ -184,86 +186,89 @@ class AutoBlockEngine internal constructor(
         }
     }
 
-    private suspend fun seedBaselineLocked(user: UserId): Boolean {
-        val refreshed = installedApps.refresh(user)
-        if (refreshed is ReadResult.Failure) return false
-        val apps = eligibleApps(user)
-        val existing = autoRules.getPackageStates(user).associateBy { it.app.packageName }
-        val activeRules = autoRules.getRules().filter { it.isActive }
-        val activeComponentRules = activeRules.filter { it.blockComponents }
-        val componentCatalogRules = if (activeComponentRules.isNotEmpty()) {
-            val allCatalog = generalRules.getGeneralRules().first()
-            if (allCatalog.isEmpty()) return false
-            filterCatalogRules(allCatalog, activeComponentRules)
-        } else {
-            emptyMap()
+    /**
+     * Saves [changes], removing rules with both capabilities off, and turns automatic blocking on
+     * when a capability was added. SDKs that installed apps already contain are recorded first, so
+     * a new rule only affects later installs and SDKs added by later updates. Returns false without
+     * saving anything when they cannot be recorded.
+     */
+    suspend fun saveRules(changes: List<AutoBlockRule>, user: UserId = selectedUsers.ownUser): Boolean = storeRules(user, changes, replaceAll = false)
+
+    /** Replaces every rule with [rules] in the same way as [saveRules], and turns automatic blocking on unless [rules] is empty. */
+    suspend fun replaceRules(rules: List<AutoBlockRule>, user: UserId = selectedUsers.ownUser): Boolean = storeRules(user, rules, replaceAll = true)
+
+    /**
+     * Cannot be cancelled, so leaving the settings screen does not drop a change. Takes the lock
+     * before switching dispatchers so that changes are saved in the order they were made.
+     */
+    private suspend fun storeRules(
+        user: UserId,
+        changes: List<AutoBlockRule>,
+        replaceAll: Boolean,
+    ): Boolean = withContext(NonCancellable) {
+        mutex.withLock {
+            withContext(ioDispatcher) { storeRulesLocked(user, changes, replaceAll) }
         }
-        val manifestCatalog = sdkCode.manifestCatalog()
-        if (componentCatalogRules.isNotEmpty() && manifestCatalog.isUnavailable()) {
+    }
+
+    private suspend fun storeRulesLocked(
+        user: UserId,
+        changes: List<AutoBlockRule>,
+        replaceAll: Boolean,
+    ): Boolean {
+        val current = activeRules()
+        val currentById = current.associateBy { normalizeGeneralRuleId(it.ruleId) }
+        val added = changes.map { it.addedTo(currentById[normalizeGeneralRuleId(it.ruleId)]) }.filter { it.isActive }
+        val enabled = userData.userData.first().autoBlockEnabled
+        val turnOn = !enabled && (added.isNotEmpty() || (replaceAll && changes.any { it.isActive }))
+        val recorded = when {
+            turnOn || (added.isNotEmpty() && current.isEmpty()) -> baseline.seed(user, current + changes)
+            added.isNotEmpty() -> baseline.recordSelectedRules(user, added)
+            else -> true
+        }
+        if (!recorded) {
+            Timber.w("Could not record existing SDKs, auto-block rules for user %d were not saved", user.value)
             return false
         }
-        val allComponentsByPackage = if (componentCatalogRules.isNotEmpty()) {
-            componentStatuses.allComponents(user).first().groupBy { it.declaration.id.packageName }
-        } else {
-            emptyMap()
+        if (replaceAll) autoRules.replaceRules(changes) else autoRules.setRules(changes)
+        if (turnOn) userData.setAutoBlockEnabled(true)
+        return true
+    }
+
+    /**
+     * Records the SDKs that a newly installed catalog recognizes in already evaluated apps. Follow
+     * it with [resolveInitBaseline]. Returns false when the catalog cannot be read yet.
+     */
+    suspend fun recordCatalogChange(user: UserId = selectedUsers.ownUser): Boolean = withContext(ioDispatcher) {
+        mutex.withLock {
+            val rules = activeRules()
+            if (rules.isEmpty() || !userData.userData.first().autoBlockEnabled) return@withLock true
+            baseline.recordRecognizedSdks(user, rules)
         }
-        val now = nowMillis()
-        val updates = buildList {
-            for (app in apps) {
-                val installTime = app.firstInstallTime.toEpochMilliseconds()
-                val updateTime = app.lastUpdateTime.toEpochMilliseconds()
-                val prior = existing[app.key.packageName]
-                val sameInstall = prior != null && prior.firstInstallTime == installTime
-                val sameVersion = sameInstall &&
-                    prior.lastUpdateTime == updateTime &&
-                    prior.versionCode == app.versionCode
-                val matchedComponentRuleIds = if (componentCatalogRules.isNotEmpty()) {
-                    val components = allComponentsByPackage[app.key.packageName].orEmpty()
-                    AutoBlockMatcher.matchPackageComponents(
-                        components = components,
-                        rules = componentCatalogRules,
-                        manifestCatalog = manifestCatalog,
-                    ).keys
-                } else {
-                    emptySet()
-                }
-                val existingInitIds = if (user == selectedUsers.ownUser) {
-                    sdkHooks.getBlockedSdkIds(app.key).mapTo(mutableSetOf(), ::normalizeGeneralRuleId)
-                } else {
-                    emptySet()
-                }
-                val mergedComponents = if (sameInstall) {
-                    prior.appliedRuleIds + matchedComponentRuleIds
-                } else {
-                    matchedComponentRuleIds
-                }
-                val mergedInit = if (sameInstall) {
-                    prior.appliedInitRuleIds + existingInitIds
-                } else {
-                    existingInitIds
-                }
-                val baselineChanged = !sameVersion ||
-                    mergedComponents != prior.appliedRuleIds ||
-                    mergedInit != prior.appliedInitRuleIds
-                if (baselineChanged) {
-                    add(
-                        AutoBlockPackageState(
-                            app = app.key,
-                            firstInstallTime = installTime,
-                            lastUpdateTime = updateTime,
-                            versionCode = app.versionCode,
-                            appliedRuleIds = mergedComponents,
-                            appliedInitRuleIds = mergedInit,
-                            evaluatedAt = now,
-                        ),
-                    )
+    }
+
+    /**
+     * Scans installed apps for the SDKs selected for initialization blocking and clears the ones an
+     * app does not contain, so that a later update adding them is detected. The lock is only held
+     * while a result is stored because a scan can take seconds per app.
+     */
+    suspend fun resolveInitBaseline(user: UserId = selectedUsers.ownUser) = withContext(ioDispatcher) {
+        withoutPermissionPrompts {
+            val initRuleIds = activeRules().initRuleIds()
+            if (initRuleIds.isEmpty() || !userData.userData.first().autoBlockEnabled) return@withoutPermissionPrompts
+            for (app in baseline.eligibleApps(user)) {
+                val state = autoRules.getPackageState(app.key)?.takeIf { it.isSameInstall(app) } ?: continue
+                val catalogRevision = sdkCode.manifestCatalog().catalogRevision
+                val absent = baseline.findAbsentInitRules(app, state.appliedInitRuleIds intersect initRuleIds)
+                if (absent.isEmpty()) continue
+                mutex.withLock {
+                    // A newer catalog may recognize an SDK that this scan could not find.
+                    if (sdkCode.manifestCatalog().catalogRevision == catalogRevision) {
+                        baseline.clearAbsentInitRules(state, absent)
+                    }
                 }
             }
         }
-        if (updates.isNotEmpty()) {
-            autoRules.upsertPackageStates(updates)
-        }
-        return true
     }
 
     /**
@@ -278,7 +283,7 @@ class AutoBlockEngine internal constructor(
         withoutPermissionPrompts {
             mutex.withLock {
                 val prefs = userData.userData.first()
-                val rules = autoRules.getRules().filter { it.isActive }
+                val rules = activeRules()
                 if (!prefs.autoBlockEnabled || rules.isEmpty()) {
                     if (targetPackage != null) {
                         reconcileExistingInitHooksOnUpdate(user, targetPackage)
@@ -308,7 +313,7 @@ class AutoBlockEngine internal constructor(
                     return@withLock false
                 }
 
-                val apps = eligibleApps(user)
+                val apps = baseline.eligibleApps(user)
                 if (targetPackage == null) {
                     autoRules.pruneMissingPackages(user, apps.mapTo(hashSetOf()) { it.key.packageName })
                 } else if (apps.none { it.key.packageName == targetPackage }) {
@@ -355,8 +360,9 @@ class AutoBlockEngine internal constructor(
         synchronized(activeApplyLock) {
             activeApply?.takeIf { it.isActive }?.let { return it }
         }
-        val needsComponents = withContext(ioDispatcher) {
-            autoRules.getRules().any { it.isActive && it.blockComponents }
+        // Waits for rules that are still being saved.
+        val needsComponents = mutex.withLock {
+            withContext(ioDispatcher) { activeRules().any { it.blockComponents } }
         }
         if (needsComponents) {
             channel.connect()
@@ -399,7 +405,7 @@ class AutoBlockEngine internal constructor(
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): AutoBlockApplySummary = withContext(ioDispatcher) {
         mutex.withLock {
-            val rules = autoRules.getRules().filter { it.isActive }
+            val rules = activeRules()
             if (rules.isEmpty()) return@withLock AutoBlockApplySummary()
 
             val needsComponents = rules.any { it.blockComponents }
@@ -417,7 +423,7 @@ class AutoBlockEngine internal constructor(
             if (installedApps.refresh(user) is ReadResult.Failure) {
                 return@withLock AutoBlockApplySummary(failedApps = 1)
             }
-            val apps = eligibleApps(user)
+            val apps = baseline.eligibleApps(user)
             autoRules.pruneMissingPackages(user, apps.mapTo(hashSetOf()) { it.key.packageName })
             val existingStates = autoRules.getPackageStates(user).associateBy { it.app.packageName }
             val context = buildExecutionContext(rules, user, componentChannelReady = channelReady)
@@ -534,7 +540,7 @@ class AutoBlockEngine internal constructor(
         val allCatalog = generalRules.getGeneralRules().first()
         if (allCatalog.isEmpty()) return null
         val ruleById = rules.associateBy { normalizeGeneralRuleId(it.ruleId) }
-        val catalogRules = filterCatalogRules(allCatalog, rules)
+        val catalogRules = allCatalog.selectedBy(rules)
         val componentCatalogRules = catalogRules.filterKeys { ruleById[it]?.blockComponents == true }
         val manifestCatalog = sdkCode.manifestCatalog()
         if (componentCatalogRules.isNotEmpty() && manifestCatalog.isUnavailable()) {
@@ -567,12 +573,13 @@ class AutoBlockEngine internal constructor(
     ): AppEvaluationOutcome {
         val installTime = app.firstInstallTime.toEpochMilliseconds()
         val updateTime = app.lastUpdateTime.toEpochMilliseconds()
-        val isSameInstall = previous != null && previous.firstInstallTime == installTime
-        val isSameVersion = isSameInstall && previous.versionCode == app.versionCode && previous.lastUpdateTime == updateTime
+        val isSameInstall = previous != null && previous.isSameInstall(app)
+        val isSameVersion = previous != null && previous.isEvaluated(app)
         if (!forceAllRules && isSameVersion) {
             return AppEvaluationOutcome(succeeded = true)
         }
-        val isAppUpdate = isSameInstall && !isSameVersion && previous.versionCode != PENDING_VERSION_MARKER
+        val isFirstEvaluation = !isSameInstall || previous.versionCode == UNEVALUATED_VERSION_MARKER
+        val isAppUpdate = isSameInstall && !isFirstEvaluation && !isSameVersion && previous.versionCode != PENDING_VERSION_MARKER
         val alreadyAppliedComponents = if (isSameInstall && !forceAllRules) previous.appliedRuleIds else emptySet()
         val alreadyAppliedInit = if (isSameInstall && !forceAllRules) previous.appliedInitRuleIds else emptySet()
 
@@ -603,8 +610,7 @@ class AutoBlockEngine internal constructor(
 
         val initOutcome = applyInitRules(
             app = app,
-            isSameInstall = isSameInstall,
-            isAppUpdate = isAppUpdate,
+            isNewApk = isFirstEvaluation || isAppUpdate,
             alreadyAppliedInit = alreadyAppliedInit,
             context = context,
         )
@@ -636,7 +642,7 @@ class AutoBlockEngine internal constructor(
                     ),
                 ),
             )
-        } else if (isSameInstall || componentOutcome.completedRuleIds.isNotEmpty() || initOutcome.appliedRuleIds.isNotEmpty()) {
+        } else if (!isFirstEvaluation || componentOutcome.completedRuleIds.isNotEmpty() || initOutcome.appliedRuleIds.isNotEmpty()) {
             // Keep a pending version marker so retries or extension/scope recovery can finish
             // remaining work without repeating capabilities that already completed.
             autoRules.upsertPackageStates(
@@ -644,8 +650,8 @@ class AutoBlockEngine internal constructor(
                     AutoBlockPackageState(
                         app = app.key,
                         firstInstallTime = installTime,
-                        lastUpdateTime = if (isSameInstall) previous.lastUpdateTime else PENDING_VERSION_MARKER,
-                        versionCode = if (isSameInstall) previous.versionCode else PENDING_VERSION_MARKER,
+                        lastUpdateTime = if (isSameInstall && !isFirstEvaluation) previous.lastUpdateTime else PENDING_VERSION_MARKER,
+                        versionCode = if (isSameInstall && !isFirstEvaluation) previous.versionCode else PENDING_VERSION_MARKER,
                         appliedRuleIds = mergedComponentRules,
                         appliedInitRuleIds = mergedInitRules,
                         evaluatedAt = nowMillis(),
@@ -798,8 +804,7 @@ class AutoBlockEngine internal constructor(
 
     private suspend fun applyInitRules(
         app: InstalledApp,
-        isSameInstall: Boolean,
-        isAppUpdate: Boolean,
+        isNewApk: Boolean,
         alreadyAppliedInit: Set<String>,
         context: ExecutionContext,
     ): InitBlockResult {
@@ -811,7 +816,7 @@ class AutoBlockEngine internal constructor(
             .filterNot { it in alreadyAppliedInit }
             .toSet()
         val existingStoredInit = sdkHooks.getBlockedSdkIds(app.key)
-        val needsHookReconcile = existingStoredInit.isNotEmpty() && (!isSameInstall || isAppUpdate)
+        val needsHookReconcile = existingStoredInit.isNotEmpty() && isNewApk
         if (desiredInitRuleIds.isEmpty() && !needsHookReconcile) return InitBlockResult()
         if (!context.isExtensionActive()) {
             return InitBlockResult(hasPendingWork = true)
@@ -887,24 +892,13 @@ class AutoBlockEngine internal constructor(
         )
     }
 
-    private suspend fun eligibleApps(user: UserId): List<InstalledApp> = installedApps.apps(user).first()
-        .filter { !it.isSystem && !componentStatuses.isProtectedFromBlocking(it.key) }
+    private suspend fun activeRules(): List<AutoBlockRule> = autoRules.getRules().filter { it.isActive }
 
-    private fun filterCatalogRules(
-        allCatalog: List<GeneralRule>,
-        rules: List<AutoBlockRule>,
-    ): Map<String, GeneralRule> {
-        val wanted = rules.mapTo(hashSetOf()) { normalizeGeneralRuleId(it.ruleId) }
-        return allCatalog
-            .asSequence()
-            .map { normalizeGeneralRuleId(it.id) to it }
-            .filter { (id, _) -> id in wanted }
-            .toMap()
-    }
-
-    private fun SdkManifestCatalog.isUnavailable(): Boolean = catalogRevision == null &&
-        exclusiveComponentOwners.isEmpty() &&
-        reservedComponentClasses.isEmpty()
+    /** The capabilities of this rule that [previous] did not have. */
+    private fun AutoBlockRule.addedTo(previous: AutoBlockRule?) = copy(
+        blockComponents = blockComponents && previous?.blockComponents != true,
+        blockInit = blockInit && previous?.blockInit != true,
+    )
 
     private data class ExecutionContext(
         val user: UserId,
@@ -944,10 +938,6 @@ class AutoBlockEngine internal constructor(
         val initBlockedCount: Int = 0,
         val outOfScopeInitCount: Int = 0,
     )
-
-    private companion object {
-        const val PENDING_VERSION_MARKER = -1L
-    }
 }
 
 /** Whether the Extension Pack is installed and active (even if a probe package is out of scope). */

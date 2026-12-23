@@ -77,7 +77,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Aktif · Tanpa aturan</string>
     <string name="feature_settings_api_auto_rule_master_title">Blokir otomatis</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Memblokir SDK terpilih saat aplikasi dipasang atau diperbarui</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Memblokir SDK terpilih pada aplikasi yang baru dipasang dan saat pembaruan aplikasi menambahkannya</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">Dijeda. Aturan pilihan Anda tetap tersimpan</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Blokir otomatis dijeda. Perubahan di bawah akan berlaku setelah dilanjutkan.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Cari SDK</string>
@@ -98,7 +98,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Belum ada aturan yang dipilih. Pilih kategori untuk menambahkan.</string>
     <string name="feature_settings_api_auto_rule_empty_search">Tidak ada SDK yang cocok.</string>
     <string name="feature_settings_api_auto_rule_risk_title">Blokir otomatis %1$s?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Memblokir SDK ini dapat memengaruhi sebagian fitur aplikasi. Jika diaktifkan, SDK akan diblokir otomatis pada aplikasi yang baru dipasang atau diperbarui.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Memblokir SDK ini dapat memengaruhi sebagian fitur aplikasi. Jika diaktifkan, SDK akan diblokir otomatis pada aplikasi yang baru dipasang dan pada aplikasi yang menambahkannya melalui pembaruan.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Tetap aktifkan</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Terapkan ke aplikasi terpasang?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

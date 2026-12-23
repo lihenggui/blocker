@@ -96,7 +96,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Включено · Нет правил</string>
     <string name="feature_settings_api_auto_rule_master_title">Автоблокировка</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Блокирует выбранные SDK при установке или обновлении приложений</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Блокирует выбранные SDK в новых приложениях, а также SDK, добавленные при обновлении приложений</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">Приостановлено. Выбранные правила сохранены</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Автоблокировка приостановлена. Изменения ниже вступят в силу после возобновления.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Поиск SDK</string>
@@ -120,7 +120,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Правила еще не выбраны. Выберите категорию, чтобы добавить их.</string>
     <string name="feature_settings_api_auto_rule_empty_search">Подходящих SDK не найдено.</string>
     <string name="feature_settings_api_auto_rule_risk_title">Автоблокировать %1$s?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Блокировка этого SDK может нарушить часть функций приложений. При включении он будет автоматически блокироваться в новых и обновленных приложениях.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Блокировка этого SDK может нарушить часть функций приложений. При включении он будет автоматически блокироваться в новых приложениях и в приложениях, которые добавили его при обновлении.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Все равно включить</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Применить к установленным приложениям?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

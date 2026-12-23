@@ -91,7 +91,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Bật · Chưa chọn quy tắc</string>
     <string name="feature_settings_api_auto_rule_master_title">Tự động chặn</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Tự động chặn các SDK đã chọn khi cài đặt hoặc cập nhật ứng dụng</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Chặn các SDK đã chọn trong ứng dụng mới cài đặt và khi bản cập nhật ứng dụng thêm các SDK đó</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">Đang tạm dừng. Các quy tắc đã chọn vẫn được lưu</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Tự động chặn đang tạm dừng. Thay đổi bên dưới sẽ áp dụng khi bật lại.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Tìm kiếm SDK</string>
@@ -112,7 +112,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Chưa chọn quy tắc nào. Hãy chọn danh mục để thêm.</string>
     <string name="feature_settings_api_auto_rule_empty_search">Không tìm thấy SDK phù hợp.</string>
     <string name="feature_settings_api_auto_rule_risk_title">Tự động chặn %1$s?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Chặn SDK này có thể làm hỏng một số tính năng ứng dụng. Nếu bật, SDK sẽ tự động bị chặn trong các ứng dụng mới cài hoặc cập nhật.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Chặn SDK này có thể làm hỏng một số tính năng ứng dụng. Nếu bật, SDK sẽ tự động bị chặn trong các ứng dụng mới cài đặt và trong các ứng dụng thêm SDK này qua bản cập nhật.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Vẫn bật</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Áp dụng cho ứng dụng đã cài?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

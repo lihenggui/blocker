@@ -268,4 +268,37 @@ class AutoRuleViewModelTest {
         assertThat(viewModel.uiState.value.message?.message).isEqualTo(AutoRuleMessage.BaselineFailed)
         job.cancel()
     }
+
+    @Test
+    fun givenInstalledAppsCannotBeRead_whenTogglingRule_thenSelectionIsRevertedWithAMessage() = runTest {
+        val job = launch(UnconfinedTestDispatcher()) { viewModel.uiState.collect() }
+        installedAppRepository.refreshFailure = com.merxury.blocker.core.model.system.ReadFailure.ChannelUnavailable
+        val pangle = viewModel.uiState.value.rules.first { it.ruleId == "com.bytedance.pangle" }
+
+        viewModel.onToggleCapability(pangle, AutoRuleCapability.COMPONENTS)
+
+        assertThat(viewModel.uiState.value.selectedCount).isEqualTo(0)
+        assertThat(viewModel.uiState.value.message?.message).isEqualTo(AutoRuleMessage.BaselineFailed)
+        assertThat(autoRuleRepository.getRules()).isEmpty()
+        job.cancel()
+    }
+
+    @Test
+    fun givenSelectedRule_whenToggledOffAndCleared_thenStoredAndShownRulesAgree() = runTest {
+        val job = launch(UnconfinedTestDispatcher()) { viewModel.uiState.collect() }
+        fun row(id: String) = viewModel.uiState.value.rules.first { it.ruleId == id }
+
+        viewModel.onToggleCapability(row("com.bytedance.pangle"), AutoRuleCapability.COMPONENTS)
+        viewModel.onToggleCapability(row("com.unrated.sdk"), AutoRuleCapability.COMPONENTS)
+        assertThat(viewModel.uiState.value.selectedCount).isEqualTo(2)
+
+        viewModel.onToggleCapability(row("com.bytedance.pangle"), AutoRuleCapability.COMPONENTS)
+        assertThat(autoRuleRepository.getRules().map { it.ruleId }).containsExactly("com.unrated.sdk")
+        assertThat(viewModel.uiState.value.selectedCount).isEqualTo(1)
+
+        viewModel.clearCurrentCategory()
+        assertThat(autoRuleRepository.getRules()).isEmpty()
+        assertThat(viewModel.uiState.value.selectedCount).isEqualTo(0)
+        job.cancel()
+    }
 }

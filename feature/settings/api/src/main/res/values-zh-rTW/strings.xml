@@ -84,7 +84,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">已開啟 · 未選規則</string>
     <string name="feature_settings_api_auto_rule_master_title">自動停用</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">新安裝或更新應用程式時自動停用所選 SDK</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">自動停用新安裝應用程式中的所選 SDK，以及應用程式更新後新增的所選 SDK</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">已暫停，已選規則仍會保留</string>
     <string name="feature_settings_api_auto_rule_paused_hint">自動停用已暫停，下方修改將在重新開啟後生效。</string>
     <string name="feature_settings_api_auto_rule_search_hint">搜尋 SDK</string>
@@ -105,7 +105,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">尚未選擇任何規則，可切換分類進行新增。</string>
     <string name="feature_settings_api_auto_rule_empty_search">沒有符合的 SDK。</string>
     <string name="feature_settings_api_auto_rule_risk_title">自動停用 %1$s？</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">停用此 SDK 可能導致部分功能異常。開啟後，新安裝或更新的應用程式符合該 SDK 時會自動停用。</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">停用此 SDK 可能導致部分功能異常。開啟後，新安裝的應用程式包含該 SDK，或應用程式更新後新增該 SDK 時，會自動停用。</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">仍然開啟</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">套用至已安裝應用程式？</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">

@@ -19,6 +19,7 @@ package com.merxury.blocker.core.domain.autorule
 import com.merxury.blocker.core.data.device.SdkManifestCatalog
 import com.merxury.blocker.core.domain.rule.foldKeywordCase
 import com.merxury.blocker.core.domain.rule.manifestFact
+import com.merxury.blocker.core.model.autorule.AutoBlockRule
 import com.merxury.blocker.core.model.component.ComponentStatus
 import com.merxury.blocker.core.model.data.GeneralRule
 import com.merxury.blocker.core.model.data.normalizeGeneralRuleId
@@ -65,3 +66,14 @@ internal object AutoBlockMatcher {
         return byRule.mapValues { (_, list) -> list.distinctBy { it.declaration.id } }
     }
 }
+
+/** The catalog entries that [rules] select, by canonical rule ID. */
+internal fun List<GeneralRule>.selectedBy(rules: List<AutoBlockRule>): Map<String, GeneralRule> {
+    val wanted = rules.mapTo(hashSetOf()) { normalizeGeneralRuleId(it.ruleId) }
+    return associateBy { normalizeGeneralRuleId(it.id) }.filterKeys { it in wanted }
+}
+
+/** Whether no SDK catalog has been loaded, so that nothing can be matched yet. */
+internal fun SdkManifestCatalog.isUnavailable(): Boolean = catalogRevision == null &&
+    exclusiveComponentOwners.isEmpty() &&
+    reservedComponentClasses.isEmpty()

@@ -80,7 +80,7 @@
     </plurals>
     <string name="feature_settings_api_auto_rule_summary_enabled_empty">Activé · Aucune règle</string>
     <string name="feature_settings_api_auto_rule_master_title">Blocage automatique</string>
-    <string name="feature_settings_api_auto_rule_master_subtitle_on">Bloque les SDK sélectionnés lors de l’installation ou de la mise à jour des applications</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Bloque les SDK sélectionnés dans les applications nouvellement installées et lorsqu’une mise à jour les ajoute</string>
     <string name="feature_settings_api_auto_rule_master_subtitle_off">En pause. Vos règles sélectionnées sont conservées</string>
     <string name="feature_settings_api_auto_rule_paused_hint">Le blocage automatique est en pause. Les modifications ci-dessous s’appliqueront dès la reprise.</string>
     <string name="feature_settings_api_auto_rule_search_hint">Rechercher des SDK</string>
@@ -103,7 +103,7 @@
     <string name="feature_settings_api_auto_rule_empty_selected">Aucune règle sélectionnée. Choisissez une catégorie pour en ajouter.</string>
     <string name="feature_settings_api_auto_rule_empty_search">Aucun SDK correspondant.</string>
     <string name="feature_settings_api_auto_rule_risk_title">Bloquer automatiquement %1$s ?</string>
-    <string name="feature_settings_api_auto_rule_risk_default_body">Bloquer ce SDK peut perturber certaines fonctionnalités. S’il est activé, il sera bloqué automatiquement dans les applications nouvellement installées ou mises à jour.</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Bloquer ce SDK peut perturber certaines fonctionnalités. S’il est activé, il sera bloqué automatiquement dans les applications nouvellement installées et dans celles qui l’ajoutent lors d’une mise à jour.</string>
     <string name="feature_settings_api_auto_rule_risk_confirm">Activer quand même</string>
     <string name="feature_settings_api_auto_rule_apply_dialog_title">Appliquer aux applications installées ?</string>
     <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
