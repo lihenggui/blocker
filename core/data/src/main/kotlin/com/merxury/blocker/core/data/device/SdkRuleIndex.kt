@@ -39,9 +39,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromStream
-import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.intOrNull
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 private val idPattern = Regex("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*+")
@@ -67,10 +65,10 @@ internal data class SdkRuleSummary(
     val declaredComponentCount: Int = 0,
 )
 
-/** Keeps the DEX lookup keys in memory and decodes only rules that could match the app. */
+/** The rules of a catalog, with lookups from the DEX and manifest declarations that identify them. */
 @OptIn(ExperimentalSerializationApi::class)
 internal class SdkRuleIndex private constructor(
-    records: List<ByteArray>,
+    val rules: List<SdkRule>,
     val summaries: List<SdkRuleSummary>,
     private val declarations: Map<String, Int>,
     val methodOwners: Set<String>,
@@ -81,8 +79,6 @@ internal class SdkRuleIndex private constructor(
     val exclusiveComponentRuleIds: Map<String, Int?>,
     val sharedComponentClasses: Set<String>,
 ) {
-    val rules: List<SdkRule> = EncodedRules(records)
-
     val summariesById: Map<String, SdkRuleSummary> = summaries.associateBy { it.id }
 
     val hasExclusiveComponents: Boolean get() = exclusiveComponents.isNotEmpty()
@@ -93,9 +89,11 @@ internal class SdkRuleIndex private constructor(
         addAll(sharedComponentClasses)
     }
 
-    // Account for the packed rules, UTF-16 descriptor text and the string/table
-    // entries that stay reachable while the next snapshot is being built.
-    val estimatedRetainedBytes: Long = records.sumOf { it.size.toLong() } +
+    // Account for the UTF-16 descriptor text and the string/table entries that stay
+    // reachable while the next snapshot is being built.
+    val estimatedRetainedBytes: Long = rules.sumOf { rule ->
+        rule.match.sumOf { clause -> clause.allOf.estimatedKeyBytes() + clause.initialization.map { it.entryPoint }.estimatedKeyBytes() }
+    } +
         summaries.sumOf { summary ->
             KEY_OVERHEAD_BYTES + (summary.id.length + (summary.name?.length ?: 0)).toLong() * Char.SIZE_BYTES
         } +
@@ -134,14 +132,17 @@ internal class SdkRuleIndex private constructor(
         .sorted()
 
     companion object {
-        fun decode(input: InputStream, allowedRuleIds: Set<Long>? = null): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder(allowedRuleIds), input)
+        fun decode(input: InputStream, allowedRuleIds: Set<Long>? = null): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder(allowedRuleIds, checkSignals = true), input)
 
-        operator fun invoke(rules: List<SdkRule>, allowedRuleIds: Set<Long>? = null): SdkRuleIndex = Builder(allowedRuleIds, enforceSortedOrder = false).apply { rules.forEach(::add) }.build()
+        fun decodeInstalled(input: InputStream): SdkRuleIndex = Json.decodeFromStream(PayloadDecoder(allowedRuleIds = null, checkSignals = false), input)
+
+        operator fun invoke(rules: List<SdkRule>, allowedRuleIds: Set<Long>? = null): SdkRuleIndex = Builder(allowedRuleIds, enforceSortedOrder = false, checkSignals = true).apply { rules.forEach(::add) }.build()
     }
 
     private class Builder(
         private val allowedRuleIds: Set<Long>?,
         private val enforceSortedOrder: Boolean,
+        private val checkSignals: Boolean,
     ) {
         private val ids = hashSetOf<String>()
         private val ruleIds = hashSetOf<Int>()
@@ -159,8 +160,7 @@ internal class SdkRuleIndex private constructor(
         private val unconfirmed = hashSetOf<String>()
         private val identities = mutableListOf<List<String>>()
         private val summaries = mutableListOf<SdkRuleSummary>()
-        private val records = mutableListOf<ByteArray>()
-        private val buffer = ByteArrayOutputStream()
+        private val rules = mutableListOf<SdkRule>()
 
         fun add(rule: SdkRule) {
             require(idPattern.matches(rule.id) && ids.add(rule.id)) { "Invalid or duplicate SDK ID: ${rule.id}" }
@@ -193,14 +193,14 @@ internal class SdkRuleIndex private constructor(
                 }
             }
             for (component in rule.components) {
-                require(component.startsWith("component:") && component.validSignal()) {
+                require(component.startsWith("component:") && component.isValid()) {
                     "${rule.id}: invalid component $component"
                 }
                 val owner = component.ownerDescriptor()
                 require(exclusiveComponentClasses.add(owner)) { "${rule.id}: duplicate exclusive component $component" }
-                val prev = exclusiveClasses.put(owner, records.size)
-                require(prev == null || prev == records.size) { "${rule.id}: shared exclusive component $component" }
-                exclusiveComponents[component] = records.size
+                val prev = exclusiveClasses.put(owner, rules.size)
+                require(prev == null || prev == rules.size) { "${rule.id}: shared exclusive component $component" }
+                exclusiveComponents[component] = rules.size
                 exclusiveComponentIds[component] = rule.id
                 exclusiveComponentRuleIds[component.substringAfterLast(':')] = rule.ruleId
             }
@@ -208,7 +208,7 @@ internal class SdkRuleIndex private constructor(
                 "${rule.id}: duplicate shared component"
             }
             for (component in rule.sharedComponents) {
-                require(component.startsWith("component:") && component.validSignal()) {
+                require(component.startsWith("component:") && component.isValid()) {
                     "${rule.id}: invalid shared component $component"
                 }
                 val owner = component.ownerDescriptor()
@@ -234,8 +234,6 @@ internal class SdkRuleIndex private constructor(
                 previousClause = clause.allOf
                 addClause(rule.id, clause, seenClauses)
             }
-            buffer.reset()
-            Json.encodeToStream(rule, buffer)
             summaries.add(
                 SdkRuleSummary(
                     id = rule.id,
@@ -252,8 +250,10 @@ internal class SdkRuleIndex private constructor(
                     declaredComponentCount = rule.components.size + rule.sharedComponents.size,
                 ),
             )
-            records.add(buffer.toByteArray())
+            rules.add(rule)
         }
+
+        private fun String.isValid() = !checkSignals || validSignal()
 
         private fun addClause(sdkId: String, clause: SdkMatchClause, seenClauses: MutableSet<List<String>>) {
             require(clause.allOf.isNotEmpty() && clause.allOf.toSet().size == clause.allOf.size) {
@@ -265,18 +265,18 @@ internal class SdkRuleIndex private constructor(
                     require(fact.startsWith("class:") || fact.startsWith("method:")) {
                         "$sdkId: invalid identity signal $fact"
                     }
-                    require(fact.validSignal()) { "$sdkId: malformed identity signal $fact" }
+                    require(fact.isValid()) { "$sdkId: malformed identity signal $fact" }
                     fact.dexDescriptor().also(::claim)
                 },
             )
             val targets = hashSetOf<String>()
             for ((route, target) in clause.initialization) {
-                require(target.validSignal() && targets.add(target)) {
+                require(target.isValid() && targets.add(target)) {
                     "$sdkId: invalid or duplicate initialization entry $target"
                 }
                 val owner = target.ownerDescriptor()
-                val previous = exclusiveClasses.put(owner, records.size)
-                require(previous == null || previous == records.size) {
+                val previous = exclusiveClasses.put(owner, rules.size)
+                require(previous == null || previous == rules.size) {
                     "$sdkId: shared initialization owner $owner"
                 }
                 when (route) {
@@ -302,7 +302,7 @@ internal class SdkRuleIndex private constructor(
         // A descriptor belongs to one rule or is shared. Keep a single lookup for DEX
         // scanning and matching, including declarations reused across clauses.
         private fun claim(descriptor: String) {
-            val position = records.size
+            val position = rules.size
             val previous = declarations[descriptor]
             if (previous == null) {
                 declarations[descriptor] = position
@@ -328,7 +328,7 @@ internal class SdkRuleIndex private constructor(
                 exclusiveClasses[owner]?.let { require(it == position) { "Conflicting exclusive owner: $owner" } }
             }
             return SdkRuleIndex(
-                records = records,
+                rules = rules,
                 summaries = summaries,
                 declarations = declarations,
                 methodOwners = methodOwners,
@@ -562,11 +562,14 @@ internal class SdkRuleIndex private constructor(
         }
     }
 
-    private class RulesDecoder(private val allowedRuleIds: Set<Long>?) : DeserializationStrategy<SdkRuleIndex> {
+    private class RulesDecoder(
+        private val allowedRuleIds: Set<Long>?,
+        private val checkSignals: Boolean,
+    ) : DeserializationStrategy<SdkRuleIndex> {
         override val descriptor = ListSerializer(StrictSdkRuleDecoder).descriptor
 
         override fun deserialize(decoder: Decoder) = decoder.decodeStructure(descriptor) {
-            val builder = Builder(allowedRuleIds, enforceSortedOrder = true)
+            val builder = Builder(allowedRuleIds, enforceSortedOrder = true, checkSignals)
             while (true) {
                 val position = decodeElementIndex(descriptor)
                 if (position == CompositeDecoder.DECODE_DONE) break
@@ -576,8 +579,11 @@ internal class SdkRuleIndex private constructor(
         }
     }
 
-    private class PayloadDecoder(private val allowedRuleIds: Set<Long>?) : DeserializationStrategy<SdkRuleIndex> {
-        private val rulesDecoder = RulesDecoder(allowedRuleIds)
+    private class PayloadDecoder(
+        allowedRuleIds: Set<Long>?,
+        checkSignals: Boolean,
+    ) : DeserializationStrategy<SdkRuleIndex> {
+        private val rulesDecoder = RulesDecoder(allowedRuleIds, checkSignals)
         override val descriptor = buildClassSerialDescriptor("SdksPayload") {
             element("sdks", rulesDecoder.descriptor)
         }
@@ -594,14 +600,7 @@ internal class SdkRuleIndex private constructor(
 private const val SHARED = -1
 private const val KEY_OVERHEAD_BYTES = 64L
 
-private fun Set<String>.estimatedKeyBytes(): Long = sumOf { KEY_OVERHEAD_BYTES + it.length.toLong() * Char.SIZE_BYTES }
-
-@OptIn(ExperimentalSerializationApi::class)
-private class EncodedRules(private val records: List<ByteArray>) : AbstractList<SdkRule>() {
-    override val size get() = records.size
-
-    override fun get(index: Int): SdkRule = Json.decodeFromStream(records[index].inputStream())
-}
+private fun Collection<String>.estimatedKeyBytes(): Long = sumOf { KEY_OVERHEAD_BYTES + it.length.toLong() * Char.SIZE_BYTES }
 
 internal fun String.isMethodSignal() = startsWith("method:") || startsWith("instance:")
 

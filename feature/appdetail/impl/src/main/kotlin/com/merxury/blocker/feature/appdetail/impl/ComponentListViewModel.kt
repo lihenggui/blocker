@@ -133,6 +133,7 @@ class ComponentListViewModel @AssistedInject constructor(
     private val sdkHookRechecking = MutableStateFlow(false)
     private var completedHookRecheck = 0L
     private val latestScan = MutableStateFlow<Pair<InstalledApp, SdkCodeResult.Scanned>?>(null)
+    private var scannedInput: SdkScanInput? = null
     private var nextRestartMessageId = 0L
 
     // What the system last answered; null when it could not be read.
@@ -219,15 +220,17 @@ class ComponentListViewModel @AssistedInject constructor(
                 }
 
                 else -> flow {
-                    latestScan.value = null
-                    emit(SdkScanState.Scanning)
+                    if (input != scannedInput) {
+                        latestScan.value = null
+                        emit(SdkScanState.Scanning)
+                    }
                     val result = sdkCode.scan(installed, includeStartup = true)
                     latestScan.value = (result as? SdkCodeResult.Scanned)?.let { installed to it }
+                    scannedInput = input
                     emit(SdkScanState.Done(installed, result))
                 }
             }
         }
-        .onStart { emit(SdkScanState.Scanning) }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     // Combines dynamic SDK detection with live component rows and optional general-rule metadata,
@@ -244,7 +247,7 @@ class ComponentListViewModel @AssistedInject constructor(
             else -> MatchedRulesUiState.Loading
         }
     }
-        .onStart { emit(MatchedRulesUiState.Loading) }
+        .onStart { emit(uiState.value.matchedRules) }
         .distinctUntilChanged()
         .flowOn(cpuDispatcher)
 
