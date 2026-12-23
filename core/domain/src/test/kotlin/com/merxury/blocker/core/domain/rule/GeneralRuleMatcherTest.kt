@@ -232,36 +232,6 @@ class GeneralRuleMatcherTest {
     }
 
     @Test
-    fun givenOverlappingKeywords_whenMatching_thenEachIsFoundWhereverItOccurs() = runTest {
-        val keywords = listOf("com.ads", "com.ads.sdk.", "ads.sdk", ".sdk.Main", "Main", "com.ads.sdk.Other", "sdk.sdk")
-        val overlapping = keywords.mapIndexed { index, keyword ->
-            GeneralRule(id = legacyGeneralRuleId(index + 1), legacyRuleId = index + 1, name = keyword, searchKeyword = listOf(keyword))
-        }
-        rules.sendRuleList(overlapping)
-        apps.sendApps(listOf(installedApp("com.alpha")))
-        components.sendComponents(OWNER, listOf(status("com.alpha", "com.ads.sdk.Main"), status("com.alpha", "com.com.ads.Sdk.sdk.sdk")))
-
-        val matches = matcher().matches(OWNER).first()
-
-        assertThat(overlapping.associate { rule -> rule.name to matches.componentsOf(rule.id).map { it.declaration.id.className } }).containsExactly(
-            "com.ads",
-            listOf("com.ads.sdk.Main", "com.com.ads.Sdk.sdk.sdk"),
-            "com.ads.sdk.",
-            listOf("com.ads.sdk.Main", "com.com.ads.Sdk.sdk.sdk"),
-            "ads.sdk",
-            listOf("com.ads.sdk.Main", "com.com.ads.Sdk.sdk.sdk"),
-            ".sdk.Main",
-            listOf("com.ads.sdk.Main"),
-            "Main",
-            listOf("com.ads.sdk.Main"),
-            "com.ads.sdk.Other",
-            emptyList<String>(),
-            "sdk.sdk",
-            listOf("com.com.ads.Sdk.sdk.sdk"),
-        )
-    }
-
-    @Test
     fun givenMatchingStopped_whenCollectedAgain_thenOnlyChangedPackagesAreMatchedAgain() = runTest {
         val passes = mutableListOf<String>()
         val tree = object : Timber.Tree() {

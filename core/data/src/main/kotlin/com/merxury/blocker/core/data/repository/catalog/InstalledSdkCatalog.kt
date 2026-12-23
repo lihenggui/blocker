@@ -40,6 +40,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.CharacterCodingException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -141,7 +142,7 @@ internal class InstalledSdkCatalog internal constructor(
 
             try {
                 val expected = CatalogFile(CATALOG_SDKS, file.length(), latest.sdksSha256)
-                val index = decodeVerifiedUnlocked(file, expected, allowedRuleIds = null, currentCoroutineContext())
+                val index = decodeVerifiedUnlocked(file, expected, currentCoroutineContext(), SdkRuleIndex.Companion::decodeInstalled)
                 val isFresh = freshSequence == latest.sequence && freshManifestSha256 == latest.manifestSha256
                 SdkSnapshot(
                     index = index,
@@ -178,7 +179,7 @@ internal class InstalledSdkCatalog internal constructor(
         allowedRuleIds: Set<Long>?,
         context: CoroutineContext,
     ): SdkRuleIndex = mutex.withLock {
-        val index = decodeVerifiedUnlocked(file, expected, allowedRuleIds, context)
+        val index = decodeVerifiedUnlocked(file, expected, context) { SdkRuleIndex.decode(it, allowedRuleIds) }
         pendingRetainedBytes += index.estimatedRetainedBytes
         index
     }
@@ -258,8 +259,8 @@ internal class InstalledSdkCatalog internal constructor(
     private fun decodeVerifiedUnlocked(
         file: File,
         expected: CatalogFile,
-        allowedRuleIds: Set<Long>?,
         context: CoroutineContext,
+        decode: (InputStream) -> SdkRuleIndex,
     ): SdkRuleIndex {
         FileInputStream(file).use { stream ->
             verifyCatalog(stream.channel.size() == expected.size) {
@@ -280,7 +281,7 @@ internal class InstalledSdkCatalog internal constructor(
             verified.verify()
             stream.channel.position(0)
             val index = try {
-                SdkRuleIndex.decode(
+                decode(
                     object : FilterInputStream(stream) {
                         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                             context.ensureActive()
@@ -292,7 +293,6 @@ internal class InstalledSdkCatalog internal constructor(
                             return super.read()
                         }
                     },
-                    allowedRuleIds = allowedRuleIds,
                 )
             } catch (e: IllegalArgumentException) {
                 // Covers both SerializationException (subclass of IllegalArgumentException) and require() checks.

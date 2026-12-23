@@ -28,6 +28,7 @@ import com.merxury.blocker.core.model.sdk.SdkStartup
 import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.File
 
 class SdkRuleIndexTest {
     private val app = installedApp("sample.app").key
@@ -99,6 +100,29 @@ class SdkRuleIndexTest {
         assertThrows(IllegalArgumentException::class.java) {
             SdkRuleIndex(listOf(SdkRule(id = "rule-10", ruleId = 10, match = listOf(clause))), allowedRuleIds = setOf(1L))
         }
+    }
+
+    @Test
+    fun givenBundledCatalog_whenDecodedAsInstalled_thenItEqualsTheValidatedIndex() {
+        val catalog = File("src/main/assets/catalog/sdks.json")
+
+        val validated = catalog.inputStream().use { SdkRuleIndex.decode(it) }
+        val installed = catalog.inputStream().use(SdkRuleIndex.Companion::decodeInstalled)
+
+        assertThat(installed.rules).isEqualTo(validated.rules)
+        assertThat(installed.summaries).isEqualTo(validated.summaries)
+        assertThat(installed.methodOwners).isEqualTo(validated.methodOwners)
+        assertThat(installed.providerOwners).isEqualTo(validated.providerOwners)
+        assertThat(installed.exclusiveAutomaticProviders).isEqualTo(validated.exclusiveAutomaticProviders)
+        assertThat(installed.exclusiveComponentIds).isEqualTo(validated.exclusiveComponentIds)
+        assertThat(installed.knownComponentClasses).isEqualTo(validated.knownComponentClasses)
+    }
+
+    @Test
+    fun givenMalformedSignal_whenDecodingForInstall_thenItIsRejected() {
+        val payload = """{"sdks":[{"id":"sample.metrics","name":"Metrics","match":[{"allOf":["class:not a class"]}]}]}"""
+
+        assertThrows(IllegalArgumentException::class.java) { SdkRuleIndex.decode(payload.byteInputStream()) }
     }
 
     @Test
