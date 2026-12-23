@@ -19,6 +19,9 @@ package com.merxury.blocker.core.privileged
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
+import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.privileged.calls.DeleteIfwRuleFile
 import com.merxury.blocker.core.privileged.calls.ListIfwRuleFiles
 import com.merxury.blocker.core.privileged.calls.ReadIfwRuleFile
@@ -120,5 +123,23 @@ class ChannelIfwFileSystemTest {
 
         assertThat(fileSystem.deleteRules(PKG)).isFalse()
         assertThat(executor.runs.single()).isEqualTo(DeleteIfwRuleFile(PKG) to true)
+    }
+
+    @Test
+    fun givenRuleEditorWithDirectRootDeniedAndShizukuRootReady_whenRead_thenFallsBackToShizuku() = runTest {
+        val root = FakeTransport().apply { acquireResult = ChannelState.Unavailable(UnavailableReason.DENIED) }
+        val shizuku = FakeTransport().apply { acquireResult = ChannelState.Ready(PrivilegedIdentity.ROOT) }
+        val fallback = RootWithShizukuFallbackTransport(root, shizuku, backgroundScope)
+        val editorFs = ChannelIfwFileSystem(executor, fallback)
+
+        withIfwEditorAccess {
+            // Confirm it reaches Shizuku when traditional root is denied.
+            runCatching { editorFs.readRules(PKG) }
+        }
+
+        assertThat(root.acquireCount).isEqualTo(1)
+        assertThat(shizuku.acquireCount).isEqualTo(1)
+        assertThat(shizuku.sent).containsExactly(ReadIfwRuleFile(PKG))
+        assertThat(executor.runs).isEmpty()
     }
 }

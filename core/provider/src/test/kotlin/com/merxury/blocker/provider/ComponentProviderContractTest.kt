@@ -371,7 +371,9 @@ class ComponentProviderContractTest {
         val settingsLayers = mapOf(
             ControllerType.PM to setOf(PACKAGE_MANAGER),
             ControllerType.IFW to setOf(INTENT_FIREWALL),
+            ControllerType.IFW_SHIZUKU to setOf(INTENT_FIREWALL),
             ControllerType.IFW_PLUS_PM to setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
+            ControllerType.IFW_PLUS_PM_SHIZUKU to setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
             ControllerType.SHIZUKU to setOf(PACKAGE_MANAGER),
         )
         val service = status("A")

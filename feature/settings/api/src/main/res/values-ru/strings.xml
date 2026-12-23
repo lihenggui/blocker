@@ -49,7 +49,9 @@
     <string name="feature_settings_api_light">Светлая</string>
     <string name="feature_settings_api_dark">Темная</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager</string>
+    <string name="feature_settings_api_shizuku">Package Manager (Shizuku/Sui)</string>
     <string name="feature_settings_api_dynamic_color">Динамический цвет</string>
     <string name="feature_settings_api_report_bugs_or_submit_ideas">Сообщайте об ошибках или предлагайте идеи</string>
     <string name="feature_settings_api_designers_homepage">Домашняя страница дизайнера</string>

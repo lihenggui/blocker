@@ -86,6 +86,7 @@ class ActivePrivilegedChannelTest {
 
     @Test
     fun givenTransportChanges_whenChosen_thenEachChoiceConnectedQuietly() = scope.runTest {
+        root.quietAcquireResult = ChannelState.Ready(PrivilegedIdentity.ROOT)
         channel()
 
         preferences.setControllerType(ControllerType.SHIZUKU)
@@ -94,8 +95,21 @@ class ActivePrivilegedChannelTest {
 
         preferences.setControllerType(ControllerType.IFW)
         runCurrent()
-        assertThat(root.quietAcquireCount).isEqualTo(2)
+        assertThat(root.quietAcquireCount).isEqualTo(1)
         assertThat(root.acquireCount + shizuku.acquireCount).isEqualTo(0)
+    }
+
+    @Test
+    fun givenShizukuBasedTypeChanges_whenChosen_thenNoNewQuietConnect() = scope.runTest {
+        preferences.setControllerType(ControllerType.SHIZUKU)
+        channel()
+
+        preferences.setControllerType(ControllerType.IFW_SHIZUKU)
+        preferences.setControllerType(ControllerType.IFW_PLUS_PM_SHIZUKU)
+        runCurrent()
+
+        assertThat(shizuku.quietAcquireCount).isEqualTo(1)
+        assertThat(root.quietAcquireCount).isEqualTo(0)
     }
 
     @Test
@@ -201,14 +215,58 @@ class ActivePrivilegedChannelTest {
 
     @Test
     fun givenShizukuChosenButNotRunning_whenExecute_thenNoFallbackToRoot() = scope.runTest {
-        preferences.setControllerType(ControllerType.SHIZUKU)
-        root.connect()
-        shizuku.acquireResult = ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)
+        listOf(ControllerType.SHIZUKU, ControllerType.IFW_SHIZUKU, ControllerType.IFW_PLUS_PM_SHIZUKU).forEach { type ->
+            preferences.setControllerType(type)
+            val freshRoot = FakeTransport().apply { connect() }
+            val freshShizuku = FakeTransport().apply { acquireResult = ChannelState.Unavailable(UnavailableReason.NOT_RUNNING) }
+            val channel = ActivePrivilegedChannel(preferences.userData.map { it.controllerType }, freshRoot, freshShizuku, backgroundScope)
+
+            assertThat(channel.execute(CALL)).isEqualTo(CallResult.Failure(CallFailure.ChannelUnavailable))
+            assertThat(channel.state.value).isEqualTo(ChannelState.Unavailable(UnavailableReason.NOT_RUNNING))
+            assertThat(freshRoot.sent).isEmpty()
+        }
+    }
+
+    @Test
+    fun givenRootDeniedAndShizukuProvidesRoot_whenConnectAndExecute_thenFallsBackToShizuku() = scope.runTest {
+        listOf(ControllerType.IFW, ControllerType.PM, ControllerType.IFW_PLUS_PM).forEach { type ->
+            preferences.setControllerType(type)
+            val freshRoot = FakeTransport().apply { acquireResult = ChannelState.Unavailable(UnavailableReason.DENIED) }
+            val freshShizuku = FakeTransport().apply { acquireResult = ChannelState.Ready(PrivilegedIdentity.ROOT) }
+            val channel = ActivePrivilegedChannel(preferences.userData.map { it.controllerType }, freshRoot, freshShizuku, backgroundScope)
+
+            assertThat(channel.connect()).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+            assertThat(channel.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+            assertThat(channel.execute(CALL)).isEqualTo(CallResult.Success(Unit))
+            assertThat(freshShizuku.sent).containsExactly(CALL)
+            assertThat(freshRoot.sent).isEmpty()
+        }
+    }
+
+    @Test
+    fun givenRootDeniedAndShizukuOnlyProvidesShell_whenConnect_thenStaysDeniedWithoutFallback() = scope.runTest {
+        preferences.setControllerType(ControllerType.IFW)
+        root.acquireResult = ChannelState.Unavailable(UnavailableReason.DENIED)
+        shizuku.acquireResult = ChannelState.Ready(PrivilegedIdentity.SHELL)
         val channel = channel()
 
-        assertThat(channel.execute(CALL)).isEqualTo(CallResult.Failure(CallFailure.ChannelUnavailable))
-        assertThat(channel.state.value).isEqualTo(ChannelState.Unavailable(UnavailableReason.NOT_RUNNING))
-        assertThat(root.sent).isEmpty()
+        assertThat(channel.connect()).isEqualTo(ChannelState.Unavailable(UnavailableReason.DENIED))
+        assertThat(channel.state.value).isEqualTo(ChannelState.Unavailable(UnavailableReason.DENIED))
+        assertThat(channel.executeIfReady(CALL)).isEqualTo(CallResult.Failure(CallFailure.ChannelUnavailable))
+        assertThat(shizuku.sent).isEmpty()
+    }
+
+    @Test
+    fun givenRootNotRememberedAndShizukuGrantedAsRoot_whenExecuteIfReady_thenFallsBackQuietly() = scope.runTest {
+        preferences.setControllerType(ControllerType.IFW)
+        root.quietAcquireResult = ChannelState.Unavailable(UnavailableReason.DENIED)
+        shizuku.quietAcquireResult = ChannelState.Ready(PrivilegedIdentity.ROOT)
+        val channel = channel()
+
+        assertThat(channel.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(channel.executeIfReady(CALL)).isEqualTo(CallResult.Success(Unit))
+        assertThat(shizuku.sent).containsExactly(CALL)
+        assertThat(root.acquireCount + shizuku.acquireCount).isEqualTo(0)
     }
 
     @Test

@@ -66,7 +66,7 @@ private val ATTACH_TIMEOUT = 15.seconds
 // Bump when AIDL or serialized class names change. Wake requests and replies carry class names,
 // so moving wake parcelables between packages affects compatibility with an older service.
 // This is defensive because the service is non-daemon and an APK update kills the app process.
-private const val SERVICE_VERSION = 2
+private const val SERVICE_VERSION = 3
 
 // A service is a full app_process: after a background collection it held about 160 MB of PSS.
 // Short, because a process left in the background is cached and soon frozen, and a frozen
@@ -161,6 +161,91 @@ internal class ShizukuUserService(
     private var idleJob: Job? = null
 
     /**
+     * Checks whether `su` inside [ShizukuPrivilegedService] can elevate to uid 0 (root), as on
+     * Android `userdebug` builds where shell (uid 2000) is allowed to run `su`. Returns false on
+     * Shizuku before 13 or if the service cannot attach.
+     */
+    suspend fun canElevateToRoot(): Boolean {
+        if (connector.serverVersion() < MIN_SHIZUKU_VERSION) return false
+        return try {
+            withAttachedService { current ->
+                try {
+                    current.service.checkSuRoot()
+                } catch (e: DeadObjectException) {
+                    forgetIf { it === current }
+                    Timber.w(e, "The Shizuku user service died while probing su root")
+                    false
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Cannot probe su root through the Shizuku user service")
+            false
+        }
+    }
+
+    /**
+     * Runs [call] in the `su`-elevated uid 0 helper managed by [ShizukuPrivilegedService].
+     * Retries once if the helper process dies mid-call and [PrivilegedCall.retryable] is true;
+     * non-retryable calls fail with [PrivilegedProcessUnavailableException], matching
+     * `RootTransport`.
+     */
+    suspend fun <R> runAsSuRoot(call: PrivilegedCall<R>): CallResult<R> {
+        val version = connector.serverVersion()
+        if (version < MIN_SHIZUKU_VERSION) {
+            return CallResult.Failure(
+                CallFailure.NotPermitted("Shizuku $version cannot run $call; $MIN_SHIZUKU_VERSION or later can"),
+            )
+        }
+        return try {
+            runAsSuRootOnce(call)
+        } catch (e: SuRootProcessLostException) {
+            if (!call.retryable) {
+                throw PrivilegedProcessUnavailableException("The su root helper went away while running $call", e)
+            }
+            Timber.w(e, "The su root helper went away; sending $call again on a new one")
+            try {
+                runAsSuRootOnce(call)
+            } catch (retryError: SuRootProcessLostException) {
+                throw PrivilegedProcessUnavailableException("The su root helper is unavailable", retryError)
+            }
+        }
+    }
+
+    private suspend fun <R> runAsSuRootOnce(call: PrivilegedCall<R>): CallResult<R> = withAttachedService { current ->
+        val reply = CallBytes.request(marshallCall(call)).use { request ->
+            try {
+                current.service.runAsSuRoot(request)
+            } catch (e: DeadObjectException) {
+                forgetIf { it === current }
+                throw SuRootProcessLostException("The Shizuku user service died while running $call", e)
+            } catch (e: IllegalStateException) {
+                if (e.message?.startsWith(SU_ROOT_UNAVAILABLE_PREFIX) == true) {
+                    throw SuRootProcessLostException(e.message.orEmpty(), e)
+                }
+                throw e
+            }
+        }
+        decodeOutcome(call, reply.read())
+    }
+
+    private suspend inline fun <T> withAttachedService(block: (Attached) -> T): T {
+        synchronized(serviceLock) {
+            inFlight++
+            idleJob?.cancel()
+        }
+        try {
+            return block(attach())
+        } finally {
+            synchronized(serviceLock) {
+                inFlight--
+                if (inFlight == 0 && pending == null) scheduleIdleStop()
+            }
+        }
+    }
+
+    /**
      * Runs [call] in the service and returns its outcome. Blocks while the call runs, so call it
      * off the main thread. Fails with [CallFailure.NotPermitted] on a Shizuku too old to say who
      * may use the service, without starting it.
@@ -175,12 +260,7 @@ internal class ShizukuUserService(
                 CallFailure.NotPermitted("Shizuku $version cannot run $call; $MIN_SHIZUKU_VERSION or later can"),
             )
         }
-        synchronized(serviceLock) {
-            inFlight++
-            idleJob?.cancel()
-        }
-        try {
-            val current = attach()
+        return withAttachedService { current ->
             // Closing this side's copy of a piped request when the call ends stops its writer even
             // when the service never read it.
             val reply = CallBytes.request(marshallCall(call)).use { request ->
@@ -191,12 +271,7 @@ internal class ShizukuUserService(
                     throw PrivilegedProcessUnavailableException("The Shizuku user service died while running $call", e)
                 }
             }
-            return decodeOutcome(call, reply.read())
-        } finally {
-            synchronized(serviceLock) {
-                inFlight--
-                if (inFlight == 0 && pending == null) scheduleIdleStop()
-            }
+            decodeOutcome(call, reply.read())
         }
     }
 
@@ -349,4 +424,6 @@ internal class ShizukuUserService(
             Timber.d("Cannot unbind the Shizuku user service (stop=$stop): ${e.message}")
         }
     }
+
+    private class SuRootProcessLostException(message: String, cause: Throwable? = null) : Exception(message, cause)
 }

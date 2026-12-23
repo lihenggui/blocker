@@ -33,7 +33,9 @@
     <string name="feature_settings_api_project_homepage">Proje ana sayfası</string>
     <string name="feature_settings_api_rule_repository">Kural deposu</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager</string>
+    <string name="feature_settings_api_shizuku">Package Manager (Shizuku/Sui)</string>
     <string name="feature_settings_api_telegram_group">Telegram grubu</string>
     <string name="feature_settings_api_export_error_log">Hata günlüğünü dışa aktar</string>
     <string name="feature_settings_api_dynamic_color">Dinamik Renk</string>
