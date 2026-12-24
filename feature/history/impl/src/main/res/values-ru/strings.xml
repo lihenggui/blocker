@@ -31,7 +31,7 @@
     <string name="feature_history_impl_load_failed">Не удалось загрузить историю операций.</string>
     <string name="feature_history_impl_entries_failed">Не удалось загрузить изменения компонентов.</string>
     <string name="feature_history_impl_empty_title">Операций пока нет</string>
-    <string name="feature_history_impl_empty_body">После включения или блокировки компонентов здесь можно просмотреть и отменить изменения.</string>
+    <string name="feature_history_impl_empty_body">Включайте или блокируйте компоненты — история изменений появится на этом экране, и любое действие можно будет отменить.</string>
     <string name="feature_history_impl_provider_headline">Из приложения %s</string>
     <string name="feature_history_impl_source_import">Импорт</string>
     <string name="feature_history_impl_undoing">Выполняется отмена</string>
@@ -94,10 +94,10 @@
         <item quantity="other">Отменить %d операции?</item>
     </plurals>
     <plurals name="feature_history_impl_confirm_body">
-        <item quantity="one">Эта операция и %d следующая будут отменены.</item>
-        <item quantity="few">Эта операция и %d следующие будут отменены.</item>
-        <item quantity="many">Эта операция и %d следующих будут отменены.</item>
-        <item quantity="other">Эта операция и %d следующей будут отменены.</item>
+        <item quantity="one">Будет отменена выбранная операция и %d последующая.</item>
+        <item quantity="few">Будет отменена выбранная операция и %d последующие.</item>
+        <item quantity="many">Будет отменена выбранная операция и %d последующих.</item>
+        <item quantity="other">Будет отменена выбранная операция и %d последующей.</item>
     </plurals>
     <plurals name="feature_history_impl_restored">
         <item quantity="one">Восстановлен %d компонент</item>

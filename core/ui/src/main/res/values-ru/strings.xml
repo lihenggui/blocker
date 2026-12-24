@@ -94,7 +94,7 @@
     <string name="core_ui_profile_work">Рабочий</string>
     <string name="core_ui_profile_user">Пользователь %1$d</string>
     <string name="core_ui_profile_not_running">Не запущен</string>
-    <string name="core_ui_uninstall_for_profile_confirm">Удалить это приложение из профиля «%1$s»? У других пользователей и профилей, где оно установлено, оно останется. Приложение полностью удаляется с устройства, когда не остается ни у одного пользователя.</string>
+    <string name="core_ui_uninstall_for_profile_confirm">Удалить приложение из профиля «%1$s»? В других профилях оно сохранится и полностью исчезнет с устройства, только когда будет удалено у всех пользователей.</string>
     <string name="core_ui_enable_app_failed">Не удалось разморозить %1$s</string>
     <string name="core_ui_disable_app_failed">Не удалось заморозить %1$s</string>
     <string name="core_ui_force_stop_app_failed">Не удалось принудительно остановить %1$s</string>
@@ -110,18 +110,18 @@
     <string name="core_ui_enable_component_failed">Не удалось включить %1$s</string>
     <string name="core_ui_grant_failed">У Blocker по-прежнему нет доступа root или Shizuku.</string>
     <string name="core_ui_do_you_want_to_clear_data_of_this_app">Очистить данные этого приложения?</string>
-    <string name="core_ui_component_partly_changed">Изменение компонента %1$s применено лишь частично.</string>
+    <string name="core_ui_component_partly_changed">Изменение %1$s применено частично.</string>
     <plurals name="core_ui_batch_partly_changed">
-        <item quantity="one">Операция завершена. %1$d компонент изменен лишь частично.</item>
-        <item quantity="few">Операция завершена. %1$d компонента изменены лишь частично.</item>
-        <item quantity="many">Операция завершена. %1$d компонентов изменены лишь частично.</item>
-        <item quantity="other">Операция завершена. %1$d компонента изменено лишь частично.</item>
+        <item quantity="one">Готово. %1$d компонент изменен частично.</item>
+        <item quantity="few">Готово. %1$d компонента изменены частично.</item>
+        <item quantity="many">Готово. %1$d компонентов изменены частично.</item>
+        <item quantity="other">Готово. %1$d компонента изменено частично.</item>
     </plurals>
     <plurals name="core_ui_batch_partly_changed_with_failures">
-        <item quantity="one">Операция завершена. %1$d компонент изменен лишь частично, а для других (%2$d) изменения не удалось применить.</item>
-        <item quantity="few">Операция завершена. %1$d компонента изменены лишь частично, а для других (%2$d) изменения не удалось применить.</item>
-        <item quantity="many">Операция завершена. %1$d компонентов изменены лишь частично, а для других (%2$d) изменения не удалось применить.</item>
-        <item quantity="other">Операция завершена. %1$d компонента изменено лишь частично, а для других (%2$d) изменения не удалось применить.</item>
+        <item quantity="one">Готово. %1$d компонент изменен частично, не изменено: %2$d.</item>
+        <item quantity="few">Готово. %1$d компонента изменены частично, не изменено: %2$d.</item>
+        <item quantity="many">Готово. %1$d компонентов изменены частично, не изменено: %2$d.</item>
+        <item quantity="other">Готово. %1$d компонента изменено частично, не изменено: %2$d.</item>
     </plurals>
     <string name="core_ui_reason_shizuku_shell">Shizuku работает с разрешениями ADB. Запустите Shizuku с правами root и повторите попытку.</string>
     <string name="core_ui_firewall_self_block_refused">Blocker не может блокировать собственные компоненты через IFW, поскольку правила IFW действуют для всех пользователей, в том числе для используемого экземпляра Blocker.</string>
@@ -136,8 +136,8 @@
     <string name="core_ui_sdk_hook_install_message">Для блокировки инициализации SDK требуется Blocker Extension Pack, включенный в Vector или LSPosed. Без него можно раскрывать SDK и блокировать их компоненты вручную.</string>
     <string name="core_ui_sdk_hook_download">Скачать</string>
     <string name="core_ui_sdk_hook_bridge_unavailable_title">Не удалось подключиться к Blocker Extension Pack</string>
-    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack установлен, но Blocker не удалось подключиться к нему. Откройте сведения о приложении и проверьте, разрешены ли автозапуск, связанный запуск и работа в фоне (и не заморожено ли оно и не отключено). Если проблема сохраняется, обновите или переустановите расширение и повторите попытку.</string>
-    <string name="core_ui_sdk_hook_open_app_info">Открыть о приложении</string>
+    <string name="core_ui_sdk_hook_bridge_unavailable_message">Blocker Extension Pack установлен, но Blocker не удалось подключиться к нему. Откройте сведения о приложении и проверьте, разрешены ли автозапуск, связанный запуск и работа в фоне, и не заморожено ли расширение. Если проблема сохраняется, обновите или переустановите расширение и повторите попытку.</string>
+    <string name="core_ui_sdk_hook_open_app_info">Сведения о приложении</string>
     <string name="core_ui_sdk_hook_not_active_title">Blocker Extension Pack не активен</string>
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack не активен. Чтобы блокировать инициализацию SDK, включите его в Vector или LSPosed, выберите %1$s и повторите попытку.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Приложение не в области действия</string>
@@ -159,4 +159,22 @@
     <string name="core_ui_sdk_hook_allow_init">Разрешить инициализацию</string>
     <string name="core_ui_sdk_components_section">Компоненты (%1$d)</string>
     <string name="core_ui_sdk_hook_switch_desc">Разрешить инициализацию %1$s</string>
+    <string name="core_ui_sdk_category_all">Все</string>
+    <string name="core_ui_sdk_category_advertising">Реклама</string>
+    <string name="core_ui_sdk_category_analytics">Аналитика</string>
+    <string name="core_ui_sdk_category_push">Push-уведомления</string>
+    <string name="core_ui_sdk_category_crash">Отчеты о сбоях</string>
+    <string name="core_ui_sdk_category_location">Геолокация</string>
+    <string name="core_ui_sdk_category_privacy">Приватность и защита от мошенничества</string>
+    <string name="core_ui_sdk_capability_ad_serving">Показ рекламы</string>
+    <string name="core_ui_sdk_capability_ad_mediation">Медиация рекламы</string>
+    <string name="core_ui_sdk_capability_ad_measurement">Оценка рекламы</string>
+    <string name="core_ui_sdk_capability_behavior_analytics">Аналитика поведения</string>
+    <string name="core_ui_sdk_capability_attribution">Источники установок</string>
+    <string name="core_ui_sdk_capability_session_replay">Запись сеансов</string>
+    <string name="core_ui_sdk_capability_device_fingerprinting">Отпечаток устройства</string>
+    <string name="core_ui_sdk_capability_audience_profiling">Профилирование пользователей</string>
+    <string name="core_ui_sdk_capability_push_messaging">Push-уведомления</string>
+    <string name="core_ui_sdk_capability_crash_reporting">Отчеты о сбоях</string>
+    <string name="core_ui_sdk_capability_geofencing_proximity">Геозоны и окружение</string>
 </resources>

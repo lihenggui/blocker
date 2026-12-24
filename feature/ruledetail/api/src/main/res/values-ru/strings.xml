@@ -34,4 +34,9 @@
     <string name="feature_ruledetail_api_technical_info">Технические сведения</string>
     <string name="feature_ruledetail_api_sdk_hook_restart_app_required">Перезапустите %1$s, чтобы изменения вступили в силу</string>
     <string name="feature_ruledetail_api_sdk_hook_unsupported_for_app">Контроль инициализации недоступен для этого приложения</string>
+    <string name="feature_ruledetail_api_category">Категория</string>
+    <string name="feature_ruledetail_api_capabilities">Подтвержденные функции</string>
+    <string name="feature_ruledetail_api_init_control">Контроль инициализации</string>
+    <string name="feature_ruledetail_api_init_control_supported">Поддерживается с Blocker Extension Pack</string>
+    <string name="feature_ruledetail_api_website">Сайт</string>
 </resources>
