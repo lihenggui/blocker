@@ -17,10 +17,10 @@
     <string name="feature_generalrule_api_sdk_trackers">SDK/Трекеры</string>
     <string name="feature_generalrule_api_block_all_matched">Заблокировать все совпадения</string>
     <string name="feature_generalrule_api_enable_all_matched">Включить все совпадения</string>
-    <string name="feature_generalrule_api_block_all_confirmation">Это заблокирует все компоненты, совпадающие с правилами SDK/трекеров, во всех приложениях. Продолжить?</string>
-    <string name="feature_generalrule_api_enable_all_confirmation">Это повторно включит все компоненты, совпадающие с правилами SDK/трекеров, во всех приложениях. Продолжить?</string>
-    <string name="feature_generalrule_api_block_all_in_category">Заблокировать всё в «%1$s»</string>
-    <string name="feature_generalrule_api_enable_all_in_category">Включить всё в «%1$s»</string>
-    <string name="feature_generalrule_api_block_all_in_category_confirmation">Это отключит все компоненты, соответствующие правилам «%1$s», во всех приложениях. Продолжить?</string>
-    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Это снова включит все компоненты, соответствующие правилам «%1$s», во всех приложениях. Продолжить?</string>
+    <string name="feature_generalrule_api_block_all_confirmation">Во всех приложениях будут заблокированы все компоненты по правилам SDK/трекеров. Продолжить?</string>
+    <string name="feature_generalrule_api_enable_all_confirmation">Во всех приложениях будут снова включены все компоненты по правилам SDK/трекеров. Продолжить?</string>
+    <string name="feature_generalrule_api_block_all_in_category">Заблокировать все в «%1$s»</string>
+    <string name="feature_generalrule_api_enable_all_in_category">Включить все в «%1$s»</string>
+    <string name="feature_generalrule_api_block_all_in_category_confirmation">Во всех приложениях будут заблокированы все компоненты по правилам «%1$s». Продолжить?</string>
+    <string name="feature_generalrule_api_enable_all_in_category_confirmation">Во всех приложениях будут снова включены все компоненты по правилам «%1$s». Продолжить?</string>
 </resources>

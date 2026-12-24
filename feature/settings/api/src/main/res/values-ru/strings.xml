@@ -71,9 +71,9 @@
     <string name="feature_settings_api_pm_rules">PM</string>
     <string name="feature_settings_api_reset_pm">Восстановить изменения PM</string>
     <string name="feature_settings_api_operation_history">История операций</string>
-    <string name="feature_settings_api_reset_pm_summary">Вернуть к состоянию по умолчанию компоненты, которые Blocker отключил через PM</string>
+    <string name="feature_settings_api_reset_pm_summary">Вернуть к состоянию по умолчанию компоненты, которые Blocker заблокировал через PM</string>
     <string name="feature_settings_api_reset_pm_dialog_title">Восстановить изменения PM?</string>
-    <string name="feature_settings_api_reset_pm_dialog_message">Вернуть все компоненты, отключенные Blocker через PM, к состоянию по умолчанию. Правила IFW не затрагиваются. Продолжить?</string>
+    <string name="feature_settings_api_reset_pm_dialog_message">Вернуть все компоненты, заблокированные Blocker через PM, к состоянию по умолчанию. Правила IFW не затрагиваются. Продолжить?</string>
     <string name="feature_settings_api_confirm_user_export">Экспортировать правила для %1$s?</string>
     <string name="feature_settings_api_confirm_user_import">Импортировать правила для %1$s?</string>
     <string name="feature_settings_api_confirm_user_reset_pm">Восстановить изменения PM для %1$s?</string>
