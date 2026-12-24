@@ -17,4 +17,36 @@
 <resources>
     <string name="sync_work_notification_channel_name">Синхронизация</string>
     <string name="sync_work_notification_channel_description">Фоновая синхронизация Blocker</string>
+    <string name="sync_work_auto_block_channel_name">Правила автоблокировки</string>
+    <string name="sync_work_auto_block_channel_description">Уведомления о применении правил автоблокировки</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="one">Заблокирован %2$d компонент в %1$s</item>
+        <item quantity="few">Заблокировано %2$d компонента в %1$s</item>
+        <item quantity="many">Заблокировано %2$d компонентов в %1$s</item>
+        <item quantity="other">Заблокировано %2$d компонента в %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="one">Заблокирована %2$d инициализация SDK в %1$s</item>
+        <item quantity="few">Заблокировано %2$d инициализации SDK в %1$s</item>
+        <item quantity="many">Заблокировано %2$d инициализаций SDK в %1$s</item>
+        <item quantity="other">Заблокировано %2$d инициализации SDK в %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="one">%1$d компонент</item>
+        <item quantity="few">%1$d компонента</item>
+        <item quantity="many">%1$d компонентов</item>
+        <item quantity="other">%1$d компонента</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="one">%1$d инициализация SDK</item>
+        <item quantity="few">%1$d инициализации SDK</item>
+        <item quantity="many">%1$d инициализаций SDK</item>
+        <item quantity="other">%1$d инициализации SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Заблокировано %2$s и %3$s в %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Совпадения: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Добавьте это приложение в область действия Blocker Extension Pack, чтобы блокировать инициализацию SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Отменить</string>
+    <string name="sync_work_auto_block_undone_title">Изменения для %1$s отменены</string>
+    <string name="sync_work_auto_block_undo_failed_title">Не удалось отменить изменения для %1$s</string>
 </resources>

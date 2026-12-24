@@ -66,4 +66,90 @@
     <string name="feature_settings_api_confirm_user_mat_import">Importer les règles MyAndroidTools pour %1$s ?</string>
     <string name="feature_settings_api_choose_rule_backup">Sélectionner une sauvegarde de règles à importer dans %1$s</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nUtilisateur : %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Règles de blocage automatique</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Désactivé</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="one">Activé · %1$d règle</item>
+        <item quantity="many">Activé · %1$d règles</item>
+        <item quantity="other">Activé · %1$d règles</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="one">En pause · %1$d règle</item>
+        <item quantity="many">En pause · %1$d règles</item>
+        <item quantity="other">En pause · %1$d règles</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Activé · Aucune règle</string>
+    <string name="feature_settings_api_auto_rule_master_title">Blocage automatique</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Bloque les SDK sélectionnés dans les applications nouvellement installées et lorsqu’une mise à jour les ajoute</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">En pause. Vos règles sélectionnées sont conservées</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Le blocage automatique est en pause. Les modifications ci-dessous s’appliqueront dès la reprise.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">Rechercher des SDK</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Sélectionnés (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">%1$d affichés · %2$d sélectionnés</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Sélectionner les règles sûres</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Désélectionner la vue actuelle</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Appliquer aux applications installées</string>
+    <string name="feature_settings_api_auto_rule_export">Exporter les règles</string>
+    <string name="feature_settings_api_auto_rule_import">Importer des règles</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Composants</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Init.</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Init. · Extension</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Prudence</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="one">%1$d composant</item>
+        <item quantity="many">%1$d composants</item>
+        <item quantity="other">%1$d composants</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">Aucune règle sélectionnée. Choisissez une catégorie pour en ajouter.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">Aucun SDK correspondant.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">Bloquer automatiquement %1$s ?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Bloquer ce SDK peut perturber certaines fonctionnalités. S’il est activé, il sera bloqué automatiquement dans les applications nouvellement installées et dans celles qui l’ajoutent lors d’une mise à jour.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Activer quand même</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Appliquer aux applications installées ?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="one">Appliquer %1$d règle sélectionnée aux applications utilisateur installées dans ce profil. Les applications système et les adaptateurs de synchronisation sont ignorés.</item>
+        <item quantity="many">Appliquer %1$d règles sélectionnées aux applications utilisateur installées dans ce profil. Les applications système et les adaptateurs de synchronisation sont ignorés.</item>
+        <item quantity="other">Appliquer %1$d règles sélectionnées aux applications utilisateur installées dans ce profil. Les applications système et les adaptateurs de synchronisation sont ignorés.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Appliquer</string>
+    <string name="feature_settings_api_auto_rule_applying">Application des règles (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Sélectionnez d’abord au moins une règle</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="one">%1$d application</item>
+        <item quantity="many">%1$d applications</item>
+        <item quantity="other">%1$d applications</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="one">%1$d initialisation de SDK</item>
+        <item quantity="many">%1$d initialisations de SDK</item>
+        <item quantity="other">%1$d initialisations de SDK</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">%2$s bloqués dans %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">%2$s et %3$s bloqués dans %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">%2$s bloqués dans %1$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="one">%1$d application hors périmètre d’Extension Pack</item>
+        <item quantity="many">%1$d applications hors périmètre d’Extension Pack</item>
+        <item quantity="other">%1$d applications hors périmètre d’Extension Pack</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">Aucune modification nécessaire</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="one">%1$d application en échec</item>
+        <item quantity="many">%1$d applications en échec</item>
+        <item quantity="other">%1$d applications en échec</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Impossible d’appliquer les règles. Vérifiez l’accès root ou Shizuku et réessayez.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Impossible de charger les applications installées. Réessayez.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Règles exportées</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Impossible d’exporter les règles</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="one">%1$d règle importée</item>
+        <item quantity="many">%1$d règles importées</item>
+        <item quantity="other">%1$d règles importées</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Impossible de lire le fichier de règles</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Blocker Extension Pack requis</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">Le blocage de l’initialisation des SDK nécessite Blocker Extension Pack activé dans Vector ou LSPosed. Le blocage des composants fonctionne toujours sans lui.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack est installé, mais n’est pas actif dans Vector ou LSPosed. Activez-le puis appuyez sur Revérifier.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Revérifier</string>
 </resources>

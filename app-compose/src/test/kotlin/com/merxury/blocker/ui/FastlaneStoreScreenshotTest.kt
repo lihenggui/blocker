@@ -343,26 +343,27 @@ class FastlaneStoreScreenshotTest {
 
     private fun seed(chinese: Boolean) {
         Locale.setDefault(if (chinese) Locale.SIMPLIFIED_CHINESE else Locale.US)
-        val today = LocalDate.now(FastlaneStoreFixtures.displayZone)
+        val historyToday = LocalDate.now(FastlaneStoreFixtures.displayZone)
+        val wakeToday = LocalDate.now()
         deviceUsers.sendUsers(FastlaneStoreFixtures.deviceUsers())
         installedApps.sendApps(FastlaneStoreFixtures.apps(chinese))
         componentStatus.sendComponents(UserId.SYSTEM, FastlaneStoreFixtures.components())
         generalRules.sendRules(FastlaneStoreFixtures.rules(chinese))
         componentDetails.sendDetails(FastlaneStoreFixtures.componentDetails(chinese))
-        val (operations, entries) = FastlaneStoreFixtures.history(today)
+        val (operations, entries) = FastlaneStoreFixtures.history(historyToday)
         operationHistory.operations.value = operations
         operationHistory.entries.clear()
         operationHistory.entries.putAll(entries)
-        val (findings, verdicts) = FastlaneStoreFixtures.wakeDetection(today)
+        val (findings, verdicts) = FastlaneStoreFixtures.wakeDetection(wakeToday)
         runBlocking {
             userData.setControllerType(ControllerType.IFW)
             userData.setShowServiceInfo(true)
             wakeRepository.saveDetection(
-                from = today.toEpochDay(),
-                through = today.toEpochDay(),
+                from = wakeToday.toEpochDay(),
+                through = wakeToday.toEpochDay(),
                 findings = findings,
                 verdicts = verdicts,
-                firstKeptDay = today.minusDays(6).toEpochDay(),
+                firstKeptDay = wakeToday.minusDays(6).toEpochDay(),
             )
         }
     }

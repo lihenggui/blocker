@@ -22,6 +22,7 @@ import com.merxury.blocker.core.navigation.Navigator
 import com.merxury.blocker.core.ui.LocalSnackbarHostState
 import com.merxury.blocker.feature.impl.settings.SettingsScreen
 import com.merxury.blocker.feature.settings.api.navigation.SettingsNavKey
+import com.merxury.blocker.feature.settings.api.navigation.navigateToAutoRule
 
 fun EntryProviderScope<NavKey>.settingsEntry(navigator: Navigator, navigateToHistory: () -> Unit) {
     entry<SettingsNavKey> {
@@ -30,6 +31,7 @@ fun EntryProviderScope<NavKey>.settingsEntry(navigator: Navigator, navigateToHis
             onNavigationClick = { navigator.goBack() },
             snackbarHostState = snackbarHostState,
             onHistoryClick = navigateToHistory,
+            onAutoRuleClick = navigator::navigateToAutoRule,
         )
     }
 }

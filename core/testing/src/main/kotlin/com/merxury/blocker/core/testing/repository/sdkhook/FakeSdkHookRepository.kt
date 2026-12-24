@@ -45,6 +45,10 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
 
     override fun observeAllAppStates(): Flow<Map<AppKey, SdkHookAppState>> = allStates
 
+    override suspend fun probeExtensionStatus(): SdkHookExtensionStatus = defaultStatus
+
+    override suspend fun getBlockedSdkIds(app: AppKey): Set<String> = states[app]?.value?.blockedSdkIds.orEmpty()
+
     override suspend fun refreshAndReconcile(
         app: InstalledApp,
         scan: SdkCodeResult.Scanned?,

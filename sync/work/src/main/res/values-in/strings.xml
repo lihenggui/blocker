@@ -2,4 +2,24 @@
 <resources>
     <string name="sync_work_notification_channel_name">Sinkron</string>
     <string name="sync_work_notification_channel_description">Sinkronisasi Blocker</string>
+    <string name="sync_work_auto_block_channel_name">Aturan blokir otomatis</string>
+    <string name="sync_work_auto_block_channel_description">Notifikasi saat aturan blokir otomatis diterapkan</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="other">Memblokir %2$d komponen di %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="other">Memblokir %2$d inisialisasi SDK di %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="other">%1$d komponen</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="other">%1$d inisialisasi SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Memblokir %2$s dan %3$s di %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Cocok: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Tambahkan aplikasi ini ke cakupan Blocker Extension Pack untuk memblokir inisialisasi SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Urungkan</string>
+    <string name="sync_work_auto_block_undone_title">Perubahan untuk %1$s diurungkan</string>
+    <string name="sync_work_auto_block_undo_failed_title">Tidak dapat mengurungkan perubahan untuk %1$s</string>
 </resources>

@@ -28,6 +28,10 @@
         <exclude domain="database" path="operation_history-shm" />
         <exclude domain="database" path="operation_history-wal" />
         <exclude domain="database" path="operation_history-journal" />
+        <exclude domain="database" path="auto_rule" />
+        <exclude domain="database" path="auto_rule-shm" />
+        <exclude domain="database" path="auto_rule-wal" />
+        <exclude domain="database" path="auto_rule-journal" />
         <exclude domain="sharedpref" path="wake_protection.xml" />
         <exclude domain="sharedpref" path="wake_stats_owner.xml" />
         <exclude domain="sharedpref" path="wake_reviewed_sdk.xml" />
@@ -61,6 +65,10 @@
         <exclude domain="database" path="operation_history-shm" />
         <exclude domain="database" path="operation_history-wal" />
         <exclude domain="database" path="operation_history-journal" />
+        <exclude domain="database" path="auto_rule" />
+        <exclude domain="database" path="auto_rule-shm" />
+        <exclude domain="database" path="auto_rule-wal" />
+        <exclude domain="database" path="auto_rule-journal" />
         <exclude domain="sharedpref" path="wake_protection.xml" />
         <exclude domain="sharedpref" path="wake_stats_owner.xml" />
         <exclude domain="sharedpref" path="wake_reviewed_sdk.xml" />

@@ -79,6 +79,8 @@ class LocalUserDataRepository @Inject constructor(
     override suspend fun setLibDisplayLanguage(language: String) = blockerPreferenceDataSource.setLibDisplayLanguage(language)
 
     override suspend fun getLibDisplayLanguage(): String = resolveLibDisplayLanguage(userData.first().libDisplayLanguage)
+
+    override suspend fun setAutoBlockEnabled(enabled: Boolean) = blockerPreferenceDataSource.setAutoBlockEnabled(enabled)
 }
 
 internal fun resolveLibDisplayLanguage(setting: String): String {

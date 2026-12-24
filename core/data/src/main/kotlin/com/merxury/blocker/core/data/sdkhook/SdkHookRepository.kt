@@ -78,6 +78,12 @@ interface SdkHookRepository {
 
     fun observeAllAppStates(): Flow<Map<AppKey, SdkHookAppState>>
 
+    /** Probes whether the Extension Pack is installed and active without targeting a specific app. */
+    suspend fun probeExtensionStatus(): SdkHookExtensionStatus = SdkHookExtensionStatus.Unknown
+
+    /** Returns the SDK IDs currently marked as blocked for [app] in local intent storage. */
+    suspend fun getBlockedSdkIds(app: AppKey): Set<String> = emptySet()
+
     suspend fun refreshAndReconcile(
         app: InstalledApp,
         scan: SdkCodeResult.Scanned?,
@@ -184,6 +190,22 @@ internal class LocalSdkHookRepository internal constructor(
                     pendingSdkIds = rt?.pendingSdkIds.orEmpty(),
                 )
             }
+        }
+    }
+
+    override suspend fun probeExtensionStatus(): SdkHookExtensionStatus {
+        val reply = extensionClient.getStatus(EXTENSION_PROBE_PACKAGE)
+        recordReplyCapabilities(reply)
+        return reply.status
+    }
+
+    override suspend fun getBlockedSdkIds(app: AppKey): Set<String> {
+        if (app.userId != ownUserIdProvider()) return emptySet()
+        return try {
+            preferences.getIntent(app)?.blockedSdkIds.orEmpty()
+        } catch (e: IOException) {
+            Timber.w(e, "Cannot read stored SDK hook intent for %s", app)
+            emptySet()
         }
     }
 
@@ -764,6 +786,7 @@ internal class LocalSdkHookRepository internal constructor(
 
     private companion object {
         const val OBSERVE_RETRY_DELAY_MS = 2_000L
+        const val EXTENSION_PROBE_PACKAGE = SdkHookContract.BLOCKER_PACKAGE_RELEASE
     }
 }
 

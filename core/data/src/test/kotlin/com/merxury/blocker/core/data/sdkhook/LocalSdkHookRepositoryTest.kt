@@ -43,6 +43,7 @@ import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
 import com.merxury.blocker.core.sdkhook.contract.encodePackageHookPolicy
+import com.merxury.blocker.core.sdkhook.contract.isValidPackageName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -86,6 +87,15 @@ class LocalSdkHookRepositoryTest {
             liveInstallLookup = { liveInstall },
             ownUserIdProvider = { UserId.SYSTEM },
         )
+    }
+
+    @Test
+    fun givenReadyExtension_whenProbingExtensionStatus_thenSendsValidPackageName() = runTest {
+        val status = repository.probeExtensionStatus()
+
+        assertThat(status).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(client.statusCalls).hasSize(1)
+        assertThat(isValidPackageName(client.statusCalls.single())).isTrue()
     }
 
     @Test

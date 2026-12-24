@@ -16,6 +16,8 @@
 
 package com.merxury.blocker.core.database
 
+import com.merxury.blocker.core.database.autorule.AutoRuleDao
+import com.merxury.blocker.core.database.autorule.AutoRuleDatabase
 import com.merxury.blocker.core.database.cache.ActivityManifestDao
 import com.merxury.blocker.core.database.cache.ComponentCacheDao
 import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
@@ -47,4 +49,7 @@ internal object DaosModule {
 
     @Provides
     fun provideOperationHistoryDao(database: OperationHistoryDatabase): OperationHistoryDao = database.operationHistoryDao()
+
+    @Provides
+    fun provideAutoRuleDao(database: AutoRuleDatabase): AutoRuleDao = database.autoRuleDao()
 }
