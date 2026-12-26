@@ -106,6 +106,20 @@ class LocalSdkHookRepositoryTest {
     }
 
     @Test
+    fun givenAppOutOfScope_whenRequestingScope_thenPublishesAnswerAndSkipsOtherProfiles() = runTest {
+        client.nextStatus = SdkHookExtensionStatus.OutOfScope
+        assertThat(repository.requestScope(ownerApp.key)).isEqualTo(SdkHookExtensionStatus.OutOfScope)
+        assertThat(repository.observeAppState(ownerApp.key).first().status).isEqualTo(SdkHookExtensionStatus.OutOfScope)
+
+        client.nextStatus = SdkHookExtensionStatus.Ready
+        assertThat(repository.requestScope(ownerApp.key)).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(repository.observeAppState(ownerApp.key).first().status).isEqualTo(SdkHookExtensionStatus.Ready)
+
+        assertThat(repository.requestScope(workApp.key)).isEqualTo(SdkHookExtensionStatus.UnsupportedProfile)
+        assertThat(client.scopeRequests).containsExactly("com.example.target", "com.example.target")
+    }
+
+    @Test
     fun givenStaleOrMismatchedScan_whenToggling_thenRejectsWithoutClearingValidPolicy() = runTest {
         val validScan = scanResult(matches = listOf(adsMatch))
         assertThat(repository.setSdkBlocked(ownerApp, validScan, adsMatch, blocked = true))
@@ -200,8 +214,7 @@ class LocalSdkHookRepositoryTest {
             .isEqualTo(SdkHookToggleResult.Applied)
 
         var callerJob: Job? = null
-        val cancellingClient = object : SdkHookExtensionClient {
-            override suspend fun getStatus(targetPackage: String): ExtensionBridgeReply = client.getStatus(targetPackage)
+        val cancellingClient = object : SdkHookExtensionClient by client {
             override suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply = withContext(Dispatchers.IO) {
                 val reply = client.syncPolicy(policy)
                 // Simulate screen navigation cancelling the caller coroutine right after remote commit.
@@ -624,6 +637,7 @@ private class FakeExtensionClient : SdkHookExtensionClient {
     var publishedPolicyJson: String? = null
     var maxPolicySchemaVersion: Int = SdkHookContract.POLICY_SCHEMA_VERSION
     val statusCalls = mutableListOf<String>()
+    val scopeRequests = mutableListOf<String>()
     val syncedPolicies = mutableListOf<PackageHookPolicy>()
 
     override suspend fun getStatus(targetPackage: String): ExtensionBridgeReply {
@@ -637,6 +651,11 @@ private class FakeExtensionClient : SdkHookExtensionClient {
             bridgeResponded = nextStatus != SdkHookExtensionStatus.NotInstalled &&
                 nextStatus != SdkHookExtensionStatus.Untrusted,
         )
+    }
+
+    override suspend fun requestScope(targetPackage: String): ExtensionBridgeReply {
+        scopeRequests += targetPackage
+        return ExtensionBridgeReply(status = nextStatus, bridgeResponded = true)
     }
 
     override suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply {

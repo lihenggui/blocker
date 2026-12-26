@@ -97,7 +97,6 @@ internal fun SdkContent(
     actions: ComponentRowActions,
     modifier: Modifier = Modifier,
     sdkHook: SdkHookAppState = SdkHookAppState(),
-    appLabel: String = "",
     isRefreshing: Boolean = false,
     batchRunning: Boolean = false,
     onRefresh: () -> Unit = {},
@@ -105,7 +104,7 @@ internal fun SdkContent(
     onBlockAll: (MatchedRule) -> Unit = {},
     onEnableAll: (MatchedRule) -> Unit = {},
     onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },
-    onRecheckHookExtension: () -> Unit = {},
+    onRequestSdkHookScope: () -> Unit = {},
     initialExpandedKeys: Set<String> = emptySet(),
 ) {
     var expanded by rememberSaveable { mutableStateOf(initialExpandedKeys) }
@@ -142,14 +141,13 @@ internal fun SdkContent(
                     inBatch = inBatch,
                     switches = switches,
                     sdkHook = sdkHook,
-                    appLabel = appLabel,
                     batchRunning = batchRunning,
                     actions = actions,
                     navigateToRuleDetail = navigateToRuleDetail,
                     onBlockAll = onBlockAll,
                     onEnableAll = onEnableAll,
                     onToggleSdkInit = onToggleSdkInit,
-                    onRecheckHookExtension = onRecheckHookExtension,
+                    onRequestSdkHookScope = onRequestSdkHookScope,
                 )
             }
         }
@@ -170,19 +168,18 @@ private fun MatchedRuleList(
     inBatch: Set<ComponentId>,
     switches: Map<ComponentId, SwitchRequest>,
     sdkHook: SdkHookAppState,
-    appLabel: String,
     batchRunning: Boolean,
     actions: ComponentRowActions,
     navigateToRuleDetail: (String) -> Unit,
     onBlockAll: (MatchedRule) -> Unit,
     onEnableAll: (MatchedRule) -> Unit,
     onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit,
-    onRecheckHookExtension: () -> Unit,
+    onRequestSdkHookScope: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val showScopeBanner = !scopeBannerDismissed &&
         sdkHook.status == SdkHookExtensionStatus.OutOfScope &&
-        rules.any { it.hookSupported || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
+        sdkHook.blockedSdkIds.isNotEmpty()
     val controllableRules = rules.filter { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val detectedOnlyRules = rules.filterNot { it.isControllable || (it.sdkId != null && it.sdkId in sdkHook.blockedSdkIds) }
     val collapseDetectedOnly = controllableRules.isNotEmpty() && detectedOnlyRules.isNotEmpty()
@@ -195,9 +192,8 @@ private fun MatchedRuleList(
         LazyColumn(modifier = Modifier.testTag("app:sdkList"), state = listState) {
             if (showScopeBanner) {
                 item(key = "sdk-scope-banner") {
-                    SdkHookOutOfScopeBanner(
-                        appLabel = appLabel,
-                        onRecheck = onRecheckHookExtension,
+                    SdkHookNotEffectiveBanner(
+                        onAddToScope = onRequestSdkHookScope,
                         onDismiss = onDismissScopeBanner,
                         modifier = Modifier.animateExpressiveItem(this),
                     )

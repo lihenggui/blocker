@@ -144,6 +144,9 @@ sealed interface RuleSdkHookMessage {
         val canForceStop: Boolean,
     ) : RuleSdkHookMessage
 
+    /** The app is not running, so its next start applies the change. */
+    data class AppliesOnNextStart(val appLabel: String) : RuleSdkHookMessage
+
     data object UnsupportedForApp : RuleSdkHookMessage
     data object Failed : RuleSdkHookMessage
     data object ForceStopped : RuleSdkHookMessage

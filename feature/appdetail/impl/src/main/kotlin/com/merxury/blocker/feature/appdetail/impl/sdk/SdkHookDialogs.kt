@@ -38,20 +38,17 @@ import androidx.compose.ui.unit.dp
 import com.merxury.blocker.core.designsystem.component.BlockerTextButton
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.feature.appdetail.api.R.string
-import com.merxury.blocker.core.ui.R.string as uiString
 
 /**
- * Dismissible tonal banner shown at the top of the SDK tab when the Extension Pack is active but
- * the current target app has not yet been selected in Vector/LSPosed scope.
+ * Dismissible tonal banner shown at the top of the SDK tab when SDKs of the app are blocked, but
+ * the app has left the Extension Pack's scope, so they initialize all the same.
  */
 @Composable
-internal fun SdkHookOutOfScopeBanner(
-    appLabel: String,
-    onRecheck: () -> Unit,
+internal fun SdkHookNotEffectiveBanner(
+    onAddToScope: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = appLabel.ifBlank { stringResource(uiString.core_ui_sdk_hook_this_app) }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -75,13 +72,13 @@ internal fun SdkHookOutOfScopeBanner(
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = stringResource(uiString.core_ui_sdk_hook_out_of_scope_title),
+                    text = stringResource(string.feature_appdetail_api_sdk_hook_not_effective_title),
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = stringResource(uiString.core_ui_sdk_hook_out_of_scope_message, label),
+                text = stringResource(string.feature_appdetail_api_sdk_hook_not_effective_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Row(
@@ -94,8 +91,8 @@ internal fun SdkHookOutOfScopeBanner(
                 ) {
                     Text(text = stringResource(string.feature_appdetail_api_sdk_hook_dismiss))
                 }
-                BlockerTextButton(onClick = onRecheck) {
-                    Text(text = stringResource(uiString.core_ui_sdk_hook_recheck))
+                BlockerTextButton(onClick = onAddToScope) {
+                    Text(text = stringResource(string.feature_appdetail_api_sdk_hook_add_to_scope))
                 }
             }
         }

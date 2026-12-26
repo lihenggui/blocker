@@ -37,6 +37,7 @@ import com.merxury.blocker.core.ui.TabState
 import com.merxury.blocker.core.ui.component.ComponentRowActions
 import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
 import com.merxury.blocker.core.ui.sdkhook.SdkHookStatusDialog
+import com.merxury.blocker.feature.appdetail.api.R.string
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import com.merxury.blocker.feature.appdetail.impl.sdk.SdkContent
 import dagger.hilt.android.testing.HiltTestApplication
@@ -90,7 +91,7 @@ class SdkHookUiTest {
             SdkHookAppState(status = SdkHookExtensionStatus.NotInstalled, blockedSdkIds = emptySet()),
         )
         val toggles = mutableListOf<Pair<String, Boolean>>()
-        var rechecks = 0
+        var scopeRequests = 0
 
         composeTestRule.setContent {
             BlockerTheme {
@@ -100,9 +101,8 @@ class SdkHookUiTest {
                     switches = emptyMap(),
                     actions = ComponentRowActions(),
                     sdkHook = hookState,
-                    appLabel = "Sample App",
                     onToggleSdkInit = { id, allow -> toggles += id to allow },
-                    onRecheckHookExtension = { rechecks++ },
+                    onRequestSdkHookScope = { scopeRequests++ },
                 )
             }
         }
@@ -147,7 +147,12 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
-        // OutOfScope with hookable SDK -> dismissible tonal banner appears; recheck & dismiss work.
+        // OutOfScope without a blocked SDK needs no banner: blocking one asks for the scope by itself.
+        hookState = SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope, blockedSdkIds = emptySet())
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
+
+        // OutOfScope with a blocked SDK -> dismissible tonal banner appears; add to scope & dismiss work.
         hookState = SdkHookAppState(
             status = SdkHookExtensionStatus.OutOfScope,
             blockedSdkIds = setOf("com.example.ads"),
@@ -156,11 +161,33 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertIsDisplayed()
         composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_init_blocked)).assertIsDisplayed()
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").assertIsOff()
-        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_recheck)).performClick()
-        assertThat(rechecks).isEqualTo(1)
+        composeTestRule.onNodeWithText(text(string.feature_appdetail_api_sdk_hook_add_to_scope)).performClick()
+        assertThat(scopeRequests).isEqualTo(1)
         composeTestRule.onNodeWithTag("app:sdkScopeBannerDismiss").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
+    }
+
+    @Test
+    fun givenAwaitingScopeDialog_whenCancelTapped_thenDismisses() {
+        var dismissed = 0
+        composeTestRule.setContent {
+            BlockerTheme {
+                SdkHookStatusDialog(
+                    dialog = SdkHookDialog.AwaitingScope,
+                    appLabel = "Sample App",
+                    onDismiss = { dismissed++ },
+                    onOpenDownload = {},
+                    onRecheck = {},
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_awaiting_scope_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_awaiting_scope_message, "Sample App")).assertIsDisplayed()
+        composeTestRule.onNodeWithText(text(uiString.core_ui_sdk_hook_recheck)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(text(android.R.string.cancel)).performClick()
+        assertThat(dismissed).isEqualTo(1)
     }
 
     @Test

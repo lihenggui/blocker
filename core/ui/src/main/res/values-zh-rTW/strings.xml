@@ -125,6 +125,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker 擴充套件尚未啟用。如需封鎖 SDK 初始化，請在 Vector 或 LSPosed 中啟用並勾選 %1$s，然後重試。</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">未啟用此應用程式作用域</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">此應用程式尚未加入 Blocker 擴充套件的作用域。如需封鎖其 SDK 初始化，請在 Vector 或 LSPosed 中啟用 Blocker 擴充套件並勾選 %1$s。</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">等待授權</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">請在 Vector 或 LSPosed 的通知中允許將 %1$s 加入 Blocker 擴充套件的作用域。</string>
     <string name="core_ui_sdk_hook_recheck">重新檢查</string>
     <string name="core_ui_sdk_hook_untrusted_title">無法驗證 Blocker 擴充套件</string>
     <string name="core_ui_sdk_hook_untrusted_message">已安裝的 Blocker 擴充套件簽章與目前 Blocker 版本不相符，請從官方發佈頁面重新安裝。</string>
@@ -137,6 +139,7 @@
     <string name="core_ui_sdk_hook_this_app">此應用程式</string>
     <string name="core_ui_sdk_hook_failed">無法更新 SDK 初始化設定，請重試。</string>
     <string name="core_ui_sdk_hook_restart_required">重新啟動應用程式後生效</string>
+    <string name="core_ui_sdk_hook_next_start">下次啟動應用程式時生效</string>
     <string name="core_ui_sdk_hook_force_stopped">已強制停止應用程式</string>
     <string name="core_ui_sdk_hook_force_stop_failed">無法強制停止應用程式</string>
     <string name="core_ui_sdk_hook_allow_init">允許初始化</string>

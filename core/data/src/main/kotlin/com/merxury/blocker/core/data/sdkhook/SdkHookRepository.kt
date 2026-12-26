@@ -18,11 +18,8 @@ package com.merxury.blocker.core.data.sdkhook
 
 import android.content.pm.PackageManager
 import com.merxury.blocker.core.data.device.SdkCodeResult
-import com.merxury.blocker.core.data.device.packageSigners
-import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.datastore.SdkHookPreferencesDataSource
 import com.merxury.blocker.core.datastore.StoredSdkHookIntent
-import com.merxury.blocker.core.extension.getVersionCode
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.sdk.SdkDexCoverage
@@ -38,15 +35,11 @@ import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
 import com.merxury.blocker.core.sdkhook.contract.HookResolutionMode
 import com.merxury.blocker.core.sdkhook.contract.HookTargetGroup
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
-import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.buildPackageHookPolicy
-import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
 import com.merxury.blocker.core.sdkhook.contract.decodePackageHookPolicy
 import com.merxury.blocker.core.system.PlatformPackages
-import com.merxury.blocker.core.system.UserNotReachableException
 import com.merxury.blocker.core.utils.currentUserId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -62,7 +55,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -89,14 +81,13 @@ interface SdkHookRepository {
         match: SdkMatch,
         blocked: Boolean,
     ): SdkHookToggleResult
-}
 
-internal data class LiveInstallIdentity(
-    val signers: String,
-    val firstInstallTimeMs: Long,
-    val versionCode: Long,
-    val runtimeTargetIdentity: String? = null,
-)
+    /**
+     * Asks the user, through the Xposed framework, to add [app] to the Extension Pack's scope and
+     * waits for the answer. Returns [SdkHookExtensionStatus.Ready] once it was granted.
+     */
+    suspend fun requestScope(app: AppKey): SdkHookExtensionStatus
+}
 
 @Singleton
 internal class LocalSdkHookRepository internal constructor(
@@ -462,6 +453,15 @@ internal class LocalSdkHookRepository internal constructor(
         }
     }
 
+    // Not under the app's mutex: the answer can take minutes, and a refresh may run meanwhile.
+    override suspend fun requestScope(app: AppKey): SdkHookExtensionStatus {
+        if (app.userId != ownUserIdProvider()) return SdkHookExtensionStatus.UnsupportedProfile
+        val reply = extensionClient.requestScope(app.packageName)
+        recordReplyCapabilities(reply)
+        updateStatus(app, reply.status)
+        return reply.status
+    }
+
     private data class ToggleSchemaProbe(
         val targetSchema: Int,
         val statusReply: ExtensionBridgeReply?,
@@ -774,49 +774,3 @@ private fun SdkHookTargetGroup.toContractGroup(): HookTargetGroup = HookTargetGr
     },
     entryPoints = entryPoints,
 )
-
-private suspend fun readLiveInstallIdentity(
-    packages: PlatformPackages,
-    app: AppKey,
-): LiveInstallIdentity? = try {
-    val info = packages.packageInfo(app.packageName, packageSigningFlags, app.userId)
-    val signers = info.packageSigners
-    if (signers.isBlank()) {
-        null
-    } else {
-        val installed = info.applicationInfo
-        val base = installed?.sourceDir?.takeIf { it.isNotBlank() }
-        val runtimeIdentity = if (installed != null && base != null) {
-            val paths = listOf(base) + installed.splitSourceDirs.orEmpty().sorted()
-            if (paths.size <= 256 && paths.none { it.isBlank() } && paths.distinct().size == paths.size) {
-                computeRuntimeTargetIdentity(
-                    targetUid = installed.uid,
-                    apkFiles = paths.map { path ->
-                        val file = File(path)
-                        RuntimeApkFile(name = file.name, length = file.length(), lastModified = file.lastModified())
-                    },
-                )
-            } else {
-                null
-            }
-        } else {
-            null
-        }
-        LiveInstallIdentity(
-            signers = signers,
-            firstInstallTimeMs = info.firstInstallTime,
-            versionCode = info.getVersionCode(),
-            runtimeTargetIdentity = runtimeIdentity,
-        )
-    }
-} catch (e: CancellationException) {
-    throw e
-} catch (_: PackageManager.NameNotFoundException) {
-    null
-} catch (_: UserNotReachableException) {
-    null
-} catch (_: IOException) {
-    null
-} catch (_: RuntimeException) {
-    null
-}

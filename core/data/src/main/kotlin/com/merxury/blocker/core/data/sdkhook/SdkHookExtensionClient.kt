@@ -16,6 +16,7 @@
 
 package com.merxury.blocker.core.data.sdkhook
 
+import android.content.ContentProviderClient
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -34,11 +35,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val COLD_START_RETRY_DELAY_MS = 250L
+private const val SCOPE_ANSWER_POLL_MS = 500L
+private const val SCOPE_ANSWER_TIMEOUT_MS = 120_000L
+
+/** What became of the Extension Pack's latest scope request for an app. */
+internal enum class ScopeRequestState { NONE, PENDING, FAILED }
 
 /** Parsed IPC reply from the Blocker Extension Pack bridge. */
 internal data class ExtensionBridgeReply(
@@ -49,12 +56,21 @@ internal data class ExtensionBridgeReply(
     val publishedPolicyJson: String? = null,
     val maxPolicySchemaVersion: Int = SdkHookContract.POLICY_SCHEMA_VERSION_V1,
     val bridgeResponded: Boolean = false,
+    /** Null when the Extension Pack is too old to request scope. */
+    val scopeRequest: ScopeRequestState? = null,
 )
 
 /** Narrow IPC client for communicating with the independent Blocker Extension Pack APK. */
 internal interface SdkHookExtensionClient {
     suspend fun getStatus(targetPackage: String): ExtensionBridgeReply
     suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply
+
+    /**
+     * Asks the user, through the framework, to add [targetPackage] to the module scope and waits
+     * for the answer. The reply is ready once granted, and out of scope when the request was
+     * refused, ignored for too long, or is not supported.
+     */
+    suspend fun requestScope(targetPackage: String): ExtensionBridgeReply
 }
 
 @Singleton
@@ -92,6 +108,57 @@ internal class AndroidSdkHookExtensionClient internal constructor(
             targetPackage = policy.targetPackage,
             policyJson = encoded,
         )
+    }
+
+    override suspend fun requestScope(targetPackage: String): ExtensionBridgeReply {
+        // Verifies the Extension Pack before connecting to it, and tells whether it can request scope.
+        val current = getStatus(targetPackage)
+        if (current.status != SdkHookExtensionStatus.OutOfScope || current.scopeRequest == null) return current
+        return keepingExtensionAlive {
+            var reply = callBridge(SdkHookContract.METHOD_REQUEST_SCOPE, targetPackage, policyJson = null)
+            withTimeoutOrNull(SCOPE_ANSWER_TIMEOUT_MS) {
+                while (reply.awaitsScopeAnswer) {
+                    delay(SCOPE_ANSWER_POLL_MS)
+                    reply = getStatus(targetPackage)
+                }
+            }
+            reply
+        }
+    }
+
+    private val ExtensionBridgeReply.awaitsScopeAnswer: Boolean
+        get() = when (scopeRequest) {
+            ScopeRequestState.PENDING -> true
+
+            // The Extension Pack restarted and lost the request, but its prompt can still be answered.
+            ScopeRequestState.NONE -> status == SdkHookExtensionStatus.OutOfScope
+
+            ScopeRequestState.FAILED, null -> false
+        }
+
+    /**
+     * Holds a provider connection while [block] runs. Vector 2.2 drops an approval when the
+     * process that asked for it has died.
+     */
+    private suspend fun <T> keepingExtensionAlive(block: suspend () -> T): T {
+        val extensionPackage = SdkHookContract.extensionPackage(
+            isDebug = context.packageName == SdkHookContract.BLOCKER_PACKAGE_DEBUG,
+        )
+        var connection: ContentProviderClient? = null
+        return try {
+            withContext(ioDispatcher) {
+                try {
+                    connection = context.contentResolver.acquireUnstableContentProviderClient(
+                        SdkHookContract.providerAuthority(extensionPackage),
+                    )
+                } catch (e: SecurityException) {
+                    Timber.w(e, "Cannot hold a connection to %s", extensionPackage)
+                }
+            }
+            block()
+        } finally {
+            connection?.close()
+        }
     }
 
     private suspend fun callBridge(
@@ -226,11 +293,15 @@ internal class AndroidSdkHookExtensionClient internal constructor(
             return ExtensionBridgeReply(SdkHookExtensionStatus.StorageFailed)
         } ?: return ExtensionBridgeReply(SdkHookExtensionStatus.Incompatible)
 
-        val version = reply.getInt(SdkHookContract.KEY_PROTOCOL_VERSION, -1)
+        return reply.toBridgeReply()
+    }
+
+    private fun Bundle.toBridgeReply(): ExtensionBridgeReply {
+        val version = getInt(SdkHookContract.KEY_PROTOCOL_VERSION, -1)
         if (version != SdkHookContract.PROTOCOL_VERSION) {
             return ExtensionBridgeReply(SdkHookExtensionStatus.Incompatible)
         }
-        val status = when (reply.getInt(SdkHookContract.KEY_STATUS_CODE, -1)) {
+        val status = when (getInt(SdkHookContract.KEY_STATUS_CODE, -1)) {
             SdkHookContract.STATUS_READY -> SdkHookExtensionStatus.Ready
 
             SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE -> SdkHookExtensionStatus.NotActive
@@ -249,20 +320,27 @@ internal class AndroidSdkHookExtensionClient internal constructor(
 
             else -> SdkHookExtensionStatus.Incompatible
         }
-        val blockedIds = reply.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS).orEmpty().toSet()
-        val maxPolicySchemaVersion = reply.getInt(
+        val blockedIds = getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS).orEmpty().toSet()
+        val maxPolicySchemaVersion = getInt(
             SdkHookContract.KEY_MAX_POLICY_SCHEMA_VERSION,
             SdkHookContract.POLICY_SCHEMA_VERSION_V1,
         ).coerceAtLeast(SdkHookContract.POLICY_SCHEMA_VERSION_V1)
         return ExtensionBridgeReply(
             status = status,
-            syncApplied = reply.getBoolean(SdkHookContract.KEY_SYNC_APPLIED, false),
-            publishedRevision = reply.getString(SdkHookContract.KEY_POLICY_REVISION),
+            syncApplied = getBoolean(SdkHookContract.KEY_SYNC_APPLIED, false),
+            publishedRevision = getString(SdkHookContract.KEY_POLICY_REVISION),
             publishedBlockedSdkIds = blockedIds,
-            publishedPolicyJson = reply.getString(SdkHookContract.KEY_POLICY_JSON),
+            publishedPolicyJson = getString(SdkHookContract.KEY_POLICY_JSON),
             maxPolicySchemaVersion = maxPolicySchemaVersion,
             bridgeResponded = true,
+            scopeRequest = getString(SdkHookContract.KEY_SCOPE_REQUEST_STATE)?.let(::scopeRequestStateOf),
         )
+    }
+
+    private fun scopeRequestStateOf(value: String): ScopeRequestState = when (value) {
+        SdkHookContract.SCOPE_REQUEST_PENDING -> ScopeRequestState.PENDING
+        SdkHookContract.SCOPE_REQUEST_FAILED -> ScopeRequestState.FAILED
+        else -> ScopeRequestState.NONE
     }
 
     internal companion object {

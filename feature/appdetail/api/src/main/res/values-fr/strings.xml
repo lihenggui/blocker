@@ -16,4 +16,7 @@
 -->
 <resources>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Ignorer</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">Le blocage des SDK n\'est pas effectif</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Cette application ne fait plus partie du périmètre de Blocker Extension Pack ; ses SDK bloqués s\'initialisent donc toujours.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Ajouter au périmètre</string>
 </resources>

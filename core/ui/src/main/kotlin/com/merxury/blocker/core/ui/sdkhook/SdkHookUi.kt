@@ -62,11 +62,17 @@ enum class SdkHookDialog {
     BridgeUnavailable,
     NotActive,
     OutOfScope,
+
+    /** The user is being asked, in a notification of the Xposed framework, to add the app to the scope. */
+    AwaitingScope,
     Untrusted,
     Incompatible,
     RemotePrefsUnavailable,
     UnsupportedProfile,
     ;
+
+    /** Whether [status] no longer calls for this dialog. The change that waits closes [AwaitingScope] itself. */
+    fun isObsoleteFor(status: SdkHookExtensionStatus): Boolean = this != AwaitingScope && fromStatus(status) != this
 
     companion object {
         fun fromStatus(status: SdkHookExtensionStatus): SdkHookDialog? = when (status) {
@@ -204,26 +210,6 @@ fun SdkHookStatusDialog(
     onOpenExtensionSettings: () -> Unit = {},
     isRechecking: Boolean = false,
 ) {
-    val title = when (dialog) {
-        SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_title)
-        SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_title)
-        SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_title)
-        SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_title)
-        SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_title)
-        SdkHookDialog.Incompatible -> stringResource(string.core_ui_sdk_hook_incompatible_title)
-        SdkHookDialog.RemotePrefsUnavailable -> stringResource(string.core_ui_sdk_hook_remote_prefs_title)
-        SdkHookDialog.UnsupportedProfile -> stringResource(string.core_ui_sdk_hook_unsupported_profile_title)
-    }
-    val body = when (dialog) {
-        SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_message)
-        SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_message)
-        SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_message, appLabel)
-        SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_message, appLabel)
-        SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_message)
-        SdkHookDialog.Incompatible -> stringResource(string.core_ui_sdk_hook_incompatible_message)
-        SdkHookDialog.RemotePrefsUnavailable -> stringResource(string.core_ui_sdk_hook_remote_prefs_message)
-        SdkHookDialog.UnsupportedProfile -> stringResource(string.core_ui_sdk_hook_unsupported_profile_message)
-    }
     val scrollState = rememberScrollState()
     val offersDownload = dialog == SdkHookDialog.NotInstalled ||
         dialog == SdkHookDialog.Untrusted ||
@@ -231,10 +217,10 @@ fun SdkHookStatusDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = title) },
+        title = { Text(text = dialog.title()) },
         text = {
             Text(
-                text = body,
+                text = dialog.message(appLabel),
                 modifier = Modifier.verticalScroll(scrollState),
             )
         },
@@ -265,6 +251,10 @@ fun SdkHookStatusDialog(
                     },
                 ) {
                     Text(text = stringResource(string.core_ui_sdk_hook_recheck))
+                }
+
+                dialog == SdkHookDialog.AwaitingScope -> BlockerTextButton(onClick = onDismiss) {
+                    Text(text = stringResource(id = android.R.string.cancel))
                 }
 
                 else -> BlockerTextButton(onClick = onDismiss) {
@@ -303,6 +293,32 @@ fun SdkHookStatusDialog(
             else -> null
         },
     )
+}
+
+@Composable
+private fun SdkHookDialog.title(): String = when (this) {
+    SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_title)
+    SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_title)
+    SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_title)
+    SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_title)
+    SdkHookDialog.AwaitingScope -> stringResource(string.core_ui_sdk_hook_awaiting_scope_title)
+    SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_title)
+    SdkHookDialog.Incompatible -> stringResource(string.core_ui_sdk_hook_incompatible_title)
+    SdkHookDialog.RemotePrefsUnavailable -> stringResource(string.core_ui_sdk_hook_remote_prefs_title)
+    SdkHookDialog.UnsupportedProfile -> stringResource(string.core_ui_sdk_hook_unsupported_profile_title)
+}
+
+@Composable
+private fun SdkHookDialog.message(appLabel: String): String = when (this) {
+    SdkHookDialog.NotInstalled -> stringResource(string.core_ui_sdk_hook_install_message)
+    SdkHookDialog.BridgeUnavailable -> stringResource(string.core_ui_sdk_hook_bridge_unavailable_message)
+    SdkHookDialog.NotActive -> stringResource(string.core_ui_sdk_hook_not_active_message, appLabel)
+    SdkHookDialog.OutOfScope -> stringResource(string.core_ui_sdk_hook_out_of_scope_message, appLabel)
+    SdkHookDialog.AwaitingScope -> stringResource(string.core_ui_sdk_hook_awaiting_scope_message, appLabel)
+    SdkHookDialog.Untrusted -> stringResource(string.core_ui_sdk_hook_untrusted_message)
+    SdkHookDialog.Incompatible -> stringResource(string.core_ui_sdk_hook_incompatible_message)
+    SdkHookDialog.RemotePrefsUnavailable -> stringResource(string.core_ui_sdk_hook_remote_prefs_message)
+    SdkHookDialog.UnsupportedProfile -> stringResource(string.core_ui_sdk_hook_unsupported_profile_message)
 }
 
 /** Opens the official Blocker Extension Pack releases page in the user's browser. */

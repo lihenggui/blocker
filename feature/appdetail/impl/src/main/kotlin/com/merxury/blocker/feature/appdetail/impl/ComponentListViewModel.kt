@@ -34,6 +34,7 @@ import com.merxury.blocker.core.dispatchers.BlockerDispatchers.DEFAULT
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
+import com.merxury.blocker.core.domain.sdkhook.SetSdkInitUseCase
 import com.merxury.blocker.core.extension.debouncedSearchQuery
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
@@ -55,6 +56,7 @@ import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.ui.component.ComponentRow
 import com.merxury.blocker.core.ui.component.toRow
 import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialogHost
 import com.merxury.blocker.feature.appdetail.api.navigation.AppDetailTabs
 import com.merxury.blocker.feature.appdetail.api.navigation.FIRST_COMPONENT_TAB
 import dagger.assisted.Assisted
@@ -102,6 +104,7 @@ class ComponentListViewModel @AssistedInject constructor(
     private val installedApps: InstalledAppRepository,
     private val sdkCode: SdkCodeRepository,
     private val sdkHookRepository: SdkHookRepository,
+    private val setSdkInit: SetSdkInitUseCase,
     private val performAppAction: PerformAppActionUseCase,
     private val componentStatuses: ComponentStatusRepository,
     private val componentActions: ComponentActions,
@@ -129,12 +132,13 @@ class ComponentListViewModel @AssistedInject constructor(
     private val sdkRetry = MutableStateFlow(0L)
     private val hookRecheck = MutableStateFlow(0L)
     private val accessCheckTimedOut = MutableStateFlow(false)
-    private val sdkHookDialog = MutableStateFlow<SdkHookDialog?>(null)
+    private val sdkHookDialogs = SdkHookDialogHost<SdkHookDialog>()
+    private val sdkHookDialog = sdkHookDialogs.dialog
     private val sdkHookRechecking = MutableStateFlow(false)
     private var completedHookRecheck = 0L
     private val latestScan = MutableStateFlow<Pair<InstalledApp, SdkCodeResult.Scanned>?>(null)
     private var scannedInput: SdkScanInput? = null
-    private var nextRestartMessageId = 0L
+    private var nextHookMessageId = 0L
 
     // What the system last answered; null when it could not be read.
     private val running = MutableStateFlow<Set<ComponentId>?>(null)
@@ -265,9 +269,8 @@ class ComponentListViewModel @AssistedInject constructor(
     private val sdkHookUi: Flow<Triple<SdkHookAppState, SdkHookDialog?, Boolean>> = combine(
         sdkHookRepository.observeAppState(app).onEach { hookState ->
             val openDialog = sdkHookDialog.value
-            val nextDialog = SdkHookDialog.fromStatus(hookState.status)
-            if (openDialog != null && nextDialog != openDialog) {
-                sdkHookDialog.value = nextDialog
+            if (openDialog != null && openDialog.isObsoleteFor(hookState.status)) {
+                sdkHookDialog.value = SdkHookDialog.fromStatus(hookState.status)
                 if (hookState.status == SdkHookExtensionStatus.StorageFailed) {
                     message.value = ListMessage.SdkHookFailed
                 }
@@ -420,17 +423,20 @@ class ComponentListViewModel @AssistedInject constructor(
             message.value = ListMessage.SdkHookFailed
             return@launch
         }
-        when (val result = sdkHookRepository.setSdkBlocked(installed, scan, match, blocked = !allow)) {
-            SdkHookToggleResult.Applied -> {
-                message.value = ListMessage.SdkHookRestartRequired(
-                    id = ++nextRestartMessageId,
-                    canForceStop = channel.state.value is ChannelState.Ready,
-                )
+        sdkHookDialogs.inTurn {
+            setSdkInit(installed, scan, match, allow, ::requestScope)?.let(::showToggleResult)
+        }
+    }
+
+    private fun showToggleResult(result: SdkHookToggleResult) {
+        when (result) {
+            SdkHookToggleResult.Applied -> showRestartRequired()
+
+            SdkHookToggleResult.AppliedToStoppedApp -> {
+                message.value = ListMessage.SdkHookAppliesOnNextStart(id = ++nextHookMessageId)
             }
 
-            is SdkHookToggleResult.BlockedByStatus -> {
-                sdkHookDialog.value = SdkHookDialog.fromStatus(result.status)
-            }
+            is SdkHookToggleResult.BlockedByStatus -> showBlockingStatus(result.status)
 
             SdkHookToggleResult.StaleScan -> {
                 sdkRetry.update { it + 1 }
@@ -439,10 +445,45 @@ class ComponentListViewModel @AssistedInject constructor(
 
             SdkHookToggleResult.UnsupportedSdk,
             SdkHookToggleResult.Failed,
-            -> {
-                message.value = ListMessage.SdkHookFailed
+            -> message.value = ListMessage.SdkHookFailed
+        }
+    }
+
+    /** Asks to add the app to the scope again, so the SDKs already chosen are blocked once more. */
+    fun requestSdkHookScope() = viewModelScope.launch {
+        sdkHookDialogs.inTurn {
+            val status = requestScope() ?: return@inTurn
+            val (installed, scan) = latestScan.value ?: (null to null)
+            when {
+                status != SdkHookExtensionStatus.Ready -> showBlockingStatus(status)
+
+                installed == null -> recheckHookExtension()
+
+                else -> {
+                    val reconciled = sdkHookRepository.refreshAndReconcile(installed, scan)
+                    if (reconciled == SdkHookExtensionStatus.Ready) showRestartRequired() else showBlockingStatus(reconciled)
+                }
             }
         }
+    }
+
+    /** Null when the user closed the dialog instead of waiting. */
+    private suspend fun requestScope(): SdkHookExtensionStatus? = sdkHookDialogs.showWhile(SdkHookDialog.AwaitingScope) {
+        sdkHookRepository.requestScope(app)
+    }
+
+    private fun showRestartRequired() {
+        message.value = ListMessage.SdkHookRestartRequired(
+            id = ++nextHookMessageId,
+            canForceStop = channel.state.value is ChannelState.Ready,
+        )
+    }
+
+    /** Explains why the Extension Pack cannot act now, as a dialog when the user can do something about it. */
+    private fun showBlockingStatus(status: SdkHookExtensionStatus) {
+        val dialog = SdkHookDialog.fromStatus(status)
+        sdkHookDialog.value = dialog
+        if (dialog == null) message.value = ListMessage.SdkHookFailed
     }
 
     fun recheckHookExtension(resurfaceDialog: Boolean = false) {
@@ -455,20 +496,22 @@ class ComponentListViewModel @AssistedInject constructor(
                     hookRecheck.update { it + 1 }
                     return@launch
                 }
-                val status = sdkHookRepository.refreshAndReconcile(installed, cachedScan)
-                val blockingDialog = SdkHookDialog.fromStatus(status)
-                when {
-                    status == SdkHookExtensionStatus.Ready -> {
-                        sdkHookDialog.value = null
-                    }
+                sdkHookDialogs.inTurn(isOwn = { it != SdkHookDialog.AwaitingScope }) {
+                    val status = sdkHookRepository.refreshAndReconcile(installed, cachedScan)
+                    val blockingDialog = SdkHookDialog.fromStatus(status)
+                    when {
+                        status == SdkHookExtensionStatus.Ready -> {
+                            sdkHookDialog.value = null
+                        }
 
-                    resurfaceDialog && blockingDialog != null -> {
-                        sdkHookDialog.value = blockingDialog
-                    }
+                        resurfaceDialog && blockingDialog != null -> {
+                            sdkHookDialog.value = blockingDialog
+                        }
 
-                    status == SdkHookExtensionStatus.StorageFailed || status == SdkHookExtensionStatus.Unknown -> {
-                        sdkHookDialog.value = null
-                        message.value = ListMessage.SdkHookFailed
+                        status == SdkHookExtensionStatus.StorageFailed || status == SdkHookExtensionStatus.Unknown -> {
+                            sdkHookDialog.value = null
+                            message.value = ListMessage.SdkHookFailed
+                        }
                     }
                 }
             } catch (e: CancellationException) {

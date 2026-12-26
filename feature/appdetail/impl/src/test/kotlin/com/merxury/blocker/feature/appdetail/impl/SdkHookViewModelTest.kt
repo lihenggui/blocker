@@ -22,6 +22,7 @@ import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.sdk.SdkEntryPoint
 import com.merxury.blocker.core.model.sdk.SdkHookAppState
 import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
+import com.merxury.blocker.core.model.sdk.SdkHookToggleResult
 import com.merxury.blocker.core.model.sdk.SdkInitialization
 import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.sdk.SdkMatchClause
@@ -104,6 +105,7 @@ class SdkHookViewModelTest {
         val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
         fixture.sendComponents(component("Main"))
+        fixture.appControl.running[OWN_APP.userId] = mutableSetOf(OWN_APP.packageName)
         fixture.sdkHook.defaultStatus = SdkHookExtensionStatus.Ready
         fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
         fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch(), nonHookableSdkMatch()))
@@ -126,7 +128,7 @@ class SdkHookViewModelTest {
 
         val runningReadsBefore = fixture.serviceControl.runningRequests.size
         fixture.list.forceStopApp()
-        assertThat(fixture.appControl.calls).containsExactly("forceStop $OWN_APP")
+        assertThat(fixture.appControl.calls).contains("forceStop $OWN_APP")
         assertThat(fixture.serviceControl.runningRequests.size).isEqualTo(runningReadsBefore + 1)
         assertThat(fixture.list.uiState.value.message).isEqualTo(ListMessage.SdkHookForceStopped)
     }
@@ -221,6 +223,95 @@ class SdkHookViewModelTest {
     }
 
     @Test
+    fun givenAppOutOfScope_whenScopeIsGranted_thenFinishesTheToggleAndAsksForRestart() = runTest {
+        val fixture = outOfScopeFixture()
+        val answer = CompletableDeferred<SdkHookExtensionStatus>()
+        fixture.sdkHook.scopeHandler = { answer.await() }
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.AwaitingScope)
+        assertThat(fixture.list.uiState.value.message).isNull()
+
+        answer.complete(SdkHookExtensionStatus.Ready)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+        assertThat(fixture.list.uiState.value.sdkHook.blockedSdkIds).containsExactly("com.example.ads")
+        assertThat(fixture.list.uiState.value.message)
+            .isEqualTo(ListMessage.SdkHookRestartRequired(id = 1L, canForceStop = true))
+    }
+
+    @Test
+    fun givenAwaitingScope_whenDialogDismissed_thenDropsTheChange() = runTest {
+        val fixture = outOfScopeFixture()
+        val answer = CompletableDeferred<SdkHookExtensionStatus>()
+        fixture.sdkHook.scopeHandler = { answer.await() }
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        fixture.list.dismissSdkHookDialog()
+        answer.complete(SdkHookExtensionStatus.Ready)
+
+        assertThat(fixture.sdkHook.toggleCalls).hasSize(1)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+        assertThat(fixture.list.uiState.value.message).isNull()
+    }
+
+    @Test
+    fun givenScopeJustGranted_whenDialogDismissedWhileTheChangeIsMade_thenStillReportsTheChange() = runTest {
+        val fixture = outOfScopeFixture()
+        val write = CompletableDeferred<SdkHookToggleResult>()
+        fixture.sdkHook.toggleHandler = { _, _, _, _ ->
+            if (fixture.sdkHook.toggleCalls.size == 1) {
+                SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope)
+            } else {
+                write.await()
+            }
+        }
+        fixture.sdkHook.scopeHandler = { SdkHookExtensionStatus.Ready }
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+        assertThat(fixture.sdkHook.toggleCalls).hasSize(2)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+
+        fixture.list.dismissSdkHookDialog()
+        write.complete(SdkHookToggleResult.Applied)
+        assertThat(fixture.list.uiState.value.message)
+            .isEqualTo(ListMessage.SdkHookRestartRequired(id = 1L, canForceStop = true))
+    }
+
+    @Test
+    fun givenAppNotRunning_whenToggling_thenSaysItAppliesOnNextStart() = runTest {
+        val fixture = outOfScopeFixture()
+        fixture.appControl.running.clear()
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+        show(fixture)
+
+        fixture.list.toggleSdkInit("com.example.ads", allow = false)
+
+        assertThat(fixture.list.uiState.value.message).isEqualTo(ListMessage.SdkHookAppliesOnNextStart(id = 1L))
+    }
+
+    @Test
+    fun givenBlockedSdkOutOfScope_whenAddingToScope_thenReconcilesOnceGrantedOrExplainsRefusal() = runTest {
+        val fixture = outOfScopeFixture()
+        show(fixture)
+
+        fixture.list.requestSdkHookScope()
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isEqualTo(SdkHookDialog.OutOfScope)
+        fixture.list.dismissSdkHookDialog()
+
+        val refreshCountBefore = fixture.sdkHook.refreshCalls.size
+        fixture.sdkHook.scopeHandler = { SdkHookExtensionStatus.Ready }
+        fixture.list.requestSdkHookScope()
+        assertThat(fixture.sdkHook.scopeRequests).containsExactly(OWN_APP, OWN_APP)
+        assertThat(fixture.sdkHook.refreshCalls.size).isEqualTo(refreshCountBefore + 1)
+        assertThat(fixture.list.uiState.value.sdkHookDialog).isNull()
+        assertThat(fixture.list.uiState.value.message)
+            .isEqualTo(ListMessage.SdkHookRestartRequired(id = 1L, canForceStop = true))
+    }
+
+    @Test
     fun givenBridgeUnavailable_whenTogglingAndRefreshing_thenShowsDialogAndRechecksExtension() = runTest {
         val fixture = AppDetailFixture(mainDispatcherRule.testDispatcher, tab = AppDetailTabs.Sdk.routeName)
         fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
@@ -302,6 +393,17 @@ class SdkHookViewModelTest {
 
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { fixture.list.keepFresh() }
         secondScan.complete(fullScan(listOf(hookableSdkMatch())))
+    }
+
+    private suspend fun outOfScopeFixture() = AppDetailFixture(
+        mainDispatcherRule.testDispatcher,
+        tab = AppDetailTabs.Sdk.routeName,
+    ).also { fixture ->
+        fixture.installedApps.sendApps(listOf(installedApp(OWN_APP)))
+        fixture.sendComponents(component("Main"))
+        fixture.appControl.running[OWN_APP.userId] = mutableSetOf(OWN_APP.packageName)
+        fixture.sdkHook.setAppState(OWN_APP, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
+        fixture.sdkCode.result = fullScan(listOf(hookableSdkMatch()))
     }
 
     private fun fullScan(

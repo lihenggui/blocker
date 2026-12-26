@@ -110,6 +110,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack belum aktif. Untuk memblokir inisialisasi SDK, aktifkan di Vector atau LSPosed, pilih %1$s, lalu coba lagi.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Aplikasi di luar cakupan</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">Aplikasi ini belum masuk cakupan Blocker Extension Pack. Untuk memblokir inisialisasi SDK-nya, buka Vector atau LSPosed, aktifkan Blocker Extension Pack, lalu pilih %1$s.</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">Menunggu persetujuan</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">Pada notifikasi dari Vector atau LSPosed, izinkan %1$s ditambahkan ke cakupan Blocker Extension Pack.</string>
     <string name="core_ui_sdk_hook_recheck">Periksa ulang</string>
     <string name="core_ui_sdk_hook_untrusted_title">Blocker Extension Pack tidak dapat diverifikasi</string>
     <string name="core_ui_sdk_hook_untrusted_message">Tanda tangan Blocker Extension Pack yang terpasang tidak cocok dengan versi Blocker ini. Pasang ulang dari halaman rilis resmi.</string>
@@ -122,6 +124,7 @@
     <string name="core_ui_sdk_hook_this_app">aplikasi ini</string>
     <string name="core_ui_sdk_hook_failed">Gagal memperbarui pengaturan inisialisasi SDK. Coba lagi.</string>
     <string name="core_ui_sdk_hook_restart_required">Mulai ulang aplikasi agar perubahan diterapkan</string>
+    <string name="core_ui_sdk_hook_next_start">Perubahan akan diterapkan saat aplikasi dimulai berikutnya</string>
     <string name="core_ui_sdk_hook_force_stopped">Aplikasi dihentikan</string>
     <string name="core_ui_sdk_hook_force_stop_failed">Tidak dapat menghentikan aplikasi</string>
     <string name="core_ui_sdk_hook_allow_init">Izinkan inisialisasi</string>

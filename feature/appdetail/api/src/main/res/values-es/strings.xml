@@ -70,4 +70,7 @@
         <item quantity="other">%1$d componentes compartidos</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Descartar</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">El bloqueo de SDK no está en vigor</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Esta aplicación ya no está en el ámbito de Blocker Extension Pack, por lo que sus SDK bloqueados se siguen inicializando.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Añadir al ámbito</string>
 </resources>

@@ -54,6 +54,12 @@ internal interface FrameworkService {
     fun readScope(): Set<String>?
     fun readRemoteString(group: String, key: String): RemotePrefReadResult
     fun writeRemoteString(group: String, key: String, value: String?): Boolean
+
+    /**
+     * Asks the user, through the framework, to add [targetPackage] to the module scope. [onAnswer]
+     * may run on a Binder thread, or never. Returns false when the request could not be sent.
+     */
+    fun requestScope(targetPackage: String, onAnswer: (approved: Boolean) -> Unit): Boolean
 }
 
 /**
@@ -118,6 +124,24 @@ private class LiveFrameworkService(private val delegate: XposedService) : Framew
             Log.w(TAG, "Failed to commit remote preferences for $group", t)
             false
         }
+    }
+
+    override fun requestScope(targetPackage: String, onAnswer: (approved: Boolean) -> Unit): Boolean = try {
+        delegate.requestScope(
+            listOf(targetPackage),
+            object : XposedService.OnScopeEventListener {
+                override fun onScopeRequestApproved(approved: List<String>) = onAnswer(targetPackage in approved)
+
+                override fun onScopeRequestFailed(message: String) {
+                    Log.i(TAG, "Scope request for $targetPackage failed: $message")
+                    onAnswer(false)
+                }
+            },
+        )
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "Failed to request scope for $targetPackage", t)
+        false
     }
 }
 

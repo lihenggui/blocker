@@ -35,6 +35,7 @@ internal fun ListMessage.text(): String = when (this) {
     ListMessage.GrantFailed -> stringResource(uiString.core_ui_grant_failed)
     ListMessage.AccessCheckFailed -> stringResource(string.feature_appdetail_api_access_not_checked)
     is ListMessage.SdkHookRestartRequired -> stringResource(uiString.core_ui_sdk_hook_restart_required)
+    is ListMessage.SdkHookAppliesOnNextStart -> stringResource(uiString.core_ui_sdk_hook_next_start)
     ListMessage.SdkHookFailed -> stringResource(uiString.core_ui_sdk_hook_failed)
     ListMessage.SdkHookForceStopped -> stringResource(uiString.core_ui_sdk_hook_force_stopped)
     ListMessage.SdkHookForceStopFailed -> stringResource(uiString.core_ui_sdk_hook_force_stop_failed)
@@ -52,6 +53,7 @@ internal val ListMessage.needsAccess: Boolean
         ListMessage.GrantFailed,
         ListMessage.AccessCheckFailed,
         is ListMessage.SdkHookRestartRequired,
+        is ListMessage.SdkHookAppliesOnNextStart,
         ListMessage.SdkHookFailed,
         ListMessage.SdkHookForceStopped,
         ListMessage.SdkHookForceStopFailed,

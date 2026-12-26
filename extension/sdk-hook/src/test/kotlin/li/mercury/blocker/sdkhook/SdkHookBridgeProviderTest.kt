@@ -299,6 +299,76 @@ class SdkHookBridgeProviderTest {
         assertThat(v2Reply.getString(SdkHookContract.KEY_POLICY_REVISION)).isEqualTo(v2Policy.policyRevision)
     }
 
+    @Test
+    fun givenTargetOutOfScope_whenRequestingScope_thenReportsPendingUntilApproved() {
+        val service = FakeFrameworkService(scope = emptySet())
+        connection.recordServiceBound(service, service)
+        val provider = createTrustedProvider()
+        assertThat(provider.scopeRequestState()).isEqualTo(SdkHookContract.SCOPE_REQUEST_NONE)
+
+        val sent = provider.requestScope()
+        assertThat(sent.getInt(SdkHookContract.KEY_STATUS_CODE)).isEqualTo(SdkHookContract.STATUS_OUT_OF_SCOPE)
+        assertThat(sent.getString(SdkHookContract.KEY_SCOPE_REQUEST_STATE)).isEqualTo(SdkHookContract.SCOPE_REQUEST_PENDING)
+        assertThat(provider.scopeRequestState()).isEqualTo(SdkHookContract.SCOPE_REQUEST_PENDING)
+
+        service.scopeAnswers.single().invoke(true)
+        val granted = provider.call(SdkHookContract.METHOD_GET_STATUS, null, requestBundle("com.target.app"))
+        assertThat(granted.getInt(SdkHookContract.KEY_STATUS_CODE)).isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(granted.getString(SdkHookContract.KEY_SCOPE_REQUEST_STATE)).isEqualTo(SdkHookContract.SCOPE_REQUEST_NONE)
+
+        // A target already in scope needs no prompt.
+        assertThat(provider.requestScope().getInt(SdkHookContract.KEY_STATUS_CODE)).isEqualTo(SdkHookContract.STATUS_READY)
+        assertThat(service.scopeAnswers).hasSize(1)
+    }
+
+    @Test
+    fun givenRefusedScopeRequest_whenRequestingAgain_thenEarlierAnswersNoLongerCount() {
+        val service = FakeFrameworkService(scope = emptySet())
+        connection.recordServiceBound(service, service)
+        val provider = createTrustedProvider()
+
+        provider.requestScope()
+        service.scopeAnswers.single().invoke(false)
+        assertThat(provider.scopeRequestState()).isEqualTo(SdkHookContract.SCOPE_REQUEST_FAILED)
+
+        provider.requestScope()
+        assertThat(provider.scopeRequestState()).isEqualTo(SdkHookContract.SCOPE_REQUEST_PENDING)
+        service.scopeAnswers.first().invoke(false)
+        assertThat(provider.scopeRequestState()).isEqualTo(SdkHookContract.SCOPE_REQUEST_PENDING)
+    }
+
+    @Test
+    fun givenFrameworkRejectsScopeRequests_whenRequestingScope_thenReportsFailureAtOnce() {
+        val service = FakeFrameworkService(scope = emptySet(), acceptsScopeRequests = false)
+        connection.recordServiceBound(service, service)
+
+        val reply = createTrustedProvider().requestScope()
+
+        assertThat(reply.getString(SdkHookContract.KEY_SCOPE_REQUEST_STATE)).isEqualTo(SdkHookContract.SCOPE_REQUEST_FAILED)
+    }
+
+    @Test
+    fun givenUntrustedCaller_whenRequestingScope_thenSendsNoRequest() {
+        val service = FakeFrameworkService(scope = emptySet())
+        connection.recordServiceBound(service, service)
+        val provider = createProvider(callingUid = 10003, callingPkg = "com.attacker.app")
+
+        assertThat(provider.requestScope().getInt(SdkHookContract.KEY_STATUS_CODE))
+            .isEqualTo(SdkHookContract.STATUS_UNTRUSTED_CALLER)
+        assertThat(service.scopeAnswers).isEmpty()
+    }
+
+    private fun SdkHookBridgeProvider.requestScope(): Bundle = call(SdkHookContract.METHOD_REQUEST_SCOPE, null, requestBundle("com.target.app"))
+
+    private fun SdkHookBridgeProvider.scopeRequestState(): String? = call(SdkHookContract.METHOD_GET_STATUS, null, requestBundle("com.target.app"))
+        .getString(SdkHookContract.KEY_SCOPE_REQUEST_STATE)
+
+    private fun createTrustedProvider() = createProvider(
+        callingUid = 10002,
+        callingPkg = SdkHookContract.BLOCKER_PACKAGE_RELEASE,
+        trustedReleaseCerts = setOf(SdkHookContract.sha256Hex(playCertBytes)),
+    )
+
     private fun createProvider(
         callingUid: Int,
         callingPkg: String,

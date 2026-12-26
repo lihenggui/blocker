@@ -37,6 +37,7 @@ import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.rule.SdkIndex
+import com.merxury.blocker.core.domain.sdkhook.SetSdkInitUseCase
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.domain.search.IndexState
 import com.merxury.blocker.core.model.component.AppKey
@@ -55,6 +56,7 @@ import com.merxury.blocker.core.model.sdk.SdkHookAppState
 import com.merxury.blocker.core.model.sdk.SdkHookExtensionStatus
 import com.merxury.blocker.core.model.sdk.SdkHookToggleResult
 import com.merxury.blocker.core.model.system.AppAction
+import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import com.merxury.blocker.core.ui.ProcessingProgress
 import com.merxury.blocker.core.ui.TabState
@@ -67,6 +69,7 @@ import com.merxury.blocker.core.ui.control.enqueue
 import com.merxury.blocker.core.ui.control.toMessage
 import com.merxury.blocker.core.ui.data.toErrorMessage
 import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
+import com.merxury.blocker.core.ui.sdkhook.SdkHookDialogHost
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs.Applicable
@@ -127,6 +130,7 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val installedApps: InstalledAppRepository,
     private val sdkCode: SdkCodeRepository,
     private val sdkHookRepository: SdkHookRepository,
+    private val setSdkInit: SetSdkInitUseCase,
     private val performAppAction: PerformAppActionUseCase,
     private val componentIndex: ComponentIndex,
     private val sdkIndex: SdkIndex,
@@ -146,7 +150,8 @@ class RuleDetailViewModel @AssistedInject constructor(
     private val switches = SwitchRequests<ComponentKey>(viewModelScope)
     private val messages = MutableStateFlow<List<QueuedControlMessage>>(emptyList())
     private val actionFailure = MutableStateFlow<ActivityLaunchFailed?>(null)
-    private val sdkHookDialog = MutableStateFlow<RuleSdkHookDialogState?>(null)
+    private val sdkHookDialogs = SdkHookDialogHost<RuleSdkHookDialogState>()
+    private val sdkHookDialog = sdkHookDialogs.dialog
     private val sdkHookMessages = MutableStateFlow<List<QueuedRuleSdkHookMessage>>(emptyList())
     private val pendingToggleApps = MutableStateFlow<Set<AppKey>>(emptySet())
     private val unsupportedHookApps = MutableStateFlow<Set<AppKey>>(emptySet())
@@ -389,45 +394,12 @@ class RuleDetailViewModel @AssistedInject constructor(
                     }
                     return@launch
                 }
-                when (val result = sdkHookRepository.setSdkBlocked(installed, scan, match, blocked = !allow)) {
-                    SdkHookToggleResult.Applied -> {
-                        unsupportedHookApps.update { it - app }
-                        enqueueHookMessage(
-                            RuleSdkHookMessage.RestartRequired(
-                                app = app,
-                                appLabel = installed.label,
-                                canForceStop = channel.state.value is ChannelState.Ready,
-                            ),
-                        )
+                sdkHookDialogs.inTurn {
+                    val result = setSdkInit(installed, scan, match, allow) {
+                        val waiting = RuleSdkHookDialogState(SdkHookDialog.AwaitingScope, app, installed.label)
+                        sdkHookDialogs.showWhile(waiting) { sdkHookRepository.requestScope(app) }
                     }
-
-                    is SdkHookToggleResult.BlockedByStatus -> {
-                        val dialog = SdkHookDialog.fromStatus(result.status)
-                        if (dialog != null) {
-                            sdkHookDialog.value = RuleSdkHookDialogState(
-                                dialog = dialog,
-                                app = app,
-                                appLabel = installed.label,
-                            )
-                        } else {
-                            enqueueHookMessage(RuleSdkHookMessage.Failed)
-                        }
-                    }
-
-                    SdkHookToggleResult.UnsupportedSdk -> {
-                        if (completeScan) {
-                            unsupportedHookApps.update { it + app }
-                            enqueueHookMessage(RuleSdkHookMessage.UnsupportedForApp)
-                        } else {
-                            enqueueHookMessage(RuleSdkHookMessage.Failed)
-                        }
-                    }
-
-                    SdkHookToggleResult.StaleScan,
-                    SdkHookToggleResult.Failed,
-                    -> {
-                        enqueueHookMessage(RuleSdkHookMessage.Failed)
-                    }
+                    if (result != null) showToggleResult(result, installed, completeScan)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -437,6 +409,45 @@ class RuleDetailViewModel @AssistedInject constructor(
             } finally {
                 pendingToggleApps.update { it - app }
             }
+        }
+    }
+
+    private fun showToggleResult(result: SdkHookToggleResult, app: InstalledApp, completeScan: Boolean) {
+        val dialog = (result as? SdkHookToggleResult.BlockedByStatus)?.let { SdkHookDialog.fromStatus(it.status) }
+        if (dialog != null) {
+            sdkHookDialog.value = RuleSdkHookDialogState(dialog = dialog, app = app.key, appLabel = app.label)
+            return
+        }
+        when (result) {
+            SdkHookToggleResult.Applied -> {
+                unsupportedHookApps.update { it - app.key }
+                enqueueHookMessage(
+                    RuleSdkHookMessage.RestartRequired(
+                        app = app.key,
+                        appLabel = app.label,
+                        canForceStop = channel.state.value is ChannelState.Ready,
+                    ),
+                )
+            }
+
+            SdkHookToggleResult.AppliedToStoppedApp -> {
+                unsupportedHookApps.update { it - app.key }
+                enqueueHookMessage(RuleSdkHookMessage.AppliesOnNextStart(app.label))
+            }
+
+            SdkHookToggleResult.UnsupportedSdk -> {
+                if (completeScan) {
+                    unsupportedHookApps.update { it + app.key }
+                    enqueueHookMessage(RuleSdkHookMessage.UnsupportedForApp)
+                } else {
+                    enqueueHookMessage(RuleSdkHookMessage.Failed)
+                }
+            }
+
+            is SdkHookToggleResult.BlockedByStatus,
+            SdkHookToggleResult.StaleScan,
+            SdkHookToggleResult.Failed,
+            -> enqueueHookMessage(RuleSdkHookMessage.Failed)
         }
     }
 
@@ -450,24 +461,26 @@ class RuleDetailViewModel @AssistedInject constructor(
                     return@launch
                 }
                 val scan = sdkCode.scan(installed, includeStartup = true) as? SdkCodeResult.Scanned
-                val status = sdkHookRepository.refreshAndReconcile(installed, scan)
-                val blockingDialog = SdkHookDialog.fromStatus(status)
-                when {
-                    status == SdkHookExtensionStatus.Ready -> {
-                        if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
-                    }
+                sdkHookDialogs.inTurn(isOwn = { it.app == app }) {
+                    val status = sdkHookRepository.refreshAndReconcile(installed, scan)
+                    val blockingDialog = SdkHookDialog.fromStatus(status)
+                    when {
+                        status == SdkHookExtensionStatus.Ready -> {
+                            if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
+                        }
 
-                    blockingDialog != null -> {
-                        sdkHookDialog.value = RuleSdkHookDialogState(
-                            dialog = blockingDialog,
-                            app = app,
-                            appLabel = installed.label,
-                        )
-                    }
+                        blockingDialog != null -> {
+                            sdkHookDialog.value = RuleSdkHookDialogState(
+                                dialog = blockingDialog,
+                                app = app,
+                                appLabel = installed.label,
+                            )
+                        }
 
-                    else -> {
-                        if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
-                        enqueueHookMessage(RuleSdkHookMessage.Failed)
+                        else -> {
+                            if (sdkHookDialog.value?.app == app) sdkHookDialog.value = null
+                            enqueueHookMessage(RuleSdkHookMessage.Failed)
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -516,7 +529,7 @@ class RuleDetailViewModel @AssistedInject constructor(
         val openDialog = sdkHookDialog.value ?: return
         val status = states[openDialog.app]?.status ?: return
         if (status == SdkHookExtensionStatus.Unknown) return
-        if (SdkHookDialog.fromStatus(status) != openDialog.dialog) {
+        if (openDialog.dialog.isObsoleteFor(status)) {
             sdkHookDialog.value = null
         }
     }

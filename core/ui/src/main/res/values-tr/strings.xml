@@ -30,6 +30,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack etkin değil. SDK başlatmasını engellemek için Vector veya LSPosed\'de etkinleştirin, %1$s uygulamasını seçin ve tekrar deneyin.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Uygulama kapsam dışında</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">Bu uygulama Blocker Extension Pack kapsamında değil. SDK başlatmasını engellemek için Vector veya LSPosed\'i açın, Blocker Extension Pack\'i etkinleştirin ve %1$s uygulamasını seçin.</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">Onay bekleniyor</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">Vector veya LSPosed bildiriminde %1$s uygulamasının Blocker Extension Pack kapsamına eklenmesine izin verin.</string>
     <string name="core_ui_sdk_hook_recheck">Yeniden kontrol et</string>
     <string name="core_ui_sdk_hook_untrusted_title">Blocker Extension Pack doğrulanamadı</string>
     <string name="core_ui_sdk_hook_untrusted_message">Yüklü Blocker Extension Pack imzası bu Blocker derlemesiyle eşleşmiyor. Resmi sürümler sayfasından yeniden yükleyin.</string>
@@ -42,6 +44,7 @@
     <string name="core_ui_sdk_hook_this_app">bu uygulama</string>
     <string name="core_ui_sdk_hook_failed">SDK başlatma ayarı güncellenemedi. Tekrar deneyin.</string>
     <string name="core_ui_sdk_hook_restart_required">Değişikliklerin etkili olması için uygulamayı yeniden başlatın</string>
+    <string name="core_ui_sdk_hook_next_start">Değişiklikler, uygulama bir sonraki kez başlatıldığında etkili olur</string>
     <string name="core_ui_sdk_hook_force_stopped">Uygulama durduruldu</string>
     <string name="core_ui_sdk_hook_force_stop_failed">Uygulama durdurulamadı</string>
     <string name="core_ui_sdk_hook_allow_init">Başlatmaya izin ver</string>

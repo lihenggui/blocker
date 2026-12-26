@@ -185,7 +185,6 @@ class AppDetailScreenScreenshotTests {
                         switches = emptyMap(),
                         actions = ComponentRowActions(),
                         sdkHook = sdkHook,
-                        appLabel = previewHeaderApp.label,
                         initialExpandedKeys = setOf(
                             "sdk:com.google.firebase.analytics",
                             "sdk:com.google.android.gms.ads",
