@@ -88,6 +88,14 @@ class LocalSdkHookRepositoryTest {
         )
     }
 
+    /** A repository that has not talked to the Extension Pack yet. */
+    private fun restartedRepository() = LocalSdkHookRepository(
+        preferences = prefs,
+        extensionClient = client,
+        liveInstallLookup = { liveInstall },
+        ownUserIdProvider = { UserId.SYSTEM },
+    )
+
     @Test
     fun givenReadyExtension_whenBlockingAndUnblockingSdk_thenPersistsAndSyncsPolicy() = runTest {
         val scan = scanResult(matches = listOf(adsMatch))
@@ -120,28 +128,46 @@ class LocalSdkHookRepositoryTest {
     }
 
     @Test
-    fun givenAppLeftScope_whenAllowingOneOfItsSdks_thenSavesItEvenIfExtensionRefuses() = runTest {
+    fun givenAppLeftScope_whenAllowingOneOfItsSdks_thenKeepsOnlyTheOtherBlock() = runTest {
         val scan = scanResult(matches = listOf(adsMatch, trackerMatch))
         repository.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true)
         repository.setSdkBlocked(ownerApp, scan, trackerMatch, blocked = true)
         client.nextStatus = SdkHookExtensionStatus.OutOfScope
-        client.syncApplied = false
-        val restarted = LocalSdkHookRepository(
-            preferences = prefs,
-            extensionClient = client,
-            liveInstallLookup = { liveInstall },
-            ownUserIdProvider = { UserId.SYSTEM },
-        )
 
-        assertThat(restarted.setSdkBlocked(ownerApp, scan, adsMatch, blocked = false)).isEqualTo(SdkHookToggleResult.Applied)
-        assertThat(restarted.observeAppState(ownerApp.key).first().blockedSdkIds).containsExactly("com.example.tracker")
-        assertThat(restarted.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true))
-            .isEqualTo(SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope))
-
-        client.nextStatus = SdkHookExtensionStatus.Ready
-        client.syncApplied = true
-        restarted.refreshAndReconcile(ownerApp, scan)
+        assertThat(restartedRepository().setSdkBlocked(ownerApp, scan, adsMatch, blocked = false))
+            .isEqualTo(SdkHookToggleResult.Applied)
         assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.tracker")
+        assertThat(repository.observeAppState(ownerApp.key).first().blockedSdkIds).containsExactly("com.example.tracker")
+
+        assertThat(restartedRepository().setSdkBlocked(ownerApp, scan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope))
+    }
+
+    @Test
+    fun givenReinstalledExtensionPack_whenAllowingOneSdk_thenSavesItWithoutSyncing() = runTest {
+        val scan = scanResult(matches = listOf(adsMatch, trackerMatch))
+        repository.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true)
+        repository.setSdkBlocked(ownerApp, scan, trackerMatch, blocked = true)
+        client.nextStatus = SdkHookExtensionStatus.OutOfScope
+        client.publishedRevision = null
+        client.publishedBlockedSdkIds = emptySet()
+        client.publishedPolicyJson = null
+
+        assertThat(repository.setSdkBlocked(ownerApp, scan, adsMatch, blocked = false)).isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.syncedPolicies).hasSize(2)
+        assertThat(prefs.getIntent(ownerApp.key)?.blockedSdkIds).containsExactly("com.example.tracker")
+    }
+
+    @Test
+    fun givenAnotherSdkUnreadable_whenAllowingOneSdk_thenKeepsTheOtherBlockAsPublished() = runTest {
+        val scan = scanResult(matches = listOf(adsMatch, trackerMatch))
+        repository.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true)
+        repository.setSdkBlocked(ownerApp, scan, trackerMatch, blocked = true)
+        val published = client.syncedPolicies.last().blockedSdks.single { it.sdkId == "com.example.tracker" }
+
+        val unreadable = scanResult(matches = listOf(adsMatch, trackerMatch.copy(startupMetadataReadable = false)))
+        assertThat(repository.setSdkBlocked(ownerApp, unreadable, adsMatch, blocked = false)).isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(client.syncedPolicies.last().blockedSdks).containsExactly(published)
     }
 
     @Test

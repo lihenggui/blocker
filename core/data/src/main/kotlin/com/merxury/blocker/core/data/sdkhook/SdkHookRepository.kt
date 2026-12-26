@@ -349,7 +349,8 @@ internal class LocalSdkHookRepository internal constructor(
                     }
 
                 // When explicitly unblocking and the Extension Pack has no published policy at all,
-                // clean up local intent directly rather than deadlocking on degraded remaining SDKs.
+                // clean up local intent directly rather than deadlocking on degraded remaining SDKs
+                // or on an app out of scope.
                 if (!blocked &&
                     statusReplyForContext != null &&
                     statusReplyForContext.publishedRevision == null &&
@@ -363,7 +364,7 @@ internal class LocalSdkHookRepository internal constructor(
                         preservedExisting = previousPublished,
                         rebuiltSdkId = null,
                     )
-                    if (derived == DerivedPolicyResult.Incomplete) {
+                    if (derived == DerivedPolicyResult.Incomplete || statusReplyForContext.status == SdkHookExtensionStatus.OutOfScope) {
                         return@withLock persistLocalIntentOnly(app.key, live, nextBlocked)
                     }
                 }
@@ -373,7 +374,7 @@ internal class LocalSdkHookRepository internal constructor(
                     scan = scan,
                     desiredBlockedSdkIds = nextBlocked,
                     targetSchemaVersion = targetSchema,
-                    preservedExisting = if (scanIncomplete) previousPublished else null,
+                    preservedExisting = if (scanIncomplete || !blocked) previousPublished else null,
                     rebuiltSdkId = if (blocked) sdkId else null,
                 )
                 val policy = when (derived) {
@@ -417,9 +418,6 @@ internal class LocalSdkHookRepository internal constructor(
                             updateStatus(app.key, SdkHookExtensionStatus.StorageFailed)
                             SdkHookToggleResult.Failed
                         }
-                    } else if (!blocked && reply.status == SdkHookExtensionStatus.OutOfScope) {
-                        // Older Extension Packs refuse this, but no block is active out of scope.
-                        persistLocalIntentOnly(app.key, live, nextBlocked)
                     } else {
                         when (reply.status) {
                             SdkHookExtensionStatus.NotInstalled,
