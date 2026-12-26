@@ -38,6 +38,10 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
     var defaultStatus: SdkHookExtensionStatus = SdkHookExtensionStatus.NotInstalled
     var toggleHandler: (suspend (InstalledApp, SdkCodeResult.Scanned, SdkMatch, Boolean) -> SdkHookToggleResult)? = null
     var refreshHandler: (suspend (InstalledApp, SdkCodeResult.Scanned?) -> SdkHookExtensionStatus)? = null
+
+    /** Answers a scope request. If null, the request is refused. */
+    var scopeHandler: (suspend (AppKey) -> SdkHookExtensionStatus)? = null
+    val scopeRequests = mutableListOf<AppKey>()
     val refreshCalls = mutableListOf<AppKey>()
     val toggleCalls = mutableListOf<Triple<AppKey, String, Boolean>>()
 
@@ -73,7 +77,8 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
             if (it == SdkHookExtensionStatus.Unknown) defaultStatus else it
         }
         updateAppState(app.key) { it.copy(status = status) }
-        if (status != SdkHookExtensionStatus.Ready) {
+        val canAllow = !blocked && status == SdkHookExtensionStatus.OutOfScope
+        if (status != SdkHookExtensionStatus.Ready && !canAllow) {
             return SdkHookToggleResult.BlockedByStatus(status)
         }
         updateAppState(app.key) { current ->
@@ -81,6 +86,13 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
             current.copy(blockedSdkIds = next)
         }
         return SdkHookToggleResult.Applied
+    }
+
+    override suspend fun requestScope(app: AppKey): SdkHookExtensionStatus {
+        scopeRequests += app
+        val status = scopeHandler?.invoke(app) ?: stateFor(app).value.status
+        updateAppState(app) { it.copy(status = status) }
+        return status
     }
 
     fun setAppState(app: AppKey, state: SdkHookAppState) {

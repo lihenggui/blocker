@@ -389,6 +389,12 @@ internal fun RuleSdkHookMessageSnackbar(
             stringResource(uiString.core_ui_sdk_hook_restart_required)
         }
 
+        is RuleSdkHookMessage.AppliesOnNextStart -> if (msg.appLabel.isNotBlank()) {
+            stringResource(ruledetailString.feature_ruledetail_api_sdk_hook_app_next_start, msg.appLabel)
+        } else {
+            stringResource(uiString.core_ui_sdk_hook_next_start)
+        }
+
         RuleSdkHookMessage.UnsupportedForApp -> stringResource(ruledetailString.feature_ruledetail_api_sdk_hook_unsupported_for_app)
 
         RuleSdkHookMessage.Failed -> stringResource(uiString.core_ui_sdk_hook_failed)

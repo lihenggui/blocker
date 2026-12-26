@@ -16,4 +16,7 @@
 -->
 <resources>
     <string name="feature_appdetail_api_sdk_hook_dismiss">تجاهل</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">حظر SDK غير سارٍ</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">لم يعد هذا التطبيق ضمن نطاق Blocker Extension Pack، لذلك لا تزال حزم SDK المحظورة تُهيَّأ.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">إضافة إلى النطاق</string>
 </resources>

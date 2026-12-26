@@ -81,7 +81,7 @@ class AppDetailActions(
     val onBlockAllInRule: (MatchedRule) -> Unit = {},
     val onEnableAllInRule: (MatchedRule) -> Unit = {},
     val onToggleSdkInit: (sdkId: String, allow: Boolean) -> Unit = { _, _ -> },
-    val onRecheckHookExtension: () -> Unit = {},
+    val onRequestSdkHookScope: () -> Unit = {},
 )
 
 /**
@@ -286,7 +286,6 @@ private fun AppDetailTabPage(
             inBatch = control.inBatch,
             switches = control.switches,
             sdkHook = list.sdkHook,
-            appLabel = app.label,
             isRefreshing = list.isRefreshing,
             batchRunning = !control.batchActionsEnabled,
             actions = rowActions,
@@ -295,7 +294,7 @@ private fun AppDetailTabPage(
             onBlockAll = actions.onBlockAllInRule,
             onEnableAll = actions.onEnableAllInRule,
             onToggleSdkInit = actions.onToggleSdkInit,
-            onRecheckHookExtension = actions.onRecheckHookExtension,
+            onRequestSdkHookScope = actions.onRequestSdkHookScope,
         )
 
         else -> when (val components = list.components) {

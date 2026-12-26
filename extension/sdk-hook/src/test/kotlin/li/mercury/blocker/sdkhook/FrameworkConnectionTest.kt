@@ -48,6 +48,7 @@ class FrameworkConnectionTest {
             override fun readScope(): Set<String>? = emptySet()
             override fun readRemoteString(group: String, key: String): RemotePrefReadResult = RemotePrefReadResult.Absent
             override fun writeRemoteString(group: String, key: String, value: String?): Boolean = true
+            override fun requestScope(targetPackage: String, onAnswer: (approved: Boolean) -> Unit): Boolean = false
         }
 
         val deferred = async { connection.awaitServices(timeoutMs = 500L) }
@@ -110,8 +111,12 @@ internal class FakeFrameworkService(
     var scope: Set<String>? = emptySet(),
     var commitResult: Boolean = true,
     var readFailure: Boolean = false,
+    var acceptsScopeRequests: Boolean = true,
 ) : FrameworkService {
     val storage = linkedMapOf<Pair<String, String>, String>()
+
+    /** The answers to the scope requests received, in order. */
+    val scopeAnswers = mutableListOf<(approved: Boolean) -> Unit>()
     private val uncertainGroups = linkedSetOf<String>()
 
     override fun readInfo(): FrameworkInfo? = if (infoAvailable) {
@@ -141,6 +146,15 @@ internal class FakeFrameworkService(
             return false
         }
         uncertainGroups.remove(group)
+        return true
+    }
+
+    override fun requestScope(targetPackage: String, onAnswer: (approved: Boolean) -> Unit): Boolean {
+        if (!acceptsScopeRequests) return false
+        scopeAnswers += { approved ->
+            if (approved) scope = scope.orEmpty() + targetPackage
+            onAnswer(approved)
+        }
         return true
     }
 }

@@ -38,6 +38,9 @@ object SdkHookContract {
     const val METHOD_GET_STATUS: String = "get_status"
     const val METHOD_SYNC_POLICY: String = "sync_policy"
 
+    /** Asks to add the target to the module scope. Older Extension Packs reject it. */
+    const val METHOD_REQUEST_SCOPE: String = "request_scope"
+
     /** Request / response Bundle keys. */
     const val KEY_PROTOCOL_VERSION: String = "protocol_version"
     const val KEY_TARGET_PACKAGE: String = "target_package"
@@ -52,7 +55,15 @@ object SdkHookContract {
     const val KEY_BLOCKED_SDK_IDS: String = "blocked_sdk_ids"
     const val KEY_MAX_POLICY_SCHEMA_VERSION: String = "max_policy_schema_version"
 
-    /** Status codes returned by [METHOD_GET_STATUS] and [METHOD_SYNC_POLICY]. */
+    /** One of the `SCOPE_REQUEST_*` values. Older Extension Packs omit it. */
+    const val KEY_SCOPE_REQUEST_STATE: String = "scope_request_state"
+
+    /** Values of [KEY_SCOPE_REQUEST_STATE]. */
+    const val SCOPE_REQUEST_NONE: String = "none"
+    const val SCOPE_REQUEST_PENDING: String = "pending"
+    const val SCOPE_REQUEST_FAILED: String = "failed"
+
+    /** Status codes returned by every bridge method. */
     const val STATUS_READY: Int = 0
     const val STATUS_FRAMEWORK_UNAVAILABLE: Int = 1
     const val STATUS_OUT_OF_SCOPE: Int = 2

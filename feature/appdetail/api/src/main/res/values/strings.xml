@@ -71,4 +71,7 @@
     </plurals>
     <string name="feature_appdetail_api_sdk_detected_only_section">Detected only (%1$d)</string>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Dismiss</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">SDK blocking is not in effect</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">This app is no longer in Blocker Extension Pack\'s scope, so its blocked SDKs still initialize.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Add to scope</string>
 </resources>

@@ -142,6 +142,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack не активен. Чтобы блокировать инициализацию SDK, включите его в Vector или LSPosed, выберите %1$s и повторите попытку.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Приложение не в области действия</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">Это приложение не добавлено в область действия Blocker Extension Pack. Чтобы блокировать инициализацию его SDK, откройте Vector или LSPosed, включите Blocker Extension Pack и выберите %1$s.</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">Ожидание разрешения</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">В уведомлении от Vector или LSPosed разрешите добавить %1$s в область действия Blocker Extension Pack.</string>
     <string name="core_ui_sdk_hook_recheck">Проверить снова</string>
     <string name="core_ui_sdk_hook_untrusted_title">Не удалось проверить Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_untrusted_message">Подпись установленного Blocker Extension Pack не совпадает с этой сборкой Blocker. Переустановите его с официальной страницы релизов.</string>
@@ -154,6 +156,7 @@
     <string name="core_ui_sdk_hook_this_app">это приложение</string>
     <string name="core_ui_sdk_hook_failed">Не удалось обновить настройку инициализации SDK. Попробуйте еще раз.</string>
     <string name="core_ui_sdk_hook_restart_required">Перезапустите приложение, чтобы изменения вступили в силу</string>
+    <string name="core_ui_sdk_hook_next_start">Изменения вступят в силу при следующем запуске приложения</string>
     <string name="core_ui_sdk_hook_force_stopped">Приложение остановлено</string>
     <string name="core_ui_sdk_hook_force_stop_failed">Не удалось остановить приложение</string>
     <string name="core_ui_sdk_hook_allow_init">Разрешить инициализацию</string>

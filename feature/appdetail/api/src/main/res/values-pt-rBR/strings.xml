@@ -16,4 +16,7 @@
 -->
 <resources>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Dispensar</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">O bloqueio de SDKs não está em vigor</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Este aplicativo não está mais no escopo do Blocker Extension Pack, portanto seus SDKs bloqueados continuam sendo inicializados.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Adicionar ao escopo</string>
 </resources>

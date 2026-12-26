@@ -274,7 +274,7 @@ private fun rememberAppDetailActions(
             onBlockAllInRule = { rule -> controlViewModel.blockAll(rule.rows.map { it.id }) },
             onEnableAllInRule = { rule -> controlViewModel.enableAll(rule.rows.map { it.id }) },
             onToggleSdkInit = listViewModel::toggleSdkInit,
-            onRecheckHookExtension = listViewModel::recheckHookExtension,
+            onRequestSdkHookScope = listViewModel::requestSdkHookScope,
         )
     }
 }

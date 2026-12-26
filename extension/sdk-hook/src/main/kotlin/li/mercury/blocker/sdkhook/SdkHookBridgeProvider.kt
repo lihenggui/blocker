@@ -32,9 +32,9 @@ import kotlinx.coroutines.runBlocking
 /**
  * Narrow, authenticated IPC bridge invoked by Blocker via [android.content.ContentResolver.call].
  *
- * Supports only two declarative operations: [SdkHookContract.METHOD_GET_STATUS] and
- * [SdkHookContract.METHOD_SYNC_POLICY]. Every call authenticates the caller first before accessing
- * framework state or RemotePreferences.
+ * Supports only [SdkHookContract.METHOD_GET_STATUS], [SdkHookContract.METHOD_SYNC_POLICY] and
+ * [SdkHookContract.METHOD_REQUEST_SCOPE]. Every call authenticates the caller first before
+ * accessing framework state or RemotePreferences.
  */
 class SdkHookBridgeProvider internal constructor(
     private val framework: FrameworkConnection,
@@ -49,6 +49,8 @@ class SdkHookBridgeProvider internal constructor(
         framework = FrameworkConnection.instance,
         authenticator = CallerAuthenticator(),
     )
+
+    private val scopeRequests = ScopeRequests()
 
     override fun onCreate(): Boolean {
         framework.ensureStarted()
@@ -72,6 +74,7 @@ class SdkHookBridgeProvider internal constructor(
         return when (method) {
             SdkHookContract.METHOD_GET_STATUS -> handleGetStatus(targetPackage)
             SdkHookContract.METHOD_SYNC_POLICY -> handleSyncPolicy(targetPackage, extras)
+            SdkHookContract.METHOD_REQUEST_SCOPE -> handleRequestScope(targetPackage)
             else -> statusBundle(SdkHookContract.STATUS_INVALID_REQUEST)
         }
     }
@@ -84,7 +87,7 @@ class SdkHookBridgeProvider internal constructor(
         val inScope = targetPackage in scope
         val hasRemote = info.supportsRemotePrefs
         if (!hasRemote) {
-            return frameworkBundle(SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE, info, inScope)
+            return frameworkBundle(SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE, targetPackage, info, inScope)
         }
 
         val readResult = service.readRemoteString(
@@ -94,6 +97,7 @@ class SdkHookBridgeProvider internal constructor(
         return when (readResult) {
             RemotePrefReadResult.Absent -> frameworkBundle(
                 statusCode = if (inScope) SdkHookContract.STATUS_READY else SdkHookContract.STATUS_OUT_OF_SCOPE,
+                targetPackage = targetPackage,
                 info = info,
                 inScope = inScope,
             ).apply {
@@ -103,9 +107,10 @@ class SdkHookBridgeProvider internal constructor(
             is RemotePrefReadResult.Found -> {
                 val published = decodePackageHookPolicy(readResult.value)
                     ?.takeIf { it.targetPackage == targetPackage }
-                    ?: return frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, info, inScope)
+                    ?: return frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, targetPackage, info, inScope)
                 frameworkBundle(
                     statusCode = if (inScope) SdkHookContract.STATUS_READY else SdkHookContract.STATUS_OUT_OF_SCOPE,
+                    targetPackage = targetPackage,
                     info = info,
                     inScope = inScope,
                 ).apply {
@@ -122,8 +127,23 @@ class SdkHookBridgeProvider internal constructor(
 
             RemotePrefReadResult.Uncertain,
             RemotePrefReadResult.Failed,
-            -> frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, info, inScope)
+            -> frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, targetPackage, info, inScope)
         }
+    }
+
+    /** Returns at once. The caller polls the status for the answer. */
+    private fun handleRequestScope(targetPackage: String): Bundle {
+        val (service, info) = resolveActiveService()
+            ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
+        val scope = service.readScope()
+            ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
+        val inScope = targetPackage in scope
+        if (!info.supportsRemotePrefs) {
+            return frameworkBundle(SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE, targetPackage, info, inScope)
+        }
+        if (inScope) return frameworkBundle(SdkHookContract.STATUS_READY, targetPackage, info, inScope = true)
+        scopeRequests.submit(targetPackage, service)
+        return frameworkBundle(SdkHookContract.STATUS_OUT_OF_SCOPE, targetPackage, info, inScope = false)
     }
 
     private fun handleSyncPolicy(targetPackage: String, extras: Bundle): Bundle {
@@ -146,13 +166,14 @@ class SdkHookBridgeProvider internal constructor(
         val (service, info) = resolveActiveService()
             ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
         if (!info.supportsRemotePrefs) {
-            return frameworkBundle(SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE, info, inScope = false)
+            return frameworkBundle(SdkHookContract.STATUS_REMOTE_PREFS_UNAVAILABLE, targetPackage, info, inScope = false)
         }
         val scope = service.readScope()
             ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
         val inScope = targetPackage in scope
-        if (!inScope && policy.blockedSdks.isNotEmpty()) {
-            return frameworkBundle(SdkHookContract.STATUS_OUT_OF_SCOPE, info, inScope = false).apply {
+        // Out of scope, a policy may only remove blocks.
+        if (!inScope && !service.publishedSdkIds(targetPackage).containsAll(policy.blockedSdks.map { it.sdkId })) {
+            return frameworkBundle(SdkHookContract.STATUS_OUT_OF_SCOPE, targetPackage, info, inScope = false).apply {
                 putBoolean(SdkHookContract.KEY_SYNC_APPLIED, false)
             }
         }
@@ -160,13 +181,14 @@ class SdkHookBridgeProvider internal constructor(
         val group = SdkHookContract.sdkHookPrefsGroup(targetPackage)
         val committed = service.writeRemoteString(group, SdkHookContract.PREFS_KEY_POLICY, serialized)
         if (!committed) {
-            return frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, info, inScope).apply {
+            return frameworkBundle(SdkHookContract.STATUS_STORAGE_FAILED, targetPackage, info, inScope).apply {
                 putBoolean(SdkHookContract.KEY_SYNC_APPLIED, false)
             }
         }
 
         return frameworkBundle(
             statusCode = if (inScope) SdkHookContract.STATUS_READY else SdkHookContract.STATUS_OUT_OF_SCOPE,
+            targetPackage = targetPackage,
             info = info,
             inScope = inScope,
         ).apply {
@@ -181,6 +203,12 @@ class SdkHookBridgeProvider internal constructor(
                 ArrayList(policy.blockedSdks.map { it.sdkId }),
             )
         }
+    }
+
+    private fun FrameworkService.publishedSdkIds(targetPackage: String): Set<String> {
+        val stored = readRemoteString(SdkHookContract.sdkHookPrefsGroup(targetPackage), SdkHookContract.PREFS_KEY_POLICY)
+        val policy = (stored as? RemotePrefReadResult.Found)?.let { decodePackageHookPolicy(it.value) }
+        return policy?.blockedSdks.orEmpty().map { it.sdkId }.toSet()
     }
 
     private fun resolveActiveService(): Pair<FrameworkService, FrameworkInfo>? {
@@ -202,6 +230,7 @@ class SdkHookBridgeProvider internal constructor(
 
     private fun frameworkBundle(
         statusCode: Int,
+        targetPackage: String,
         info: FrameworkInfo,
         inScope: Boolean,
     ): Bundle = statusBundle(statusCode).apply {
@@ -209,6 +238,10 @@ class SdkHookBridgeProvider internal constructor(
         putInt(SdkHookContract.KEY_FRAMEWORK_API_VERSION, info.apiVersion)
         putBoolean(SdkHookContract.KEY_IN_SCOPE, inScope)
         putBoolean(SdkHookContract.KEY_HAS_REMOTE_PREFS, info.supportsRemotePrefs)
+        putString(
+            SdkHookContract.KEY_SCOPE_REQUEST_STATE,
+            if (inScope) SdkHookContract.SCOPE_REQUEST_NONE else scopeRequests.stateOf(targetPackage),
+        )
     }
 
     private fun statusBundle(statusCode: Int): Bundle = Bundle().apply {

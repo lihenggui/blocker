@@ -16,4 +16,7 @@
 -->
 <resources>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Kapat</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">SDK engellemesi etkin değil</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Bu uygulama artık Blocker Extension Pack kapsamında olmadığından engellenen SDK\'lar başlatılmaya devam ediyor.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Kapsama ekle</string>
 </resources>

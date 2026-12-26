@@ -210,6 +210,117 @@ class AndroidSdkHookExtensionClientTest {
         assertThat(reply.bridgeResponded).isTrue()
     }
 
+    @Test
+    fun givenPendingScopeRequest_whenUserApproves_thenWaitsAndReturnsReady() = runTest {
+        val methods = mutableListOf<String>()
+        installTrustedBridge { method, _ ->
+            methods += method
+            when (methods.size) {
+                1 -> outOfScopeReply(SdkHookContract.SCOPE_REQUEST_NONE)
+                2, 3 -> outOfScopeReply(SdkHookContract.SCOPE_REQUEST_PENDING)
+                else -> bridgeReply(SdkHookContract.STATUS_READY)
+            }
+        }
+
+        val reply = createTrustedClient(testScheduler).requestScope("com.target.app")
+
+        assertThat(reply.status).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(methods).containsExactly(
+            SdkHookContract.METHOD_GET_STATUS,
+            SdkHookContract.METHOD_REQUEST_SCOPE,
+            SdkHookContract.METHOD_GET_STATUS,
+            SdkHookContract.METHOD_GET_STATUS,
+        ).inOrder()
+    }
+
+    @Test
+    fun givenPendingScopeRequest_whenRefusedOrIgnored_thenReturnsOutOfScope() = runTest {
+        val client = createTrustedClient(testScheduler)
+        installTrustedBridge { method, _ ->
+            outOfScopeReply(
+                if (method == SdkHookContract.METHOD_REQUEST_SCOPE) {
+                    SdkHookContract.SCOPE_REQUEST_PENDING
+                } else {
+                    SdkHookContract.SCOPE_REQUEST_FAILED
+                },
+            )
+        }
+        val refused = client.requestScope("com.target.app")
+        assertThat(refused.status).isEqualTo(SdkHookExtensionStatus.OutOfScope)
+        assertThat(refused.scopeRequest).isEqualTo(ScopeRequestState.FAILED)
+
+        StubBridgeProvider.handler = { _, _ -> outOfScopeReply(SdkHookContract.SCOPE_REQUEST_PENDING) }
+        val startedAt = testScheduler.currentTime
+        val ignored = client.requestScope("com.target.app")
+        assertThat(ignored.status).isEqualTo(SdkHookExtensionStatus.OutOfScope)
+        assertThat(testScheduler.currentTime - startedAt).isEqualTo(120_000L)
+    }
+
+    @Test
+    fun givenOlderExtension_whenRequestingScope_thenReturnsItsStatusWithoutWaiting() = runTest {
+        val methods = mutableListOf<String>()
+        installTrustedBridge { method, _ ->
+            methods += method
+            bridgeReply(SdkHookContract.STATUS_OUT_OF_SCOPE)
+        }
+
+        val reply = createTrustedClient(testScheduler).requestScope("com.target.app")
+
+        assertThat(reply.status).isEqualTo(SdkHookExtensionStatus.OutOfScope)
+        assertThat(methods).containsExactly(SdkHookContract.METHOD_GET_STATUS)
+        assertThat(testScheduler.currentTime).isEqualTo(0L)
+    }
+
+    @Test
+    fun givenPendingScopeRequest_whenPolicyCannotBeRead_thenKeepsWaitingForTheAnswer() = runTest {
+        var calls = 0
+        installTrustedBridge { _, _ ->
+            when (++calls) {
+                1 -> outOfScopeReply(SdkHookContract.SCOPE_REQUEST_NONE)
+
+                2 -> outOfScopeReply(SdkHookContract.SCOPE_REQUEST_PENDING)
+
+                3 -> bridgeReply(SdkHookContract.STATUS_STORAGE_FAILED).apply {
+                    putString(SdkHookContract.KEY_SCOPE_REQUEST_STATE, SdkHookContract.SCOPE_REQUEST_PENDING)
+                }
+
+                else -> bridgeReply(SdkHookContract.STATUS_READY)
+            }
+        }
+
+        val reply = createTrustedClient(testScheduler).requestScope("com.target.app")
+
+        assertThat(reply.status).isEqualTo(SdkHookExtensionStatus.Ready)
+        assertThat(calls).isEqualTo(4)
+    }
+
+    private fun installTrustedBridge(handler: (String, Bundle?) -> Bundle?) {
+        val authority = SdkHookContract.providerAuthority(SdkHookContract.EXTENSION_PACKAGE_RELEASE)
+        installSignedPackage(SdkHookContract.EXTENSION_PACKAGE_RELEASE, extReleaseCert, authority)
+        StubBridgeProvider.handler = handler
+        val provider = StubBridgeProvider().apply {
+            attachInfo(
+                baseContext,
+                ProviderInfo().apply {
+                    this.authority = authority
+                    this.packageName = SdkHookContract.EXTENSION_PACKAGE_RELEASE
+                },
+            )
+        }
+        ShadowContentResolver.registerProviderInternal(authority, provider)
+    }
+
+    private fun bridgeReply(statusCode: Int) = Bundle().apply {
+        putInt(SdkHookContract.KEY_PROTOCOL_VERSION, SdkHookContract.PROTOCOL_VERSION)
+        putInt(SdkHookContract.KEY_STATUS_CODE, statusCode)
+    }
+
+    private fun outOfScopeReply(scopeRequest: String) = bridgeReply(SdkHookContract.STATUS_OUT_OF_SCOPE).apply {
+        putString(SdkHookContract.KEY_SCOPE_REQUEST_STATE, scopeRequest)
+    }
+
+    private fun createTrustedClient(scheduler: TestCoroutineScheduler) = createReleaseClient(scheduler, setOf(SdkHookContract.sha256Hex(extReleaseCert)))
+
     private fun createReleaseClient(
         scheduler: TestCoroutineScheduler,
         trustedExtensionCerts: Set<String>,

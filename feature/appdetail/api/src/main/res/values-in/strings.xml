@@ -51,4 +51,7 @@
         <item quantity="other">%1$d komponen bersama</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Tutup</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">Pemblokiran SDK tidak berlaku</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Aplikasi ini tidak lagi berada dalam cakupan Blocker Extension Pack, sehingga SDK yang diblokir tetap diinisialisasi.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Tambahkan ke cakupan</string>
 </resources>

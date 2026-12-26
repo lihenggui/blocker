@@ -140,6 +140,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack غير نشط. لحظر تهيئة SDK، قم بتفعيله في Vector أو LSPosed واختر %1$s ثم حاول مرة أخرى.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">التطبيق خارج النطاق</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">هذا التطبيق غير مدرج في نطاق Blocker Extension Pack. لحظر تهيئة SDK الخاصة به، افتح Vector أو LSPosed وفعّل Blocker Extension Pack واختر %1$s.</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">في انتظار الموافقة</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">في الإشعار الوارد من Vector أو LSPosed، اسمح بإضافة %1$s إلى نطاق Blocker Extension Pack.</string>
     <string name="core_ui_sdk_hook_recheck">إعادة الفحص</string>
     <string name="core_ui_sdk_hook_untrusted_title">تعذر التحقق من Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_untrusted_message">لا يتطابق توقيع Blocker Extension Pack المثبّت مع هذا الإصدار من Blocker. أعد تثبيته من صفحة الإصدارات الرسمية.</string>
@@ -152,6 +154,7 @@
     <string name="core_ui_sdk_hook_this_app">هذا التطبيق</string>
     <string name="core_ui_sdk_hook_failed">تعذر تحديث إعداد تهيئة SDK. حاول مرة أخرى.</string>
     <string name="core_ui_sdk_hook_restart_required">أعد تشغيل التطبيق لتطبيق التغييرات</string>
+    <string name="core_ui_sdk_hook_next_start">ستُطبَّق التغييرات عند بدء تشغيل التطبيق في المرة القادمة</string>
     <string name="core_ui_sdk_hook_force_stopped">تم إيقاف التطبيق</string>
     <string name="core_ui_sdk_hook_force_stop_failed">تعذر إيقاف التطبيق</string>
     <string name="core_ui_sdk_hook_allow_init">السماح بالتهيئة</string>

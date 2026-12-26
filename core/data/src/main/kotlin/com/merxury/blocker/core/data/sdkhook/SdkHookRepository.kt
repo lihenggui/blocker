@@ -18,11 +18,8 @@ package com.merxury.blocker.core.data.sdkhook
 
 import android.content.pm.PackageManager
 import com.merxury.blocker.core.data.device.SdkCodeResult
-import com.merxury.blocker.core.data.device.packageSigners
-import com.merxury.blocker.core.data.device.packageSigningFlags
 import com.merxury.blocker.core.datastore.SdkHookPreferencesDataSource
 import com.merxury.blocker.core.datastore.StoredSdkHookIntent
-import com.merxury.blocker.core.extension.getVersionCode
 import com.merxury.blocker.core.model.component.AppKey
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.sdk.SdkDexCoverage
@@ -38,15 +35,11 @@ import com.merxury.blocker.core.sdkhook.contract.BlockedSdkPolicy
 import com.merxury.blocker.core.sdkhook.contract.HookResolutionMode
 import com.merxury.blocker.core.sdkhook.contract.HookTargetGroup
 import com.merxury.blocker.core.sdkhook.contract.PackageHookPolicy
-import com.merxury.blocker.core.sdkhook.contract.RuntimeApkFile
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import com.merxury.blocker.core.sdkhook.contract.buildPackageHookPolicy
-import com.merxury.blocker.core.sdkhook.contract.computeRuntimeTargetIdentity
 import com.merxury.blocker.core.sdkhook.contract.decodePackageHookPolicy
 import com.merxury.blocker.core.system.PlatformPackages
-import com.merxury.blocker.core.system.UserNotReachableException
 import com.merxury.blocker.core.utils.currentUserId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -62,7 +55,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -89,14 +81,10 @@ interface SdkHookRepository {
         match: SdkMatch,
         blocked: Boolean,
     ): SdkHookToggleResult
-}
 
-internal data class LiveInstallIdentity(
-    val signers: String,
-    val firstInstallTimeMs: Long,
-    val versionCode: Long,
-    val runtimeTargetIdentity: String? = null,
-)
+    /** Asks the user to add [app] to the scope. Returns [SdkHookExtensionStatus.Ready] once approved. */
+    suspend fun requestScope(app: AppKey): SdkHookExtensionStatus
+}
 
 @Singleton
 internal class LocalSdkHookRepository internal constructor(
@@ -342,7 +330,7 @@ internal class LocalSdkHookRepository internal constructor(
                 }
                 val nextBlocked = if (blocked) baseBlocked + sdkId else baseBlocked - sdkId
 
-                val probeResult = resolveTargetSchemaForToggle(app.key, scan, nextBlocked)
+                val probeResult = resolveTargetSchemaForToggle(app.key, scan, nextBlocked, blocked)
                     ?: return@withLock SdkHookToggleResult.BlockedByStatus(runtimeStateFlow(app.key).value.status)
                 val targetSchema = probeResult.targetSchema
                 val scanIncomplete = isScanIncomplete(scan)
@@ -361,7 +349,8 @@ internal class LocalSdkHookRepository internal constructor(
                     }
 
                 // When explicitly unblocking and the Extension Pack has no published policy at all,
-                // clean up local intent directly rather than deadlocking on degraded remaining SDKs.
+                // clean up local intent directly rather than deadlocking on degraded remaining SDKs
+                // or on an app out of scope.
                 if (!blocked &&
                     statusReplyForContext != null &&
                     statusReplyForContext.publishedRevision == null &&
@@ -375,14 +364,8 @@ internal class LocalSdkHookRepository internal constructor(
                         preservedExisting = previousPublished,
                         rebuiltSdkId = null,
                     )
-                    if (derived == DerivedPolicyResult.Incomplete) {
-                        val persisted = persistLocalIntentOnly(app.key, live, nextBlocked)
-                        return@withLock if (persisted) {
-                            SdkHookToggleResult.Applied
-                        } else {
-                            updateStatus(app.key, SdkHookExtensionStatus.StorageFailed)
-                            SdkHookToggleResult.Failed
-                        }
+                    if (derived == DerivedPolicyResult.Incomplete || statusReplyForContext.status == SdkHookExtensionStatus.OutOfScope) {
+                        return@withLock persistLocalIntentOnly(app.key, live, nextBlocked)
                     }
                 }
 
@@ -391,7 +374,7 @@ internal class LocalSdkHookRepository internal constructor(
                     scan = scan,
                     desiredBlockedSdkIds = nextBlocked,
                     targetSchemaVersion = targetSchema,
-                    preservedExisting = if (scanIncomplete) previousPublished else null,
+                    preservedExisting = if (scanIncomplete || !blocked) previousPublished else null,
                     rebuiltSdkId = if (blocked) sdkId else null,
                 )
                 val policy = when (derived) {
@@ -462,6 +445,15 @@ internal class LocalSdkHookRepository internal constructor(
         }
     }
 
+    // Runs without the app's mutex because the answer can take minutes.
+    override suspend fun requestScope(app: AppKey): SdkHookExtensionStatus {
+        if (app.userId != ownUserIdProvider()) return SdkHookExtensionStatus.UnsupportedProfile
+        val reply = extensionClient.requestScope(app.packageName)
+        recordReplyCapabilities(reply)
+        updateStatus(app, reply.status)
+        return reply.status
+    }
+
     private data class ToggleSchemaProbe(
         val targetSchema: Int,
         val statusReply: ExtensionBridgeReply?,
@@ -477,6 +469,7 @@ internal class LocalSdkHookRepository internal constructor(
         app: AppKey,
         scan: SdkCodeResult.Scanned,
         nextBlocked: Set<String>,
+        blocked: Boolean,
     ): ToggleSchemaProbe? {
         val currentKnown = knownMaxPolicySchema.get()
         val shouldProbe = currentKnown == 0 ||
@@ -492,7 +485,7 @@ internal class LocalSdkHookRepository internal constructor(
             SdkHookExtensionStatus.StorageFailed,
             -> false
 
-            SdkHookExtensionStatus.OutOfScope -> nextBlocked.isNotEmpty()
+            SdkHookExtensionStatus.OutOfScope -> blocked
 
             SdkHookExtensionStatus.NotInstalled,
             SdkHookExtensionStatus.BridgeUnavailable,
@@ -529,7 +522,7 @@ internal class LocalSdkHookRepository internal constructor(
         app: AppKey,
         live: LiveInstallIdentity,
         nextBlocked: Set<String>,
-    ): Boolean = withContext(NonCancellable) {
+    ): SdkHookToggleResult = withContext(NonCancellable) {
         try {
             if (nextBlocked.isEmpty()) {
                 preferences.clearIntent(app)
@@ -543,10 +536,11 @@ internal class LocalSdkHookRepository internal constructor(
                     ),
                 )
             }
-            true
+            SdkHookToggleResult.Applied
         } catch (e: IOException) {
             Timber.w(e, "Failed to persist SDK hook intent for %s", app)
-            false
+            updateStatus(app, SdkHookExtensionStatus.StorageFailed)
+            SdkHookToggleResult.Failed
         }
     }
 
@@ -774,49 +768,3 @@ private fun SdkHookTargetGroup.toContractGroup(): HookTargetGroup = HookTargetGr
     },
     entryPoints = entryPoints,
 )
-
-private suspend fun readLiveInstallIdentity(
-    packages: PlatformPackages,
-    app: AppKey,
-): LiveInstallIdentity? = try {
-    val info = packages.packageInfo(app.packageName, packageSigningFlags, app.userId)
-    val signers = info.packageSigners
-    if (signers.isBlank()) {
-        null
-    } else {
-        val installed = info.applicationInfo
-        val base = installed?.sourceDir?.takeIf { it.isNotBlank() }
-        val runtimeIdentity = if (installed != null && base != null) {
-            val paths = listOf(base) + installed.splitSourceDirs.orEmpty().sorted()
-            if (paths.size <= 256 && paths.none { it.isBlank() } && paths.distinct().size == paths.size) {
-                computeRuntimeTargetIdentity(
-                    targetUid = installed.uid,
-                    apkFiles = paths.map { path ->
-                        val file = File(path)
-                        RuntimeApkFile(name = file.name, length = file.length(), lastModified = file.lastModified())
-                    },
-                )
-            } else {
-                null
-            }
-        } else {
-            null
-        }
-        LiveInstallIdentity(
-            signers = signers,
-            firstInstallTimeMs = info.firstInstallTime,
-            versionCode = info.getVersionCode(),
-            runtimeTargetIdentity = runtimeIdentity,
-        )
-    }
-} catch (e: CancellationException) {
-    throw e
-} catch (_: PackageManager.NameNotFoundException) {
-    null
-} catch (_: UserNotReachableException) {
-    null
-} catch (_: IOException) {
-    null
-} catch (_: RuntimeException) {
-    null
-}

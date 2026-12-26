@@ -65,4 +65,7 @@
         <item quantity="other">%1$d 個共用元件</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_hook_dismiss">略過</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">SDK 封鎖未生效</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">此應用程式已不在 Blocker 擴充套件的作用域內，已封鎖的 SDK 仍會初始化。</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">新增至作用域</string>
 </resources>

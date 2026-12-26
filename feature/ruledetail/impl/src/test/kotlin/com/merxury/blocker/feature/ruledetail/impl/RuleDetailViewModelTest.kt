@@ -41,6 +41,7 @@ import com.merxury.blocker.core.ui.sdkhook.SdkHookDialog
 import com.merxury.blocker.feature.ruledetail.RuleDetailSortType
 import com.merxury.blocker.feature.ruledetail.api.navigation.RuleDetailTabs
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -387,6 +388,7 @@ class RuleDetailViewModelTest {
             hasInitControl = true,
         )
         val ownApp = AppKey("com.a", OWNER)
+        fixture.appControl.running[OWNER] = mutableSetOf("com.a")
         fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
         fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
         fixture.sdkCode.cachedDexMatches[ownApp] = setOf(hookRule.id)
@@ -431,6 +433,7 @@ class RuleDetailViewModelTest {
         )
         val appA = AppKey("com.a", OWNER)
         val appB = AppKey("com.b", OWNER)
+        fixture.appControl.running[OWNER] = mutableSetOf("com.a", "com.b")
         fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
         fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
         fixture.sdkCode.cachedDexMatches[appA] = setOf(hookRule.id)
@@ -545,6 +548,142 @@ class RuleDetailViewModelTest {
         sdkVm.recheckHookExtension(ownApp)
         settle()
         assertThat(sdkVm.uiState.value.sdkHookDialog).isNull()
+    }
+
+    @Test
+    fun givenAppOutOfScope_whenScopeIsGrantedOrWaitDismissed_thenFinishesOrDropsTheChange() = runTest {
+        val hookRule = GeneralRule(
+            id = "com.example.analytics",
+            name = "Example Analytics",
+            hasInitControl = true,
+        )
+        val ownApp = AppKey("com.a", OWNER)
+        fixture.appControl.running[OWNER] = mutableSetOf("com.a")
+        fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
+        fixture.sdkCode.sendCatalogVersion(SdkCatalogVersion("sdk-scanner/3:rev1", fresh = true))
+        fixture.sdkCode.cachedDexMatches[ownApp] = setOf(hookRule.id)
+        fixture.sdkCode.result = fullScan(ownApp, hookRule.id)
+        fixture.sdkHook.setAppState(ownApp, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
+        var answer = CompletableDeferred<SdkHookExtensionStatus>()
+        fixture.sdkHook.scopeHandler = { answer.await() }
+
+        val sdkVm = fixture.createViewModel(ruleId = hookRule.id)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
+        settle()
+
+        // Cancelling drops the change, and the app can be toggled again.
+        sdkVm.toggleSdkInit(ownApp, allow = false)
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog).isEqualTo(
+            RuleSdkHookDialogState(dialog = SdkHookDialog.AwaitingScope, app = ownApp, appLabel = "alpha"),
+        )
+        sdkVm.dismissSdkHookDialog()
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog).isNull()
+        assertThat(sdkVm.uiState.value.sdkHookMessages).isEmpty()
+        assertThat(fixture.sdkHook.toggleCalls).hasSize(1)
+
+        answer = CompletableDeferred()
+        sdkVm.toggleSdkInit(ownApp, allow = false)
+        settle()
+        answer.complete(SdkHookExtensionStatus.Ready)
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog).isNull()
+        assertThat(sdkVm.uiState.value.sdkHookMessages.map { it.message }).containsExactly(
+            RuleSdkHookMessage.RestartRequired(app = ownApp, appLabel = "alpha", canForceStop = true),
+        )
+    }
+
+    @Test
+    fun givenTwoAppsOutOfScope_whenToggledTogether_thenAsksForOneAppAtATime() = runTest {
+        val hookRule = GeneralRule(
+            id = "com.example.analytics",
+            name = "Example Analytics",
+            hasInitControl = true,
+        )
+        val appA = AppKey("com.a", OWNER)
+        val appB = AppKey("com.b", OWNER)
+        fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
+        fixture.sdkCode.handler = { app -> fullScan(app.key, hookRule.id) }
+        fixture.sdkHook.setAppState(appA, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
+        fixture.sdkHook.setAppState(appB, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
+        val answerA = CompletableDeferred<SdkHookExtensionStatus>()
+        fixture.sdkHook.scopeHandler = { app -> if (app == appA) answerA.await() else awaitCancellation() }
+
+        val sdkVm = fixture.createViewModel(ruleId = hookRule.id)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
+        settle()
+        sdkVm.toggleSdkInit(appA, allow = false)
+        sdkVm.toggleSdkInit(appB, allow = false)
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog)
+            .isEqualTo(RuleSdkHookDialogState(dialog = SdkHookDialog.AwaitingScope, app = appA, appLabel = "alpha"))
+        assertThat(fixture.sdkHook.scopeRequests).containsExactly(appA)
+
+        // The first app's dialog stays open until the user closes it.
+        answerA.complete(SdkHookExtensionStatus.OutOfScope)
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog)
+            .isEqualTo(RuleSdkHookDialogState(dialog = SdkHookDialog.OutOfScope, app = appA, appLabel = "alpha"))
+
+        sdkVm.dismissSdkHookDialog()
+        settle()
+        assertThat(sdkVm.uiState.value.sdkHookDialog)
+            .isEqualTo(RuleSdkHookDialogState(dialog = SdkHookDialog.AwaitingScope, app = appB, appLabel = "Bravo"))
+        assertThat(fixture.sdkHook.scopeRequests).containsExactly(appA, appB).inOrder()
+    }
+
+    @Test
+    fun givenAnotherAppWaitsForItsTurn_whenRecheckingFromTheOpenDialog_thenRechecksAtOnce() = runTest {
+        val hookRule = GeneralRule(
+            id = "com.example.analytics",
+            name = "Example Analytics",
+            hasInitControl = true,
+        )
+        val appA = AppKey("com.a", OWNER)
+        val appB = AppKey("com.b", OWNER)
+        fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
+        fixture.sdkCode.handler = { app -> fullScan(app.key, hookRule.id) }
+        fixture.sdkHook.setAppState(appA, SdkHookAppState(status = SdkHookExtensionStatus.BridgeUnavailable))
+        fixture.sdkHook.setAppState(appB, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+
+        val sdkVm = fixture.createViewModel(ruleId = hookRule.id)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
+        settle()
+        sdkVm.toggleSdkInit(appA, allow = false)
+        sdkVm.toggleSdkInit(appB, allow = false)
+        settle()
+        assertThat(fixture.sdkHook.toggleCalls).containsExactly(Triple(appA, hookRule.id, true))
+
+        fixture.sdkHook.refreshHandler = { _, _ -> SdkHookExtensionStatus.Ready }
+        sdkVm.recheckHookExtension(appA)
+        settle()
+        assertThat(fixture.sdkHook.refreshCalls).containsExactly(appA)
+        assertThat(sdkVm.uiState.value.sdkHookDialog).isNull()
+        assertThat(fixture.sdkHook.toggleCalls)
+            .containsExactly(Triple(appA, hookRule.id, true), Triple(appB, hookRule.id, true)).inOrder()
+    }
+
+    @Test
+    fun givenAppNotRunning_whenToggled_thenSaysItAppliesOnNextStart() = runTest {
+        val hookRule = GeneralRule(
+            id = "com.example.analytics",
+            name = "Example Analytics",
+            hasInitControl = true,
+        )
+        val ownApp = AppKey("com.a", OWNER)
+        fixture.rules.sendRuleList(listOf(TRACKER, hookRule))
+        fixture.sdkCode.result = fullScan(ownApp, hookRule.id)
+        fixture.sdkHook.setAppState(ownApp, SdkHookAppState(status = SdkHookExtensionStatus.Ready))
+
+        val sdkVm = fixture.createViewModel(ruleId = hookRule.id)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
+        settle()
+        sdkVm.toggleSdkInit(ownApp, allow = false)
+        settle()
+
+        assertThat(sdkVm.uiState.value.sdkHookMessages.map { it.message })
+            .containsExactly(RuleSdkHookMessage.AppliesOnNextStart("alpha"))
     }
 
     private fun fullScan(app: AppKey, sdkId: String) = SdkCodeResult.Scanned(

@@ -136,6 +136,8 @@
     <string name="core_ui_sdk_hook_not_active_message">Blocker Extension Pack n\'est pas actif. Pour bloquer l\'initialisation des SDK, activez-le dans Vector ou LSPosed, sélectionnez %1$s et réessayez.</string>
     <string name="core_ui_sdk_hook_out_of_scope_title">Application hors périmètre</string>
     <string name="core_ui_sdk_hook_out_of_scope_message">Cette application ne fait pas partie du périmètre de Blocker Extension Pack. Pour bloquer l\'initialisation de ses SDK, ouvrez Vector ou LSPosed, activez Blocker Extension Pack et sélectionnez %1$s.</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_title">En attente d\'autorisation</string>
+    <string name="core_ui_sdk_hook_awaiting_scope_message">Dans la notification de Vector ou LSPosed, autorisez l\'ajout de %1$s au périmètre de Blocker Extension Pack.</string>
     <string name="core_ui_sdk_hook_recheck">Revérifier</string>
     <string name="core_ui_sdk_hook_untrusted_title">Impossible de vérifier Blocker Extension Pack</string>
     <string name="core_ui_sdk_hook_untrusted_message">La signature du Blocker Extension Pack installé ne correspond pas à cette version de Blocker. Réinstallez-le depuis la page officielle des versions.</string>
@@ -148,6 +150,7 @@
     <string name="core_ui_sdk_hook_this_app">cette application</string>
     <string name="core_ui_sdk_hook_failed">Impossible de mettre à jour le paramètre d\'initialisation du SDK. Réessayez.</string>
     <string name="core_ui_sdk_hook_restart_required">Redémarrez l\'application pour appliquer les modifications</string>
+    <string name="core_ui_sdk_hook_next_start">Les modifications prendront effet au prochain démarrage de l\'application</string>
     <string name="core_ui_sdk_hook_force_stopped">Application arrêtée</string>
     <string name="core_ui_sdk_hook_force_stop_failed">Impossible d\'arrêter l\'application</string>
     <string name="core_ui_sdk_hook_allow_init">Autoriser l\'initialisation</string>

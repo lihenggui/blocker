@@ -66,4 +66,7 @@
         <item quantity="other">%1$d thành phần dùng chung</item>
     </plurals>
     <string name="feature_appdetail_api_sdk_hook_dismiss">Bỏ qua</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_title">Việc chặn SDK chưa có hiệu lực</string>
+    <string name="feature_appdetail_api_sdk_hook_not_effective_message">Ứng dụng này không còn thuộc phạm vi của Blocker Extension Pack nên các SDK đã chặn vẫn được khởi tạo.</string>
+    <string name="feature_appdetail_api_sdk_hook_add_to_scope">Thêm vào phạm vi</string>
 </resources>

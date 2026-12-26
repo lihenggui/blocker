@@ -21,12 +21,14 @@ import com.merxury.blocker.core.data.device.LocalComponentActions
 import com.merxury.blocker.core.data.device.PackageControlActivity
 import com.merxury.blocker.core.data.history.OperationScope
 import com.merxury.blocker.core.domain.applist.PerformAppActionUseCase
+import com.merxury.blocker.core.domain.applist.ReadRunningPackagesUseCase
 import com.merxury.blocker.core.domain.control.ComponentBatchRunner
 import com.merxury.blocker.core.domain.control.ControlComponentUseCase
 import com.merxury.blocker.core.domain.control.GetControlLayersUseCase
 import com.merxury.blocker.core.domain.control.ReviewComponentBlockUseCase
 import com.merxury.blocker.core.domain.rule.GeneralRuleMatcher
 import com.merxury.blocker.core.domain.rule.SdkIndex
+import com.merxury.blocker.core.domain.sdkhook.SetSdkInitUseCase
 import com.merxury.blocker.core.domain.search.ComponentIndex
 import com.merxury.blocker.core.model.ComponentType
 import com.merxury.blocker.core.model.component.AppKey
@@ -174,6 +176,7 @@ internal class RuleDetailFixture(
         installedApps = installedApps,
         sdkCode = sdkCode,
         sdkHookRepository = sdkHook,
+        setSdkInit = SetSdkInitUseCase(sdkHook, ReadRunningPackagesUseCase(appControl, channel)),
         performAppAction = PerformAppActionUseCase(installedApps, appControl, channel),
         componentIndex = index,
         sdkIndex = sdkIndex,
