@@ -80,7 +80,7 @@ class SetSdkInitUseCaseTest {
     fun givenAppOutOfScope_whenAllowing_thenDoesNotAskForScope() = runTest {
         repository.setAppState(APP, SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope))
 
-        assertThat(setInit(allow = true)).isEqualTo(SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope))
+        assertThat(setInit(allow = true)).isEqualTo(SdkHookToggleResult.Applied)
         assertThat(repository.scopeRequests).isEmpty()
         assertThat(waits).isEqualTo(0)
     }

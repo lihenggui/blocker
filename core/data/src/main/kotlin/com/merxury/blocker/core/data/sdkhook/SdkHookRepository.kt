@@ -330,7 +330,7 @@ internal class LocalSdkHookRepository internal constructor(
                 }
                 val nextBlocked = if (blocked) baseBlocked + sdkId else baseBlocked - sdkId
 
-                val probeResult = resolveTargetSchemaForToggle(app.key, scan, nextBlocked)
+                val probeResult = resolveTargetSchemaForToggle(app.key, scan, nextBlocked, blocked)
                     ?: return@withLock SdkHookToggleResult.BlockedByStatus(runtimeStateFlow(app.key).value.status)
                 val targetSchema = probeResult.targetSchema
                 val scanIncomplete = isScanIncomplete(scan)
@@ -364,13 +364,7 @@ internal class LocalSdkHookRepository internal constructor(
                         rebuiltSdkId = null,
                     )
                     if (derived == DerivedPolicyResult.Incomplete) {
-                        val persisted = persistLocalIntentOnly(app.key, live, nextBlocked)
-                        return@withLock if (persisted) {
-                            SdkHookToggleResult.Applied
-                        } else {
-                            updateStatus(app.key, SdkHookExtensionStatus.StorageFailed)
-                            SdkHookToggleResult.Failed
-                        }
+                        return@withLock persistLocalIntentOnly(app.key, live, nextBlocked)
                     }
                 }
 
@@ -423,6 +417,9 @@ internal class LocalSdkHookRepository internal constructor(
                             updateStatus(app.key, SdkHookExtensionStatus.StorageFailed)
                             SdkHookToggleResult.Failed
                         }
+                    } else if (!blocked && reply.status == SdkHookExtensionStatus.OutOfScope) {
+                        // Older Extension Packs refuse this, but no block is active out of scope.
+                        persistLocalIntentOnly(app.key, live, nextBlocked)
                     } else {
                         when (reply.status) {
                             SdkHookExtensionStatus.NotInstalled,
@@ -474,6 +471,7 @@ internal class LocalSdkHookRepository internal constructor(
         app: AppKey,
         scan: SdkCodeResult.Scanned,
         nextBlocked: Set<String>,
+        blocked: Boolean,
     ): ToggleSchemaProbe? {
         val currentKnown = knownMaxPolicySchema.get()
         val shouldProbe = currentKnown == 0 ||
@@ -489,7 +487,7 @@ internal class LocalSdkHookRepository internal constructor(
             SdkHookExtensionStatus.StorageFailed,
             -> false
 
-            SdkHookExtensionStatus.OutOfScope -> nextBlocked.isNotEmpty()
+            SdkHookExtensionStatus.OutOfScope -> blocked
 
             SdkHookExtensionStatus.NotInstalled,
             SdkHookExtensionStatus.BridgeUnavailable,
@@ -526,7 +524,7 @@ internal class LocalSdkHookRepository internal constructor(
         app: AppKey,
         live: LiveInstallIdentity,
         nextBlocked: Set<String>,
-    ): Boolean = withContext(NonCancellable) {
+    ): SdkHookToggleResult = withContext(NonCancellable) {
         try {
             if (nextBlocked.isEmpty()) {
                 preferences.clearIntent(app)
@@ -540,10 +538,11 @@ internal class LocalSdkHookRepository internal constructor(
                     ),
                 )
             }
-            true
+            SdkHookToggleResult.Applied
         } catch (e: IOException) {
             Timber.w(e, "Failed to persist SDK hook intent for %s", app)
-            false
+            updateStatus(app, SdkHookExtensionStatus.StorageFailed)
+            SdkHookToggleResult.Failed
         }
     }
 

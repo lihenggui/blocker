@@ -230,6 +230,23 @@ class SdkHookBridgeProviderTest {
     }
 
     @Test
+    fun givenTargetLeftScope_whenSyncingPolicy_thenAcceptsOnlyFewerBlocks() {
+        val service = FakeFrameworkService(scope = setOf("com.target.app"))
+        connection.recordServiceBound(service, service)
+        val provider = createTrustedProvider()
+        assertThat(provider.syncBlocks("ads", "tracker").getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+        service.scope = emptySet()
+
+        val fewer = provider.syncBlocks("tracker")
+        assertThat(fewer.getInt(SdkHookContract.KEY_STATUS_CODE)).isEqualTo(SdkHookContract.STATUS_OUT_OF_SCOPE)
+        assertThat(fewer.getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isTrue()
+
+        assertThat(provider.syncBlocks("ads", "tracker").getBoolean(SdkHookContract.KEY_SYNC_APPLIED)).isFalse()
+        val status = provider.call(SdkHookContract.METHOD_GET_STATUS, null, requestBundle("com.target.app"))
+        assertThat(status.getStringArrayList(SdkHookContract.KEY_BLOCKED_SDK_IDS)).containsExactly("tracker")
+    }
+
+    @Test
     fun givenUnsupportedApiVersion_whenGettingStatus_thenReturnsFrameworkUnavailable() {
         val legacy = FakeFrameworkService(apiVersion = 100, scope = setOf("com.target.app"))
         connection.recordServiceBound(legacy, legacy)
@@ -356,6 +373,18 @@ class SdkHookBridgeProviderTest {
         assertThat(provider.requestScope().getInt(SdkHookContract.KEY_STATUS_CODE))
             .isEqualTo(SdkHookContract.STATUS_UNTRUSTED_CALLER)
         assertThat(service.scopeAnswers).isEmpty()
+    }
+
+    private fun SdkHookBridgeProvider.syncBlocks(vararg sdkIds: String): Bundle {
+        val policy = buildPackageHookPolicy(
+            targetPackage = "com.target.app",
+            targetApkIdentity = apkIdentity,
+            blockedSdks = sdkIds.map { BlockedSdkPolicy.exactAll(it, listOf("method:Lcom/example/$it/Sdk;->init()V")) },
+        )
+        val extras = requestBundle("com.target.app").apply {
+            putString(SdkHookContract.KEY_POLICY_JSON, encodePackageHookPolicy(policy))
+        }
+        return checkNotNull(call(SdkHookContract.METHOD_SYNC_POLICY, null, extras))
     }
 
     private fun SdkHookBridgeProvider.requestScope(): Bundle = call(SdkHookContract.METHOD_REQUEST_SCOPE, null, requestBundle("com.target.app"))

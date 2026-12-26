@@ -171,7 +171,8 @@ class SdkHookBridgeProvider internal constructor(
         val scope = service.readScope()
             ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)
         val inScope = targetPackage in scope
-        if (!inScope && policy.blockedSdks.isNotEmpty()) {
+        // Out of scope, a policy may only remove blocks.
+        if (!inScope && !service.publishedSdkIds(targetPackage).containsAll(policy.blockedSdks.map { it.sdkId })) {
             return frameworkBundle(SdkHookContract.STATUS_OUT_OF_SCOPE, targetPackage, info, inScope = false).apply {
                 putBoolean(SdkHookContract.KEY_SYNC_APPLIED, false)
             }
@@ -202,6 +203,12 @@ class SdkHookBridgeProvider internal constructor(
                 ArrayList(policy.blockedSdks.map { it.sdkId }),
             )
         }
+    }
+
+    private fun FrameworkService.publishedSdkIds(targetPackage: String): Set<String> {
+        val stored = readRemoteString(SdkHookContract.sdkHookPrefsGroup(targetPackage), SdkHookContract.PREFS_KEY_POLICY)
+        val policy = (stored as? RemotePrefReadResult.Found)?.let { decodePackageHookPolicy(it.value) }
+        return policy?.blockedSdks.orEmpty().map { it.sdkId }.toSet()
     }
 
     private fun resolveActiveService(): Pair<FrameworkService, FrameworkInfo>? {

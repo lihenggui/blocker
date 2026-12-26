@@ -120,6 +120,31 @@ class LocalSdkHookRepositoryTest {
     }
 
     @Test
+    fun givenAppLeftScope_whenAllowingOneOfItsSdks_thenSavesItEvenIfExtensionRefuses() = runTest {
+        val scan = scanResult(matches = listOf(adsMatch, trackerMatch))
+        repository.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true)
+        repository.setSdkBlocked(ownerApp, scan, trackerMatch, blocked = true)
+        client.nextStatus = SdkHookExtensionStatus.OutOfScope
+        client.syncApplied = false
+        val restarted = LocalSdkHookRepository(
+            preferences = prefs,
+            extensionClient = client,
+            liveInstallLookup = { liveInstall },
+            ownUserIdProvider = { UserId.SYSTEM },
+        )
+
+        assertThat(restarted.setSdkBlocked(ownerApp, scan, adsMatch, blocked = false)).isEqualTo(SdkHookToggleResult.Applied)
+        assertThat(restarted.observeAppState(ownerApp.key).first().blockedSdkIds).containsExactly("com.example.tracker")
+        assertThat(restarted.setSdkBlocked(ownerApp, scan, adsMatch, blocked = true))
+            .isEqualTo(SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope))
+
+        client.nextStatus = SdkHookExtensionStatus.Ready
+        client.syncApplied = true
+        restarted.refreshAndReconcile(ownerApp, scan)
+        assertThat(client.publishedBlockedSdkIds).containsExactly("com.example.tracker")
+    }
+
+    @Test
     fun givenStaleOrMismatchedScan_whenToggling_thenRejectsWithoutClearingValidPolicy() = runTest {
         val validScan = scanResult(matches = listOf(adsMatch))
         assertThat(repository.setSdkBlocked(ownerApp, validScan, adsMatch, blocked = true))

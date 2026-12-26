@@ -77,7 +77,8 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
             if (it == SdkHookExtensionStatus.Unknown) defaultStatus else it
         }
         updateAppState(app.key) { it.copy(status = status) }
-        if (status != SdkHookExtensionStatus.Ready) {
+        val canAllow = !blocked && status == SdkHookExtensionStatus.OutOfScope
+        if (status != SdkHookExtensionStatus.Ready && !canAllow) {
             return SdkHookToggleResult.BlockedByStatus(status)
         }
         updateAppState(app.key) { current ->
