@@ -19,10 +19,7 @@ package li.mercury.blocker.sdkhook
 import com.merxury.blocker.core.sdkhook.contract.SdkHookContract
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * The latest scope request of each target package. Kept in memory only: the framework stores an
- * approval itself, so a restarted process reads it from the module scope.
- */
+/** The latest scope request of each app, kept in memory. */
 internal class ScopeRequests {
     private class Attempt {
         @Volatile
@@ -31,10 +28,7 @@ internal class ScopeRequests {
 
     private val attempts = ConcurrentHashMap<String, Attempt>()
 
-    /**
-     * Sends a new request, even while an earlier one waits, as its notification may be gone by now.
-     * An answer to the earlier one no longer changes [stateOf].
-     */
+    /** Always sends a new request, because the earlier notification may be gone. */
     fun submit(targetPackage: String, service: FrameworkService) {
         val attempt = Attempt()
         attempts[targetPackage] = attempt

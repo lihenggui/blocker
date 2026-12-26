@@ -63,7 +63,7 @@ enum class SdkHookDialog {
     NotActive,
     OutOfScope,
 
-    /** The user is being asked, in a notification of the Xposed framework, to add the app to the scope. */
+    /** Waiting for the user to approve the scope request. */
     AwaitingScope,
     Untrusted,
     Incompatible,
@@ -71,7 +71,7 @@ enum class SdkHookDialog {
     UnsupportedProfile,
     ;
 
-    /** Whether [status] no longer calls for this dialog. The change that waits closes [AwaitingScope] itself. */
+    /** Whether [status] makes this dialog outdated. [AwaitingScope] is closed by the change that opened it. */
     fun isObsoleteFor(status: SdkHookExtensionStatus): Boolean = this != AwaitingScope && fromStatus(status) != this
 
     companion object {

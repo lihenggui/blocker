@@ -38,7 +38,7 @@ object SdkHookContract {
     const val METHOD_GET_STATUS: String = "get_status"
     const val METHOD_SYNC_POLICY: String = "sync_policy"
 
-    /** Asks the framework to add the target to the module scope. Older Extension Packs reject it as invalid. */
+    /** Asks to add the target to the module scope. Older Extension Packs reject it. */
     const val METHOD_REQUEST_SCOPE: String = "request_scope"
 
     /** Request / response Bundle keys. */
@@ -58,7 +58,7 @@ object SdkHookContract {
     /** One of the `SCOPE_REQUEST_*` values. Older Extension Packs omit it. */
     const val KEY_SCOPE_REQUEST_STATE: String = "scope_request_state"
 
-    /** Values of [KEY_SCOPE_REQUEST_STATE]. A refusal and a timeout are both [SCOPE_REQUEST_FAILED]. */
+    /** Values of [KEY_SCOPE_REQUEST_STATE]. */
     const val SCOPE_REQUEST_NONE: String = "none"
     const val SCOPE_REQUEST_PENDING: String = "pending"
     const val SCOPE_REQUEST_FAILED: String = "failed"

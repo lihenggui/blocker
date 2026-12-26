@@ -29,7 +29,7 @@ import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.IOException
 
-/** What identifies the current installation of an app, so a stored choice never outlives it. */
+/** Identifies one installation of an app, so a reinstall does not inherit stored choices. */
 internal data class LiveInstallIdentity(
     val signers: String,
     val firstInstallTimeMs: Long,

@@ -135,7 +135,7 @@ sealed interface ListMessage {
     /** An SDK initialization switch change was saved; restarting the target app applies it. */
     data class SdkHookRestartRequired(val id: Long, val canForceStop: Boolean) : ListMessage
 
-    /** An SDK initialization switch change was saved; the app is not running, so its next start applies it. */
+    /** An SDK change was saved. The app is not running, so it takes effect on the next start. */
     data class SdkHookAppliesOnNextStart(val id: Long) : ListMessage
 
     /** Updating an SDK initialization switch failed. */

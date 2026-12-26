@@ -39,7 +39,7 @@ class FakeSdkHookRepository @Inject constructor() : SdkHookRepository {
     var toggleHandler: (suspend (InstalledApp, SdkCodeResult.Scanned, SdkMatch, Boolean) -> SdkHookToggleResult)? = null
     var refreshHandler: (suspend (InstalledApp, SdkCodeResult.Scanned?) -> SdkHookExtensionStatus)? = null
 
-    /** Answers a scope request; without it the request is refused and the status stays as it is. */
+    /** Answers a scope request. If null, the request is refused. */
     var scopeHandler: (suspend (AppKey) -> SdkHookExtensionStatus)? = null
     val scopeRequests = mutableListOf<AppKey>()
     val refreshCalls = mutableListOf<AppKey>()

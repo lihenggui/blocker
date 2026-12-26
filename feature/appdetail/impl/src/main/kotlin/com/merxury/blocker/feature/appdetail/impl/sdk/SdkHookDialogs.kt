@@ -40,8 +40,8 @@ import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.feature.appdetail.api.R.string
 
 /**
- * Dismissible tonal banner shown at the top of the SDK tab when SDKs of the app are blocked, but
- * the app has left the Extension Pack's scope, so they initialize all the same.
+ * Dismissible banner shown in the SDK tab when the app has blocked SDKs but is out of scope, so
+ * they still initialize.
  */
 @Composable
 internal fun SdkHookNotEffectiveBanner(

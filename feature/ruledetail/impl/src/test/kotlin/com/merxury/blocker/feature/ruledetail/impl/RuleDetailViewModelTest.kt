@@ -571,7 +571,7 @@ class RuleDetailViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sdkVm.uiState.collect() }
         settle()
 
-        // Cancelling the wait drops the change and lets the app be toggled again.
+        // Cancelling drops the change, and the app can be toggled again.
         sdkVm.toggleSdkInit(ownApp, allow = false)
         settle()
         assertThat(sdkVm.uiState.value.sdkHookDialog).isEqualTo(
@@ -620,7 +620,7 @@ class RuleDetailViewModelTest {
             .isEqualTo(RuleSdkHookDialogState(dialog = SdkHookDialog.AwaitingScope, app = appA, appLabel = "alpha"))
         assertThat(fixture.sdkHook.scopeRequests).containsExactly(appA)
 
-        // The refusal of the first app stays on screen until the user closes it.
+        // The first app's dialog stays open until the user closes it.
         answerA.complete(SdkHookExtensionStatus.OutOfScope)
         settle()
         assertThat(sdkVm.uiState.value.sdkHookDialog)

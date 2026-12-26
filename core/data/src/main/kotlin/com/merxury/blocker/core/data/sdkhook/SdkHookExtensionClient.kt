@@ -44,7 +44,7 @@ private const val COLD_START_RETRY_DELAY_MS = 250L
 private const val SCOPE_ANSWER_POLL_MS = 500L
 private const val SCOPE_ANSWER_TIMEOUT_MS = 120_000L
 
-/** What became of the Extension Pack's latest scope request for an app. */
+/** State of the latest scope request for an app. */
 internal enum class ScopeRequestState { NONE, PENDING, FAILED }
 
 /** Parsed IPC reply from the Blocker Extension Pack bridge. */
@@ -65,11 +65,7 @@ internal interface SdkHookExtensionClient {
     suspend fun getStatus(targetPackage: String): ExtensionBridgeReply
     suspend fun syncPolicy(policy: PackageHookPolicy): ExtensionBridgeReply
 
-    /**
-     * Asks the user, through the framework, to add [targetPackage] to the module scope and waits
-     * for the answer. The reply is ready once granted, and out of scope when the request was
-     * refused, ignored for too long, or is not supported.
-     */
+    /** Asks the user to add [targetPackage] to the module scope and waits for the answer. */
     suspend fun requestScope(targetPackage: String): ExtensionBridgeReply
 }
 
@@ -111,7 +107,7 @@ internal class AndroidSdkHookExtensionClient internal constructor(
     }
 
     override suspend fun requestScope(targetPackage: String): ExtensionBridgeReply {
-        // Verifies the Extension Pack before connecting to it, and tells whether it can request scope.
+        // Verifies the Extension Pack before connecting to it.
         val current = getStatus(targetPackage)
         if (current.status != SdkHookExtensionStatus.OutOfScope || current.scopeRequest == null) return current
         return keepingExtensionAlive {
@@ -130,16 +126,13 @@ internal class AndroidSdkHookExtensionClient internal constructor(
         get() = when (scopeRequest) {
             ScopeRequestState.PENDING -> true
 
-            // The Extension Pack restarted and lost the request, but its prompt can still be answered.
+            // The Extension Pack restarted, but the user can still answer the notification.
             ScopeRequestState.NONE -> status == SdkHookExtensionStatus.OutOfScope
 
             ScopeRequestState.FAILED, null -> false
         }
 
-    /**
-     * Holds a provider connection while [block] runs. Vector 2.2 drops an approval when the
-     * process that asked for it has died.
-     */
+    /** Keeps the Extension Pack running during [block]. Vector 2.2 drops the approval if it dies. */
     private suspend fun <T> keepingExtensionAlive(block: suspend () -> T): T {
         val extensionPackage = SdkHookContract.extensionPackage(
             isDebug = context.packageName == SdkHookContract.BLOCKER_PACKAGE_DEBUG,

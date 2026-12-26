@@ -92,10 +92,10 @@ data class SdkHookAppState(
 
 /** Outcome of an explicit user toggle of one SDK's initialization switch. */
 sealed interface SdkHookToggleResult {
-    /** Saved; a restart of the app applies it. */
+    /** Saved. Takes effect after the app restarts. */
     data object Applied : SdkHookToggleResult
 
-    /** Saved while the app is not running, so its next start applies it. */
+    /** Saved. The app is not running, so it takes effect on the next start. */
     data object AppliedToStoppedApp : SdkHookToggleResult
     data class BlockedByStatus(val status: SdkHookExtensionStatus) : SdkHookToggleResult
     data object StaleScan : SdkHookToggleResult

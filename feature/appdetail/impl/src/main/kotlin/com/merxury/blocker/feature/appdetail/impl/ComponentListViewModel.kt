@@ -449,7 +449,7 @@ class ComponentListViewModel @AssistedInject constructor(
         }
     }
 
-    /** Asks to add the app to the scope again, so the SDKs already chosen are blocked once more. */
+    /** Asks for the scope from the banner, then re-applies the saved blocks. */
     fun requestSdkHookScope() = viewModelScope.launch {
         sdkHookDialogs.inTurn {
             val status = requestScope() ?: return@inTurn
@@ -467,7 +467,7 @@ class ComponentListViewModel @AssistedInject constructor(
         }
     }
 
-    /** Null when the user closed the dialog instead of waiting. */
+    /** Null if the user cancelled. */
     private suspend fun requestScope(): SdkHookExtensionStatus? = sdkHookDialogs.showWhile(SdkHookDialog.AwaitingScope) {
         sdkHookRepository.requestScope(app)
     }
@@ -479,7 +479,7 @@ class ComponentListViewModel @AssistedInject constructor(
         )
     }
 
-    /** Explains why the Extension Pack cannot act now, as a dialog when the user can do something about it. */
+    /** Shows a dialog if the user can fix [status], or a failure message if not. */
     private fun showBlockingStatus(status: SdkHookExtensionStatus) {
         val dialog = SdkHookDialog.fromStatus(status)
         sdkHookDialog.value = dialog

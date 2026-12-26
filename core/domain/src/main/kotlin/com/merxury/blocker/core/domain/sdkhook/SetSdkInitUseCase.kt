@@ -26,18 +26,12 @@ import com.merxury.blocker.core.model.sdk.SdkMatch
 import com.merxury.blocker.core.model.system.InstalledApp
 import javax.inject.Inject
 
-/**
- * Sets whether an SDK may initialize in an app. Blocking one in an app outside the Extension
- * Pack's scope first asks the user, through the Xposed framework, to add the app.
- */
+/** Allows or blocks an SDK's initialization. Blocking asks for the scope if the app is not in it. */
 class SetSdkInitUseCase @Inject constructor(
     private val sdkHookRepository: SdkHookRepository,
     private val readRunningPackages: ReadRunningPackagesUseCase,
 ) {
-    /**
-     * [requestScope] asks for the scope and returns the resulting status, or null when the user
-     * gave up waiting, which drops the change and makes this return null as well.
-     */
+    /** Returns null if [requestScope] does, which means the user cancelled. */
     suspend operator fun invoke(
         app: InstalledApp,
         scan: SdkCodeResult.Scanned,
@@ -46,7 +40,7 @@ class SetSdkInitUseCase @Inject constructor(
         requestScope: suspend () -> SdkHookExtensionStatus?,
     ): SdkHookToggleResult? {
         var result = sdkHookRepository.setSdkBlocked(app, scan, match, blocked = !allow)
-        // Allowing an SDK never asks: the scope would bring back the blocks of the app's other SDKs.
+        // Allowing does not ask, because the scope would re-apply the app's other blocks.
         if (!allow && result == SdkHookToggleResult.BlockedByStatus(SdkHookExtensionStatus.OutOfScope)) {
             val status = requestScope() ?: return null
             if (status != SdkHookExtensionStatus.Ready) return SdkHookToggleResult.BlockedByStatus(status)
@@ -59,6 +53,6 @@ class SetSdkInitUseCase @Inject constructor(
         }
     }
 
-    /** False as well when the running apps cannot be read, so the user is still told to restart the app. */
+    /** False if the running apps cannot be read, so the user is still told to restart. */
     private suspend fun isStopped(app: AppKey): Boolean = readRunningPackages(app.userId)?.contains(app.packageName) == false
 }

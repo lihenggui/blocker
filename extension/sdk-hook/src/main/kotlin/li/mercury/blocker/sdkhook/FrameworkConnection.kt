@@ -56,8 +56,8 @@ internal interface FrameworkService {
     fun writeRemoteString(group: String, key: String, value: String?): Boolean
 
     /**
-     * Asks the user, through the framework, to add [targetPackage] to the module scope. [onAnswer]
-     * may run on a Binder thread, or never. Returns false when the request could not be sent.
+     * Asks the user to add [targetPackage] to the module scope. Returns false if the request could
+     * not be sent. [onAnswer] may run on a Binder thread, or never.
      */
     fun requestScope(targetPackage: String, onAnswer: (approved: Boolean) -> Unit): Boolean
 }

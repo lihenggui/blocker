@@ -147,12 +147,12 @@ class SdkHookUiTest {
         composeTestRule.onNodeWithTag("sdk:hookSwitch:com.example.ads").performClick()
         assertThat(toggles).containsExactly("com.example.ads" to false)
 
-        // OutOfScope without a blocked SDK needs no banner: blocking one asks for the scope by itself.
+        // OutOfScope without a blocked SDK -> no banner.
         hookState = SdkHookAppState(status = SdkHookExtensionStatus.OutOfScope, blockedSdkIds = emptySet())
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("app:sdkScopeBanner").assertDoesNotExist()
 
-        // OutOfScope with a blocked SDK -> dismissible tonal banner appears; add to scope & dismiss work.
+        // OutOfScope with a blocked SDK -> banner appears; add to scope & dismiss work.
         hookState = SdkHookAppState(
             status = SdkHookExtensionStatus.OutOfScope,
             blockedSdkIds = setOf("com.example.ads"),

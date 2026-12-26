@@ -26,20 +26,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The Extension Pack dialog of a screen. Changes take turns using it, so an open [dialog] always
- * belongs to the change being made and stays until the user has dealt with it.
- *
- * Use it from the main thread only.
+ * The Extension Pack dialog of a screen. Changes take turns, so an open [dialog] belongs to one
+ * change. Use it from the main thread only.
  */
 class SdkHookDialogHost<D : Any> {
     val dialog = MutableStateFlow<D?>(null)
     private val turn = Mutex()
 
-    /** Runs [block] once no other change runs and no dialog is open, except one that [isOwn]. */
+    /** Runs [block] when no other change is running and no dialog is open, except one that [isOwn]. */
     suspend fun inTurn(isOwn: (D) -> Boolean = { false }, block: suspend () -> Unit) {
         val isFree = { open: D? -> open == null || isOwn(open) }
         while (true) {
-            // Waits without the turn, which the buttons of the open dialog may need.
+            // Wait outside the lock, because the buttons of the open dialog need it.
             dialog.first(isFree)
             turn.withLock {
                 if (isFree(dialog.value)) return block()
@@ -47,7 +45,7 @@ class SdkHookDialogHost<D : Any> {
         }
     }
 
-    /** Shows [waiting] while [request] runs. Closing the dialog cancels [request] and returns null. */
+    /** Shows [waiting] while [request] runs. Returns null if the user closes the dialog. */
     suspend fun <R : Any> showWhile(waiting: D, request: suspend () -> R): R? {
         dialog.value = waiting
         return try {

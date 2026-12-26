@@ -131,7 +131,7 @@ class SdkHookBridgeProvider internal constructor(
         }
     }
 
-    /** Returns at once; the caller reads the user's answer from later status replies. */
+    /** Returns at once. The caller polls the status for the answer. */
     private fun handleRequestScope(targetPackage: String): Bundle {
         val (service, info) = resolveActiveService()
             ?: return statusBundle(SdkHookContract.STATUS_FRAMEWORK_UNAVAILABLE)

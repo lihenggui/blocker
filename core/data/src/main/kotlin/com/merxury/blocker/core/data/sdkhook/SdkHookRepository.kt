@@ -82,10 +82,7 @@ interface SdkHookRepository {
         blocked: Boolean,
     ): SdkHookToggleResult
 
-    /**
-     * Asks the user, through the Xposed framework, to add [app] to the Extension Pack's scope and
-     * waits for the answer. Returns [SdkHookExtensionStatus.Ready] once it was granted.
-     */
+    /** Asks the user to add [app] to the scope. Returns [SdkHookExtensionStatus.Ready] once approved. */
     suspend fun requestScope(app: AppKey): SdkHookExtensionStatus
 }
 
@@ -453,7 +450,7 @@ internal class LocalSdkHookRepository internal constructor(
         }
     }
 
-    // Not under the app's mutex: the answer can take minutes, and a refresh may run meanwhile.
+    // Runs without the app's mutex because the answer can take minutes.
     override suspend fun requestScope(app: AppKey): SdkHookExtensionStatus {
         if (app.userId != ownUserIdProvider()) return SdkHookExtensionStatus.UnsupportedProfile
         val reply = extensionClient.requestScope(app.packageName)
