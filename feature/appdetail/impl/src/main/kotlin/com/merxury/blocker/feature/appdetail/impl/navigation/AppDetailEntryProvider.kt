@@ -57,7 +57,7 @@ fun EntryProviderScope<NavKey>.appDetailEntry(
             },
             snackbarHostState = LocalSnackbarHostState.current,
             updateIconThemingState = updateIconThemingState,
-            onBackClick = { navigator.goBack() },
+            onBackClick = { navigator.goBackFrom(key) },
             navigateToRuleDetail = navigator::navigateToRuleDetail,
             onShowBackgroundActivity = { navigator.navigateToWakeApp(key.packageName) },
         )

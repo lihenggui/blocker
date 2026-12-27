@@ -23,9 +23,9 @@ import com.merxury.blocker.feature.impl.licenses.LicensesScreen
 import com.merxury.blocker.feature.settings.api.navigation.LicensesNavKey
 
 fun EntryProviderScope<NavKey>.licensesEntry(navigator: Navigator) {
-    entry<LicensesNavKey> {
+    entry<LicensesNavKey> { key ->
         LicensesScreen(
-            onNavigationClick = { navigator.goBack() },
+            onNavigationClick = { navigator.goBackFrom(key) },
         )
     }
 }

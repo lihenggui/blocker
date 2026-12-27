@@ -21,7 +21,6 @@ import androidx.navigation3.runtime.NavKey
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertFailsWith
 
 private object TestFirstTopLevelKey : NavKey
 private object TestSecondTopLevelKey : NavKey
@@ -248,9 +247,29 @@ class NavigatorTest {
     }
 
     @Test
-    fun givenOnlyStartKey_whenGoingBack_thenThrowsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            navigator.goBack()
-        }
+    fun givenOnlyStartKey_whenGoingBack_thenStartKeyStaysCurrent() {
+        navigator.goBack()
+
+        assertThat(navigationState.topLevelStack).containsExactly(TestFirstTopLevelKey)
+        assertThat(navigationState.currentKey).isEqualTo(TestFirstTopLevelKey)
+    }
+
+    @Test
+    fun givenDetailOnStartStack_whenGoingBackFromItTwice_thenStartKeyStaysCurrent() {
+        navigator.navigate(TestKeyFirst)
+
+        repeat(2) { navigator.goBackFrom(TestKeyFirst) }
+
+        assertThat(navigationState.currentKey).isEqualTo(TestFirstTopLevelKey)
+    }
+
+    @Test
+    fun givenDetailOnOtherTopLevel_whenGoingBackFromItTwice_thenThatTopLevelStaysCurrent() {
+        navigator.navigate(TestSecondTopLevelKey)
+        navigator.navigate(TestKeyFirst)
+
+        repeat(2) { navigator.goBackFrom(TestKeyFirst) }
+
+        assertThat(navigationState.currentKey).isEqualTo(TestSecondTopLevelKey)
     }
 }

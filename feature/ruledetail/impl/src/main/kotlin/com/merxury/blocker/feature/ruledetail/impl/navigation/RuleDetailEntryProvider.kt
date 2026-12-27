@@ -42,7 +42,7 @@ fun EntryProviderScope<NavKey>.ruleDetailEntry(
         val tab = key.tab
         RuleDetailScreen(
             snackbarHostState = LocalSnackbarHostState.current,
-            onBackClick = navigator::goBack,
+            onBackClick = { navigator.goBackFrom(key) },
             navigateToAppDetail = navigator.openAppDetail(),
             updateIconThemingState = updateIconThemingState,
             viewModel = hiltViewModel<RuleDetailViewModel, RuleDetailViewModel.Factory>(

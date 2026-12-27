@@ -857,7 +857,9 @@ class AutoBlockEngine internal constructor(
             when (evaluateSdkHookEligibility(match)) {
                 is SdkHookEligibility.Supported -> {
                     when (val result = sdkHooks.setSdkBlocked(app, scan, match, blocked = true)) {
-                        SdkHookToggleResult.Applied -> {
+                        SdkHookToggleResult.Applied,
+                        SdkHookToggleResult.AppliedToStoppedApp,
+                        -> {
                             blockedSdkIds += id
                             appliedRuleIds += id
                         }
