@@ -25,10 +25,10 @@ import com.merxury.blocker.feature.settings.api.navigation.SettingsNavKey
 import com.merxury.blocker.feature.settings.api.navigation.navigateToAutoRule
 
 fun EntryProviderScope<NavKey>.settingsEntry(navigator: Navigator, navigateToHistory: () -> Unit) {
-    entry<SettingsNavKey> {
+    entry<SettingsNavKey> { key ->
         val snackbarHostState = LocalSnackbarHostState.current
         SettingsScreen(
-            onNavigationClick = { navigator.goBack() },
+            onNavigationClick = { navigator.goBackFrom(key) },
             snackbarHostState = snackbarHostState,
             onHistoryClick = navigateToHistory,
             onAutoRuleClick = navigator::navigateToAutoRule,

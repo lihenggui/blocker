@@ -34,11 +34,12 @@ import com.merxury.blocker.feature.history.impl.HistoryRoute
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun EntryProviderScope<NavKey>.historyEntry(navigator: Navigator) {
-    entry<HistoryNavKey>(metadata = ListDetailSceneStrategy.listPane()) {
+    entry<HistoryNavKey>(metadata = ListDetailSceneStrategy.listPane()) { key ->
         val selected = navigator.state.currentKey as? HistoryOperationNavKey
         HistoryRoute(
             selectedOperationId = selected?.id,
-            navigateBack = navigator::goBack,
+            // The selected operation is current while the list is shown beside it.
+            navigateBack = { navigator.goBackFrom(selected ?: key) },
             onOperationClick = { id ->
                 if (id != selected?.id) {
                     if (selected != null) navigator.goBack()
@@ -53,7 +54,7 @@ fun EntryProviderScope<NavKey>.historyEntry(navigator: Navigator) {
         val listIsVisible = scaffoldValue?.get(ListDetailPaneScaffoldRole.List) == PaneAdaptedValue.Expanded
         HistoryOperationRoute(
             viewModel = hiltViewModel<HistoryOperationViewModel, HistoryOperationViewModel.Factory> { it.create(key.id) },
-            navigateBack = navigator::goBack,
+            navigateBack = { navigator.goBackFrom(key) },
             showBackButton = !listIsVisible,
         )
     }

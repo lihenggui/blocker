@@ -27,10 +27,10 @@ fun EntryProviderScope<NavKey>.autoRuleEntry(
     navigator: Navigator,
     navigateToHistory: () -> Unit,
 ) {
-    entry<AutoRuleNavKey> {
+    entry<AutoRuleNavKey> { key ->
         val snackbarHostState = LocalSnackbarHostState.current
         AutoRuleRoute(
-            onNavigationClick = navigator::goBack,
+            onNavigationClick = { navigator.goBackFrom(key) },
             onHistoryClick = navigateToHistory,
             snackbarHostState = snackbarHostState,
         )

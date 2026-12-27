@@ -24,7 +24,7 @@ fun EntryProviderScope<NavKey>.wakeAppEntry(navigator: Navigator) {
                 it.create(key.packageName)
             },
             active = navigator.isCurrent(key),
-            onBack = navigator::goBack,
+            onBack = { navigator.goBackFrom(key) },
             onPeerClick = navigator::navigateToWakeApp,
             onComponents = { navigator.navigateToAppDetail(key.packageName, tab = FIRST_COMPONENT_TAB) },
         )

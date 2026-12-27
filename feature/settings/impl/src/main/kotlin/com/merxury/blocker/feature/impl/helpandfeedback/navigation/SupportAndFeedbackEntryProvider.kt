@@ -25,10 +25,10 @@ import com.merxury.blocker.feature.settings.api.navigation.SupportAndFeedbackNav
 import com.merxury.blocker.feature.settings.api.navigation.navigateToLicenses
 
 fun EntryProviderScope<NavKey>.supportAndFeedbackEntry(navigator: Navigator) {
-    entry<SupportAndFeedbackNavKey> {
+    entry<SupportAndFeedbackNavKey> { key ->
         val snackbarHostState = LocalSnackbarHostState.current
         SupportAndFeedbackScreen(
-            onNavigationClick = { navigator.goBack() },
+            onNavigationClick = { navigator.goBackFrom(key) },
             navigateToLicenses = navigator::navigateToLicenses,
             snackbarHostState = snackbarHostState,
         )
