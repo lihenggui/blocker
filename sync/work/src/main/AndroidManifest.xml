@@ -35,6 +35,19 @@
                 <action android:name="android.intent.action.MANAGED_PROFILE_UNAVAILABLE" />
             </intent-filter>
         </receiver>
+        <receiver android:name="com.merxury.blocker.sync.workers.AutoBlockPackagesChangedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name="com.merxury.blocker.sync.autorule.AutoBlockUndoReceiver" android:exported="false" />
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

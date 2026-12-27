@@ -44,6 +44,9 @@ class FakeInstalledAppRepository @Inject constructor() : InstalledAppRepository 
     /** When set, [refresh] and [refreshApp] fail with it. */
     var refreshFailure: ReadFailure? = null
 
+    /** When set, a successful [refresh] caches these apps, as when apps changed since the last read. */
+    var appsOnRefresh: List<InstalledApp>? = null
+
     /** When set, [setEnabled] and [uninstall] fail with it and change nothing. */
     var callFailure: CallFailure? = null
 
@@ -60,7 +63,9 @@ class FakeInstalledAppRepository @Inject constructor() : InstalledAppRepository 
 
     override suspend fun refresh(user: UserId): ReadResult<Unit> {
         calls += "refresh ${user.value}"
-        return refreshFailure?.let { ReadResult.Failure(it) } ?: ReadResult.Success(Unit)
+        refreshFailure?.let { return ReadResult.Failure(it) }
+        appsOnRefresh?.let(::sendApps)
+        return ReadResult.Success(Unit)
     }
 
     override suspend fun refreshApp(key: AppKey): ReadResult<InstalledApp?> {

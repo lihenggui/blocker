@@ -30,6 +30,7 @@ class CatalogSeedWorker @AssistedInject constructor(
         val seedResult = when (result) {
             is CatalogInstallResult.Installed -> {
                 Timber.i("Installed bundled catalog sequence %d in %s", result.state.sequence, duration)
+                AutoBlockBaselineWorker.enqueueCatalogChange(applicationContext)
                 Result.success()
             }
 

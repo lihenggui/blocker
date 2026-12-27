@@ -23,6 +23,7 @@
     <string name="feature_history_impl_source_search">Pesquisar</string>
     <string name="feature_history_impl_source_general_rule">Regras gerais</string>
     <string name="feature_history_impl_source_rule_detail">Detalhes da regra</string>
+    <string name="feature_history_impl_source_auto_rule">Regras de bloqueio automático</string>
     <string name="feature_history_impl_source_share_cleaner">Limpeza de compartilhamento</string>
     <string name="feature_history_impl_source_provider">Outro aplicativo</string>
     <string name="feature_history_impl_source_import_blocker">Importar regras do Blocker</string>

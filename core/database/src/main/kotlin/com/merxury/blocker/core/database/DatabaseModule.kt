@@ -18,6 +18,9 @@ package com.merxury.blocker.core.database
 
 import android.content.Context
 import androidx.room.Room
+import com.merxury.blocker.core.database.autorule.AUTO_RULE_DATABASE_NAME
+import com.merxury.blocker.core.database.autorule.AUTO_RULE_MIGRATIONS
+import com.merxury.blocker.core.database.autorule.AutoRuleDatabase
 import com.merxury.blocker.core.database.cache.COMPONENT_CACHE_DATABASE_NAME
 import com.merxury.blocker.core.database.cache.ComponentCacheDatabase
 import com.merxury.blocker.core.database.catalog.CATALOG_DATABASE_NAME
@@ -87,5 +90,17 @@ internal object DatabaseModule {
         OPERATION_HISTORY_DATABASE_NAME,
     )
         .addMigrations(*OPERATION_HISTORY_MIGRATIONS)
+        .build()
+
+    @Provides
+    @Singleton
+    fun provideAutoRuleDatabase(
+        @ApplicationContext context: Context,
+    ): AutoRuleDatabase = Room.databaseBuilder(
+        context,
+        AutoRuleDatabase::class.java,
+        AUTO_RULE_DATABASE_NAME,
+    )
+        .addMigrations(*AUTO_RULE_MIGRATIONS)
         .build()
 }

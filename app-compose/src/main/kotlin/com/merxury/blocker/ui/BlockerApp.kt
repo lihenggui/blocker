@@ -86,6 +86,7 @@ import com.merxury.blocker.feature.appdetail.impl.navigation.appDetailEntry
 import com.merxury.blocker.feature.applist.impl.navigation.appListEntry
 import com.merxury.blocker.feature.history.api.navigation.navigateToHistory
 import com.merxury.blocker.feature.history.impl.navigation.historyEntry
+import com.merxury.blocker.feature.impl.autorule.navigation.autoRuleEntry
 import com.merxury.blocker.feature.impl.helpandfeedback.navigation.supportAndFeedbackEntry
 import com.merxury.blocker.feature.impl.licenses.navigation.licensesEntry
 import com.merxury.blocker.feature.impl.settings.navigation.settingsEntry
@@ -181,6 +182,7 @@ internal fun BlockerApp(
             supportAndFeedbackEntry(navigator)
             licensesEntry(navigator)
             settingsEntry(navigator, navigateToHistory = navigator::navigateToHistory)
+            autoRuleEntry(navigator, navigateToHistory = navigator::navigateToHistory)
             historyEntry(navigator)
         }
     }

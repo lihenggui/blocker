@@ -20,9 +20,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.ListenableWorker.Result
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.common.truth.Truth.assertThat
 import com.merxury.blocker.core.data.repository.catalog.CatalogUpdateResult
 import com.merxury.blocker.core.data.repository.catalog.CatalogUpdateResult.Reason
@@ -68,6 +70,7 @@ class SyncWorkerTest {
 
     @Before
     fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
         userData.sendUserData(defaultUserData)
     }
 
@@ -79,11 +82,13 @@ class SyncWorkerTest {
         assertThat(catalog.updateRequests).containsExactly(GITHUB)
         assertThat(lastSyncedTime()).isEqualTo(now.toEpochMilliseconds())
         assertThat(store.data.value.lastCatalogSyncedProvider).isEqualTo(GITHUB.name)
+        assertThat(WorkManager.getInstance(context).getWorkInfosForUniqueWork(AutoBlockBaselineWorker.CATALOG_WORK).get()).hasSize(2)
     }
 
     @Test
     fun givenTheCatalogIsCurrent_whenSyncing_thenItSucceedsAndRecordsTheTimeAndProvider() = runTest {
         assertThat(worker(StandardTestDispatcher(testScheduler)).doWork()).isEqualTo(Result.success())
+        assertThat(WorkManager.getInstance(context).getWorkInfosForUniqueWork(AutoBlockBaselineWorker.CATALOG_WORK).get()).isEmpty()
         assertThat(catalog.updateRequests).containsExactly(GITHUB)
         assertThat(lastSyncedTime()).isEqualTo(now.toEpochMilliseconds())
         assertThat(store.data.value.lastCatalogSyncedProvider).isEqualTo(GITHUB.name)

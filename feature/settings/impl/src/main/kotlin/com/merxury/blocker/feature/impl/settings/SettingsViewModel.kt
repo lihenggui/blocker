@@ -39,6 +39,7 @@ import androidx.work.WorkManager
 import androidx.work.await
 import com.merxury.blocker.core.data.device.DeviceUserRepository
 import com.merxury.blocker.core.data.device.SelectedUserRepository
+import com.merxury.blocker.core.data.repository.autorule.AutoRuleRepository
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.data.util.SyncManager
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
@@ -108,6 +109,7 @@ class SettingsViewModel @Inject constructor(
     private val selectedUsers: SelectedUserRepository,
     private val deviceUsers: DeviceUserRepository,
     private val backupSets: BlockerBackupSets,
+    private val autoRuleRepository: AutoRuleRepository,
     @Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
 ) : AndroidViewModel(appContext) {
     private val ruleDialog = MutableStateFlow<SettingsRuleDialog?>(null)
@@ -115,25 +117,30 @@ class SettingsViewModel @Inject constructor(
     private val keepWorkObservers = mutableMapOf<String, Job>()
 
     val settingsUiState: StateFlow<SettingsUiState> =
-        userDataRepository.userData
-            .map { userData ->
-                Success(
-                    settings = UserEditableSettings(
-                        controllerType = userData.controllerType,
-                        ruleServerProvider = userData.ruleServerProvider,
-                        appDisplayLanguage = userData.appDisplayLanguage,
-                        libDisplayLanguage = userData.libDisplayLanguage,
-                        ruleBackupFolder = getPathFromUriString(userData.ruleBackupFolder),
-                        backupSystemApp = userData.backupSystemApp,
-                        restoreSystemApp = userData.restoreSystemApp,
-                        showSystemApps = userData.showSystemApps,
-                        showServiceInfo = userData.showServiceInfo,
-                        darkThemeConfig = userData.darkThemeConfig,
-                        useDynamicColor = userData.useDynamicColor,
-                    ),
-                )
-            }
-            .combine(ruleDialog) { state, dialog -> state.copy(ruleDialog = dialog) }
+        combine(
+            userDataRepository.userData,
+            autoRuleRepository.rules.map { rules -> rules.count { it.isActive } }.distinctUntilChanged(),
+            ruleDialog,
+        ) { userData, autoRuleCount, dialog ->
+            Success(
+                settings = UserEditableSettings(
+                    controllerType = userData.controllerType,
+                    ruleServerProvider = userData.ruleServerProvider,
+                    appDisplayLanguage = userData.appDisplayLanguage,
+                    libDisplayLanguage = userData.libDisplayLanguage,
+                    ruleBackupFolder = getPathFromUriString(userData.ruleBackupFolder),
+                    backupSystemApp = userData.backupSystemApp,
+                    restoreSystemApp = userData.restoreSystemApp,
+                    showSystemApps = userData.showSystemApps,
+                    showServiceInfo = userData.showServiceInfo,
+                    darkThemeConfig = userData.darkThemeConfig,
+                    useDynamicColor = userData.useDynamicColor,
+                ),
+                ruleDialog = dialog,
+                autoBlockEnabled = userData.autoBlockEnabled,
+                autoRuleCount = autoRuleCount,
+            )
+        }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
@@ -496,6 +503,8 @@ sealed interface SettingsUiState {
     data class Success(
         val settings: UserEditableSettings,
         val ruleDialog: SettingsRuleDialog? = null,
+        val autoBlockEnabled: Boolean = false,
+        val autoRuleCount: Int = 0,
     ) : SettingsUiState
 }
 

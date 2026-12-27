@@ -14,7 +14,7 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
   -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="feature_settings_api_settings">Settings</string>
     <string name="feature_settings_api_controller_type">Controller type</string>
     <string name="feature_settings_api_online_rule_source">Online rule source</string>
@@ -85,4 +85,81 @@
     <string name="feature_settings_api_confirm_user_mat_import">Import MyAndroidTools rules for %1$s?</string>
     <string name="feature_settings_api_choose_rule_backup">Choose a rule backup to import into %1$s</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nUser: %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Auto-block rules</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Off</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="one">Enabled · %1$d rule</item>
+        <item quantity="other">Enabled · %1$d rules</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="one">Paused · %1$d rule</item>
+        <item quantity="other">Paused · %1$d rules</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Enabled · No rules</string>
+    <string name="feature_settings_api_auto_rule_master_title">Auto-blocking</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Blocks selected SDKs in newly installed apps and when an app update adds them</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">Paused. Your selected rules are saved</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Auto-blocking is paused. Changes below take effect once resumed.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">Search SDKs</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Selected (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta" tools:ignore="PluralsCandidate">%1$d shown · %2$d selected</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Select safe rules</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Clear selected in view</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Apply to installed apps</string>
+    <string name="feature_settings_api_auto_rule_export">Export rules</string>
+    <string name="feature_settings_api_auto_rule_import">Import rules</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Components</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Init</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Init · Extension</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Caution</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="one">%1$d component</item>
+        <item quantity="other">%1$d components</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">No rules selected yet. Choose a category to add some.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">No matching SDKs.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">Auto-block %1$s?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Blocking this SDK may break some app features. If enabled, it will be blocked automatically in newly installed apps and in apps that add it in an update.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Enable anyway</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Apply to installed apps?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="one">Apply %1$d selected rule to installed user apps in this profile. System apps and sync adapters are skipped.</item>
+        <item quantity="other">Apply %1$d selected rules to installed user apps in this profile. System apps and sync adapters are skipped.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Apply</string>
+    <string name="feature_settings_api_auto_rule_applying">Applying rules (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Select at least one rule first</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="one">%1$d SDK initialization</item>
+        <item quantity="other">%1$d SDK initializations</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">Blocked %2$s in %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">Blocked %2$s and %3$s in %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">Blocked %2$s in %1$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="one">%1$d app not in Extension Pack scope</item>
+        <item quantity="other">%1$d apps not in Extension Pack scope</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">No changes needed</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="one">%1$d app failed</item>
+        <item quantity="other">%1$d apps failed</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Could not apply rules. Check root or Shizuku access and try again.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Could not load installed apps. Try again.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Rules exported</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Could not export rules</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="one">Imported %1$d rule</item>
+        <item quantity="other">Imported %1$d rules</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Could not read rule file</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Blocker Extension Pack required</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">Blocking SDK initialization requires Blocker Extension Pack enabled in Vector or LSPosed. Component blocking still works without it.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack is installed, but not active in Vector or LSPosed. Enable it and tap Recheck.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Recheck</string>
 </resources>

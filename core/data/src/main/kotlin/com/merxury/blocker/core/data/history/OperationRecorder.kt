@@ -62,6 +62,9 @@ class OperationRecorder @Inject constructor(
 
 /** The operation shared by every component request for an action. */
 sealed class OperationScope {
+    /** The persisted operation ID once at least one entry or header has been written, or null. */
+    open val recordedOperationId: Long? get() = null
+
     /** Used for changes managed and tracked by wake protection. */
     data object Unrecorded : OperationScope() {
         override suspend fun append(packageName: String, user: UserId, entries: List<OperationEntry>) = Unit
@@ -75,7 +78,12 @@ sealed class OperationScope {
         private val header: OperationEntity,
     ) : OperationScope() {
         private val lock = Mutex()
+
+        @Volatile
         private var id: Long? = null
+
+        override val recordedOperationId: Long?
+            get() = id
 
         // History restores run sequentially. The observer reports only components whose IFW rules changed.
         private val ifwWrites = mutableSetOf<ComponentKey>()

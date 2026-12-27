@@ -108,4 +108,8 @@ class FakeUserDataRepository @Inject constructor(
     }
 
     override suspend fun getLibDisplayLanguage(): String = "en-US"
+
+    override suspend fun setAutoBlockEnabled(enabled: Boolean) {
+        blockerPreferenceDataSource.setAutoBlockEnabled(enabled)
+    }
 }

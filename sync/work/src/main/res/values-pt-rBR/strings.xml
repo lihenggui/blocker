@@ -2,4 +2,32 @@
 <resources>
     <string name="sync_work_notification_channel_name">Sincronizar</string>
     <string name="sync_work_notification_channel_description">Sincronização em segundo plano para o Blocker</string>
+    <string name="sync_work_auto_block_channel_name">Regras de bloqueio automático</string>
+    <string name="sync_work_auto_block_channel_description">Notificações quando regras de bloqueio automático forem aplicadas</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="one">%2$d componente bloqueado em %1$s</item>
+        <item quantity="many">%2$d componentes bloqueados em %1$s</item>
+        <item quantity="other">%2$d componentes bloqueados em %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="one">%2$d inicialização de SDK bloqueada em %1$s</item>
+        <item quantity="many">%2$d inicializações de SDK bloqueadas em %1$s</item>
+        <item quantity="other">%2$d inicializações de SDK bloqueadas em %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="one">%1$d componente</item>
+        <item quantity="many">%1$d componentes</item>
+        <item quantity="other">%1$d componentes</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="one">%1$d inicialização de SDK</item>
+        <item quantity="many">%1$d inicializações de SDK</item>
+        <item quantity="other">%1$d inicializações de SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">%2$s e %3$s bloqueados em %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Correspondências: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Adicione este app ao escopo do Blocker Extension Pack para bloquear a inicialização do SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Desfazer</string>
+    <string name="sync_work_auto_block_undone_title">Alterações desfeitas para %1$s</string>
+    <string name="sync_work_auto_block_undo_failed_title">Não foi possível desfazer as alterações para %1$s</string>
 </resources>

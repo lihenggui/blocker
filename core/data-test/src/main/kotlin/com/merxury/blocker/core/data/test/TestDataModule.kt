@@ -34,6 +34,7 @@ import com.merxury.blocker.core.data.device.SyncAdapterRepository
 import com.merxury.blocker.core.data.device.SyncBlockRepository
 import com.merxury.blocker.core.data.di.DataModule
 import com.merxury.blocker.core.data.history.OperationHistoryRepository
+import com.merxury.blocker.core.data.repository.autorule.AutoRuleRepository
 import com.merxury.blocker.core.data.repository.catalog.CatalogRepository
 import com.merxury.blocker.core.data.repository.componentdetail.ComponentDetailRepository
 import com.merxury.blocker.core.data.repository.generalrule.GeneralRuleRepository
@@ -53,6 +54,7 @@ import com.merxury.blocker.core.data.wake.WakeBlockRepository
 import com.merxury.blocker.core.data.wake.WakeReceiverResolver
 import com.merxury.blocker.core.data.wake.WakeTrustedAppRepository
 import com.merxury.blocker.core.testing.repository.TestCatalogRepository
+import com.merxury.blocker.core.testing.repository.autorule.FakeAutoRuleRepository
 import com.merxury.blocker.core.testing.repository.device.FakeActivityManifestRepository
 import com.merxury.blocker.core.testing.repository.device.FakeAppManifestReader
 import com.merxury.blocker.core.testing.repository.device.FakeAppRestrictionRepository
@@ -155,6 +157,10 @@ internal interface TestDataModule {
         @Provides
         @Singleton
         fun sdkHookRepository(): SdkHookRepository = FakeSdkHookRepository()
+
+        @Provides
+        @Singleton
+        fun autoRuleRepository(): AutoRuleRepository = FakeAutoRuleRepository()
 
         @Provides
         @Singleton

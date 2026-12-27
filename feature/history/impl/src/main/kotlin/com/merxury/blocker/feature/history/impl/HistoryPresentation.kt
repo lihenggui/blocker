@@ -63,6 +63,7 @@ private fun OperationSource.icon(): ImageVector = when (this) {
     OperationSource.SHARE_CLEANER -> BlockerIcons.Share
     OperationSource.SEARCH -> BlockerIcons.Search
     OperationSource.GENERAL_RULE, OperationSource.RULE_DETAIL -> BlockerIcons.Rule
+    OperationSource.AUTO_RULE -> BlockerIcons.Shield
     OperationSource.EXTERNAL_PROVIDER -> BlockerIcons.OpenInNew
     OperationSource.IMPORT_BLOCKER_RULE, OperationSource.IMPORT_MAT_RULE -> BlockerIcons.Inbox
     OperationSource.RESET_PM -> BlockerIcons.RestartAlt
@@ -88,6 +89,7 @@ internal fun OperationSource.label(): Int = when (this) {
     OperationSource.SEARCH -> R.string.feature_history_impl_source_search
     OperationSource.GENERAL_RULE -> R.string.feature_history_impl_source_general_rule
     OperationSource.RULE_DETAIL -> R.string.feature_history_impl_source_rule_detail
+    OperationSource.AUTO_RULE -> R.string.feature_history_impl_source_auto_rule
     OperationSource.SHARE_CLEANER -> R.string.feature_history_impl_source_share_cleaner
     OperationSource.EXTERNAL_PROVIDER -> R.string.feature_history_impl_source_provider
     OperationSource.IMPORT_BLOCKER_RULE, OperationSource.IMPORT_MAT_RULE -> R.string.feature_history_impl_source_import

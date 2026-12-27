@@ -2,4 +2,32 @@
 <resources>
     <string name="sync_work_notification_channel_description">Sincronizando Blocker en segundo plano</string>
     <string name="sync_work_notification_channel_name">Sincronizado</string>
+    <string name="sync_work_auto_block_channel_name">Reglas de bloqueo automático</string>
+    <string name="sync_work_auto_block_channel_description">Notificaciones cuando se aplican reglas de bloqueo automático</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="one">Se bloqueó %2$d componente en %1$s</item>
+        <item quantity="many">Se bloquearon %2$d componentes en %1$s</item>
+        <item quantity="other">Se bloquearon %2$d componentes en %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="one">Se bloqueó %2$d inicialización de SDK en %1$s</item>
+        <item quantity="many">Se bloquearon %2$d inicializaciones de SDK en %1$s</item>
+        <item quantity="other">Se bloquearon %2$d inicializaciones de SDK en %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="one">%1$d componente</item>
+        <item quantity="many">%1$d componentes</item>
+        <item quantity="other">%1$d componentes</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="one">%1$d inicialización de SDK</item>
+        <item quantity="many">%1$d inicializaciones de SDK</item>
+        <item quantity="other">%1$d inicializaciones de SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Se bloquearon %2$s y %3$s en %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Coincidencias: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Añade esta aplicación al alcance de Blocker Extension Pack para bloquear la inicialización del SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Deshacer</string>
+    <string name="sync_work_auto_block_undone_title">Cambios deshechos para %1$s</string>
+    <string name="sync_work_auto_block_undo_failed_title">No se pudieron deshacer los cambios para %1$s</string>
 </resources>

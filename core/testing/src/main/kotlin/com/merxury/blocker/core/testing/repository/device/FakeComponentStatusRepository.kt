@@ -81,6 +81,9 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
      */
     val appRefreshFailures = mutableMapOf<String, ReadFailure>()
 
+    /** Invoked by a successful [refresh], so a test can change what the cache holds for the app. */
+    var onRefresh: ((AppKey) -> Unit)? = null
+
     /** When set, [control] emits these events instead of changing the cached state. */
     var controlEvents: ((ControlRequest) -> List<ControlEvent>)? = null
 
@@ -128,7 +131,9 @@ class FakeComponentStatusRepository @Inject constructor() : ComponentStatusRepos
     override suspend fun refresh(app: AppKey): ReadResult<Unit> {
         refreshedApps += app
         val failure = refreshFailure ?: appRefreshFailures[app.packageName]
-        return failure?.let { ReadResult.Failure(it) } ?: ReadResult.Success(Unit)
+        if (failure != null) return ReadResult.Failure(failure)
+        onRefresh?.invoke(app)
+        return ReadResult.Success(Unit)
     }
 
     override suspend fun refreshIfReadable(app: AppKey, firewall: FirewallRead): ReadResult<Unit> = refresh(app)

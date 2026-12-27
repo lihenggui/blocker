@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -82,6 +83,7 @@ import com.merxury.blocker.feature.impl.settings.item.BlockerSettings
 import com.merxury.blocker.feature.impl.settings.item.IfwRulesSettings
 import com.merxury.blocker.feature.impl.settings.item.PmRulesSettings
 import com.merxury.blocker.feature.impl.settings.item.ThemeSettings
+import com.merxury.blocker.feature.settings.api.R.plurals
 import com.merxury.blocker.feature.settings.api.R.string
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
@@ -93,6 +95,7 @@ fun SettingsScreen(
     onNavigationClick: () -> Unit,
     snackbarHostState: SnackbarHostState,
     onHistoryClick: () -> Unit,
+    onAutoRuleClick: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settingsUiState by viewModel.settingsUiState.collectAsStateWithLifecycle()
@@ -123,6 +126,7 @@ fun SettingsScreen(
     SettingsScreen(
         onNavigationClick = onNavigationClick,
         onHistoryClick = onHistoryClick,
+        onAutoRuleClick = onAutoRuleClick,
         uiState = settingsUiState,
         snackbarHostState = snackbarHostState,
         onChangeControllerType = viewModel::updateControllerType,
@@ -219,6 +223,7 @@ fun SettingsScreen(
     resetPmRules: () -> Unit = { },
     importMatRules: () -> Unit = { },
     onHistoryClick: () -> Unit = { },
+    onAutoRuleClick: () -> Unit = { },
 ) {
     Column(
         modifier = modifier,
@@ -238,6 +243,8 @@ fun SettingsScreen(
             is Success -> {
                 SettingsContent(
                     settings = uiState.settings,
+                    autoBlockEnabled = uiState.autoBlockEnabled,
+                    autoRuleCount = uiState.autoRuleCount,
                     supportDynamicColor = supportsDynamicTheming(),
                     snackbarHostState = snackbarHostState,
                     onChangeControllerType = onChangeControllerType,
@@ -259,6 +266,7 @@ fun SettingsScreen(
                     resetPmRules = resetPmRules,
                     importMatRules = importMatRules,
                     onHistoryClick = onHistoryClick,
+                    onAutoRuleClick = onAutoRuleClick,
                 )
             }
         }
@@ -271,6 +279,8 @@ fun SettingsContent(
     supportDynamicColor: Boolean,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
+    autoBlockEnabled: Boolean = false,
+    autoRuleCount: Int = 0,
     onChangeControllerType: (ControllerType) -> Unit = { },
     onChangeRuleServerProvider: (RuleServerProvider) -> Unit = { },
     onChangeAppDisplayLanguage: (String) -> Unit = { },
@@ -290,6 +300,7 @@ fun SettingsContent(
     resetPmRules: () -> Unit = { },
     importMatRules: () -> Unit = { },
     onHistoryClick: () -> Unit = { },
+    onAutoRuleClick: () -> Unit = { },
 ) {
     Column(
         modifier = modifier
@@ -329,6 +340,12 @@ fun SettingsContent(
         )
         HorizontalDivider()
         BlockerRulesSettings(exportRules = exportRules, importRules = confirmSystemRuleImport(settings.restoreSystemApp, importRules))
+        BlockerSettingItem(
+            title = stringResource(string.feature_settings_api_auto_rule_title),
+            summary = autoRuleSummary(autoBlockEnabled, autoRuleCount),
+            onItemClick = onAutoRuleClick,
+            extraIconPadding = true,
+        )
         HorizontalDivider()
         IfwRulesSettings(
             exportIfwRules = exportIfwRules,
@@ -354,6 +371,14 @@ fun SettingsContent(
         )
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing))
     }
+}
+
+@Composable
+private fun autoRuleSummary(enabled: Boolean, count: Int): String = when {
+    enabled && count > 0 -> pluralStringResource(plurals.feature_settings_api_auto_rule_summary_enabled, count, count)
+    enabled -> stringResource(string.feature_settings_api_auto_rule_summary_enabled_empty)
+    count > 0 -> pluralStringResource(plurals.feature_settings_api_auto_rule_summary_paused, count, count)
+    else -> stringResource(string.feature_settings_api_auto_rule_summary_off)
 }
 
 @Composable

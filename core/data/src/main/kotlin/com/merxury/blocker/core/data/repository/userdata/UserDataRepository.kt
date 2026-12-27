@@ -70,4 +70,6 @@ interface UserDataRepository {
     suspend fun setLibDisplayLanguage(language: String)
 
     suspend fun getLibDisplayLanguage(): String
+
+    suspend fun setAutoBlockEnabled(enabled: Boolean)
 }

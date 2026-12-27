@@ -30,6 +30,9 @@ enum class OperationSource {
     /** A change made from a rule detail screen. */
     RULE_DETAIL,
 
+    /** An automatic change applied by configured auto-block rules. */
+    AUTO_RULE,
+
     /** A change made from the share cleaner. */
     SHARE_CLEANER,
 

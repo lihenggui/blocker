@@ -67,4 +67,72 @@
     <string name="feature_settings_api_confirm_user_mat_import">Impor pengaturan MyAndroidTools untuk %1$s?</string>
     <string name="feature_settings_api_choose_rule_backup">Pilih cadangan pengaturan untuk diimpor ke %1$s</string>
     <string name="feature_settings_api_user_rule_result">%1$s\nPengguna: %2$s</string>
+    <string name="feature_settings_api_auto_rule_title">Aturan blokir otomatis</string>
+    <string name="feature_settings_api_auto_rule_summary_off">Nonaktif</string>
+    <plurals name="feature_settings_api_auto_rule_summary_enabled">
+        <item quantity="other">Aktif · %1$d aturan</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_summary_paused">
+        <item quantity="other">Dijeda · %1$d aturan</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_summary_enabled_empty">Aktif · Tanpa aturan</string>
+    <string name="feature_settings_api_auto_rule_master_title">Blokir otomatis</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_on">Memblokir SDK terpilih pada aplikasi yang baru dipasang dan saat pembaruan aplikasi menambahkannya</string>
+    <string name="feature_settings_api_auto_rule_master_subtitle_off">Dijeda. Aturan pilihan Anda tetap tersimpan</string>
+    <string name="feature_settings_api_auto_rule_paused_hint">Blokir otomatis dijeda. Perubahan di bawah akan berlaku setelah dilanjutkan.</string>
+    <string name="feature_settings_api_auto_rule_search_hint">Cari SDK</string>
+    <string name="feature_settings_api_auto_rule_filter_selected">Dipilih (%1$d)</string>
+    <string name="feature_settings_api_auto_rule_list_meta">%1$d ditampilkan · %2$d dipilih</string>
+    <string name="feature_settings_api_auto_rule_select_safe">Pilih aturan aman</string>
+    <string name="feature_settings_api_auto_rule_clear_category">Hapus pilihan di tampilan ini</string>
+    <string name="feature_settings_api_auto_rule_apply_now">Terapkan ke aplikasi terpasang</string>
+    <string name="feature_settings_api_auto_rule_export">Ekspor aturan</string>
+    <string name="feature_settings_api_auto_rule_import">Impor aturan</string>
+    <string name="feature_settings_api_auto_rule_capability_components">Komponen</string>
+    <string name="feature_settings_api_auto_rule_capability_init">Init</string>
+    <string name="feature_settings_api_auto_rule_capability_init_needs_ext">Init · Ekstensi</string>
+    <string name="feature_settings_api_auto_rule_caution_tag">Hati-hati</string>
+    <plurals name="feature_settings_api_auto_rule_component_count">
+        <item quantity="other">%1$d komponen</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_empty_selected">Belum ada aturan yang dipilih. Pilih kategori untuk menambahkan.</string>
+    <string name="feature_settings_api_auto_rule_empty_search">Tidak ada SDK yang cocok.</string>
+    <string name="feature_settings_api_auto_rule_risk_title">Blokir otomatis %1$s?</string>
+    <string name="feature_settings_api_auto_rule_risk_default_body">Memblokir SDK ini dapat memengaruhi sebagian fitur aplikasi. Jika diaktifkan, SDK akan diblokir otomatis pada aplikasi yang baru dipasang dan pada aplikasi yang menambahkannya melalui pembaruan.</string>
+    <string name="feature_settings_api_auto_rule_risk_confirm">Tetap aktifkan</string>
+    <string name="feature_settings_api_auto_rule_apply_dialog_title">Terapkan ke aplikasi terpasang?</string>
+    <plurals name="feature_settings_api_auto_rule_apply_dialog_body">
+        <item quantity="other">Terapkan %1$d aturan terpilih ke aplikasi pengguna yang terpasang di profil ini. Aplikasi sistem dan adaptor sinkronisasi dilewati.</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_confirm">Terapkan</string>
+    <string name="feature_settings_api_auto_rule_applying">Menerapkan aturan (%1$d/%2$d)…</string>
+    <string name="feature_settings_api_auto_rule_apply_none_selected">Pilih setidaknya satu aturan terlebih dahulu</string>
+    <plurals name="feature_settings_api_auto_rule_apply_apps_count">
+        <item quantity="other">%1$d aplikasi</item>
+    </plurals>
+    <plurals name="feature_settings_api_auto_rule_apply_init_count">
+        <item quantity="other">%1$d inisialisasi SDK</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_components">Memblokir %2$s di %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_both">Memblokir %2$s dan %3$s di %1$s</string>
+    <string name="feature_settings_api_auto_rule_apply_done_init">Memblokir %2$s di %1$s</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_out_of_scope">
+        <item quantity="other">%1$d aplikasi di luar cakupan Extension Pack</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_done_none">Tidak ada perubahan diperlukan</string>
+    <plurals name="feature_settings_api_auto_rule_apply_done_failed_partial">
+        <item quantity="other">%1$d aplikasi gagal</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_apply_failed">Tidak dapat menerapkan aturan. Periksa akses root atau Shizuku lalu coba lagi.</string>
+    <string name="feature_settings_api_auto_rule_baseline_failed">Tidak dapat memuat aplikasi terpasang. Coba lagi.</string>
+    <string name="feature_settings_api_auto_rule_export_success">Aturan diekspor</string>
+    <string name="feature_settings_api_auto_rule_export_failed">Tidak dapat mengekspor aturan</string>
+    <plurals name="feature_settings_api_auto_rule_import_success">
+        <item quantity="other">Mengimpor %1$d aturan</item>
+    </plurals>
+    <string name="feature_settings_api_auto_rule_import_failed">Tidak dapat membaca file aturan</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_title">Blocker Extension Pack diperlukan</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_installed">Memblokir inisialisasi SDK memerlukan Blocker Extension Pack yang diaktifkan di Vector atau LSPosed. Pemblokiran komponen tetap berfungsi tanpanya.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_not_active">Blocker Extension Pack sudah terpasang, tetapi belum aktif di Vector atau LSPosed. Aktifkan lalu ketuk Periksa ulang.</string>
+    <string name="feature_settings_api_auto_rule_ext_dialog_recheck">Periksa ulang</string>
 </resources>

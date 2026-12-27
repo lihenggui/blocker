@@ -40,6 +40,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.truth)
     testImplementation(libs.turbine)
+    testImplementation(projects.core.componentController)
     testImplementation(projects.core.testing)
     testImplementation(projects.core.screenshotTesting)
 

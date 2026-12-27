@@ -2,4 +2,24 @@
 <resources>
     <string name="sync_work_notification_channel_description">Blocker 的后台同步通知</string>
     <string name="sync_work_notification_channel_name">同步</string>
+    <string name="sync_work_auto_block_channel_name">自动禁用规则</string>
+    <string name="sync_work_auto_block_channel_description">自动禁用规则生效时的通知</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="other">已在 %1$s 中禁用 %2$d 个组件</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="other">已在 %1$s 中阻止 %2$d 个 SDK 初始化</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="other">%1$d 个组件</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="other">%1$d 个 SDK 初始化</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">已在 %1$s 中禁用 %2$s、阻止 %3$s</string>
+    <string name="sync_work_auto_block_matched_rules">命中：%1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">将该应用加入 Blocker 扩展包作用域后可阻止 SDK 初始化。</string>
+    <string name="sync_work_auto_block_action_undo">撤销</string>
+    <string name="sync_work_auto_block_undone_title">已撤销对 %1$s 的更改</string>
+    <string name="sync_work_auto_block_undo_failed_title">无法撤销对 %1$s 的更改</string>
 </resources>

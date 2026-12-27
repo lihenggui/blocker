@@ -2,4 +2,32 @@
 <resources>
     <string name="sync_work_notification_channel_description">Synchronisation en arrière-plan pour Blocker</string>
     <string name="sync_work_notification_channel_name">Synchroniser</string>
+    <string name="sync_work_auto_block_channel_name">Règles de blocage automatique</string>
+    <string name="sync_work_auto_block_channel_description">Notifications lorsque les règles de blocage automatique s’appliquent</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="one">%2$d composant bloqué dans %1$s</item>
+        <item quantity="many">%2$d composants bloqués dans %1$s</item>
+        <item quantity="other">%2$d composants bloqués dans %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="one">%2$d initialisation de SDK bloquée dans %1$s</item>
+        <item quantity="many">%2$d initialisations de SDK bloquées dans %1$s</item>
+        <item quantity="other">%2$d initialisations de SDK bloquées dans %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="one">%1$d composant</item>
+        <item quantity="many">%1$d composants</item>
+        <item quantity="other">%1$d composants</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="one">%1$d initialisation de SDK</item>
+        <item quantity="many">%1$d initialisations de SDK</item>
+        <item quantity="other">%1$d initialisations de SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">%2$s et %3$s bloqués dans %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Règles : %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Ajoutez cette application au périmètre de Blocker Extension Pack pour bloquer l’initialisation du SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Annuler</string>
+    <string name="sync_work_auto_block_undone_title">Modifications annulées pour %1$s</string>
+    <string name="sync_work_auto_block_undo_failed_title">Impossible d’annuler les modifications pour %1$s</string>
 </resources>

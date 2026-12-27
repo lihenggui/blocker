@@ -17,4 +17,24 @@
 <resources>
     <string name="sync_work_notification_channel_name">Đồng bộ</string>
     <string name="sync_work_notification_channel_description">Trình đồng bộ trong nền của Blocker</string>
+    <string name="sync_work_auto_block_channel_name">Quy tắc tự động chặn</string>
+    <string name="sync_work_auto_block_channel_description">Thông báo khi áp dụng quy tắc tự động chặn</string>
+    <plurals name="sync_work_auto_block_title_components">
+        <item quantity="other">Đã chặn %2$d thành phần trong %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_title_init">
+        <item quantity="other">Đã chặn %2$d khởi tạo SDK trong %1$s</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_component_count">
+        <item quantity="other">%1$d thành phần</item>
+    </plurals>
+    <plurals name="sync_work_auto_block_init_count">
+        <item quantity="other">%1$d khởi tạo SDK</item>
+    </plurals>
+    <string name="sync_work_auto_block_title_both">Đã chặn %2$s và %3$s trong %1$s</string>
+    <string name="sync_work_auto_block_matched_rules">Khớp: %1$s</string>
+    <string name="sync_work_auto_block_out_of_scope_hint">Thêm ứng dụng này vào phạm vi Blocker Extension Pack để chặn khởi tạo SDK.</string>
+    <string name="sync_work_auto_block_action_undo">Hoàn tác</string>
+    <string name="sync_work_auto_block_undone_title">Đã hoàn tác thay đổi cho %1$s</string>
+    <string name="sync_work_auto_block_undo_failed_title">Không thể hoàn tác thay đổi cho %1$s</string>
 </resources>

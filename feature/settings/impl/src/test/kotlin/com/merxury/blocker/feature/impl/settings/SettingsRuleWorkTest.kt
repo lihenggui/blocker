@@ -39,6 +39,7 @@ import com.merxury.blocker.core.rule.entity.RuleWorkResult
 import com.merxury.blocker.core.rule.entity.RuleWorkType
 import com.merxury.blocker.core.rule.entity.resultMessage
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
+import com.merxury.blocker.core.testing.repository.autorule.FakeAutoRuleRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeDeviceUserRepository
 import com.merxury.blocker.core.testing.repository.device.FakeSelectedUserRepository
@@ -97,6 +98,7 @@ class SettingsRuleWorkTest {
         selectedUsers = selected,
         deviceUsers = deviceUsers,
         backupSets = backupSets,
+        autoRuleRepository = FakeAutoRuleRepository(),
         ioDispatcher = mainDispatcherRule.testDispatcher,
     )
 
