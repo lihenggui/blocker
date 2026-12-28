@@ -20,16 +20,23 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import android.os.DeadObjectException
 import com.merxury.blocker.core.privileged.CallBytes
+import com.merxury.blocker.core.privileged.FakeSystemServices
 import com.merxury.blocker.core.privileged.SystemServices
 import com.merxury.blocker.core.privileged.awaitPipeWriters
+import com.merxury.blocker.core.privileged.encodeOutcome
+import com.merxury.blocker.core.privileged.unmarshallCall
 
 internal const val BLOCKER_UID = 10_123
 
 /**
  * Shizuku starting [ShizukuPrivilegedService] in this process: each bind creates a new service
- * that runs calls against [system] for callers that look like [callerUid].
+ * that runs calls against [system] for callers that look like [callerUid], and optionally models
+ * a `su`-elevated uid 0 helper backed by [suRootSystem].
  */
-internal class FakeUserServiceConnector(private val system: SystemServices) : UserServiceConnector {
+internal class FakeUserServiceConnector(
+    private val system: SystemServices,
+    val suRootSystem: FakeSystemServices = FakeSystemServices(),
+) : UserServiceConnector {
     var version = 13
 
     /** The uid the next service sees each call come from. */
@@ -37,6 +44,12 @@ internal class FakeUserServiceConnector(private val system: SystemServices) : Us
 
     /** Whether a bind delivers the binder; false leaves the service starting forever. */
     var attaches = true
+
+    /** Whether `su` inside the Shizuku shell can elevate to uid 0 (as on `userdebug` builds). */
+    var suRootAvailable = false
+
+    /** Failures queued for the next `runAsSuRoot` calls, before running against [suRootSystem]. */
+    val suRootFailures = ArrayDeque<SuRootUnavailableException>()
 
     var binds = 0
         private set
@@ -53,7 +66,18 @@ internal class FakeUserServiceConnector(private val system: SystemServices) : Us
     }
 
     fun deliverBinder(connection: ServiceConnection = connections.last()) {
-        val service = FakeService(PrivilegedCallRunner(BLOCKER_UID, { callerUid }, system))
+        val suSession = object : SuRootSession {
+            override fun checkAvailable(): Boolean = suRootAvailable
+
+            override fun execute(requestBytes: ByteArray): ByteArray {
+                suRootFailures.removeFirstOrNull()?.let { throw it }
+                if (!suRootAvailable) throw SuRootUnavailableException("su unavailable")
+                return encodeOutcome(unmarshallCall(requestBytes), suRootSystem)
+            }
+
+            override fun close() = Unit
+        }
+        val service = FakeService(PrivilegedCallRunner(BLOCKER_UID, { callerUid }, system, suSession))
         services += service
         connection.onServiceConnected(COMPONENT, service)
     }
@@ -67,12 +91,29 @@ internal class FakeUserServiceConnector(private val system: SystemServices) : Us
         var dead = false
         var calls = 0
             private set
+        var suRootChecks = 0
+            private set
+        var suRootCalls = 0
+            private set
 
         override fun run(call: CallBytes): CallBytes {
             calls++
             if (dead) throw DeadObjectException()
             check(awaitPipeWriters())
             return runner.run(call)
+        }
+
+        override fun checkSuRoot(): Boolean {
+            suRootChecks++
+            if (dead) throw DeadObjectException()
+            return runner.checkSuRoot()
+        }
+
+        override fun runAsSuRoot(call: CallBytes): CallBytes {
+            suRootCalls++
+            if (dead) throw DeadObjectException()
+            check(awaitPipeWriters())
+            return runner.runAsSuRoot(call)
         }
 
         override fun destroy() = Unit

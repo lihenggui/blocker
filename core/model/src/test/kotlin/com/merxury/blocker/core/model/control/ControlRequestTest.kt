@@ -27,6 +27,7 @@ import com.merxury.blocker.core.model.component.ControlLayer.PACKAGE_MANAGER
 import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.data.usesShizuku
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -41,8 +42,30 @@ class ControlRequestTest {
             setOf(PACKAGE_MANAGER),
             ControllerType.IFW,
             setOf(INTENT_FIREWALL),
+            ControllerType.IFW_SHIZUKU,
+            setOf(INTENT_FIREWALL),
             ControllerType.IFW_PLUS_PM,
             setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
+            ControllerType.IFW_PLUS_PM_SHIZUKU,
+            setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
+        )
+    }
+
+    @Test
+    fun whenCheckUsesShizuku_thenEachControllerTypeReportsItsTransport() {
+        assertThat(ControllerType.entries.associateWith { it.usesShizuku }).containsExactly(
+            ControllerType.IFW,
+            false,
+            ControllerType.PM,
+            false,
+            ControllerType.IFW_PLUS_PM,
+            false,
+            ControllerType.SHIZUKU,
+            true,
+            ControllerType.IFW_SHIZUKU,
+            true,
+            ControllerType.IFW_PLUS_PM_SHIZUKU,
+            true,
         )
     }
 
@@ -69,8 +92,8 @@ class ControlRequestTest {
             for (controller in ControllerType.entries) {
                 for (goal in ControlGoal.entries) {
                     val expected = when (controller) {
-                        ControllerType.IFW -> ifwLayers.getValue(type).getValue(goal)
-                        ControllerType.IFW_PLUS_PM -> if (type == ComponentType.PROVIDER) pm else both
+                        ControllerType.IFW, ControllerType.IFW_SHIZUKU -> ifwLayers.getValue(type).getValue(goal)
+                        ControllerType.IFW_PLUS_PM, ControllerType.IFW_PLUS_PM_SHIZUKU -> if (type == ComponentType.PROVIDER) pm else both
                         ControllerType.PM, ControllerType.SHIZUKU -> pm
                     }
                     assertWithMessage("$type $controller $goal").that(component.layersFor(controller.blockLayers, goal)).isEqualTo(expected)

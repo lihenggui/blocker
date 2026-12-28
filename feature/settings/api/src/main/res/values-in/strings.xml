@@ -34,7 +34,9 @@
     <string name="feature_settings_api_support_and_feedback">Saran dan Masukan</string>
     <string name="feature_settings_api_project_homepage">Laman proyek</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Package Manager</string>
+    <string name="feature_settings_api_shizuku">Package Manager (Shizuku/Sui)</string>
     <string name="feature_settings_api_export_error_log">Ekspor log galat</string>
     <string name="feature_settings_api_dynamic_color">Warna Dinamis</string>
     <string name="feature_settings_api_report_bugs_or_submit_ideas">Kirim ide atau lapor bug</string>

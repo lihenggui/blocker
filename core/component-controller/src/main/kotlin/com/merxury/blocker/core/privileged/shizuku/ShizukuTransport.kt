@@ -26,11 +26,13 @@ import android.os.Build
 import android.os.IDeviceIdleController
 import android.os.IUserManager
 import com.android.internal.app.IAppOpsService
+import com.merxury.blocker.core.di.ApplicationScope
 import com.merxury.blocker.core.dispatchers.BlockerDispatchers.IO
 import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.privileged.CallFailure
 import com.merxury.blocker.core.model.privileged.CallResult
 import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.privileged.AbstractPrivilegedTransport
 import com.merxury.blocker.core.privileged.ChannelLostException
@@ -40,6 +42,10 @@ import com.merxury.blocker.core.privileged.identityOfUid
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
@@ -51,19 +57,24 @@ import javax.inject.Singleton
 /**
  * Runs calls in this process against system services reached through Shizuku or Sui, as the
  * uid the Shizuku server runs as: root, the system uid, or the shell when Shizuku was started
- * through adb.
+ * through adb. When Shizuku runs as the shell (uid 2000), it probes whether `su` is available
+ * inside the Shizuku shell (as on Android `userdebug` builds); if `su` yields uid 0, the channel
+ * reports [PrivilegedIdentity.ROOT] and runs all calls inside the `su`-elevated helper process
+ * managed by [ShizukuUserService].
+ *
  * Connecting asks for the Shizuku permission when it has not been granted yet; connecting without
  * a prompt waits briefly for the binder and leaves the channel [UnavailableReason.DENIED] instead.
  *
- * A call that [PrivilegedCall.needsPrivilegedProcess] runs in [ShizukuUserService] instead. One
- * that [PrivilegedCall.needsSystemFiles] runs only when the server's identity can write system
- * files, as root or the system uid; as the shell it fails with [CallFailure.NotPermitted] and
- * starts nothing.
+ * Without `su` elevation, a call that [PrivilegedCall.needsPrivilegedProcess] runs in
+ * [ShizukuUserService] instead, and one that [PrivilegedCall.needsSystemFiles] runs only when the
+ * server's identity can write system files, as root or the system uid; as the shell it fails with
+ * [CallFailure.NotPermitted] and starts nothing.
  *
  * Shizuku's binder events keep [state] current without a prompt: when the binder dies a ready
  * channel becomes [UnavailableReason.NOT_RUNNING], and when a new binder arrives a channel that is
- * ready, or waiting for Shizuku to run, becomes ready as the uid the new server runs as, if the
- * permission is granted. The listeners are registered once, for the life of this singleton.
+ * ready, or waiting for Shizuku to run, becomes ready as the uid the new server runs as (probing
+ * `su` when that uid is the shell), if the permission is granted. The listeners are registered
+ * once, for the life of this singleton.
  */
 @Singleton
 internal class ShizukuTransport(
@@ -72,6 +83,7 @@ internal class ShizukuTransport(
     private val system: SystemServices,
     private val userService: ShizukuUserService,
     private val ioDispatcher: CoroutineDispatcher,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) : AbstractPrivilegedTransport() {
 
     @Inject constructor(
@@ -80,53 +92,124 @@ internal class ShizukuTransport(
         system: ShizukuSystemServices,
         userService: ShizukuUserService,
         @Dispatcher(IO) ioDispatcher: CoroutineDispatcher,
-    ) : this(initializer, shizuku, system as SystemServices, userService, ioDispatcher)
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(initializer, shizuku, system as SystemServices, userService, ioDispatcher, scope)
+
+    @Volatile
+    private var elevatedViaSu = false
+
+    private val binderLock = Any()
+    private var binderGeneration = 0L
+    private var binderProbeJob: Job? = null
 
     init {
         shizuku.addBinderDeadListener { onBinderDead() }
         shizuku.addBinderReceivedListener { onBinderReceived() }
     }
 
-    override suspend fun acquire(): ChannelState = stateOf(initializer.registerShizuku())
+    override suspend fun acquire(): ChannelState = resolveState(initializer.registerShizuku())
 
-    override suspend fun acquireIfGranted(): ChannelState = stateOf(initializer.registerShizukuIfGranted())
+    override suspend fun acquireIfGranted(): ChannelState = resolveState(initializer.registerShizukuIfGranted())
 
-    private fun stateOf(result: RegisterShizukuResult): ChannelState = when (result) {
-        is RegisterShizukuResult.Granted -> identityOfUid(result.uid)?.let { ChannelState.Ready(it) }
-            ?: ChannelState.Unavailable(UnavailableReason.FAILED)
-                .also { Timber.e("Shizuku runs as uid ${result.uid}, which is not root, system or the shell") }
+    private suspend fun resolveState(result: RegisterShizukuResult): ChannelState {
+        cancelPendingBinderProbe()
+        return when (result) {
+            is RegisterShizukuResult.Granted -> resolveGranted(result.uid)
 
-        RegisterShizukuResult.Denied -> ChannelState.Unavailable(UnavailableReason.DENIED)
+            RegisterShizukuResult.Denied -> {
+                elevatedViaSu = false
+                ChannelState.Unavailable(UnavailableReason.DENIED)
+            }
 
-        RegisterShizukuResult.NotRunning -> ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)
+            RegisterShizukuResult.NotRunning -> {
+                elevatedViaSu = false
+                ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)
+            }
 
-        RegisterShizukuResult.UnsupportedVersion -> ChannelState.Unavailable(UnavailableReason.UNSUPPORTED_VERSION)
+            RegisterShizukuResult.UnsupportedVersion -> {
+                elevatedViaSu = false
+                ChannelState.Unavailable(UnavailableReason.UNSUPPORTED_VERSION)
+            }
 
-        RegisterShizukuResult.TimedOut -> ChannelState.Unavailable(UnavailableReason.TIMED_OUT)
+            RegisterShizukuResult.TimedOut -> {
+                elevatedViaSu = false
+                ChannelState.Unavailable(UnavailableReason.TIMED_OUT)
+            }
 
-        // DefaultShizukuInitializer has logged the cause.
-        is RegisterShizukuResult.Failed -> ChannelState.Unavailable(UnavailableReason.FAILED)
+            // DefaultShizukuInitializer has logged the cause.
+            is RegisterShizukuResult.Failed -> {
+                elevatedViaSu = false
+                ChannelState.Unavailable(UnavailableReason.FAILED)
+            }
+        }
+    }
+
+    private suspend fun resolveGranted(uid: Int): ChannelState {
+        val base = identityOfUid(uid) ?: run {
+            elevatedViaSu = false
+            Timber.e("Shizuku runs as uid $uid, which is not root, system or the shell")
+            return ChannelState.Unavailable(UnavailableReason.FAILED)
+        }
+        if (base == PrivilegedIdentity.SHELL) {
+            val suRoot = probeSuRoot()
+            elevatedViaSu = suRoot
+            if (suRoot) {
+                Timber.i("Shizuku runs as shell, elevated to root via su")
+                return ChannelState.Ready(PrivilegedIdentity.ROOT)
+            }
+        } else {
+            elevatedViaSu = false
+        }
+        return ChannelState.Ready(base)
+    }
+
+    private suspend fun probeSuRoot(): Boolean = withContext(ioDispatcher) {
+        try {
+            userService.canElevateToRoot()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Cannot probe su root through Shizuku shell")
+            false
+        }
     }
 
     override suspend fun <R> send(call: PrivilegedCall<R>): CallResult<R> = withContext(ioDispatcher) {
-        if (!shizuku.pingBinder()) throw ChannelLostException(UnavailableReason.NOT_RUNNING, "Shizuku is not running")
-        val inProcess = !call.needsPrivilegedProcess
+        if (!shizuku.pingBinder()) {
+            elevatedViaSu = false
+            throw ChannelLostException(UnavailableReason.NOT_RUNNING, "Shizuku is not running")
+        }
+        synchronized(binderLock) { binderProbeJob }?.join()
+        val useSuRoot = elevatedViaSu
+        val inProcess = !useSuRoot && !call.needsPrivilegedProcess
         val identity = (state.value as? ChannelState.Ready)?.identity
         if (call.needsSystemFiles && identity?.canWriteSystemFiles != true) {
             return@withContext CallResult.Failure(CallFailure.NotPermitted("$call needs Shizuku running as root or system, not $identity"))
         }
         try {
-            if (inProcess) CallResult.Success(call.run(system)) else userService.run(call)
+            when {
+                useSuRoot -> userService.runAsSuRoot(call)
+                inProcess -> CallResult.Success(call.run(system))
+                else -> userService.run(call)
+            }
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: ChannelLostException) {
+            elevatedViaSu = false
             throw e
         } catch (e: Exception) {
             // Shizuku reports its own death in several ways, most of them a bare RuntimeException.
-            if (!shizuku.pingBinder()) throw ChannelLostException(UnavailableReason.NOT_RUNNING, "Shizuku stopped", e)
+            if (!shizuku.pingBinder()) {
+                elevatedViaSu = false
+                throw ChannelLostException(UnavailableReason.NOT_RUNNING, "Shizuku stopped", e)
+            }
             throw e
         }
     }
 
     private fun onBinderDead() {
+        cancelPendingBinderProbe()
+        elevatedViaSu = false
         userService.reset()
         updateState { current ->
             if (current is ChannelState.Ready) NOT_RUNNING else current
@@ -135,6 +218,12 @@ internal class ShizukuTransport(
 
     // Never asks for the permission: a listener must not show a prompt.
     private fun onBinderReceived() {
+        val generation = synchronized(binderLock) {
+            binderProbeJob?.cancel()
+            binderProbeJob = null
+            ++binderGeneration
+        }
+        elevatedViaSu = false
         // A new server may run as another uid; its user services are new too.
         userService.reset()
         // A refusal or a failure stands until the next connect.
@@ -151,7 +240,26 @@ internal class ShizukuTransport(
             Timber.e(e, "Cannot read the state of the new Shizuku binder")
             ChannelState.Unavailable(UnavailableReason.FAILED)
         }
+        if (next == ChannelState.Ready(PrivilegedIdentity.SHELL)) {
+            val job = scope.launch(ioDispatcher) {
+                val suRoot = probeSuRoot()
+                synchronized(binderLock) {
+                    if (binderGeneration != generation) return@launch
+                    elevatedViaSu = suRoot
+                }
+                val resolved = ChannelState.Ready(if (suRoot) PrivilegedIdentity.ROOT else PrivilegedIdentity.SHELL)
+                publishBinderState(resolved)
+            }
+            synchronized(binderLock) {
+                if (binderGeneration == generation) binderProbeJob = job else job.cancel()
+            }
+            return
+        }
         if (next !is ChannelState.Ready) Timber.w("Shizuku is back, but the channel stays unavailable: $next")
+        publishBinderState(next)
+    }
+
+    private fun publishBinderState(next: ChannelState) {
         updateState { current ->
             when {
                 // A ready channel may now run as another uid, or no longer be allowed.
@@ -161,6 +269,14 @@ internal class ShizukuTransport(
 
                 else -> current
             }
+        }
+    }
+
+    private fun cancelPendingBinderProbe() {
+        synchronized(binderLock) {
+            binderGeneration++
+            binderProbeJob?.cancel()
+            binderProbeJob = null
         }
     }
 

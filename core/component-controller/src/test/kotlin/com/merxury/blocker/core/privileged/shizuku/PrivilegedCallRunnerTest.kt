@@ -30,7 +30,9 @@ import com.merxury.blocker.core.privileged.PrivilegedCall
 import com.merxury.blocker.core.privileged.awaitPipeWriters
 import com.merxury.blocker.core.privileged.calls.ForceStop
 import com.merxury.blocker.core.privileged.decodeOutcome
+import com.merxury.blocker.core.privileged.encodeOutcome
 import com.merxury.blocker.core.privileged.marshallCall
+import com.merxury.blocker.core.privileged.unmarshallCall
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,8 +45,21 @@ import org.robolectric.annotation.Config
 class PrivilegedCallRunnerTest {
 
     private val system = FakeSystemServices()
+    private val suRootSystem = FakeSystemServices()
+    private var suRootAvailable = true
+    private var suRootFailure: SuRootUnavailableException? = null
     private var callerUid = BLOCKER_UID
-    private val runner = PrivilegedCallRunner(BLOCKER_UID, { callerUid }, system)
+    private val suRootSession = object : SuRootSession {
+        override fun checkAvailable(): Boolean = suRootAvailable
+
+        override fun execute(requestBytes: ByteArray): ByteArray {
+            suRootFailure?.let { throw it }
+            return encodeOutcome(unmarshallCall(requestBytes), suRootSystem)
+        }
+
+        override fun close() = Unit
+    }
+    private val runner = PrivilegedCallRunner(BLOCKER_UID, { callerUid }, system, suRootSession)
 
     @Test
     fun givenBlockerCalls_whenRun_thenCallRunsAndOutcomeArrives() {
@@ -105,6 +120,45 @@ class PrivilegedCallRunnerTest {
         val reply = runner.run(request)
 
         assertThat(decodeOutcome(call, reply.read())).isEqualTo(CallResult.Success(200_000))
+    }
+
+    @Test
+    fun givenBlockerCaller_whenCheckSuRoot_thenReturnsSessionAvailability() {
+        suRootAvailable = true
+        assertThat(runner.checkSuRoot()).isTrue()
+
+        suRootAvailable = false
+        assertThat(runner.checkSuRoot()).isFalse()
+    }
+
+    @Test
+    fun givenOtherUidCaller_whenCheckSuRootOrRunAsSuRoot_thenSecurityException() {
+        callerUid = BLOCKER_UID + 1
+
+        assertThrows(SecurityException::class.java) { runner.checkSuRoot() }
+        assertThrows(SecurityException::class.java) { runner.runAsSuRoot(request(ForceStop("com.example", UserId(10)))) }
+    }
+
+    @Test
+    fun givenInProcessCall_whenRunAsSuRoot_thenRunsInSuRootSession() {
+        val call = ForceStop("com.example", UserId(10))
+
+        val reply = runner.runAsSuRoot(request(call))
+
+        assertThat(decodeOutcome(call, reply.read())).isEqualTo(CallResult.Success(Unit))
+        assertThat(suRootSystem.activityManager.forceStopped).hasSize(1)
+        assertThat(system.activityManager.forceStopped).isEmpty()
+    }
+
+    @Test
+    fun givenSuRootUnavailable_whenRunAsSuRoot_thenThrowsPrefixedIllegalStateException() {
+        suRootFailure = SuRootUnavailableException("su exited")
+
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            runner.runAsSuRoot(request(ForceStop("com.example", UserId(10))))
+        }
+
+        assertThat(thrown).hasMessageThat().startsWith(SU_ROOT_UNAVAILABLE_PREFIX)
     }
 
     private fun request(call: PrivilegedCall<*>) = CallBytes.request(marshallCall(call))

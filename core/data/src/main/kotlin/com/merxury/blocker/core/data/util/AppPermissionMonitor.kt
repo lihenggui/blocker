@@ -18,7 +18,7 @@ package com.merxury.blocker.core.data.util
 
 import com.merxury.blocker.core.data.repository.userdata.UserDataRepository
 import com.merxury.blocker.core.di.ApplicationScope
-import com.merxury.blocker.core.model.data.ControllerType.SHIZUKU
+import com.merxury.blocker.core.model.data.usesShizuku
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import com.merxury.blocker.core.model.privileged.UnavailableReason
@@ -53,7 +53,7 @@ class AppPermissionMonitor @Inject constructor(
         .distinctUntilChanged()
         .transformLatest { type ->
             var state = channel.connect()
-            while (type == SHIZUKU && state == ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)) {
+            while (type.usesShizuku && state == ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)) {
                 emit(PermissionStatus.NO_PERMISSION)
                 shizukuInitializer.awaitBinder()
                 state = channel.connect()

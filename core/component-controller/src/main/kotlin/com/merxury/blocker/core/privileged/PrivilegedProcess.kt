@@ -31,9 +31,12 @@ import com.android.internal.app.IAppOpsService
 
 /**
  * The system services as seen from a process that itself runs as root, system or the shell: the root
- * process, or the Shizuku user service. They need no binder wrapper there.
+ * process, the Shizuku user service, or the su-elevated helper process. They need no binder wrapper
+ * there.
  */
-internal object PrivilegedProcessSystemServices : SystemServices {
+internal open class DirectSystemServices(
+    private val callerPackageProvider: () -> String,
+) : SystemServices {
     override val packageManager: IPackageManager by lazy { IPackageManager.Stub.asInterface(service("package")) }
 
     override val activityManager: IActivityManager by lazy {
@@ -50,12 +53,14 @@ internal object PrivilegedProcessSystemServices : SystemServices {
 
     override val deviceIdle: IDeviceIdleController by lazy { IDeviceIdleController.Stub.asInterface(service("deviceidle")) }
 
-    override val callerPackage: String get() = systemContext.packageName
+    override val callerPackage: String get() = callerPackageProvider()
 
     override val callerUid: Int get() = Process.myUid()
 
     private fun service(name: String): IBinder = checkNotNull(SystemServiceHelper.getSystemService(name)) { "No $name service" }
 }
+
+internal object PrivilegedProcessSystemServices : DirectSystemServices({ systemContext.packageName })
 
 /**
  * A call that [PrivilegedCall.needsPrivilegedProcess] could not reach that process, while the

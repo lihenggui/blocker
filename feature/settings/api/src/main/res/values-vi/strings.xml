@@ -48,7 +48,9 @@
     <string name="feature_settings_api_project_homepage">Trang chủ dự án</string>
     <string name="feature_settings_api_rule_repository">Kho lưu trữ luật</string>
     <string name="feature_settings_api_intent_firewall">Intent Firewall</string>
+    <string name="feature_settings_api_intent_firewall_shizuku">Intent Firewall (Shizuku/Sui)</string>
     <string name="feature_settings_api_package_manager">Trình quản lý gói</string>
+    <string name="feature_settings_api_shizuku">Trình quản lý gói (Shizuku/Sui)</string>
     <string name="feature_settings_api_telegram_group">Nhóm Telegram</string>
     <string name="feature_settings_api_export_error_log">Xuất bản ghi lỗi</string>
     <string name="feature_settings_api_dynamic_color">Material</string>

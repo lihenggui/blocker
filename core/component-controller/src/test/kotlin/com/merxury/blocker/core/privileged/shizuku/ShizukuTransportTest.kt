@@ -63,6 +63,7 @@ class ShizukuTransportTest {
         system,
         ShizukuUserService(connector, attachTimeout = 15.seconds, scope = scope.backgroundScope),
         StandardTestDispatcher(scope.testScheduler),
+        scope.backgroundScope,
     )
 
     @Test
@@ -225,13 +226,15 @@ class ShizukuTransportTest {
     }
 
     @Test
-    fun givenShell_whenCallNeedsPrivilegedProcess_thenNotPermittedWithoutStartingService() = scope.runTest {
+    fun givenShell_whenCallNeedsPrivilegedProcess_thenNotPermittedWithoutRunningServiceCall() = scope.runTest {
         transport.connect()
+        val bindsAfterConnect = connector.binds
 
         val result = transport.execute(EchoInPrivilegedProcess("hi"))
 
         assertThat((result as CallResult.Failure).reason).isInstanceOf(CallFailure.NotPermitted::class.java)
-        assertThat(connector.binds).isEqualTo(0)
+        assertThat(connector.binds).isEqualTo(bindsAfterConnect)
+        assertThat(connector.services.sumOf { it.calls }).isEqualTo(0)
         assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.SHELL))
     }
 
@@ -343,12 +346,14 @@ class ShizukuTransportTest {
         assertThat(transport.state.value).isEqualTo(ChannelState.Unavailable(UnavailableReason.NOT_RUNNING))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenStoppedAfterReady_whenBinderReturnsGranted_thenReadyAgainWithoutPrompt() = scope.runTest {
         transport.connect()
         shizuku.stop()
 
         shizuku.restart()
+        runCurrent()
 
         assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.SHELL))
         assertThat(shizuku.permissionRequests).isEqualTo(0)
@@ -416,6 +421,61 @@ class ShizukuTransportTest {
         assertThat(transport.execute(ForceStop(PKG, WORK)))
             .isEqualTo(CallResult.Failure(CallFailure.SystemError(error.toString())))
         assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.SHELL))
+    }
+
+    @Test
+    fun givenShellWithSuRootAvailable_whenConnect_thenElevatesToRootAndRoutesAllCallsThroughSuRoot() = scope.runTest {
+        connector.suRootAvailable = true
+        connector.suRootSystem.packageManager.install(10, PKG)
+
+        assertThat(transport.connect()).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+
+        assertThat(transport.execute(ForceStop(PKG, WORK))).isEqualTo(CallResult.Success(Unit))
+        assertThat(transport.execute(EchoInPrivilegedProcess("hi")))
+            .isEqualTo(CallResult.Success("hi for ${connector.suRootSystem.callerPackage}"))
+
+        assertThat(connector.suRootSystem.activityManager.forceStopped).hasSize(1)
+        assertThat(system.activityManager.forceStopped).isEmpty()
+        assertThat(connector.services.single().suRootCalls).isEqualTo(2)
+        assertThat(connector.services.single().calls).isEqualTo(0)
+    }
+
+    @Test
+    fun givenShellWithSuRootAvailable_whenConnectIfGranted_thenElevatesToRootQuietly() = scope.runTest {
+        connector.suRootAvailable = true
+
+        assertThat(transport.connectIfGranted()).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(initializer.asked).isEqualTo(0)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenStoppedAfterReady_whenBinderReturnsAsShellWithSuRootAvailable_thenElevatesToRootWithoutPrompt() = scope.runTest {
+        connector.suRootAvailable = true
+        transport.connect()
+        shizuku.stop()
+
+        shizuku.restart(asUid = 2000)
+        runCurrent()
+
+        assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(shizuku.permissionRequests).isEqualTo(0)
+        assertThat(transport.execute(EchoInPrivilegedProcess("after-restart")))
+            .isEqualTo(CallResult.Success("after-restart for ${connector.suRootSystem.callerPackage}"))
+    }
+
+    @Test
+    fun givenElevatedViaSu_whenSuHelperFailsTwiceWhileShizukuAlive_thenCallUnavailableAndNextCallRecovers() = scope.runTest {
+        connector.suRootAvailable = true
+        transport.connect()
+        connector.suRootFailures += SuRootUnavailableException("first")
+        connector.suRootFailures += SuRootUnavailableException("second")
+
+        assertThat(transport.execute(ForceStop(PKG, WORK)))
+            .isEqualTo(CallResult.Failure(CallFailure.ChannelUnavailable))
+        assertThat(transport.state.value).isEqualTo(ChannelState.Ready(PrivilegedIdentity.ROOT))
+        assertThat(transport.execute(ForceStop(PKG, WORK))).isEqualTo(CallResult.Success(Unit))
     }
 }
 

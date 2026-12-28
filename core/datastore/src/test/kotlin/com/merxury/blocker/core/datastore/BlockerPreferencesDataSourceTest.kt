@@ -94,6 +94,14 @@ class BlockerPreferencesDataSourceTest {
     }
 
     @Test
+    fun whenSettingEachControllerType_thenItRoundTrips() = testScope.runTest {
+        for (type in ControllerType.entries) {
+            subject.setControllerType(type)
+            assertEquals(type, subject.userData.first().controllerType)
+        }
+    }
+
+    @Test
     fun whenSettingRuleServerProviderToGitLab_thenItIsSaved() = testScope.runTest {
         subject.setRuleServerProvider(RuleServerProvider.GITLAB)
         assertEquals(subject.userData.first().ruleServerProvider, RuleServerProvider.GITLAB)

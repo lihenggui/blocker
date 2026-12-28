@@ -127,13 +127,16 @@ class PmBlockRecordSeederTest : DeviceRepositoryTestBase() {
 
     @Test
     fun givenLegacyDatabaseAndShizuku_whenSeeded_thenRootGrantStaysUnset() = runTest {
-        preferences.setControllerType(ControllerType.SHIZUKU)
-        createDatabase(2, TRACKER to true)
+        for (type in listOf(ControllerType.SHIZUKU, ControllerType.IFW_SHIZUKU, ControllerType.IFW_PLUS_PM_SHIZUKU)) {
+            preferences.setControllerType(type)
+            appProperties.updateData { AppProperties.getDefaultInstance() }
+            createDatabase(2, TRACKER to true)
 
-        assertThat(seeder.seedOnce()).isTrue()
+            assertThat(restartSeeder().seedOnce()).isTrue()
 
-        assertThat(appProperties.data.value.rootGrantRemembered).isFalse()
-        assertThat(pmBlocks.of(own)).containsExactly(TRACKER.key())
+            assertThat(appProperties.data.value.rootGrantRemembered).isFalse()
+            assertThat(pmBlocks.of(own)).containsExactly(TRACKER.key())
+        }
     }
 
     @Test

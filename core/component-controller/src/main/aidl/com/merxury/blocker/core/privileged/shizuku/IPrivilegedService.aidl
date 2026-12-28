@@ -11,6 +11,12 @@ interface IPrivilegedService {
     // travel through a pipe, so neither is bound by the binder transaction size.
     CallBytes run(in CallBytes call) = 1;
 
+    // Probes whether `su` from this shell process can start a uid 0 root helper (e.g. userdebug).
+    boolean checkSuRoot() = 2;
+
+    // Runs any PrivilegedCall inside the `su`-elevated uid 0 root helper process.
+    CallBytes runAsSuRoot(in CallBytes call) = 3;
+
     // Shizuku sends this transaction to stop the service.
     void destroy() = 16777114;
 }

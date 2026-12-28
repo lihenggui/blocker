@@ -32,7 +32,7 @@ import com.merxury.blocker.core.dispatchers.Dispatcher
 import com.merxury.blocker.core.model.component.ComponentId
 import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.UserId
-import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.data.usesShizuku
 import com.merxury.blocker.core.utils.currentUserId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -106,10 +106,7 @@ internal class InstalledAppDbPmBlockRecordSeeder @Inject constructor(
             seeded = !exists
             if (!properties.pmBlockRecordsSeeded.first()) {
                 if (exists) seed(file)
-                val rememberRoot = exists && when (preferences.userData.first().controllerType) {
-                    ControllerType.PM, ControllerType.IFW, ControllerType.IFW_PLUS_PM -> true
-                    ControllerType.SHIZUKU -> false
-                }
+                val rememberRoot = exists && !preferences.userData.first().controllerType.usesShizuku
                 // Save any inferred grant with the migration marker, preserving a recorded decision.
                 properties.markPmBlockRecordsSeeded(rememberRoot)
             }

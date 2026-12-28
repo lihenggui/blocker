@@ -17,6 +17,8 @@
 package com.merxury.blocker.core.data.util
 
 import app.cash.turbine.test
+import com.merxury.blocker.core.model.data.ControllerType.IFW_PLUS_PM_SHIZUKU
+import com.merxury.blocker.core.model.data.ControllerType.IFW_SHIZUKU
 import com.merxury.blocker.core.model.data.ControllerType.PM
 import com.merxury.blocker.core.model.data.ControllerType.SHIZUKU
 import com.merxury.blocker.core.model.privileged.ChannelState
@@ -103,16 +105,22 @@ class AppPermissionMonitorTest {
 
     @Test
     fun givenShizukuNotRunning_whenItsBinderArrives_thenRequestsAccessAgain() = runTest {
-        preferences.setControllerType(SHIZUKU)
-        channel.connectResult = ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)
-        monitor().permissionStatus.test {
-            assertEquals(PermissionStatus.NO_PERMISSION, awaitItem())
-            channel.connectResult = SYSTEM
-            shizuku.startShizuku()
+        for (type in listOf(SHIZUKU, IFW_SHIZUKU, IFW_PLUS_PM_SHIZUKU)) {
+            val localPrefs = TestUserDataRepository().apply { setControllerType(type) }
+            val localShizuku = FakeShizukuInitializer(shizukuRunning = false)
+            val localChannel = FakePrivilegedChannel(DENIED).apply {
+                connectResult = ChannelState.Unavailable(UnavailableReason.NOT_RUNNING)
+            }
+            val monitor = AppPermissionMonitor(localPrefs, localShizuku, localChannel, backgroundScope)
+            monitor.permissionStatus.test {
+                assertEquals(PermissionStatus.NO_PERMISSION, awaitItem())
+                localChannel.connectResult = SYSTEM
+                localShizuku.startShizuku()
 
-            assertEquals(PermissionStatus.SYSTEM_USER, awaitItem())
-            assertEquals(2, channel.connectCount)
-            assertEquals(0, shizuku.binderWaiterCount)
+                assertEquals(PermissionStatus.SYSTEM_USER, awaitItem())
+                assertEquals(2, localChannel.connectCount)
+                assertEquals(0, localShizuku.binderWaiterCount)
+            }
         }
     }
 

@@ -10,5 +10,7 @@
 
 # Shizuku loads its user service by name and looks up both constructors by reflection.
 -keep class com.merxury.blocker.core.privileged.shizuku.ShizukuPrivilegedService { public <init>(...); }
+# app_process launches the su-elevated root helper by class name and main(String[]).
+-keep class com.merxury.blocker.core.privileged.shizuku.ShizukuSuRootMain { public static void main(java.lang.String[]); }
 # The service finds each call's CREATOR by reflection.
 -keepclassmembers class * implements com.merxury.blocker.core.privileged.PrivilegedCall { public static final ** CREATOR; }

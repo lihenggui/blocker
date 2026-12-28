@@ -241,7 +241,9 @@ class ComponentControlViewModelTest {
             ControllerType.PM to setOf(ControlLayer.PACKAGE_MANAGER),
             ControllerType.SHIZUKU to setOf(ControlLayer.PACKAGE_MANAGER),
             ControllerType.IFW to setOf(ControlLayer.INTENT_FIREWALL),
+            ControllerType.IFW_SHIZUKU to setOf(ControlLayer.INTENT_FIREWALL),
             ControllerType.IFW_PLUS_PM to setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL),
+            ControllerType.IFW_PLUS_PM_SHIZUKU to setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL),
         )
 
         expected.keys.forEach { type ->
