@@ -85,6 +85,17 @@ class WakeAvailabilityTest {
     }
 
     @Test
+    fun givenAccessNotCheckedYet_whenTheCheckEnds_thenOnlyItsResultIsEmitted() = runTest {
+        channel.setState(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
+        observe().test {
+            expectNoEvents()
+
+            channel.setState(unavailable)
+            assertThat(awaitItem()).isEqualTo(WakeAvailability.NoAccess)
+        }
+    }
+
+    @Test
     fun givenNoFindings_whenDetectionSucceeds_thenAvailabilityIsReadyWithTheCheckTime() = runTest {
         observe().test {
             assertThat(awaitItem()).isEqualTo(WakeAvailability.Collecting)

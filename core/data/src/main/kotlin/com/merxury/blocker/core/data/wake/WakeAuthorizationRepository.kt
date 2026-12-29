@@ -5,9 +5,10 @@ package com.merxury.blocker.core.data.wake
 
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.privileged.PrivilegedChannel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -15,10 +16,11 @@ import javax.inject.Inject
 class WakeAuthorizationRepository @Inject constructor(channel: PrivilegedChannel) {
     /**
      * The identity the privileged channel is ready as, or null while it is unavailable. Any
-     * identity reads evidence; root and the system uid also write. Observing it never connects
-     * the channel, so it never shows a prompt.
+     * identity reads evidence; root and the system uid also write. It emits nothing until the
+     * channel has been checked, and may repeat an identity after another check. Observing it never
+     * connects the channel, so it never shows a prompt.
      */
     val readyIdentity: Flow<PrivilegedIdentity?> = channel.state
+        .filterNot { it == ChannelState.Unavailable(UnavailableReason.NOT_CHECKED) }
         .map { (it as? ChannelState.Ready)?.identity }
-        .distinctUntilChanged()
 }

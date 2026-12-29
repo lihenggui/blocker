@@ -64,7 +64,7 @@ class WakeRepositoryTest {
     private val channel = FakePrivilegedChannel(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val database = Room.inMemoryDatabaseBuilder(context, WakeHistoryDatabase::class.java).build()
-    private val repository = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+    private val repository = LocalWakeRepository(context, history, index, collector, detection, channel)
 
     private val now = 1_795_335_233_000L
 
@@ -77,7 +77,7 @@ class WakeRepositoryTest {
     fun givenStoredWakeHistory_whenReadingDetectionEvidence_thenRecordsHoldsAndIdentitiesAreMapped() = runTest {
         val history = database.history()
         val detection = database.detection()
-        val local = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+        val local = LocalWakeRepository(context, history, index, collector, detection, channel)
         val record = WakeRecord(
             "start", "boot", 1L, now, "statsd", "ProcessStartTime", null, 10_123,
             null, "example.app", null, null, 3, null, "example.app", "{}",
@@ -199,7 +199,7 @@ class WakeRepositoryTest {
         val preferences = context.getSharedPreferences("wake_protection", Context.MODE_PRIVATE)
         check(preferences.edit().putBoolean("previous_root_grant", true).putLong("last_diagnostic", 42).putBoolean("rules_pending", false).commit())
 
-        val upgraded = LocalWakeRepository(context, history, index, collector, detection, channel, database)
+        val upgraded = LocalWakeRepository(context, history, index, collector, detection, channel)
 
         assertThat(preferences.contains("previous_root_grant")).isFalse()
         assertThat(upgraded.lastDiagnostic).isEqualTo(42)

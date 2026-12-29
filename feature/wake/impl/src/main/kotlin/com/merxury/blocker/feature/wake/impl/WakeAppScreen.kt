@@ -147,24 +147,25 @@ internal fun WakeAppScreen(
             )
         },
     ) { padding ->
-        WakeAppDetailList(
-            state = state,
-            expanded = expanded,
-            normalExpanded = normalExpanded,
-            potentialExpanded = potentialExpanded,
-            fabVisible = fabVisible,
-            fabHeight = fabHeight,
-            contentPadding = padding,
-            onExpandRow = { expanded = it.takeUnless { key -> expanded == key } },
-            onTogglePotential = { potentialExpanded = !potentialExpanded },
-            onToggleNormal = { normalExpanded = !normalExpanded },
-            onPeerClick = onPeerClick,
-            onComponents = onComponents,
-            onToggle = onToggle,
-            onBackground = onBackground,
-            onDeepRestriction = onDeepRestriction,
-            onOpenSettings = onOpenSettings,
-        )
+        WakeLoadingContent(loading = !state.loaded, modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            WakeAppDetailList(
+                state = state,
+                expanded = expanded,
+                normalExpanded = normalExpanded,
+                potentialExpanded = potentialExpanded,
+                fabVisible = fabVisible,
+                fabHeight = fabHeight,
+                onExpandRow = { expanded = it.takeUnless { key -> expanded == key } },
+                onTogglePotential = { potentialExpanded = !potentialExpanded },
+                onToggleNormal = { normalExpanded = !normalExpanded },
+                onPeerClick = onPeerClick,
+                onComponents = onComponents,
+                onToggle = onToggle,
+                onBackground = onBackground,
+                onDeepRestriction = onDeepRestriction,
+                onOpenSettings = onOpenSettings,
+            )
+        }
     }
     if (sheetOpen && state.loaded && state.canBlockAll) {
         WakeBlockSheet(
@@ -185,7 +186,6 @@ private fun WakeAppDetailList(
     potentialExpanded: Boolean,
     fabVisible: Boolean,
     fabHeight: Int,
-    contentPadding: PaddingValues,
     onExpandRow: (String) -> Unit,
     onTogglePotential: () -> Unit,
     onToggleNormal: () -> Unit,
@@ -199,23 +199,23 @@ private fun WakeAppDetailList(
     // Give the last list item room to scroll clear of the standard FAB.
     val fabClearance = with(LocalDensity.current) { fabHeight.toDp() }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(contentPadding).consumeWindowInsets(contentPadding),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = WakeContentSpacing,
             end = WakeContentSpacing,
             bottom = if (fabVisible) fabClearance + WakeContentSpacing else WakeContentSpacing,
         ),
     ) {
-        if (state.loaded) item(key = "hero") { WakeAppHero(state, onPeerClick) }
-        wakeDetailGroup(string.feature_wake_api_section_relations, state.relations, expanded, state.background, state.busy, onExpandRow, onToggle, onPeerClick)
-        wakeDetailGroup(string.feature_wake_api_section_methods, state.methods, expanded, state.background, state.busy, onExpandRow, onToggle, onPeerClick)
+        item(key = "hero") { WakeAppHero(state, onPeerClick) }
+        wakeDetailGroup(string.feature_wake_api_section_relations, state.relations, expanded, state.background, state.turnedSwitches, onExpandRow, onToggle, onPeerClick)
+        wakeDetailGroup(string.feature_wake_api_section_methods, state.methods, expanded, state.background, state.turnedSwitches, onExpandRow, onToggle, onPeerClick)
         if (state.potential.isNotEmpty()) {
             item(key = "potential") {
                 PotentialWakeEntries(
                     rows = state.potential,
                     expanded = potentialExpanded,
                     expandedRow = expanded,
-                    busy = state.busy,
+                    turnedSwitches = state.turnedSwitches,
                     onExpand = onTogglePotential,
                     onExpandRow = onExpandRow,
                     onToggle = onToggle,
@@ -235,14 +235,16 @@ private fun WakeAppDetailList(
             }
         }
         state.background?.let { usage ->
-            item(key = "background") { WakeBackgroundCard(usage, onBackground, state.busy) }
+            item(key = "background") {
+                WakeBackgroundCard(state.turnedSwitches[BACKGROUND_CHOICE] ?: usage.allowed, usage.changeable, onBackground)
+            }
         }
         state.deepRestriction?.let { restriction ->
             item(key = "deep-restriction") {
                 WakeDeepRestrictionCard(
-                    restriction,
+                    state.turnedSwitches[DEEP_RESTRICTION_CHOICE] ?: restriction.anyActive,
+                    restriction.changeable,
                     onDeepRestriction,
-                    state.busy,
                     Modifier.padding(top = if (state.background != null) ListItemDefaults.SegmentedGap else 0.dp),
                 )
             }

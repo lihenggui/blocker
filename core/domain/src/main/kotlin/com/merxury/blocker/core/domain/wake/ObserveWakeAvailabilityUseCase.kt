@@ -23,7 +23,7 @@ class ObserveWakeAvailabilityUseCase @Inject constructor(
         if (!repository.isOwnerProfile) return flowOf(WakeAvailability.NotOwnerProfile)
 
         // The live channel state takes precedence over the last recorded authorization attempt.
-        return authorization.readyIdentity.flatMapLatest { identity ->
+        return authorization.readyIdentity.distinctUntilChanged().flatMapLatest { identity ->
             if (identity == null) {
                 flowOf(WakeAvailability.NoAccess)
             } else {

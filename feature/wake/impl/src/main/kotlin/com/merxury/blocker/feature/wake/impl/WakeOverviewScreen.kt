@@ -108,7 +108,7 @@ internal fun WakeOverviewScreen(
             return@Column
         }
         WakeOverviewTopBar(ready, onCheckNow, onSearch = { searchOpen = true })
-        if (state != WakeOverviewUiState.Loading) {
+        WakeLoadingContent(loading = state == WakeOverviewUiState.Loading, modifier = Modifier.weight(1f).fillMaxWidth()) {
             WakeOverviewList(
                 state = state,
                 listState = overviewListState,
@@ -123,7 +123,7 @@ internal fun WakeOverviewScreen(
                 onGrantAccess = onGrantAccess,
                 onCheckNow = onCheckNow,
                 onAppClick = onAppClick,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }

@@ -115,6 +115,9 @@ class WakeAppScreenScreenshotTest {
     }
 
     @Test
+    fun givenAppNotLoaded_whenViewingDetails_thenCapturesLoadingIndicator() = capture("WakeAppLoading", WakeAppUiState(WakeAppIdentity(DETAIL_PACKAGE)))
+
+    @Test
     fun givenAllowedChoices_whenOpeningBlockSheet_thenCapturesConfirmation() {
         val entries = listOf(potentialEntry(), potentialEntry(PotentialWakeCategory.PUSH_RECEIVER, "PushReceiver"))
         val state = buildWakeAppState(base, lastWake + 2, apps, mapOf(component.name to component), entries).copy(
