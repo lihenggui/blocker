@@ -47,7 +47,6 @@ import com.merxury.blocker.core.designsystem.component.expandable
 import com.merxury.blocker.core.designsystem.icon.BlockerActionIcon
 import com.merxury.blocker.core.designsystem.icon.BlockerIcons
 import com.merxury.blocker.core.model.system.BackgroundUsage
-import com.merxury.blocker.core.model.system.DeepBackgroundRestriction
 import com.merxury.blocker.core.model.wake.JustifiedStarts
 import com.merxury.blocker.core.model.wake.OwnWakeKind
 import com.merxury.blocker.core.model.wake.WakeAppEnvironment
@@ -62,7 +61,7 @@ internal fun LazyListScope.wakeDetailGroup(
     rows: List<WakeDetailRow>,
     expanded: String?,
     background: BackgroundUsage?,
-    busy: Boolean,
+    turnedSwitches: Map<String, Boolean>,
     onExpand: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onPeerClick: (String) -> Unit,
@@ -75,7 +74,8 @@ internal fun LazyListScope.wakeDetailGroup(
             index = index,
             count = rows.size,
             expanded = expanded == row.key,
-            switchEnabled = !busy && row.canToggle(background),
+            turned = turnedSwitches[row.key],
+            switchEnabled = row.canToggle(background),
             onExpand = { onExpand(row.key) },
             onToggle = { onToggle(row.key, it) },
             onPeerClick = onPeerClick,
@@ -91,10 +91,11 @@ private fun WakeDetailItem(
     index: Int,
     count: Int,
     expanded: Boolean,
-    switchEnabled: Boolean,
+    turned: Boolean?,
     onExpand: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    switchEnabled: Boolean = true,
     onPeerClick: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -106,8 +107,11 @@ private fun WakeDetailItem(
         motion.defaultEffectsSpec(),
         label = "Wake row container",
     )
+    // While the switch changes, the block and the component state may reach the page one after the other.
+    val settling = row.reEnabledByApp && turned != null
     val metaColor by animateColorAsState(
         when {
+            settling -> defaultColors.supportingContentColor
             row.reEnabledByApp -> colors.error
             row.blocked -> colors.primary
             else -> defaultColors.supportingContentColor
@@ -123,11 +127,11 @@ private fun WakeDetailItem(
             modifier = Modifier.expandable(expanded, onExpand),
             colors = defaultColors.copy(containerColor = container, supportingContentColor = metaColor),
             leadingContent = { WakeRowIcon(row) },
-            supportingContent = row.meta?.let { meta -> { Text(meta.resolve()) } },
+            supportingContent = (if (settling) row.activity else row.meta)?.let { meta -> { Text(meta.resolve()) } },
             trailingContent = row.takeIf { it.hasSwitch }?.let {
                 {
                     WakeAllowedSwitch(
-                        allowed = !row.blocked,
+                        allowed = turned ?: !row.blocked,
                         enabled = switchEnabled,
                         label = stringResource(string.feature_wake_api_allow_path, row.actionTitle.resolve()),
                         onToggle = onToggle,
@@ -217,7 +221,7 @@ internal fun PotentialWakeEntries(
     rows: List<WakeDetailRow>,
     expanded: Boolean,
     expandedRow: String?,
-    busy: Boolean,
+    turnedSwitches: Map<String, Boolean>,
     onExpand: () -> Unit,
     onExpandRow: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
@@ -238,7 +242,7 @@ internal fun PotentialWakeEntries(
                         index = index,
                         count = rows.size,
                         expanded = expandedRow == row.key,
-                        switchEnabled = !busy,
+                        turned = turnedSwitches[row.key],
                         onExpand = { onExpandRow(row.key) },
                         onToggle = { onToggle(row.key, it) },
                     )
@@ -284,21 +288,21 @@ internal fun WakeDisclosure(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WakeBackgroundCard(usage: BackgroundUsage, onToggle: (Boolean) -> Unit, busy: Boolean) {
+internal fun WakeBackgroundCard(allowed: Boolean, changeable: Boolean, onToggle: (Boolean) -> Unit) {
     val label = stringResource(string.feature_wake_api_allow_background)
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
         colors = BlockerListItemDefaults.segmentedColors(),
-        trailingContent = { WakeAllowedSwitch(usage.allowed, usage.changeable && !busy, label, onToggle) },
+        trailingContent = { WakeAllowedSwitch(allowed, changeable, label, onToggle) },
     ) { Text(label) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WakeDeepRestrictionCard(
-    restriction: DeepBackgroundRestriction,
+    restricted: Boolean,
+    changeable: Boolean,
     onToggle: (Boolean) -> Unit,
-    busy: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(string.feature_wake_api_deep_restriction)
@@ -309,9 +313,9 @@ internal fun WakeDeepRestrictionCard(
         supportingContent = { Text(stringResource(string.feature_wake_api_deep_restriction_desc)) },
         trailingContent = {
             BlockerSwitch(
-                checked = restriction.anyActive,
+                checked = restricted,
                 onCheckedChange = onToggle,
-                enabled = restriction.changeable && !busy,
+                enabled = changeable,
                 modifier = Modifier.semantics { contentDescription = label },
             )
         },

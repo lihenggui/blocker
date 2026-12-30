@@ -18,6 +18,7 @@ import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -73,6 +74,26 @@ class BackgroundUsageRepositoryTest {
             firstRead.complete(Unit)
             assertThat(awaitItem()).isEqualTo(restricted)
         }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenAReadIsRunning_whenReadingOrChangingApps_thenOnlyTheSameAppWaits() = runTest {
+        val other = AppKey("com.example.other", app.userId)
+        val firstRead = CompletableDeferred<Unit>()
+        control.beforeRead = { if (control.calls.size == 1) firstRead.await() }
+
+        val read = async { repository.read(app) }
+        runCurrent()
+        val change = async { repository.setAllowed(app, false) }
+        runCurrent()
+        assertThat(repository.read(other)).isEqualTo(BackgroundUsageResult.Success(BackgroundUsage(true, true)))
+        assertThat(control.calls).containsExactly("read $app", "read $other").inOrder()
+
+        firstRead.complete(Unit)
+        read.await()
+        change.await()
+        assertThat(control.calls).containsExactly("read $app", "read $other", "set $app false", "read $app").inOrder()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -200,7 +221,7 @@ class BackgroundUsageRepositoryTest {
 
         assertThat(repository.read(app)).isEqualTo(BackgroundUsageResult.Success(protected))
         assertThat(repository.setAllowed(app, false)).isEqualTo(BackgroundUsageResult.Failure(BackgroundUsageFailure.NOT_CHANGEABLE))
-        assertThat(control.calls).containsExactly("read $app", "set $app false").inOrder()
+        assertThat(control.calls).containsExactly("read $app", "set $app false", "read $app").inOrder()
     }
 
     @Test
@@ -230,11 +251,22 @@ class BackgroundUsageRepositoryTest {
     }
 
     @Test
-    fun givenSystemWriteError_whenSetAllowed_thenReportErrorWithoutReadingBack() = runTest {
-        control.writeResult = CallResult.Failure(CallFailure.SystemError("device idle unavailable"))
+    fun givenRestrictedApp_whenAllowingFails_thenReportsTheReasonAndStaysRestricted() = runTest {
+        val restricted = BackgroundUsage(allowed = false, changeable = true)
+        control.readResult = CallResult.Success(restricted)
+        val failures = mapOf(
+            CallFailure.SystemError("device idle unavailable") to BackgroundUsageFailure.SYSTEM_ERROR,
+            CallFailure.NotPermitted("refused") to BackgroundUsageFailure.NO_ACCESS,
+        )
 
-        assertThat(repository.setAllowed(app, true)).isEqualTo(BackgroundUsageResult.Failure(BackgroundUsageFailure.SYSTEM_ERROR))
-        assertThat(control.calls).containsExactly("set $app true")
+        repository.observe(app).test {
+            assertThat(awaitItem()).isEqualTo(restricted)
+            failures.forEach { (failure, reason) ->
+                control.writeResult = CallResult.Failure(failure)
+                assertThat(repository.setAllowed(app, true)).isEqualTo(BackgroundUsageResult.Failure(reason))
+                expectNoEvents()
+            }
+        }
     }
 
     @Test

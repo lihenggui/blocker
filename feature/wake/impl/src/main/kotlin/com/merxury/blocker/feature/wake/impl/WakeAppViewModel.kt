@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import com.merxury.blocker.core.data.device.AppRestrictionRepository
 import com.merxury.blocker.core.data.device.AppRestrictionRestoreResult
 import com.merxury.blocker.core.data.device.AppRestrictionResult
-import com.merxury.blocker.core.data.device.BackgroundUsageFailure
 import com.merxury.blocker.core.data.device.BackgroundUsageRepository
 import com.merxury.blocker.core.data.device.BackgroundUsageResult
 import com.merxury.blocker.core.data.device.InstalledAppRepository
@@ -34,7 +33,10 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,13 +44,20 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+// A changed switch falls back to the state on the page if the change does not reach it by then.
+private const val PAGE_UPDATE_TIMEOUT_MILLIS = 2_000L
 
 @HiltViewModel(assistedFactory = WakeAppViewModel.Factory::class)
 internal class WakeAppViewModel @AssistedInject constructor(
@@ -74,10 +83,11 @@ internal class WakeAppViewModel @AssistedInject constructor(
 
     private val appKey = AppKey(packageName, selectedUsers.ownUser)
     private val busy = MutableStateFlow(false)
+    private val turnedSwitches = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     private val notices = MutableStateFlow<WakeNotice?>(null)
+    private var pageChange: Job? = null
     private var nextNoticeId = 0L
     private var screenGeneration = 0L
-    private var actionScreen = 0L
 
     private val observed = observeState(packageName)
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
@@ -137,10 +147,10 @@ internal class WakeAppViewModel @AssistedInject constructor(
         dataWithTrust,
         backgroundUsage.observe(appKey).onStart { emit(null) },
         appRestriction.observe(appKey).onStart { emit(null) },
-        busy,
+        combine(busy, turnedSwitches, ::Pair),
         notices,
-    ) { state, usage, restriction, busy, notice ->
-        state.copy(background = usage, deepRestriction = restriction, busy = busy, notice = notice)
+    ) { state, usage, restriction, (busy, turned), notice ->
+        state.copy(background = usage, deepRestriction = restriction, busy = busy, turnedSwitches = turned, notice = notice)
     }
 
     val uiState = flow {
@@ -158,35 +168,42 @@ internal class WakeAppViewModel @AssistedInject constructor(
         }
     }
 
-    fun toggle(key: String, allowed: Boolean) = act {
+    fun toggle(key: String, allowed: Boolean) = turn(key, allowed) {
         val state = uiState.value
-        val row = state.controllableRows.firstOrNull { it.key == key && it.canToggle(state.background) } ?: return@act
+        val row = state.controllableRows.firstOrNull { it.key == key && it.canToggle(state.background) } ?: return@turn false
         val paths = row.paths.filter { (it.block != WakePathBlock.NONE) == allowed }
         val outcome = row.automatic?.let { setBlocked(listOf(it), blocked = !allowed) } ?: setBlocked(paths, blocked = !allowed)
         if (outcome.failure != null) {
             val component = paths.singleOrNull()?.path?.component.takeIf { !allowed }
             show(blockFailureText(outcome.failure, outcome.done.size, (paths.size - outcome.done.size).coerceAtLeast(1), component))
         }
+        outcome.failure == null
     }
 
-    fun setBackgroundAllowed(allowed: Boolean) = act {
-        val usage = uiState.value.background ?: return@act
-        if (!usage.changeable || usage.allowed == allowed) return@act
-        val result = changeBackground(allowed)
-        if (result.failure != null) show(blockFailureText(result.failure, 0, 1))
+    fun setBackgroundAllowed(allowed: Boolean) = turn(BACKGROUND_CHOICE, allowed) {
+        val usage = uiState.value.background
+        if (usage == null || !usage.changeable || usage.allowed == allowed) return@turn false
+        val failure = changeBackground(allowed).failure
+        if (failure != null) show(blockFailureText(failure, 0, 1))
+        failure == null
     }
 
-    fun setDeepRestricted(restricted: Boolean) = act {
-        val current = uiState.value.deepRestriction ?: return@act
-        if (!current.changeable || (if (restricted) current.active else !current.anyActive)) return@act
-        changeDeepRestriction(restricted).failure?.let { show(blockFailureText(it, 0, 1)) }
+    fun setDeepRestricted(restricted: Boolean) = turn(DEEP_RESTRICTION_CHOICE, restricted) {
+        val current = uiState.value.deepRestriction
+        if (current == null || !current.changeable || (if (restricted) current.active else !current.anyActive)) return@turn false
+        val failure = changeDeepRestriction(restricted).failure
+        if (failure != null) show(blockFailureText(failure, 0, 1))
+        failure == null
     }
 
     fun blockAll(selected: Set<String>) {
-        if (uiState.value.trusted) return
-        act {
+        val shown = uiState.value
+        if (shown.trusted) return
+        val chosen = shown.choices.map { it.key }.filter { it in selected && it != FORCE_STOP_CHOICE }
+        // Every switch but the deep restriction allows something, so blocking turns it off.
+        act(chosen.associateWith { it == DEEP_RESTRICTION_CHOICE }) {
             val state = uiState.value
-            if (state.trusted) return@act
+            if (state.trusted) return@act emptySet()
             val usage = state.background
             val rows = state.blockableRows.filter { it.key in selected }
             val paths = rows.flatMap { it.paths }
@@ -194,7 +211,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
             val backgroundHandledByPaths = paths.any { it.canRestrictBackground(appKey.packageName) }
             val turnOffBackground = BACKGROUND_CHOICE in selected && usage?.allowed == true && usage.changeable && !backgroundHandledByPaths
             val enableDeepRestriction = DEEP_RESTRICTION_CHOICE in selected && state.canEnableDeepRestriction
-            if (rows.isEmpty() && !turnOffBackground && !enableDeepRestriction) return@act
+            if (rows.isEmpty() && !turnOffBackground && !enableDeepRestriction) return@act emptySet()
 
             val allowed = rows.associateWith { row ->
                 row.paths.filter { it.block == WakePathBlock.NONE }.map { it.path.pathKey }.toSet() + listOfNotNull(row.automatic?.pathId)
@@ -203,7 +220,8 @@ internal class WakeAppViewModel @AssistedInject constructor(
             val backgroundResult = if (turnOffBackground) changeBackground(false) else null
             val deepResult = if (enableDeepRestriction) changeDeepRestriction(true) else null
 
-            val completed = rows.count { row -> allowed.getValue(row).all { it in result.outcome.done } }
+            val completedRows = rows.filter { row -> allowed.getValue(row).all { it in result.outcome.done } }
+            val completed = completedRows.size
             val backgroundChanged = backgroundResult?.done?.isNotEmpty() == true
             val deepRestrictionChanged = deepResult?.done?.isNotEmpty() == true
             val undo = WakeUndo.Block(result.undo, backgroundChanged, deepRestrictionChanged)
@@ -226,18 +244,23 @@ internal class WakeAppViewModel @AssistedInject constructor(
                 blockNotice
             }
             show(text, undo)
+            buildSet {
+                completedRows.mapTo(this) { it.key }
+                if (backgroundChanged) add(BACKGROUND_CHOICE)
+                if (deepRestrictionChanged) add(DEEP_RESTRICTION_CHOICE)
+            }
         }
     }
 
     fun setTrusted(trusted: Boolean) = act {
         val state = uiState.value
-        if (state.trusted == trusted) return@act
-        if (trusted && !state.installed) return@act
+        if (state.trusted == trusted) return@act emptySet()
+        if (trusted && !state.installed) return@act emptySet()
         val previousSigners = if (!trusted) trustedApps.trustedSigners(appKey.packageName) else null
         val saved = trustedApps.setTrusted(appKey.packageName, trusted)
         if (!saved) {
             show(WakeText.Resource(string.feature_wake_api_trust_failed, state.app.label))
-            return@act
+            return@act emptySet()
         }
         val messageRes = if (trusted) string.feature_wake_api_trusted_notice else string.feature_wake_api_untrusted_notice
         val undo = WakeUndo.Trust(
@@ -246,6 +269,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
             expectedSigners = previousSigners.takeIf { state.trusted },
         )
         show(WakeText.Resource(messageRes, state.app.label), undo)
+        emptySet()
     }
 
     fun restoreAll() = act {
@@ -254,6 +278,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
         val text = result.outcome.failure?.let { blockFailureText(it, 0, 1) }
             ?: WakeText.Resource(string.feature_wake_api_restored, uiState.value.app.label)
         show(text, undo)
+        emptySet()
     }
 
     fun undo(id: Long) {
@@ -286,6 +311,7 @@ internal class WakeAppViewModel @AssistedInject constructor(
                 }
             }
             if (failure != null) show(WakeText.Resource(string.feature_wake_api_undo_failed))
+            emptySet()
         }
     }
 
@@ -298,29 +324,63 @@ internal class WakeAppViewModel @AssistedInject constructor(
         notices.value = null
     }
 
-    private fun act(action: suspend () -> Unit) {
-        if (busy.value) return
+    /**
+     * Moves one switch to [checked] at once while [change] applies it. Only this switch ignores
+     * taps meanwhile. It goes back if [change] returns false.
+     */
+    private fun turn(key: String, checked: Boolean, change: suspend Visit.() -> Boolean) {
+        if (busy.value || key in turnedSwitches.value) return
         notices.value = null
-        busy.value = true
-        actionScreen = screenGeneration
+        turnedSwitches.update { it + (key to checked) }
+        val visit = Visit()
         viewModelScope.launch {
-            try {
-                action()
+            // The switch has moved, so finish the change even if the user leaves.
+            val changed = withContext(NonCancellable) { visit.change() }
+            if (changed) releaseWhenShown(key, checked) else turnedSwitches.update { it - key }
+        }
+    }
+
+    /**
+     * Runs one change of the whole page at a time, after the switches that are still changing.
+     * [switches] move at once, and those [action] does not return go back.
+     */
+    private fun act(switches: Map<String, Boolean> = emptyMap(), action: suspend Visit.() -> Set<String>) {
+        if (busy.value) return
+        busy.value = true
+        notices.value = null
+        val visit = Visit()
+        // The last change of the page has ended and at most waits for the page to show it.
+        pageChange?.cancel()
+        pageChange = viewModelScope.launch {
+            val changed = try {
+                turnedSwitches.first { it.isEmpty() }
+                turnedSwitches.value = switches
+                visit.action()
             } finally {
                 busy.value = false
             }
+            turnedSwitches.update { it - (switches.keys - changed) }
+            for ((key, checked) in switches.filterKeys { it in changed }) {
+                launch(start = CoroutineStart.UNDISPATCHED) { releaseWhenShown(key, checked) }
+            }
+        }
+    }
+
+    /** Keeps a changed switch in its position until the page shows it, so that it does not jump back. */
+    private suspend fun releaseWhenShown(key: String, checked: Boolean) {
+        try {
+            withTimeoutOrNull(PAGE_UPDATE_TIMEOUT_MILLIS) {
+                uiState.first { (it.systemSwitch(key) ?: checked) == checked }
+            }
+        } finally {
+            turnedSwitches.update { it - key }
         }
     }
 
     private suspend fun changeBackground(allowed: Boolean): WakeBlockOutcome {
         val failure = when (val result = backgroundUsage.setAllowed(appKey, allowed)) {
             is BackgroundUsageResult.Success -> WakeBlockFailure.BackgroundNotChangeable.takeIf { result.value.allowed != allowed }
-
-            is BackgroundUsageResult.Failure -> {
-                // The repository keeps its last known state when Android refuses the change.
-                if (result.reason == BackgroundUsageFailure.NOT_CHANGEABLE) backgroundUsage.read(appKey)
-                result.reason.wakeFailure()
-            }
+            is BackgroundUsageResult.Failure -> result.reason.wakeFailure()
         }
         return WakeBlockOutcome(if (failure == null) setOf(BACKGROUND_CHOICE) else emptySet(), failure)
     }
@@ -338,8 +398,12 @@ internal class WakeAppViewModel @AssistedInject constructor(
         return WakeBlockOutcome(if (failure == null) setOf(DEEP_RESTRICTION_CHOICE) else emptySet(), failure)
     }
 
-    private fun show(text: WakeText, undo: WakeUndo? = null) {
-        // A write may finish after navigation, even after the same destination is opened again.
-        if (actionScreen == screenGeneration) notices.value = WakeNotice(++nextNoticeId, text, undo)
+    /** The visit an action started in. It may finish after navigation, even when the page is open again. */
+    private inner class Visit {
+        private val generation = screenGeneration
+
+        fun show(text: WakeText, undo: WakeUndo? = null) {
+            if (generation == screenGeneration) notices.value = WakeNotice(++nextNoticeId, text, undo)
+        }
     }
 }

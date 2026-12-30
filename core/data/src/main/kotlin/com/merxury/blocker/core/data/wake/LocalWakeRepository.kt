@@ -6,11 +6,9 @@ package com.merxury.blocker.core.data.wake
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.content.edit
-import androidx.room.withTransaction
 import com.merxury.blocker.core.data.device.hexDigest
 import com.merxury.blocker.core.database.wake.WakeDetectionDao
 import com.merxury.blocker.core.database.wake.WakeHistoryDao
-import com.merxury.blocker.core.database.wake.WakeHistoryDatabase
 import com.merxury.blocker.core.database.wake.WakeStartInfoSeen
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.privileged.ChannelState
@@ -72,7 +70,6 @@ internal class LocalWakeRepository @Inject constructor(
     private val collector: WakeCollector,
     private val detection: WakeDetectionDao,
     private val channel: PrivilegedChannel,
-    private val database: WakeHistoryDatabase,
 ) : WakeRepository {
     private val preferences = context.getSharedPreferences("wake_protection", Context.MODE_PRIVATE).apply {
         // Read access comes from the privileged channel now; drop the old root checker's flag once.
@@ -123,17 +120,17 @@ internal class LocalWakeRepository @Inject constructor(
 
     override suspend fun oldestImported() = detection.oldestImported()
 
-    override suspend fun detectionEvidence(since: Long, now: Long): WakeDetectionEvidence = database.withTransaction {
-        WakeDetectionEvidence(
-            records = detection.detectionRecords(since).map { it.asModel() },
-            relations = detection.relations().map { it.asModel() },
-            continuations = detection.continuations().map { it.asModel() },
-            periods = detection.periods(since).map { it.asModel() },
-            processes = detection.holdProcesses(since).map { it.asModel() },
-            associations = detection.holdAssociations(since).map { it.asModel() },
-            packages = history.identities(retentionStart(now)).groupBy({ it.uid }, { it.packageName }).mapValues { it.value.toSet() },
-        )
-    }
+    // Reconciliation runs one at a time, so nothing imports evidence during these reads. A
+    // transaction would hold up every screen that starts to observe the database.
+    override suspend fun detectionEvidence(since: Long, now: Long) = WakeDetectionEvidence(
+        records = detection.detectionRecords(since).map { it.asModel() },
+        relations = detection.relations().map { it.asModel() },
+        continuations = detection.continuations().map { it.asModel() },
+        periods = detection.periods(since).map { it.asModel() },
+        processes = detection.holdProcesses(since).map { it.asModel() },
+        associations = detection.holdAssociations(since).map { it.asModel() },
+        packages = history.identities(retentionStart(now)).groupBy({ it.uid }, { it.packageName }).mapValues { it.value.toSet() },
+    )
 
     override suspend fun saveDetection(from: Long, through: Long, findings: List<WakeFindingDay>, verdicts: List<WakeVerdictDay>, firstKeptDay: Long) = detection.replaceDetection(
         from,

@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -30,6 +32,9 @@ import com.merxury.blocker.core.model.wake.JustifiedStarts
 import com.merxury.blocker.core.model.wake.OwnWakeKind
 import com.merxury.blocker.core.model.wake.PotentialWakeCategory
 import com.merxury.blocker.core.model.wake.WakeAppEnvironment
+import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakePathBlock
+import com.merxury.blocker.core.model.wake.WakePathState
 import com.merxury.blocker.core.model.wake.WakeSpecialAccess
 import com.merxury.blocker.core.navigation.NavigationState
 import com.merxury.blocker.core.navigation.Navigator
@@ -194,8 +199,69 @@ class WakeAppRouteTest {
         compose.onNodeWithContentDescription(deep).assertIsOn().performClick()
         verify(viewModel).setDeepRestricted(false)
 
-        compose.runOnIdle { state.value = state.value.copy(busy = true) }
-        compose.onNodeWithContentDescription(deep).assertIsNotEnabled()
+        compose.runOnIdle { state.value = state.value.copy(busy = true, turnedSwitches = mapOf(DEEP_RESTRICTION_CHOICE to false)) }
+        compose.onNodeWithContentDescription(deep).assertIsOff().assertIsEnabled()
+    }
+
+    @Test
+    fun givenTwoRows_whenOneSwitchIsStillChanging_thenOnlyItMovesAndBothStayEnabled() {
+        val methods = listOf(
+            detailMethod(OwnWakeKind.RESTART_AFTER_CLOSE, detailPath("restart")),
+            detailMethod(OwnWakeKind.SELF_START, detailPath("self", component = "$DETAIL_PACKAGE.Sync")),
+        )
+        val loaded = buildWakeAppState(detailState(own = methods), null, emptyList(), emptyMap())
+        val state = mutableStateOf(loaded)
+        compose.setContent {
+            BlockerTheme { WakeAppScreen(state.value, onBack = {}, onPeerClick = {}) }
+        }
+        val switches = compose.onAllNodes(isToggleable())
+        switches[0].assertIsOn()
+        switches[1].assertIsOn()
+
+        compose.runOnIdle { state.value = loaded.copy(turnedSwitches = mapOf(loaded.methods.first().key to false)) }
+
+        switches[0].assertIsOff().assertIsEnabled()
+        switches[1].assertIsOn().assertIsEnabled()
+    }
+
+    @Test
+    fun givenARowLooksEnabledAgain_whenItsSwitchChanges_thenKeepsItsActivityText() {
+        val path = detailPath("self", method = WakeBlockMethod.COMPONENT, component = "$DETAIL_PACKAGE.Sync")
+        val loaded = buildWakeAppState(
+            detailState(
+                own = listOf(detailMethod(OwnWakeKind.SELF_START, path)),
+                blocks = mapOf(path.pathKey to WakePathState(path, WakePathBlock.NONE, null, false, reEnabledByApp = true)),
+            ),
+            null,
+            emptyList(),
+            emptyMap(),
+        )
+        val warning = compose.activity.resources.getString(R.string.feature_wake_api_re_enabled_by_app)
+        val state = mutableStateOf(loaded)
+        compose.setContent {
+            BlockerTheme { WakeAppScreen(state.value, onBack = {}, onPeerClick = {}) }
+        }
+        compose.onNodeWithText(warning, substring = true).assertExists()
+
+        compose.runOnIdle { state.value = loaded.copy(turnedSwitches = mapOf(loaded.methods.single().key to false)) }
+
+        compose.onNodeWithText(warning, substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Sync", substring = true).assertExists()
+    }
+
+    @Test
+    fun givenAppNotLoaded_whenItLoads_thenTheLoadingIndicatorMakesWayForTheDetails() {
+        val state = mutableStateOf(WakeAppUiState(WakeAppIdentity(DETAIL_PACKAGE, "Example")))
+        compose.setContent {
+            BlockerTheme { WakeAppScreen(state.value, onBack = {}, onPeerClick = {}) }
+        }
+
+        compose.onNodeWithTag("loadingWheel").assertIsDisplayed()
+        compose.onNodeWithText("Example").assertDoesNotExist()
+        compose.runOnIdle { state.value = state.value.copy(loaded = true) }
+
+        compose.onNodeWithTag("loadingWheel").assertDoesNotExist()
+        compose.onNodeWithText("Example").assertIsDisplayed()
     }
 
     @Test

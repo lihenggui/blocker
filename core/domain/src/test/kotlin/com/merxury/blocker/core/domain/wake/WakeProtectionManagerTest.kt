@@ -135,6 +135,31 @@ class WakeProtectionManagerTest {
         assertThat(scan.await()).isTrue()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenEvidenceIsBeingRead_whenReconcilingAgain_thenTheNextImportWaits() = runTest {
+        authorizedWith()
+        val reading = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        whenever(repository.detectionEvidence(any(), any())).doSuspendableAnswer {
+            reading.complete(Unit)
+            resume.await()
+            WakeDetectionEvidence(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap())
+        }
+        val manager = manager
+        val first = async { manager.reconcile() }
+        reading.await()
+
+        val second = async { manager.reconcile() }
+        runCurrent()
+        verify(repository, times(1)).collect(any(), any())
+
+        resume.complete(Unit)
+        assertThat(first.await()).isTrue()
+        assertThat(second.await()).isTrue()
+        verify(repository, times(2)).collect(any(), any())
+    }
+
     @Test fun givenChannelUnavailable_whenReconciling_thenScanningAndProtectionWaitForAuthorization() = runTest {
         for (reason in UnavailableReason.entries) {
             authorizedWith(path, state = ChannelState.Unavailable(reason))

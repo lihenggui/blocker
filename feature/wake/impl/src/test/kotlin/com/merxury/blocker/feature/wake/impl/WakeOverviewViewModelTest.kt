@@ -115,6 +115,19 @@ class WakeOverviewViewModelTest {
     }
 
     @Test
+    fun givenAccessNotCheckedYet_whenObserving_thenStaysLoadingUntilItIsKnown() = runTest {
+        channel.setState(ChannelState.Unavailable(UnavailableReason.NOT_CHECKED))
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(WakeOverviewUiState.Loading)
+            runCurrent()
+            expectNoEvents()
+
+            channel.setState(channel.connectResult)
+            assertThat(awaitItem()).isEqualTo(WakeOverviewUiState.Collecting(false))
+        }
+    }
+
+    @Test
     fun givenCollecting_whenCheckIsRequested_thenRequestsRunAndFollowsRunningState() = runTest {
         channel.setState(channel.connectResult)
         viewModel.uiState.test {

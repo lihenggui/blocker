@@ -34,6 +34,7 @@ import com.merxury.blocker.core.model.wake.WakeAvailability
 import com.merxury.blocker.core.model.wake.WakeBlock
 import com.merxury.blocker.core.model.wake.WakeBlockFailure
 import com.merxury.blocker.core.model.wake.WakeBlockMethod
+import com.merxury.blocker.core.model.wake.WakeBlockOutcome
 import com.merxury.blocker.core.model.wake.WakeDirection
 import com.merxury.blocker.core.model.wake.WakePath
 import com.merxury.blocker.core.model.wake.WakePathBlock
@@ -55,7 +56,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -84,7 +89,21 @@ class WakeAppViewModelTest {
     private val automatic = FakeAutomaticWakeBlockRepository()
     private val trustedApps = FakeWakeTrustedAppRepository()
     private var finishBlock: CompletableDeferred<Unit>? = null
+    private var finishUndo: CompletableDeferred<Unit>? = null
+    private val pageUpdates = MutableStateFlow(true)
+    private val activityReady = MutableStateFlow(true)
+    private val slowPaths = mutableMapOf<String, CompletableDeferred<Unit>>()
     private val manualBatch = object : WakeBlockRepository by manual {
+        override suspend fun block(requests: List<Pair<WakePath, WakeBlockMethod>>): WakeBlockOutcome {
+            requests.forEach { (path, _) -> slowPaths[path.pathKey]?.await() }
+            return manual.block(requests)
+        }
+
+        override suspend fun undoBlockChanges(snapshot: WakeBlockRepository.Snapshot): WakeBlockOutcome {
+            finishUndo?.await()
+            return manual.undoBlockChanges(snapshot)
+        }
+
         override suspend fun blockRecordingChanges(requests: List<Pair<WakePath, WakeBlockMethod>>) = manual.blockRecordingChanges(requests).also { finishBlock?.await() }
     }
     private val background = FakeBackgroundUsageRepository()
@@ -146,8 +165,9 @@ class WakeAppViewModelTest {
         base.copy(paths = paths, automatic = reviewed, allBlocked = paths.values.all { it.block != WakePathBlock.NONE } && reviewed.all { it.active })
     }
     private val viewModel by lazy {
-        val state = mock<ObserveAppWakeStateUseCase> { on { invoke(DETAIL_PACKAGE, 7) } doReturn observed }
-        val activity = mock<ObserveAppWakeActivityUseCase> { on { invoke(DETAIL_PACKAGE, 7) } doReturn flowOf(base.activity) }
+        val shown = observed.onEach { pageUpdates.first { updates -> updates } }
+        val state = mock<ObserveAppWakeStateUseCase> { on { invoke(DETAIL_PACKAGE, 7) } doReturn shown }
+        val activity = mock<ObserveAppWakeActivityUseCase> { on { invoke(DETAIL_PACKAGE, 7) } doReturn activityReady.filter { it }.map { base.activity } }
         val availability = mock<ObserveWakeAvailabilityUseCase> { on { invoke() } doReturn flowOf(WakeAvailability.Ready(200)) }
         val details = mock<ComponentDetailRepository> { on { getLocalComponentDetails(any()) } doReturn flowOf(emptyMap()) }
         WakeAppViewModel(
@@ -230,6 +250,227 @@ class WakeAppViewModelTest {
         assertThat(current.methods.first().blocked).isFalse()
         assertThat(current.notice).isNull()
         assertThat(background.reads).isEmpty()
+    }
+
+    @Test
+    fun givenSlowWrite_whenTogglingARow_thenOnlyItsSwitchMovesAtOnce() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        observe()
+        val key = current.methods.first().key
+
+        viewModel.toggle(key, allowed = false)
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+        assertThat(current.methods.map { it.blocked }).containsExactly(false, false).inOrder()
+        assertThat(current.busy).isFalse()
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(current.turnedSwitches).isEmpty()
+        assertThat(current.methods.map { it.blocked }).containsExactly(true, false).inOrder()
+    }
+
+    @Test
+    fun givenAToggleIsRunning_whenTogglingOtherSwitches_thenTheyDoNotWaitForIt() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        observe()
+        val (firstKey, secondKey) = current.methods.map { it.key }
+
+        viewModel.toggle(firstKey, false)
+        viewModel.toggle(secondKey, false)
+        viewModel.setBackgroundAllowed(false)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("self")
+        assertThat(background.writes).containsExactly(appKey to false)
+        assertThat(current.turnedSwitches).containsExactly(firstKey, false)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("self", "restart")
+        assertThat(current.turnedSwitches).isEmpty()
+    }
+
+    @Test
+    fun givenAToggleIsRunning_whenTappingTheSameSwitch_thenItKeepsItsPositionUntilTheChangeEnds() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        observe()
+        val key = current.methods.first().key
+
+        viewModel.toggle(key, allowed = false)
+        viewModel.toggle(key, allowed = true)
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(current.methods.first().blocked).isTrue()
+        viewModel.toggle(key, allowed = true)
+        runCurrent()
+        assertThat(current.methods.first().blocked).isFalse()
+    }
+
+    @Test
+    fun givenTogglesAreRunning_whenTheViewModelIsCleared_thenEachChangeStillFinishes() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        slowPaths["self"] = finish
+        observe()
+        current.methods.forEach { viewModel.toggle(it.key, false) }
+        runCurrent()
+
+        viewModel.viewModelScope.cancel()
+        runCurrent()
+        assertThat(manual.blocks.value).isEmpty()
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart", "self")
+    }
+
+    @Test
+    fun givenAToggleIsRunning_whenBlockingAllAndUndoing_thenTheToggledRowStaysBlocked() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        observe()
+        val (firstKey, secondKey) = current.methods.map { it.key }
+
+        viewModel.toggle(firstKey, allowed = false)
+        viewModel.blockAll(setOf(firstKey, secondKey))
+        runCurrent()
+        assertThat(manual.requests).isEmpty()
+        assertThat(current.turnedSwitches).containsExactly(firstKey, false)
+        assertThat(current.busy).isTrue()
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.requests.map { it.first.pathKey }).containsExactly("restart", "self").inOrder()
+        assertThat(current.turnedSwitches).isEmpty()
+        assertThat(current.busy).isFalse()
+
+        viewModel.undo(requireNotNull(current.notice).id)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart")
+    }
+
+    @Test
+    fun givenABatchIsRunning_whenTogglingAnotherSwitch_thenTheTapIsIgnoredAndTheUndoStays() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        finishBlock = finish
+        observe()
+        val (firstKey, secondKey) = current.methods.map { it.key }
+
+        viewModel.blockAll(setOf(firstKey))
+        viewModel.toggle(secondKey, allowed = false)
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(firstKey, false)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart")
+        assertThat(current.notice?.undo).isNotNull()
+    }
+
+    @Test
+    fun givenThePageIsSlowToUpdate_whenABatchEnds_thenItsUndoRunsAtOnce() = runTest {
+        observe()
+        val key = current.methods.first().key
+        pageUpdates.value = false
+
+        viewModel.blockAll(setOf(key))
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart")
+
+        val finish = CompletableDeferred<Unit>()
+        finishUndo = finish
+        viewModel.undo(requireNotNull(current.notice).id)
+        runCurrent()
+        assertThat(current.turnedSwitches).isEmpty()
+        assertThat(current.busy).isTrue()
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.blocks.value).isEmpty()
+        assertThat(current.busy).isFalse()
+    }
+
+    @Test
+    fun givenABatchWaitsForThePage_whenRetryingItsRefusedSwitch_thenTheRetryKeepsItsPosition() = runTest {
+        manual.excluded = setOf("self")
+        observe()
+        val (firstKey, secondKey) = current.methods.map { it.key }
+        pageUpdates.value = false
+        viewModel.blockAll(setOf(firstKey, secondKey))
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(firstKey, false)
+
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["self"] = finish
+        manual.excluded = emptySet()
+        viewModel.toggle(secondKey, allowed = false)
+        pageUpdates.value = true
+        runCurrent()
+        assertThat(current.methods.first().blocked).isTrue()
+        assertThat(current.turnedSwitches).containsExactly(secondKey, false)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart", "self")
+        assertThat(current.turnedSwitches).isEmpty()
+    }
+
+    @Test
+    fun givenOneRowIsSlowToUpdate_whenABatchEnds_thenTheOtherSwitchesRespond() = runTest {
+        observe()
+        val key = current.methods.first().key
+        pageUpdates.value = false
+
+        viewModel.blockAll(setOf(key, BACKGROUND_CHOICE))
+        runCurrent()
+        assertThat(current.background?.allowed).isFalse()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+
+        viewModel.setBackgroundAllowed(true)
+        runCurrent()
+        assertThat(current.background?.allowed).isTrue()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+    }
+
+    @Test
+    fun givenRestoreIsStillPreparing_whenTheViewModelIsCleared_thenNothingIsRestored() = runTest {
+        manual.blocks.value = listOf(first.record())
+        activityReady.value = false
+        observe()
+
+        viewModel.restoreAll()
+        runCurrent()
+        viewModel.viewModelScope.cancel()
+        activityReady.value = true
+        runCurrent()
+
+        assertThat(manual.blocks.value).containsExactly(first.record())
+    }
+
+    @Test
+    fun givenRefusedWrite_whenTogglingARow_thenItsSwitchGoesBack() = runTest {
+        manual.excluded = setOf("restart")
+        val finish = CompletableDeferred<Unit>()
+        slowPaths["restart"] = finish
+        observe()
+        val key = current.methods.first().key
+
+        viewModel.toggle(key, allowed = false)
+        runCurrent()
+        assertThat(current.turnedSwitches).containsExactly(key, false)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertThat(current.turnedSwitches).isEmpty()
+        assertThat(current.methods.first().blocked).isFalse()
+        assertThat(current.notice).isNotNull()
     }
 
     @Test
@@ -634,6 +875,7 @@ class WakeAppViewModelTest {
         viewModel.blockAll(setOf(current.methods.first().key))
         runCurrent()
         assertThat(current.methods.first().blocked).isTrue()
+        assertThat(current.turnedSwitches).containsExactly(current.methods.first().key, false)
         assertThat(current.busy).isTrue()
         assertThat(current.notice).isNull()
 
@@ -642,6 +884,7 @@ class WakeAppViewModelTest {
         runCurrent()
 
         assertThat(current.busy).isFalse()
+        assertThat(current.turnedSwitches).isEmpty()
         assertThat(current.notice).isNull()
         assertThat(manual.blocks.value.map { it.pathKey }).containsExactly("restart")
     }
@@ -663,7 +906,7 @@ class WakeAppViewModelTest {
     }
 
     @Test
-    fun givenBackgroundPermission_whenChanged_thenOnlyRereadsAndNotifiesOnRefusal() = runTest {
+    fun givenBackgroundPermission_whenChanged_thenNotifiesOnlyOnRefusal() = runTest {
         observe()
         viewModel.setBackgroundAllowed(false)
         runCurrent()
@@ -676,7 +919,7 @@ class WakeAppViewModelTest {
         runCurrent()
         assertThat(current.background?.allowed).isFalse()
         assertThat(current.notice?.text).isEqualTo(WakeText.Resource(string.feature_wake_api_background_not_changeable))
-        assertThat(background.reads).containsExactly(appKey)
+        assertThat(background.reads).isEmpty()
     }
 
     @Test

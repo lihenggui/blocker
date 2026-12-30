@@ -43,6 +43,8 @@ internal data class WakeAppUiState(
     val deepRestriction: DeepBackgroundRestriction? = null,
     val environment: WakeAppEnvironment = WakeAppEnvironment(),
     val busy: Boolean = false,
+    // Positions of the switches whose change is still running, by row key.
+    val turnedSwitches: Map<String, Boolean> = emptyMap(),
     val notice: WakeNotice? = null,
     val loaded: Boolean = false,
     val potentialLoaded: Boolean = true,
@@ -51,6 +53,13 @@ internal data class WakeAppUiState(
 ) {
     val rows get() = relations + methods
     val controllableRows get() = rows + potential
+
+    /** The position of the switch [key] as the system reports it, or null without such a switch. */
+    fun systemSwitch(key: String): Boolean? = when (key) {
+        BACKGROUND_CHOICE -> background?.allowed
+        DEEP_RESTRICTION_CHOICE -> deepRestriction?.anyActive
+        else -> controllableRows.firstOrNull { it.key == key }?.let { !it.blocked }
+    }
     val hasRestart get() = methods.any { it.kind == OwnWakeKind.RESTART_AFTER_CLOSE && !it.blocked }
     val inbound get() = chainSide(relations.filter { it.direction == WakeDirection.INBOUND || it.direction == WakeDirection.MUTUAL })
     val outbound get() = chainSide(relations.filter { it.direction == WakeDirection.OUTBOUND || it.direction == WakeDirection.MUTUAL })
@@ -170,6 +179,8 @@ internal data class WakeDetailRow(
     val title: WakeText,
     val meta: WakeText?,
     val facts: List<WakeFact>,
+    // The supporting text of a row that is neither blocked nor enabled again.
+    val activity: WakeText? = null,
     val paths: List<WakePathState> = emptyList(),
     val automatic: AutomaticWakeBlock? = null,
     val peer: WakeAppIdentity? = null,
@@ -270,6 +281,7 @@ internal fun buildWakeAppState(
             boot = boot,
             componentLabel = targetLabel,
             meta = combineMethodMeta(targetLabel, row.meta),
+            activity = combineMethodMeta(targetLabel, row.activity),
         )
     }
     // The scanner may still be emitting entries for the previous set of observed components.
@@ -324,13 +336,17 @@ private fun makeRow(
     val blockable = paths.mapNotNull { state.paths[it.pathKey] }.distinctBy { it.path.pathKey }
     val blocked = blockedMeta(blockable, lastCheckedMillis)
     val reEnabled = blocked == null && blockable.any { it.reEnabledByApp }
+    val activity = if (screenOff) {
+        WakeText.Duration(paths.sumOf(WakePath::screenOffNanos))
+    } else {
+        paths.maxOfOrNull(WakePath::lastSeenMillis)?.let { WakeText.Latest(paths.sumOf(WakePath::count), it) }
+    }
     val meta = when {
         reEnabled -> WakeText.Resource(string.feature_wake_api_re_enabled_by_app)
         blocked != null -> blocked
-        screenOff -> WakeText.Duration(paths.sumOf(WakePath::screenOffNanos))
-        else -> paths.maxOfOrNull(WakePath::lastSeenMillis)?.let { WakeText.Latest(paths.sumOf(WakePath::count), it) }
+        else -> activity
     }
-    return WakeDetailRow(key, title, meta, facts, paths = blockable, reEnabledByApp = reEnabled)
+    return WakeDetailRow(key, title, meta, facts, activity, paths = blockable, reEnabledByApp = reEnabled)
 }
 
 private fun blockedMeta(paths: List<WakePathState>, lastCheckedMillis: Long?): WakeText? = when {
@@ -425,6 +441,7 @@ private class WakeFacts(
                 status ?: componentLabel
             },
             facts = build(path.component, path.componentType, path.target, emptyList(), path.action),
+            activity = componentLabel,
             paths = listOf(state),
             reEnabledByApp = reEnabled,
             componentLabel = componentLabel,

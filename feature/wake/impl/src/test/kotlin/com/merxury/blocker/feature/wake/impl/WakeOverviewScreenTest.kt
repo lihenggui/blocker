@@ -5,6 +5,7 @@ package com.merxury.blocker.feature.wake.impl
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -94,6 +95,22 @@ class WakeOverviewScreenTest {
         compose.runOnIdle { state.value = ready }
         compose.onNodeWithContentDescription(search).performClick()
         compose.onNodeWithText("Mail").assertExists()
+    }
+
+    @Test
+    fun givenLoading_whenTheOverviewIsReady_thenTheLoadingIndicatorMakesWayForTheApps() {
+        val state = mutableStateOf<WakeOverviewUiState>(WakeOverviewUiState.Loading)
+        compose.setContent {
+            BlockerTheme {
+                WakeOverviewScreen(state.value, onGrantAccess = {}, onCheckNow = {}, onAppClick = {})
+            }
+        }
+
+        compose.onNodeWithTag("loadingWheel").assertIsDisplayed()
+        compose.runOnIdle { state.value = searchableOverview() }
+
+        compose.onNodeWithTag("loadingWheel").assertDoesNotExist()
+        compose.onNodeWithText("Mail").assertIsDisplayed()
     }
 
     @Test

@@ -95,6 +95,9 @@ class WakeOverviewScreenScreenshotTest {
     fun givenNoFindings_whenReady_thenCaptureCleanOverview() = capture("WakeOverviewClean", WakeOverviewUiState.Ready(emptyList(), emptyList(), 0, 0, 71, false))
 
     @Test
+    fun givenNoData_whenLoading_thenCaptureLoadingIndicator() = capture("WakeOverviewLoading", WakeOverviewUiState.Loading)
+
+    @Test
     fun givenNoHistory_whenCollecting_thenCaptureFirstRun() = capture("WakeOverviewCollecting", WakeOverviewUiState.Collecting(false))
 
     @Test
