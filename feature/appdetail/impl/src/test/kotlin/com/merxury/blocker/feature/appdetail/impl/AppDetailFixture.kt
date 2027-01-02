@@ -202,8 +202,8 @@ internal class AppDetailFixture(
             selectedUsers = selectedUsers,
             componentStatuses = controlStatuses ?: components,
             batches = batches,
-            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData), fakeOperationRecorder(), review),
-            layersFor = GetControlLayersUseCase(userData),
+            controlComponent = ControlComponentUseCase(controlStatuses ?: components, GetControlLayersUseCase(userData, channel), fakeOperationRecorder(), review),
+            layersFor = GetControlLayersUseCase(userData, channel),
             packageName = PACKAGE,
             userId = userId,
         )

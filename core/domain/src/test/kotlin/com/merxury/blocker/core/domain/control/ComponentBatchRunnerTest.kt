@@ -34,6 +34,7 @@ import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ComponentOutcome
 import com.merxury.blocker.core.model.control.ComponentWriteObserver
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
 import com.merxury.blocker.core.model.control.ControlResult
@@ -84,6 +85,24 @@ class ComponentBatchRunnerTest {
         assertThat(runner.current(key)).isSameInstanceAs(started)
         runCurrent()
         assertThat(repository.requests).containsExactly(request)
+        assertThat(runner.current(key)).isNull()
+    }
+
+    @Test
+    fun givenNoAccess_whenStarted_thenEveryComponentFailsWithoutARequest() = runTest {
+        val repository = FakeComponentStatusRepository()
+        val runner = ComponentBatchRunner(repository, backgroundScope, PackageControlActivity(), fakeOperationRecorder(), review)
+        val key = BatchKey.Search(owner)
+        val declarations = listOf(receiver to ComponentType.RECEIVER, service to ComponentType.SERVICE)
+            .map { (id, type) -> ComponentDeclaration(id, type, exported = true, enabledInManifest = true) }
+        val run = checkNotNull(runner.reserve(key, ControlGoal.BLOCK, listOf(receiver, service)))
+
+        runner.start(run, declarations, layers = null)
+
+        val outcomes = run.outcomes.await()
+        assertThat(outcomes.map { it.key.id }).containsExactly(receiver, service)
+        assertThat(outcomes.flatMap { it.failures.values }.toSet()).containsExactly(ControlFailure.ChannelUnavailable)
+        assertThat(repository.requests).isEmpty()
         assertThat(runner.current(key)).isNull()
     }
 

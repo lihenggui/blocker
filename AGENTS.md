@@ -137,6 +137,9 @@ device tests, coverage, graphs, release builds, and baseline profiles.
   receiver also clears earlier firewall blocks.
 - Preserve the Shizuku permission distinction. Shell-based component switching is
   limited to eligible test-only targets. Regular targets require root-backed Shizuku.
+- In Shizuku mode, new blocks use the Intent Firewall when Shizuku runs as root or the
+  system uid, and PackageManager when it runs as the shell. For these blocks
+  `GetControlLayersUseCase` connects first and returns null without access.
 - Verify enabled state and matching IFW rules separately when changing combined mode.
 - See the [project README](README.md) for the user-facing controller modes.
 

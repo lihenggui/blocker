@@ -23,10 +23,16 @@ import com.merxury.blocker.core.model.component.ComponentKey
 import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.control.ComponentOutcome
 import com.merxury.blocker.core.model.control.ControlEvent
+import com.merxury.blocker.core.model.control.ControlFailure
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
+import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.control.blockLayers
+import com.merxury.blocker.core.model.control.blockLayersFor
+import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.history.OperationSource
+import com.merxury.blocker.core.model.privileged.ChannelState
+import com.merxury.blocker.core.privileged.PrivilegedChannel
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import javax.inject.Inject
@@ -34,14 +40,20 @@ import javax.inject.Inject
 /**
  * The layers a change towards a goal goes through: a block uses those of the controller type the
  * user chose, while enabling and unblocking go through every layer, so nothing a layer set stays.
+ *
+ * What Shizuku blocks with depends on what it runs as, so a block through it connects first, which
+ * may ask for the permission. The result is null when that fails.
  */
 class GetControlLayersUseCase @Inject constructor(
     private val userDataRepository: UserDataRepository,
+    private val channel: PrivilegedChannel,
 ) {
-    suspend operator fun invoke(goal: ControlGoal): Set<ControlLayer> = if (goal == ControlGoal.BLOCK) {
-        userDataRepository.userData.first().controllerType.blockLayers
-    } else {
-        ControlLayer.entries.toSet()
+    suspend operator fun invoke(goal: ControlGoal): Set<ControlLayer>? {
+        if (goal != ControlGoal.BLOCK) return ControlLayer.entries.toSet()
+        val type = userDataRepository.userData.first().controllerType
+        if (type != ControllerType.SHIZUKU) return type.blockLayers
+        val ready = channel.connect() as? ChannelState.Ready ?: return null
+        return type.blockLayersFor(ready.identity)
     }
 }
 
@@ -67,7 +79,13 @@ class ControlComponentUseCase @Inject constructor(
             Timber.w("${component.id} is no longer cached for user ${component.userId.value}, nothing to change")
             return null
         }
-        val request = ControlRequest(component.userId, listOf(status.declaration), goal, layersFor(goal))
+        val layers = layersFor(goal) ?: return ComponentOutcome(
+            key = component,
+            state = status.state,
+            result = ControlResult.FAILED,
+            failures = mapOf(ControlLayer.PACKAGE_MANAGER to ControlFailure.ChannelUnavailable),
+        )
+        val request = ControlRequest(component.userId, listOf(status.declaration), goal, layers)
         val approved = review(request, batch = false, confirm = confirmBlock)
         return operationRecorder.withOperation(source, ref) { operation ->
             var outcome: ComponentOutcome? = null

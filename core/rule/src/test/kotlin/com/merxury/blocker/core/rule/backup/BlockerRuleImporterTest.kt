@@ -96,6 +96,18 @@ class BlockerRuleImporterTest {
     }
 
     @Test
+    fun givenShizukuEntry_whenRestoringWithRoot_thenItStaysAPackageManagerBlock() = runTest {
+        installedApps.sendApps(listOf(installedApp()))
+        components.sendComponents(OWNER, listOf(status(MAIN)))
+        val entries = mutableListOf(ComponentRule(APP, MAIN.id.className, false, MAIN.type, ControllerType.SHIZUKU))
+        storage.putFile(BackupSet.OWNER.fileOf(APP), backupJson.encodeToString(BlockerRule.serializer(), BlockerRule(APP, components = entries)))
+
+        importer.import(storage, BackupSet.OWNER, OWNER)
+
+        assertThat(components.requests.single().layers).containsExactly(ControlLayer.PACKAGE_MANAGER)
+    }
+
+    @Test
     fun givenBackupThatBlocksProtectedComponent_whenRestoring_thenItCountsAsSkipped() = runTest {
         installedApps.sendApps(listOf(installedApp()))
         components.sendComponents(OWNER, listOf(status(BOOT)))

@@ -158,10 +158,16 @@ class ComponentBatchRunner @Inject constructor(
      * components: up to that many go in one request, which is fastest, with one read, one
      * PackageManager call and one firewall write for each app. A request that fails in a way the
      * repository does not report keeps the outcomes gathered before it and fails the components
-     * not yet done with [ControlFailure.SystemError].
+     * not yet done with [ControlFailure.SystemError]. Null [layers] mean there is no access, so
+     * nothing is sent and every component fails with [ControlFailure.ChannelUnavailable].
      */
-    fun start(run: BatchRun, components: List<ComponentDeclaration>, layers: Set<ControlLayer>) {
+    fun start(run: BatchRun, components: List<ComponentDeclaration>, layers: Set<ControlLayer>?) {
         if (!run.claim()) return
+        if (layers == null) {
+            run.result.complete(components.map { it.failedWith(run, setOf(ControlLayer.PACKAGE_MANAGER), ControlFailure.ChannelUnavailable) })
+            remove(run)
+            return
+        }
         updatePending(run, components)
         launch(run) { ControlRequest(run.key.user, components, run.goal, layers) }
     }
@@ -247,7 +253,7 @@ class ComponentBatchRunner @Inject constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Batch ${run.goal} of ${run.key} failed in request ${index + 1} of ${step.size} components")
                 val done = outcomes.mapTo(mutableSetOf()) { it.key.id }
-                outcomes += request.components.filterNot { it.id in done }.map { it.failedWith(run, request.layers, e) }
+                outcomes += request.components.filterNot { it.id in done }.map { it.failedWith(run, request.layers, ControlFailure.SystemError(e.toString())) }
                 return
             }
             val sent = step.mapTo(mutableSetOf()) { it.id }
@@ -292,11 +298,11 @@ class ComponentBatchRunner @Inject constructor(
         is BatchKey.Rule -> OperationSource.RULE_DETAIL to ruleId
     }
 
-    private fun ComponentDeclaration.failedWith(run: BatchRun, layers: Set<ControlLayer>, e: Exception) = ComponentOutcome(
+    private fun ComponentDeclaration.failedWith(run: BatchRun, layers: Set<ControlLayer>, failure: ControlFailure) = ComponentOutcome(
         key = ComponentKey(id, run.key.user),
         state = ControlState(PmSetting.UNKNOWN, IfwBlock.UNKNOWN),
         result = ControlResult.FAILED,
-        failures = layersFor(layers, run.goal).associateWith { ControlFailure.SystemError(e.toString()) },
+        failures = layersFor(layers, run.goal).associateWith { failure },
     )
 
     private fun remove(run: BatchRun) = synchronized(runs) {

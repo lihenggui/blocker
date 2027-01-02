@@ -66,6 +66,26 @@ class MatAndResetTest {
     }
 
     @Test
+    fun givenShizuku_whenImportingMat_thenItsIdentityPicksTheLayer() = runTest {
+        val guarded = MatRuleImporter(installedApps, components, channel, userData, fakeOperationRecorder()) { setOf(SYNC.id) }
+        installedApps.sendApps(listOf(installedApp()))
+        components.sendComponents(OWNER, listOf(status(SYNC), status(MAIN)))
+        userData.setControllerType(ControllerType.SHIZUKU)
+        val lines = listOf(SYNC.id.flatten(), MAIN.id.flatten())
+
+        channel.connectResult = ChannelState.Ready(PrivilegedIdentity.SYSTEM)
+        guarded.import(lines, OWNER)
+        channel.connectResult = ChannelState.Ready(PrivilegedIdentity.SHELL)
+        guarded.import(lines, OWNER)
+
+        assertThat(components.requests).containsExactly(
+            ControlRequest(OWNER, listOf(MAIN), ControlGoal.BLOCK, setOf(ControlLayer.INTENT_FIREWALL)),
+            ControlRequest(OWNER, listOf(SYNC, MAIN), ControlGoal.BLOCK, setOf(ControlLayer.PACKAGE_MANAGER)),
+        ).inOrder()
+        assertThat(channel.connectCount).isEqualTo(2)
+    }
+
+    @Test
     fun givenProtectedComponent_whenImportingMat_thenItCountsAsSkippedAndWorkSucceeds() = runTest {
         userData.setControllerType(ControllerType.PM)
         installedApps.sendApps(listOf(installedApp()))
@@ -136,7 +156,7 @@ class MatAndResetTest {
         installedApps.sendApps(listOf(installedApp()))
         components.sendComponents(OWNER, listOf(status(BOOT)))
         userData.setControllerType(ControllerType.IFW)
-        userData.setControllerType(ControllerType.SHIZUKU)
+        userData.setControllerType(ControllerType.PM)
 
         mat.import(listOf("$APP/.BootReceiver"), OWNER)
 

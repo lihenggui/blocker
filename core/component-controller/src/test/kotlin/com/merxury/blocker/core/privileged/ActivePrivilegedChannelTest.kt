@@ -200,6 +200,19 @@ class ActivePrivilegedChannelTest {
     }
 
     @Test
+    fun givenShizukuChosen_whenConnectingWithoutPrompts_thenOnlyAQuietAttemptIsMade() = scope.runTest {
+        preferences.setControllerType(ControllerType.SHIZUKU)
+        val channel = channel()
+        val before = shizuku.quietAcquireCount
+
+        val state = withoutPermissionPrompts { channel.connect() }
+
+        assertThat(state).isEqualTo(ChannelState.Unavailable(UnavailableReason.DENIED))
+        assertThat(shizuku.quietAcquireCount).isEqualTo(before + 1)
+        assertThat(shizuku.acquireCount).isEqualTo(0)
+    }
+
+    @Test
     fun givenShizukuChosenButNotRunning_whenExecute_thenNoFallbackToRoot() = scope.runTest {
         preferences.setControllerType(ControllerType.SHIZUKU)
         root.connect()

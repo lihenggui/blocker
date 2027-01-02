@@ -38,6 +38,7 @@ import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.history.OperationSource
+import com.merxury.blocker.core.testing.controller.FakePrivilegedChannel
 import com.merxury.blocker.core.testing.repository.TestUserDataRepository
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.FakeComponentStatusRepository
@@ -63,7 +64,7 @@ internal class BlockConfirmationFixture(scope: CoroutineScope) {
         sendComponents(UserId.SYSTEM, listOf(ComponentStatus(sync, state), ComponentStatus(other, state)))
     }
     private val review = ReviewComponentBlockUseCase({ setOf(sync.id) }, FakeInstalledAppRepository(), confirmations)
-    private val single = ControlComponentUseCase(components, GetControlLayersUseCase(users), fakeOperationRecorder(), review)
+    private val single = ControlComponentUseCase(components, GetControlLayersUseCase(users, FakePrivilegedChannel()), fakeOperationRecorder(), review)
     val runner = ComponentBatchRunner(components, scope, PackageControlActivity(), fakeOperationRecorder(), review)
 
     suspend fun blockOne() = single(ComponentKey(sync.id, UserId.SYSTEM), ControlGoal.BLOCK, OperationSource.APP_DETAIL, sync.id.packageName)

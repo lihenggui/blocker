@@ -546,14 +546,13 @@ class AutoBlockEngine internal constructor(
         if (componentCatalogRules.isNotEmpty() && manifestCatalog.isUnavailable()) {
             return null
         }
-        val layers = layersFor(ControlGoal.BLOCK)
+        val layers = if (componentChannelReady && componentCatalogRules.isNotEmpty()) layersFor(ControlGoal.BLOCK) else null
         var cachedExtensionActive: Boolean? = null
         return ExecutionContext(
             user = user,
             rulesById = ruleById,
             catalogRules = catalogRules,
             componentCatalogRules = componentCatalogRules,
-            componentChannelReady = componentChannelReady,
             manifestCatalog = manifestCatalog,
             layers = layers,
             isExtensionActive = {
@@ -585,7 +584,7 @@ class AutoBlockEngine internal constructor(
 
         val componentOutcome = if (context.componentCatalogRules.isEmpty()) {
             ComponentBlockResult(succeeded = true)
-        } else if (!context.componentChannelReady) {
+        } else if (context.layers == null) {
             ComponentBlockResult(succeeded = false)
         } else {
             val refresh = componentStatuses.refreshIfReadable(app.key, FirewallRead.IF_AVAILABLE)
@@ -907,9 +906,9 @@ class AutoBlockEngine internal constructor(
         val rulesById: Map<String, AutoBlockRule>,
         val catalogRules: Map<String, GeneralRule>,
         val componentCatalogRules: Map<String, GeneralRule>,
-        val componentChannelReady: Boolean,
         val manifestCatalog: SdkManifestCatalog,
-        val layers: Set<ControlLayer>,
+        /** Null when components cannot be blocked now. */
+        val layers: Set<ControlLayer>?,
         val isExtensionActive: suspend () -> Boolean,
     )
 
