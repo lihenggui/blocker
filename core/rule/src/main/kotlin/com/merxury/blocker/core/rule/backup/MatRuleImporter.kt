@@ -27,8 +27,9 @@ import com.merxury.blocker.core.model.component.ControlLayer
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.control.ControlGoal
 import com.merxury.blocker.core.model.control.ControlRequest
-import com.merxury.blocker.core.model.control.blockLayers
+import com.merxury.blocker.core.model.control.blockLayersFor
 import com.merxury.blocker.core.model.history.OperationSource
+import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.system.InstalledApp
 import com.merxury.blocker.core.model.system.ReadFailure
 import com.merxury.blocker.core.model.system.ReadResult
@@ -62,8 +63,8 @@ class MatRuleImporter @Inject constructor(
         includeSystemApps: Boolean = false,
         onProgress: RuleRunProgress = { _, _, _ -> },
     ): RuleRunResult = operationRecorder.withOperation(OperationSource.IMPORT_MAT_RULE) { operation ->
-        if (!channel.connectAllowing()) return@withOperation RuleRunResult.Failed(FailureReason.NO_PRIVILEGE)
-        val layers = userData.userData.first().controllerType.blockLayers
+        val access = channel.connect() as? ChannelState.Ready ?: return@withOperation RuleRunResult.Failed(FailureReason.NO_PRIVILEGE)
+        val layers = userData.userData.first().controllerType.blockLayersFor(access.identity)
         val apps = when (val read = installedApps.installedApps(target)) {
             is ReadResult.Success -> read.value
             is ReadResult.Failure -> return@withOperation RuleRunResult.Failed(read.reason.reason)

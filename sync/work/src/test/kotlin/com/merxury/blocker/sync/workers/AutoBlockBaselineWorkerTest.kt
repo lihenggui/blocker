@@ -83,6 +83,7 @@ class AutoBlockBaselineWorkerTest {
     private val installedApps = FakeInstalledAppRepository()
     private val components = FakeComponentStatusRepository()
     private val sdkCode = FakeSdkCodeRepository().apply { manifestSnapshot = SdkManifestCatalog(catalogRevision = "rev-1") }
+    private val channel = FakePrivilegedChannel()
     private val engine = createEngine()
 
     @Test
@@ -167,7 +168,7 @@ class AutoBlockBaselineWorkerTest {
             syncAdapters = SyncAdapterRepository { emptySet() },
             sdkCode = sdkCode,
             sdkHooks = FakeSdkHookRepository(),
-            layersFor = GetControlLayersUseCase(userData),
+            layersFor = GetControlLayersUseCase(userData, channel),
             operationRecorder = fakeOperationRecorder(),
             operationHistory = object : OperationHistoryRepository {
                 override fun observeOperations(): Flow<List<Operation>> = flowOf(emptyList())
@@ -175,7 +176,7 @@ class AutoBlockBaselineWorkerTest {
                 override suspend fun undoOperation(id: Long): UndoResult = UndoResult(0, 0, 0, 0)
                 override suspend fun undoSince(since: Instant): UndoResult = UndoResult(0, 0, 0, 0)
             },
-            channel = FakePrivilegedChannel(),
+            channel = channel,
             selectedUsers = FakeSelectedUserRepository(),
             notifier = TestAutoBlockNotifier(),
             appScope = CoroutineScope(SupervisorJob() + dispatcher),

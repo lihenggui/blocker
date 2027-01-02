@@ -73,6 +73,8 @@ Package Manager是直接禁用了对应组件。若是试图启动被禁用的�
 ### Shizuku/Sui模式
 Shizuku是由Rikka开发的应用，具体请参见[RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku)
 
+当Shizuku或Sui以Root或System身份运行时，此模式阻止组件的方式与IFW模式相同。通过ADB启动Shizuku时，此模式使用Package Manager，并受以下限制。
+
 在Android Oreo之后，Package
 Manager在更改组件状态的时候新增加了一个匹配规则，当应用程序为Test-Only版本的时候，用户可以随意通过命令行的PM应用程序控制应用程序组件状态。Shizuku的API运行在Shell权限下，我们可以修改APK，将其状态位设置为Test-Only，通过Shizuku提供的API控制组件。
 

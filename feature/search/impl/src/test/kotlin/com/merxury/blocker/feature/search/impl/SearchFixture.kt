@@ -154,7 +154,7 @@ internal class SearchFixture(dispatcher: CoroutineDispatcher) {
         componentStatuses = components,
         componentIndex = index,
         batches = batches,
-        layersFor = GetControlLayersUseCase(userData),
+        layersFor = GetControlLayersUseCase(userData, channel),
         searchRules = SearchGeneralRuleUseCase(rules, ruleMatcher),
         performAppAction = PerformAppActionUseCase(installedApps, appControl, channel),
         readRunningPackages = ReadRunningPackagesUseCase(appControl, channel),

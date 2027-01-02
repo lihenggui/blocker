@@ -41,6 +41,7 @@ import com.merxury.blocker.core.model.control.ControlResult
 import com.merxury.blocker.core.model.data.ControllerType
 import com.merxury.blocker.core.model.privileged.ChannelState
 import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
+import com.merxury.blocker.core.model.privileged.UnavailableReason
 import com.merxury.blocker.core.testing.repository.defaultUserData
 import com.merxury.blocker.core.testing.repository.device.fakeOperationRecorder
 import com.merxury.blocker.core.testing.util.MainDispatcherRule
@@ -239,7 +240,8 @@ class ComponentControlViewModelTest {
         collectState()
         val expected = mapOf(
             ControllerType.PM to setOf(ControlLayer.PACKAGE_MANAGER),
-            ControllerType.SHIZUKU to setOf(ControlLayer.PACKAGE_MANAGER),
+            // The fixture's channel runs as root.
+            ControllerType.SHIZUKU to setOf(ControlLayer.INTENT_FIREWALL),
             ControllerType.IFW to setOf(ControlLayer.INTENT_FIREWALL),
             ControllerType.IFW_PLUS_PM to setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL),
         )
@@ -687,6 +689,20 @@ class ComponentControlViewModelTest {
     }
 
     @Test
+    fun givenShizukuRefused_whenBlocking_thenOneRequestIsShownAndGrantingAccessIsOffered() = runTest {
+        fixture.sendComponents(component("A"), component("B"))
+        fixture.userData.sendUserData(defaultUserData.copy(controllerType = ControllerType.SHIZUKU))
+        fixture.channel.connectResult = ChannelState.Unavailable(UnavailableReason.DENIED)
+        collectState()
+
+        viewModel.blockAll(listOf(id("A"), id("B")))
+
+        assertThat(messages()).containsExactly(ControlMessage.BatchDone(notChanged = 2, needsAccess = true))
+        assertThat(fixture.channel.connectCount).isEqualTo(1)
+        assertThat(fixture.components.requests).isEmpty()
+    }
+
+    @Test
     fun givenNoAccess_whenABatchFails_thenGrantingAccessIsOffered() = runTest {
         fixture.sendComponents(component("A"), component("B"))
         answerWith(
@@ -734,8 +750,8 @@ class ComponentControlViewModelTest {
             fixture.selectedUsers,
             gated,
             fixture.batches,
-            ControlComponentUseCase(gated, GetControlLayersUseCase(fixture.userData), fakeOperationRecorder(), fixture.review),
-            GetControlLayersUseCase(fixture.userData),
+            ControlComponentUseCase(gated, GetControlLayersUseCase(fixture.userData, fixture.channel), fakeOperationRecorder(), fixture.review),
+            GetControlLayersUseCase(fixture.userData, fixture.channel),
             PACKAGE,
             null,
         )

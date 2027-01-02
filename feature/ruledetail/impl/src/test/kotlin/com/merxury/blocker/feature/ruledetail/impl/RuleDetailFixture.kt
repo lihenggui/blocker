@@ -163,7 +163,7 @@ internal class RuleDetailFixture(
     val index = ComponentIndex(components, channel, applicationScope)
     val sdkIndex = SdkIndex(installedApps, sdkCode, userData, channel, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
     private val matcher = GeneralRuleMatcher(components, installedApps, rules, sdkCode, sdkIndex, userData, selectedUsers, SELF_PACKAGE, dispatcher, applicationScope)
-    private val layers = GetControlLayersUseCase(userData)
+    private val layers = GetControlLayersUseCase(userData, channel)
 
     val viewModel = createViewModel(initialRuleId)
 

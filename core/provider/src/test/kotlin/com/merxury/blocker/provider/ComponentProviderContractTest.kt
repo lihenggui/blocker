@@ -160,7 +160,7 @@ class ComponentProviderContractTest {
 
             override fun syncAdapters() = SyncAdapterRepository { syncServices }
             override fun selectedUsers(): SelectedUserRepository = selectedUsers
-            override fun controlLayers() = GetControlLayersUseCase(userData)
+            override fun controlLayers() = GetControlLayersUseCase(userData, channel)
             override fun operationRecorder() = fakeOperationRecorder()
             override fun privilegedChannel(): PrivilegedChannel = channel
             override fun applicationScope(): CoroutineScope = scope
@@ -372,7 +372,8 @@ class ComponentProviderContractTest {
             ControllerType.PM to setOf(PACKAGE_MANAGER),
             ControllerType.IFW to setOf(INTENT_FIREWALL),
             ControllerType.IFW_PLUS_PM to setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
-            ControllerType.SHIZUKU to setOf(PACKAGE_MANAGER),
+            // The channel runs as root.
+            ControllerType.SHIZUKU to setOf(INTENT_FIREWALL),
         )
         val service = status("A")
         val contentProvider = status("B", type = ComponentType.PROVIDER)
@@ -507,6 +508,21 @@ class ComponentProviderContractTest {
         assertThat(repository.requests.single().components).containsExactly(own.declaration)
         assertThat(repository.component(key).first()).isEqualTo(own)
         assertThat(repository.recorded).isEmpty()
+    }
+
+    @Test
+    fun givenNoShizukuAccess_whenBlockingOwnComponent_thenReturnsInputForRepositoryRefusal() = runTest {
+        userData.setControllerType(ControllerType.SHIZUKU)
+        channel.setState(DENIED)
+        val own = status("Own", packageName = application.packageName)
+        seed(own)
+        refuseProtectedBlock(own)
+        val input = input("Own" to true, packageName = application.packageName)
+
+        assertThat(call("blocks", application.packageName, input)).isSameInstanceAs(input)
+
+        assertThat(repository.requests.single().components).containsExactly(own.declaration)
+        assertQuietConnect()
     }
 
     @Test

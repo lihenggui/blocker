@@ -27,6 +27,7 @@ import com.merxury.blocker.core.model.component.ControlLayer.PACKAGE_MANAGER
 import com.merxury.blocker.core.model.component.ControlState
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -44,6 +45,17 @@ class ControlRequestTest {
             ControllerType.IFW_PLUS_PM,
             setOf(PACKAGE_MANAGER, INTENT_FIREWALL),
         )
+    }
+
+    @Test
+    fun givenEachIdentity_whenResolvingNewBlocks_thenOnlyShizukuDependsOnIt() {
+        for (identity in PrivilegedIdentity.entries) {
+            val shizuku = if (identity == PrivilegedIdentity.SHELL) PACKAGE_MANAGER else INTENT_FIREWALL
+            assertWithMessage("$identity").that(ControllerType.SHIZUKU.blockLayersFor(identity)).containsExactly(shizuku)
+            for (type in ControllerType.entries - ControllerType.SHIZUKU) {
+                assertWithMessage("$type $identity").that(type.blockLayersFor(identity)).isEqualTo(type.blockLayers)
+            }
+        }
     }
 
     @Test

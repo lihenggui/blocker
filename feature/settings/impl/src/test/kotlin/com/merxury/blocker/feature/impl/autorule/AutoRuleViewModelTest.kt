@@ -66,6 +66,7 @@ class AutoRuleViewModelTest {
     private val sdkCodeRepository = FakeSdkCodeRepository()
     private val sdkHookRepository = FakeSdkHookRepository()
     private val selectedUsers = FakeSelectedUserRepository()
+    private val channel = FakePrivilegedChannel()
 
     private lateinit var viewModel: AutoRuleViewModel
 
@@ -87,7 +88,7 @@ class AutoRuleViewModelTest {
             syncAdapters = SyncAdapterRepository { emptySet() },
             sdkCode = sdkCodeRepository,
             sdkHooks = sdkHookRepository,
-            layersFor = GetControlLayersUseCase(userDataRepository),
+            layersFor = GetControlLayersUseCase(userDataRepository, channel),
             operationRecorder = fakeOperationRecorder(),
             operationHistory = object : OperationHistoryRepository {
                 override fun observeOperations(): Flow<List<Operation>> = flowOf(emptyList())
@@ -95,7 +96,7 @@ class AutoRuleViewModelTest {
                 override suspend fun undoOperation(id: Long): UndoResult = UndoResult(0, 0, 0, 0)
                 override suspend fun undoSince(since: Instant): UndoResult = UndoResult(0, 0, 0, 0)
             },
-            channel = FakePrivilegedChannel(),
+            channel = channel,
             selectedUsers = selectedUsers,
             notifier = TestAutoBlockNotifier(),
             appScope = CoroutineScope(SupervisorJob() + mainDispatcherRule.testDispatcher),

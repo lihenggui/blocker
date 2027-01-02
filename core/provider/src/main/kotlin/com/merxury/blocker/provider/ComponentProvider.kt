@@ -253,7 +253,9 @@ class ComponentProvider internal constructor(
         return listOf(ControlGoal.BLOCK, ControlGoal.ENABLE).mapNotNull { goal ->
             val components = known.filterValues { it == (goal == ControlGoal.BLOCK) }.keys.map(declarations::getValue)
             if (components.isEmpty()) return@mapNotNull null
-            val request = ControlRequest(app.userId, components, goal, controlLayers()(goal))
+            // Without access only a protected block gets here, which the repository refuses on any layer.
+            val layers = if (access == null) setOf(ControlLayer.PACKAGE_MANAGER) else controlLayers()(goal) ?: return null
+            val request = ControlRequest(app.userId, components, goal, layers)
             // External requests cannot show a confirmation. Treat sync blocks like other protected entries.
             val skipped = request.syncAdapterBlocks(syncAdapters()) ?: return null
             if (skipped.isEmpty()) return@mapNotNull request

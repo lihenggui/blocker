@@ -68,6 +68,8 @@ Intent Firewall работает как сетевой экран и не мен
 ### Shizuku/Sui
 Shizuku — проект от Rikka: [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku).
 
+Если Shizuku или Sui работает с правами root или от имени системного пользователя, этот режим блокирует компоненты так же, как режим Intent Firewall. Если Shizuku запущен через ADB, используется PackageManager и действуют ограничения, описанные ниже.
+
 Начиная с Android O, если установить приложение с флагом `test-only`, его компонентами можно управлять командой `pm`. Модифицировав APK под режим `test-only`, можно менять состояние компонентов через API Shizuku.
 
 Руководство по модификации APK (только на китайском): [[实验性功能] [开发者向]如何免Root控制应用程序组件](https://github.com/lihenggui/blocker/wiki/%5B%E5%AE%9E%E9%AA%8C%E6%80%A7%E5%8A%9F%E8%83%BD%5D-%5B%E5%BC%80%E5%8F%91%E8%80%85%E5%90%91%5D%E5%A6%82%E4%BD%95%E5%85%8DRoot%E6%8E%A7%E5%88%B6%E5%BA%94%E7%94%A8%E7%A8%8B%E5%BA%8F%E7%BB%84%E4%BB%B6)

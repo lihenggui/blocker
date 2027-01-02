@@ -74,7 +74,7 @@ class ProviderOperationRecordingTest : DeviceRepositoryTestBase() {
             override fun componentStatuses() = repository
             override fun syncAdapters() = SyncAdapterRepository { emptySet() }
             override fun selectedUsers() = selectedUsers
-            override fun controlLayers() = GetControlLayersUseCase(userData)
+            override fun controlLayers() = GetControlLayersUseCase(userData, channel)
             override fun operationRecorder() = recorder
             override fun privilegedChannel() = channel
             override fun applicationScope() = scope

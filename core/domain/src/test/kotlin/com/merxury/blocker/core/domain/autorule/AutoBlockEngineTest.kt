@@ -121,7 +121,7 @@ class AutoBlockEngineTest {
             syncAdapters = SyncAdapterRepository { syncAdapterSet },
             sdkCode = sdkCode,
             sdkHooks = sdkHooks,
-            layersFor = GetControlLayersUseCase(userData),
+            layersFor = GetControlLayersUseCase(userData, channel),
             operationRecorder = recorder,
             operationHistory = historyRepo,
             channel = channel,
@@ -153,6 +153,34 @@ class AutoBlockEngineTest {
         assertThat(notifier.events).hasSize(1)
         assertThat(notifier.events.single().componentsBlocked).isEqualTo(1)
         assertThat(autoRules.getPackageState(app.key)?.appliedRuleIds).containsExactly(PANGLE_ID)
+    }
+
+    @Test
+    fun givenShizukuAsRoot_whenReconciled_thenBlocksThroughTheFirewall() = runTest {
+        userData.setAutoBlockEnabled(true)
+        userData.setControllerType(ControllerType.SHIZUKU)
+        generalRules.sendRuleList(listOf(pangleRule()))
+        autoRules.setRule(PANGLE_ID, blockComponents = true, blockInit = false)
+        val app = app("com.example.reader", firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)
+        installedApps.sendApps(listOf(app))
+        val adActivity = component(app.key, "com.bytedance.sdk.openadsdk.TTAdActivity", ComponentType.ACTIVITY)
+        componentStatuses.sendComponents(UserId.SYSTEM, listOf(adActivity))
+
+        assertThat(createEngine().reconcile(targetPackage = app.key.packageName)).isTrue()
+
+        assertThat(stateOf(adActivity)).isEqualTo(ControlState(PmSetting.DEFAULT, IfwBlock.BLOCKED))
+    }
+
+    @Test
+    fun givenShizukuAndOnlyInitRules_whenAppliedToInstalledApps_thenNoAccessIsRequested() = runTest {
+        userData.setControllerType(ControllerType.SHIZUKU)
+        generalRules.sendRuleList(listOf(pangleRule()))
+        autoRules.setRule(PANGLE_ID, blockComponents = false, blockInit = true)
+        installedApps.sendApps(listOf(app("com.example.reader", firstInstall = 100L, lastUpdate = 100L, versionCode = 1L)))
+
+        createEngine().applyToInstalledApps()
+
+        assertThat(channel.connectCount).isEqualTo(0)
     }
 
     @Test

@@ -25,6 +25,7 @@ import com.merxury.blocker.core.model.component.PmSetting
 import com.merxury.blocker.core.model.component.UserId
 import com.merxury.blocker.core.model.component.isFilteredByIntentFirewall
 import com.merxury.blocker.core.model.data.ControllerType
+import com.merxury.blocker.core.model.privileged.PrivilegedIdentity
 
 /** What a [ControlRequest] wants for its components. */
 enum class ControlGoal {
@@ -80,13 +81,23 @@ data class ControlRequest(
     }
 }
 
-/** The layers a [ControlGoal.BLOCK] uses when the user chose this controller type. */
+/** The layers this controller type stands for in a backup entry. New blocks use [blockLayersFor]. */
 val ControllerType.blockLayers: Set<ControlLayer>
     get() = when (this) {
         ControllerType.PM, ControllerType.SHIZUKU -> setOf(ControlLayer.PACKAGE_MANAGER)
         ControllerType.IFW -> setOf(ControlLayer.INTENT_FIREWALL)
         ControllerType.IFW_PLUS_PM -> setOf(ControlLayer.PACKAGE_MANAGER, ControlLayer.INTENT_FIREWALL)
     }
+
+/**
+ * The layers a [ControlGoal.BLOCK] uses when the user chose this controller type and calls run as
+ * [identity]. Shizuku uses the Intent Firewall when it can write the rules, and PackageManager otherwise.
+ */
+fun ControllerType.blockLayersFor(identity: PrivilegedIdentity): Set<ControlLayer> = if (this == ControllerType.SHIZUKU && identity.canWriteSystemFiles) {
+    setOf(ControlLayer.INTENT_FIREWALL)
+} else {
+    blockLayers
+}
 
 /**
  * Returns the layers to change and judge for this component and [goal]. Providers always use

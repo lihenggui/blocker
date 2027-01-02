@@ -159,7 +159,7 @@ internal class GeneralRuleFixture(dispatcher: CoroutineDispatcher) {
         componentIndex = index,
         sdkIndex = sdkIndex,
         batches = batches,
-        layersFor = GetControlLayersUseCase(userData),
+        layersFor = GetControlLayersUseCase(userData, channel),
         channel = channel,
         savedStateHandle = SavedStateHandle(),
         cpuDispatcher = dispatcher,
